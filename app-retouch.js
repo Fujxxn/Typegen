@@ -171,9 +171,7 @@ function rtBar() {
   if (!visBar) selBar();
   visBar.hidden = !st;
   if (!st) return;
-  const r = cv.getBoundingClientRect();
-  visBar.style.left = Math.round(r.left + r.width / 2) + 'px';
-  visBar.style.top = Math.round(r.top + 8) + 'px';
+  visBarPlace();
   const btn = (svg, title, run, on, off, label) => { const b = mk('button', { className: 'ly-tog' + (on ? ' on' : ''), title, innerHTML: picSvg(svg) + (label ? `<span>${label}</span>` : ''), disabled: !!off }); b.setAttribute('aria-label', title); b.onclick = run; return b; };
   if (st.mode === 'crop') return cropBar(st, btn);
   if (st.mode === 'scale') return scaleBar(st, btn);

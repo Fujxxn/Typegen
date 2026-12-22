@@ -1673,6 +1673,62 @@
       const n2 = font.design.layers.length; key('j', { ctrlKey: true }); need(font.design.layers.length === n2 + 1, 'Ctrl J'); key('a', { ctrlKey: true, altKey: true }); need(msIds().length >= 4, 'Ctrl Alt A'); key('n', { ctrlKey: true, shiftKey: true }); need(currentLayer().kind === 'ink', 'Ctrl Shift N');
       need(cmdGather().some(c => c.group === 'Layer' && c.label === 'Group layers'), 'the palette has no Layer commands');
       res.ok = true;
+    } else if (scene === 'designways') {
+      // everyday ways in design mode: what is selected after undo, Esc in the middle of a drag, a click on a row's opacity,
+      // F2, one thing in hand (layer or artboard), Ctrl B while typing, the caret past a full box, where new things land
+      const need = (ok, msg) => { if (!ok) throw new Error('designways: ' + msg); };
+      T.setMode('design'); await wait(200);
+      if (!layout.layers.open) T.togglePanel('layers', true);
+      const mkT = (s, y) => { const t = T.newTextLayer(s, 0, y); checkpoint(); T.insertLayer(t); return t.id; };
+      const a = mkT('Alpha', 0), b = mkT('Bravo', 6), L = id => T.design.layers.find(l => l.id === id);
+      T.setTool('move'); view.x = 300; view.y = 200; view.z = 20; T.selectLayer(b); T.refresh(); renderLayers(); await wait(150);
+      const key = (k, o, el) => (el || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
+      const r = cv.getBoundingClientRect(), ev = (t, x, y, o) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, button: 0, buttons: t === 'pointerup' ? 0 : 1, clientX: r.left + view.x + x * view.z, clientY: r.top + view.y + y * view.z, ...o }));
+      const row = id => lyList.querySelector('.ly-row[data-id="' + id + '"]');
+      // undo and redo keep the selection
+      T.duplicateLayer(b); await wait(40);
+      const dup = designSel; need(dup && dup !== b, 'Duplicate did not select the copy');
+      undo(); await wait(40); need(designSel === b, 'undo of Duplicate did not go back to the layer it was made from: ' + designSel);
+      redo(); await wait(40); need(designSel === dup, 'redo did not select the copy again');
+      T.deleteLayer(dup); undo(); await wait(40); need(designSel === dup, 'undo of Delete did not select the layer that came back');
+      T.deleteLayer(dup); T.selectLayer(b); await wait(40);
+      // Esc in the middle of a drag
+      { const q = quadBounds(L(b)), m = [(q[0] + q[2]) / 2, (q[1] + q[3]) / 2], x0 = L(b).x, n = hist.length;
+        ev('pointerdown', ...m); ev('pointermove', m[0] + 4, m[1] + 3); await wait(40);
+        need(drag && L(b).x !== x0, 'the drag did not start');
+        key('Escape'); await wait(40);
+        need(!drag && L(b).x === x0 && hist.length === n && designSel === b, 'Esc did not put the dragged layer back: ' + [L(b).x, x0, hist.length, n]);
+        ev('pointermove', m[0] + 6, m[1] + 3); ev('pointerup', m[0] + 6, m[1] + 3); await wait(40);
+        need(L(b).x === x0 && hist.length === n, 'the pointer went on dragging after Esc'); }
+      // a click on the opacity of a row takes the layer; a drag still sets it
+      { await wait(100); const op = () => row(a).querySelector('.ly-op'), pe = (t, el, x) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: 0 }));
+        let el = op(); pe('pointerdown', el, 100); pe('pointerup', window, 100); el.click(); await wait(40);
+        need(designSel === a && L(a).opacity === 1, 'a click on the opacity in a row did not select the layer');
+        el = op(); pe('pointerdown', el, 100); pe('pointermove', window, 40); pe('pointerup', window, 40); await wait(40);
+        need(L(a).opacity === 0.5, 'a drag on the opacity did not set it: ' + L(a).opacity); undo(); await wait(40); }
+      // F2 and the menus' Rename
+      { T.selectLayer(a); await wait(60); key('F2'); const i = lyList.querySelector('.ly-rename'); need(!!i, 'F2 did not open the name');
+        i.value = 'Title'; key('Enter', {}, i); await wait(40); need(L(a).name === 'Title', 'the name was not taken');
+        need(popFlat(layerMenuItems()).some(x => x.label === 'Rename layer'), 'no Rename in the Layer menu'); }
+      // one thing in hand
+      { checkpoint(); const bd = { id: 'Bways', name: 'Board', x: 20, y: 0, w: 10, h: 10, locked: false }; boardList().push(bd); selectBoard(bd.id); await wait(60);
+        T.selectLayer(a); need(!selBoard(), 'the artboard stayed selected with a layer: arrows and Del would be its own');
+        selectBoard(bd.id); key('j', { ctrlKey: true }); await wait(40); need(boardList().length === 2, 'Ctrl J did not duplicate the selected artboard'); undo(); await wait(40); }
+      // typing: Ctrl B on part of it, and the caret past a full box
+      { const ta = () => document.querySelector('textarea.text-edit');
+        T.selectLayer(a); editText(L(a)); await wait(60); ta().setSelectionRange(0, 2); key('b', { ctrlKey: true }, ta()); await wait(40);
+        need((L(a).spans || []).some(s => s.a === 0 && s.b === 2 && s.weight === 700), 'Ctrl B did not make the letters bold: ' + JSON.stringify(L(a).spans)); commitText(); await wait(40);
+        const t = T.newTextLayer('word '.repeat(60).trim(), 0, 0); t.bw = 8; t.bh = 6; t.pv = 1; checkpoint(); T.insertLayer(t); await wait(20);
+        const st = textCaretMap(t).stops, far = Math.max(...st.map(s => s[0][0])); need(far <= t.x + t.bw + t.size, 'the caret walks out of a full text box: ' + far.toFixed(1)); }
+      // new things land in the middle of what is seen, a step's bar under the menus
+      { const s = insets(), m = viewMid(); need(Math.abs(m[0] * view.z + view.x - (s.l + cw - s.r) / 2) < 0.01, 'viewMid is not the middle of the open canvas');
+        const pc = mk('canvas', { width: 90, height: 60 }); pc.getContext('2d').fillRect(0, 0, 90, 60); const blob = await new Promise(z => pc.toBlob(z));
+        await T.addMediaFiles([new File([blob], 'pic.png', { type: 'image/png' })], null); const p = L(designSel);
+        need(p && Math.abs(p.x + p.w / 2 - m[0]) < 0.01 && Math.abs(p.y + p.h / 2 - m[1]) < 0.01, 'a placed picture is not in the middle of the open canvas');
+        setTool('crop'); for (let i = 0; i < 40 && !($('#visBar') && !$('#visBar').hidden); i++) await wait(50);
+        const vb = $('#visBar').getBoundingClientRect(), oc = $('#p-layers').getBoundingClientRect(); need(vb.top >= TOP_H && vb.right <= oc.left + 1, 'the crop bar covers the menus or the windows: ' + [vb.top, TOP_H, vb.right, oc.left]);
+        rtEnd(); }
+      res.ok = true; done();
     } else if (scene === 'multisel') {
       // several layers selected (app-multisel.js): Ctrl / Shift + click and a dragged box in the Layers window and on the
       // canvas, then moved together, duplicated and deleted, each one undo step

@@ -127,7 +127,7 @@ async function importSvgText(text, name, at) {
   if (!why && r && r.shapes.length > SVG_MAX_SHAPES) why = r.shapes.length + ' parts';
   else if (!why && r && !r.shapes.length) why = 'nothing drawn in it';
   if (!designing()) { setMode('design'); at = null; }
-  at = at || [(cw / 2 - view.x) / view.z, (chh / 2 - view.y) / view.z];
+  at = at || viewMid();
   const got = !why && impShapes(r, name, at, 96);
   if (got) { toast(`Placed ${name} as ${got.n} vector shape${got.n > 1 ? 's' : ''} in a group (its parts are in Layers)`, 4000); return true; }
   const ok = await impPicture([new File([text], name + '.svg', { type: 'image/svg+xml' })], at);
@@ -215,7 +215,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const svg = files.filter(isSvgFile), pdf = files.filter(isPdfFile), rest = files.filter(f => !svg.includes(f) && !pdf.includes(f));
     if (!svg.length && !pdf.length) return impMediaFiles(files, at);
     if (!designing()) { setMode('design'); at = null; }
-    at = at || [(cw / 2 - view.x) / view.z, (chh / 2 - view.y) / view.z];
+    at = at || viewMid();
     for (const f of svg) await importSvgFile(f, at);
     for (const f of pdf) await importPdfFile(f, at);
     if (rest.length) await impMediaFiles(rest, at);

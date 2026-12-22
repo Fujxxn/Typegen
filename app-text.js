@@ -1529,6 +1529,13 @@ function editText(l, isNew, at) {
   ta.addEventListener('keydown', ev => {
     ev.stopPropagation();
     if (ev.key === 'Escape' || (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey))) { ev.preventDefault(); commitText(); return; }
+    // Ctrl B, I, U: bold, italic, underline on the letters selected (none: the whole text), as in every text field
+    if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && 'biu'.includes(ev.key.toLowerCase())) {
+      ev.preventDefault();
+      const t = textPart(l), k = ev.key.toLowerCase();
+      setText(k === 'b' ? { weight: t.weight < 700 ? 700 : l.weight < 700 ? l.weight : 400, style: undefined } : k === 'i' ? { italic: !t.italic, style: undefined } : { under: !t.under });
+      return;
+    }
     if ((ev.key === 'ArrowUp' || ev.key === 'ArrowDown') && !ev.altKey && !ev.ctrlKey && !ev.metaKey) {      // (a line up or down as the text is drawn, not as the hidden box would wrap it)
       ev.preventDefault();
       const back = ta.selectionDirection === 'backward', from = back ? ta.selectionStart : ta.selectionEnd, anchor = back ? ta.selectionEnd : ta.selectionStart;
@@ -1644,11 +1651,14 @@ function textCaretMap(l) {
   // A space that is not drawn (the last ones of a line in a box, any in glyph layouts) still takes its room: the caret
   // goes on by a space's width from the letter before, so the space bar is seen to work. Not where the next letter is
   // drawn (a wrapped line's own space): there the caret stands before that letter.
+  // Letters that are not drawn (past the end of a box) take none: the caret waits at the last one seen.
   const stops = [], top0 = l.y + (lay.top || 0);
+  let unseen = false;
   textSetFont(textMeasure, l, TS);
   const sm = textMeasure.measureText(' '), spaceEm = sm.width / Math.max((sm.fontBoundingBoxAscent || 0) + (sm.fontBoundingBoxDescent || 0), 1e-6) / textVs(l);
   for (let i = 0; i <= src.length; i++) {
-    if (i && (src[i - 1] === ' ' || src[i - 1] === '\u00a0') && !chars[i - 1] && !chars[i]) {
+    if (i && !chars[i - 1] && /\S/.test(src[i - 1])) unseen = true; else if (i && chars[i - 1]) unseen = false;
+    if (i && !unseen && (src[i - 1] === ' ' || src[i - 1] === '\u00a0') && !chars[i - 1] && !chars[i]) {
       const [a, b] = stops[i - 1], dx = b[0] - a[0], dy = b[1] - a[1], w = spaceEm, to = [[a[0] + dy * w, a[1] - dx * w], [b[0] + dy * w, b[1] - dx * w]];
       chars[i - 1] = { ch: ' ', a: stops[i - 1], b: to };      // (and it is shaded when selected)
       stops.push(to);

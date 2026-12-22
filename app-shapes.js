@@ -32,7 +32,7 @@ const shpAt = p => { const ls = font.design.layers; for (let i = ls.length - 1; 
 function newShapeLayer(box, at) {
   if (!designing()) return;
   if (!box || !box.w) {
-    const s = 160 / view.z, c = at || [(cw / 2 - view.x) / view.z, (chh / 2 - view.y) / view.z];
+    const s = 160 / view.z, c = at || viewMid();
     box = { x: c[0] - s / 2, y: c[1] - s / 2, w: s, h: s };
   }
   checkpoint();

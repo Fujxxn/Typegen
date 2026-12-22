@@ -885,6 +885,7 @@ function layerMenuItems(short) {
     !short && { label: 'New layer', fold: 'New', kbd: 'Ctrl Shift N', run: addInkLayer },
     !short && { label: 'New adjustment layer', fold: 'New', more: true, run: sub(adjustMenuItems()) },
     { label: g ? 'Duplicate group' : many ? `Duplicate ${n} layers` : 'Duplicate layer', kbd: 'Ctrl J', run: () => duplicateLayer(l.id) },
+    (g || !many) && { label: g ? 'Rename group' : 'Rename layer', kbd: 'F2', run: () => setTimeout(renameSel) },
     { label: g ? 'Delete group and its layers' : many ? `Delete ${n} layers` : 'Delete layer', kbd: 'Del', danger: short, run: () => deleteLayer(l.id) },
     'sep',
     { label: 'Group layers', kbd: 'Ctrl G', run: groupSelected },
@@ -933,6 +934,7 @@ addEventListener('keydown', e => {
   const run = f => { e.preventDefault(); e.stopImmediatePropagation(); if (typeof closeMenu === 'function') closeMenu(); closePop(); f(); };
   if (!mod) {
     if (MT && (k === 'enter' || k === 'escape')) return run(() => mtEnd(k === 'escape'));
+    if (k === 'f2' && !al && !sh && !MT && (currentGroup() || !msIds().length)) return run(renameSel);
     if ((k === 'delete' || k === 'backspace') && !al && !(t && t.closest && t.closest('.adj-curve')) && !msIds().length && (currentGroup() || currentLayer().adjust)) return run(() => deleteLayer(currentLayer().id));
     return;
   }

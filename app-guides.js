@@ -83,7 +83,7 @@ function clearGuides() { if (!guideList().length) return; checkpoint(); font.des
 // a guide typed in: "x 120" / "y 80" (design px), or the position of the guide given
 function promptGuide(g) {
   const px = v => Math.round(v * Z100 * 10) / 10;
-  const s = prompt(g ? `${g.axis === 'x' ? 'Vertical' : 'Horizontal'} guide position (px)` : 'New guide: x 120 (vertical) or y 80 (horizontal), in px', g ? String(px(g.at)) : 'x ' + px((cw / 2 - view.x) / view.z));
+  const s = prompt(g ? `${g.axis === 'x' ? 'Vertical' : 'Horizontal'} guide position (px)` : 'New guide: x 120 (vertical) or y 80 (horizontal), in px', g ? String(px(g.at)) : 'x ' + px(viewMid()[0]));
   if (s == null) return;
   const m = /^\s*([xy])?\s*(-?\d+(?:\.\d+)?)\s*$/i.exec(s);
   if (!m) return toast('Type x or y and a position, e.g. x 120');

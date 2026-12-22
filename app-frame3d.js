@@ -90,7 +90,7 @@ function newFrame3d(box, at) {
   if (!designing()) return;
   if (!box || !box.w) {
     const wpx = Math.min(480, cw * 0.5), hpx = wpx * 2 / 3, w = wpx / view.z, h = hpx / view.z;
-    const c = at || [(cw / 2 - view.x) / view.z, (chh / 2 - view.y) / view.z];
+    const c = at || viewMid();
     box = { x: c[0] - w / 2, y: c[1] - h / 2, w, h };
   }
   checkpoint();

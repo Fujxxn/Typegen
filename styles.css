@@ -829,6 +829,7 @@ body.lbl-icons #optTool span { display: none; }
 #optBar #brushBar[hidden], #optBar #wordChip[hidden], #textBar[hidden] { display: none; }
 #textBar { display: flex; align-items: center; gap: 6px; }
 #textBar select, #textBar .tb-num input { height: 24px; background: var(--canvas); border: 1px solid transparent; border-radius: 4px; color: var(--text); font: inherit; font-size: var(--fs-main); padding: 0 6px; }
+#textBar select { padding-right: 20px; }      /* (room for its chevron: a long style name ran under it) */
 #textBar select:hover, #textBar .tb-num input:hover { border-color: var(--border); }
 #textBar .tb-num { display: flex; align-items: center; gap: 4px; font-size: var(--fs-body); color: var(--muted); }
 #textBar .tb-num input { width: 58px; }
@@ -1684,7 +1685,11 @@ body #lyProps .ly-prow.ly-mix .ly-btn { flex: none; }
 #tfBar .pic-btn { width: auto; min-width: 26px; gap: 3px; padding: 0 5px; display: inline-flex; align-items: center; }
 .vis-bar { position: fixed; z-index: 60; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 3px 4px 3px 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); font-size: var(--fs-body); }
 .vis-bar[hidden] { display: none; }
-.vis-bar .vis-msg { color: var(--muted); margin-right: 6px; white-space: nowrap; }
+.vis-bar { top: calc(var(--top-h) + 8px); }
+body.has-rulers .vis-bar { top: calc(var(--top-h) + 26px); }
+body:has(#visBar:not([hidden])) #toast { top: calc(var(--top-h) + 64px); }      /* (a message goes under a step's bar, not over it) */
+.vis-bar .vis-msg { color: var(--muted); margin-right: 6px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }      /* (in a narrow window the hint gives way, never the buttons) */
+.vis-bar > :not(.vis-msg) { flex: none; }
 .vis-bar button:disabled { opacity: .35; }
 #tfBar .pic-p { font-size: var(--fs-body); font-variant-numeric: tabular-nums; color: var(--muted); }
 #tfBar .pic-l { font-size: var(--fs-body); }

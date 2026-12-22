@@ -669,7 +669,7 @@ function tzBuildStart(size = 15, sym = 'four') {
   const w = tzGrid(l) || ui.brushW, n = tzbOdd(size), b = tzPiece(l).bounds;
   let i0, j0;
   if (b) { i0 = Math.floor(b[2] / w + 1e-9) + 3; j0 = Math.floor(b[1] / w + 1e-9); }
-  else { const cx = (cw / 2 - view.x) / view.z, cy = (chh / 2 - view.y) / view.z; i0 = Math.floor(cx / w) - (n >> 1); j0 = Math.floor(cy / w) - (n >> 1); }
+  else { const [cx, cy] = viewMid(); i0 = Math.floor(cx / w) - (n >> 1); j0 = Math.floor(cy / w) - (n >> 1); }
   const id = tzbNewId();
   TZB = { box: [i0, j0, n, n], sym: TZB_SYMS.some(s => s[0] === sym) ? sym : 'four', layer: l.id, stroke: null, sid: null, id, ids: new Set([id]), saveId: null, name: '', base: [], src: [], srcKey: '', repeat: null };
   tzbBar();
@@ -930,7 +930,7 @@ async function tzStitchText({ s, family = TZT.family, style = TZT.style, rows = 
     else if (tile) { const v = tile.get(ks(c[0], c[1])); if (v) out.push([c[0], c[1], v[0], v[1]]); }
     else out.push([c[0], c[1], 0, 'x']);
   }
-  const cx = (cw / 2 - view.x) / view.z, cy = (chh / 2 - view.y) / view.z, i0 = Math.floor(cx / w) - (r.cols >> 1), j0 = Math.floor(cy / w) - (rows >> 1);
+  const [cx, cy] = viewMid(), i0 = Math.floor(cx / w) - (r.cols >> 1), j0 = Math.floor(cy / w) - (rows >> 1);
   const text = { s, family, rows };
   if (style) text.style = style;
   const st = { id: freshStrokeId(), w, s: 1, brush: 'tatreez', seed: 1, pts: [(i0 + 0.5) * w, (j0 + 0.5) * w], tz: { op: 'text', cells: out, text } };

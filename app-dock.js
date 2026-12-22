@@ -290,6 +290,10 @@ function insets() {
   return { l, r, t: TOP_H + (designing() && ui.rulers ? 18 : 0) + 16, b: STATUS_H + 16 };
 }
 
+// the middle of the canvas that can be seen, between the windows: in px, and in the drawing's units (where a new thing lands)
+function viewMidPx() { const s = insets(); return [(s.l + cw - s.r) / 2, (s.t + chh - s.b) / 2]; }
+function viewMid() { const [x, y] = viewMidPx(); return [(x - view.x) / view.z, (y - view.y) / view.z]; }
+
 // (the view is fitted again only while it is the app's own: a window opened in the middle of work left the zoom somewhere else)
 function relayout() { applyPanels(); saveUI(); if (!view.user) fitView(); draw(); drawPreview(); }
 function afterShow(id) {
@@ -599,6 +603,7 @@ function syncOptBar() {
 // An options bar with nothing to offer (a tool without options) is not shown, and its row goes to the canvas and the columns.
 let optRoomRaf = 0;
 function syncOptRoom() {
+  if (!window.typegen) return;           // (a frame between two scripts still loading: boot does it)
   const shown = in3d() ? !!optBar.querySelector('.f3d-bar') : [...optBar.children].some(c => c.id !== 'optTool' && !c.hidden && getComputedStyle(c).display !== 'none');      // (the 3D mode: the bar holds its menus, app-frame3d-ui.js)
   if (optBar.hidden === !shown) return;
   optBar.hidden = !shown;

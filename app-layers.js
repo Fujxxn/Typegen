@@ -254,12 +254,13 @@ function layerRow(l) {
     row.append(fx);
   }
   const op = mk('span', { className: 'ly-op' + (l.opacity < 0.995 ? ' set' : ''), textContent: Math.round(l.opacity * 100) + '%', title: 'Opacity: drag left or right' });
-  op.addEventListener('click', ev => ev.stopPropagation());
+  op.addEventListener('click', ev => { if (op.classList.contains('slid')) ev.stopPropagation(); });      // (a plain click on it takes the layer, as on the rest of the row)
   op.addEventListener('pointerdown', ev => {
     if (ev.button) return;
     ev.preventDefault(); ev.stopPropagation();
     const x0 = ev.clientX, o0 = l.opacity;
-    const move = e2 => { propStart(); l.opacity = clamp(Math.round((o0 + (e2.clientX - x0) / 120) * 100) / 100, 0, 1); op.textContent = Math.round(l.opacity * 100) + '%'; op.classList.toggle('set', l.opacity < 0.995); draw(); };
+    op.classList.remove('slid');
+    const move = e2 => { if (!op.classList.contains('slid') && Math.abs(e2.clientX - x0) < 3) return; op.classList.add('slid'); propStart(); l.opacity = clamp(Math.round((o0 + (e2.clientX - x0) / 120) * 100) / 100, 0, 1); op.textContent = Math.round(l.opacity * 100) + '%'; op.classList.toggle('set', l.opacity < 0.995); draw(); };
     const up = () => { removeEventListener('pointermove', move, true); removeEventListener('pointerup', up, true); document.body.classList.remove('scrubbing'); if (l.opacity !== o0) propEnd(); };
     document.body.classList.add('scrubbing');
     addEventListener('pointermove', move, true); addEventListener('pointerup', up, true);
@@ -380,6 +381,17 @@ function renameLayer(l, el) {
   input.addEventListener('blur', () => finish(true));
   input.addEventListener('click', ev => ev.stopPropagation());
 }
+// Rename from a menu, or F2: the selected layer's or group's name in its row, the Layers window and the groups round it opened for it
+function renameSel() {
+  const g = currentGroup(), l = currentLayer(), up = groupById(g ? g.parent : l.group);
+  if (!layout.layers.open) togglePanel('layers', true);
+  if (up) for (const x of groupChain(up)) x.open = true;
+  renderLayers();
+  const row = [...lyList.querySelectorAll('.ly-row, .ly-grp')].find(r => g ? r.dataset.group === g.id : r.dataset.id === l.id), name = row && row.querySelector('.ly-name');
+  if (!name) return;
+  row.scrollIntoView({ block: 'nearest' });
+  if (g) groupRename(g, name); else renameLayer(l, name);
+}
 
 $('#lyAdd').onclick = addInkLayer;
 $('#lyPlace').onclick = () => $('#mediaIn').click();
@@ -394,6 +406,7 @@ function layerMenu(x, y) {
     { label: 'Move up', disabled: i >= n - 1, run: () => moveLayer(l.id, i + 1) },
     { label: 'Move down', disabled: i <= 0, run: () => moveLayer(l.id, i - 1) },
     { label: 'Duplicate', kbd: 'Ctrl J', run: () => duplicateLayer(l.id) },
+    { label: 'Rename', kbd: 'F2', run: () => setTimeout(renameSel) },      // (once the menu has gone: it takes the focus with it)
     { label: 'Layer Style…', kbd: 'Shift F', run: () => openFx({ kind: 'layer', layer: l }) },
     { label: 'Copy as SVG', run: () => copySVG(l) },
     rasterRow(),                        // (app-raster.js)

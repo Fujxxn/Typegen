@@ -177,7 +177,7 @@ async function rasterToDesign() {
   const img = await createImageBitmap(blob), c = rtCanvas(img.width, img.height);
   c.getContext('2d').drawImage(img, 0, 0);
   if (!designing()) setMode('design');
-  const w = img.width / (Z100 * 2), h = img.height / (Z100 * 2), at = [(cw / 2 - view.x) / view.z, (chh / 2 - view.y) / view.z];
+  const w = img.width / (Z100 * 2), h = img.height / (Z100 * 2), at = viewMid();
   const put = await pictureLayer({ canvas: c, x: at[0] - w / 2, y: at[1] - h / 2, w, h }, name);
   checkpoint();
   insertLayer(put); moveToolFor(); selectLayer(put.id);

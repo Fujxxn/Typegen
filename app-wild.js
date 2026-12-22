@@ -81,7 +81,7 @@ function newWildLayer(text) {
   const wild = wildClean({ text: text.trim().toUpperCase(), seed: 1 + Math.floor(Math.random() * 99999) });
   const l = { id: layerId('W'), kind: 'wild', name: 'Wildstyle ' + wild.text, visible: true, locked: false, opacity: 1, x: 0, y: 0, w: 1, h: 1, wild };
   const b = wildPiece(l).piece.bounds, w = Math.min(640, cw * 0.6) / view.z, h = w * (b[3] - b[1]) / (b[2] - b[0]);
-  const c = [(cw / 2 - view.x) / view.z, (chh / 2 - view.y) / view.z];
+  const c = viewMid();
   Object.assign(l, { x: c[0] - w / 2, y: c[1] - h / 2, w, h });
   checkpoint();
   insertLayer(l);

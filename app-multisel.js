@@ -30,7 +30,7 @@ function msSet(ids, primary) {
   if (ids.length < 2) { MS = new Set(); if (ids[0]) selectLayer(ids[0]); else msRefresh(); return; }
   const top = font.design.layers.filter(l => ids.includes(l.id)).pop(), p = layerById(ids.includes(primary) ? primary : top.id);
   if (p.kind === 'ink') { font.design.active = p.id; designSel = null; } else designSel = p.id;
-  MS = new Set(ids);
+  MS = new Set(ids); clearBoardSel();
   if (typeof strokeSelClear === 'function') strokeSelClear();
   msRefresh();
 }
@@ -112,7 +112,7 @@ function msRows() {
   const ids = new Set(msIds()), cur = currentLayer();
   for (const r of lyList.querySelectorAll('.ly-row')) r.classList.toggle('sel', ids.has(r.dataset.id) && !(cur && cur.id === r.dataset.id));
 }
-const msRowOf = ev => { const t = ev.target; return t && t.closest && !t.closest('button, .ly-op, .ly-rename, input') ? t.closest('.ly-row') : null; };
+const msRowOf = ev => { const t = ev.target; return t && t.closest && !t.closest('button, .ly-op.slid, .ly-rename, input') ? t.closest('.ly-row') : null; };
 lyList.addEventListener('click', ev => {
   const row = msRowOf(ev);
   if (!row || !(ev.shiftKey || ev.ctrlKey || ev.metaKey)) return;

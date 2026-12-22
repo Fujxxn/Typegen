@@ -581,6 +581,23 @@ function snapLiveFin(d, now, quiet) {
   if (f) d.st.fin = f; else delete d.st.fin;
   if (!quiet) glyphChanged();      // (on a pointer move the glyph is redrawn anyway)
 }
+// Esc while the button is down: what is being dragged goes back to where it was, with no undo step left (Photoshop's,
+// Illustrator's). Only drags that change nothing but the drawing; a transform's own Esc is Ctrl T's.
+const DRAG_BACK = new Set(['media', 'multi', 'board', 'strokes', 'node', 'handle', 'pathmove', 'guide', 'band', 'line', 'shpnew', 'vecnew']);
+let dragN = 0;
+cv.addEventListener('pointerdown', () => { dragN = histN; }, true);
+addEventListener('keydown', e => { if (e.key === 'Escape' && dragCancel()) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+function dragCancel() {
+  if (!designing() || !drag || !DRAG_BACK.has(drag.k) || drag.typing || drag.turn || (drag.k === 'media' && tfActive(layerById(drag.id)))) return false;
+  const n = Math.min(histN - dragN, hist.length), was = histPicked(), keep = designKeep();
+  drag = null; snapShow = [];
+  if (n > 0) {
+    let step; for (let i = 0; i < n; i++) step = hist.pop();
+    font = keepState(deserialize(step)); histPick(was); afterLoad(false, keep);
+  }
+  flushDeferred(); syncUndo(); syncCursor(); draw();
+  return true;
+}
 function endDrag(ev) {
   if (!drag) return;
   if (drag.k === 'strokes') return strokeDragEnd();      // strokes of a drawing layer moved by the Move tool (app-strokes.js)
@@ -728,7 +745,7 @@ const zoomPct = () => view.z / Z100 * 100;
 let mouseAt = null, zoomKey = false;                 // pointer over the canvas (screen px); Z held
 cv.addEventListener('pointermove', e => { const r = cv.getBoundingClientRect(); mouseAt = [e.clientX - r.left, e.clientY - r.top]; });
 cv.addEventListener('pointerleave', () => { mouseAt = null; });
-const zoomCentre = () => mouseAt || [cw / 2, chh / 2];
+const zoomCentre = () => mouseAt || viewMidPx();
 
 function wheelZoom(e, at) {
   const dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 100 : 1);
@@ -739,7 +756,7 @@ function wheelZoom(e, at) {
   zoomAt(at[0], at[1], Math.exp(-dy * 0.01 * (e.shiftKey ? 0.25 : 1)));    // pinch / smooth scroll
 }
 function zoomAt(sx, sy, factor) { zoomSet(view.z * factor, sx, sy); }
-function zoomSet(z, sx = cw / 2, sy = chh / 2) {
+function zoomSet(z, sx = viewMidPx()[0], sy = viewMidPx()[1]) {
   z = clamp(z, zoomMin(), zoomMax());
   if (z >= Z100 / 100 && Math.abs(z - Math.round(z / Z100 * 100) * Z100 / 100) < 1e-3) z = Math.round(z / Z100 * 100) * Z100 / 100;   // whole percents stay whole (from 1% up)
   const k = z / view.z;
@@ -829,15 +846,15 @@ function zoomDragEnd(d) {
 function zoomMenu(anchor, above = false) {         // above: opened from the bottom bar
   const r = anchor.getBoundingClientRect();
   openPop([
-    { input: true, label: 'Zoom', suffix: '%', value: zoomPct() < 1 ? +zoomPct().toPrecision(2) : Math.round(zoomPct() * 10) / 10, apply: v => { if (v > 0) zoomToPct(v, [cw / 2, chh / 2]); } },
+    { input: true, label: 'Zoom', suffix: '%', value: zoomPct() < 1 ? +zoomPct().toPrecision(2) : Math.round(zoomPct() * 10) / 10, apply: v => { if (v > 0) zoomToPct(v, viewMidPx()); } },
     'sep',
-    { label: 'Zoom in', kbd: '+', run: () => zoomStep(1, [cw / 2, chh / 2]) },
-    { label: 'Zoom out', kbd: '−', run: () => zoomStep(-1, [cw / 2, chh / 2]) },
+    { label: 'Zoom in', kbd: '+', run: () => zoomStep(1, viewMidPx()) },
+    { label: 'Zoom out', kbd: '−', run: () => zoomStep(-1, viewMidPx()) },
     'sep',
     { label: 'Zoom to fit', kbd: 'Shift 1', run: () => { fitView(); draw(); } },
     { label: 'Zoom to drawing', kbd: 'Shift 2', run: zoomToInk },
-    { label: 'Zoom to 100%', kbd: 'Shift 0', run: () => zoomToPct(100, [cw / 2, chh / 2]) },
+    { label: 'Zoom to 100%', kbd: 'Shift 0', run: () => zoomToPct(100, viewMidPx()) },
     'sep',
-    ...[25, 50, 200, 400, 800].map(l => ({ label: l + '%', checked: Math.abs(zoomPct() - l) < 0.5, run: () => zoomToPct(l, [cw / 2, chh / 2]) })),
+    ...[25, 50, 200, 400, 800].map(l => ({ label: l + '%', checked: Math.abs(zoomPct() - l) < 0.5, run: () => zoomToPct(l, viewMidPx()) })),
   ], above ? r.left + r.width / 2 - 100 : r.right - 200, above ? r.top : r.bottom + 6, above, 'zoom');
 }

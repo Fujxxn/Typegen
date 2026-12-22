@@ -673,13 +673,27 @@ function histTrim() {
   while (hist.length > 1 && (hist.length > 80 || n > HIST_BUDGET)) n -= hist.shift().length;
 }
 let fxHold = false;                      // the Layer Style window is open: its OK / Cancel make the one undo step (app-fx.js)
+let histN = 0;                           // steps taken so far (a drag knows by it which are its own: dragCancel, app-finish.js)
 function checkpoint() {
   fxRev++;
   if (fxHold) return;
   hist.push(serialize());
+  histN++;
   fut.length = 0;
   histTrim();
   syncUndo();
+}
+// What is selected after a step back or forward (a history step keeps the drawing layer in use, not a picked picture, text or
+// shape): the one layer that came back; for a picked layer that went, the one it had been put above
+const histPicked = () => ({ ids: font.design.layers.map(l => l.id), sel: designSel });
+function histPick({ ids, sel }) {
+  const ls = font.design.layers, had = new Set(ids), back = ls.filter(l => !had.has(l.id));
+  if (back.length === 1) { designSel = back[0].kind === 'ink' ? null : back[0].id; if (!designSel && !back[0].adjust) font.design.active = back[0].id; return; }
+  if (!sel || ls.some(l => l.id === sel)) return;
+  let i = ids.indexOf(sel) - 1;
+  while (i >= 0 && !ls.some(l => l.id === ids[i])) i--;
+  const l = i >= 0 && ls.find(x => x.id === ids[i]);
+  designSel = l && l.kind !== 'ink' ? l.id : null;
 }
 function undo() {
   if (!hist.length) return;
@@ -696,8 +710,9 @@ function redo() {
 // A step back or forward is always seen: one that changed another glyph shows that glyph (Font), one made in another mode
 // says so. (Out of sight, a few presses more took back work nobody saw go.)
 function histLoad(f, keep, done) {
-  const old = font, at = f.mode;       // (the mode the step was taken in; the one on show stays: keepState)
+  const was = histPicked(), old = font, at = f.mode;       // (the mode the step was taken in; the one on show stays: keepState)
   font = keepState(f);
+  histPick(was);
   afterLoad(false, keep);
   if (at !== font.mode) return toast(`${done} in ${{ design: 'Design', font: 'Font', lettering: 'Lettering', '3d': '3D' }[at] || at}`);
   if (!inFont()) return;

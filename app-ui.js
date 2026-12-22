@@ -704,8 +704,8 @@ function menuItems(name) {
       designing() && { label: 'Grid inside artboards', fold: 'Grid', checked: !!ui.frameGrid, disabled: !ui.showGrid, run: () => setDesignUI({ frameGrid: !ui.frameGrid }) },
       ...(designing() ? ['sep', ...guideMenuItems()] : []),      // guides, snapping, layout grids (app-guides.js)
       'sep',
-      { label: 'Zoom out', inline: 'Zoom', short: '−', keep: true, kbd: '−', run: () => zoomStep(-1, [cw / 2, chh / 2]) },
-      { label: 'Zoom in', inline: 'Zoom', short: '+', keep: true, kbd: '+', run: () => zoomStep(1, [cw / 2, chh / 2]) },
+      { label: 'Zoom out', inline: 'Zoom', short: '−', keep: true, kbd: '−', run: () => zoomStep(-1, viewMidPx()) },
+      { label: 'Zoom in', inline: 'Zoom', short: '+', keep: true, kbd: '+', run: () => zoomStep(1, viewMidPx()) },
       { label: 'Zoom to fit', inline: 'Zoom', short: 'Fit', kbd: 'Shift 1', run: () => { fitView(); draw(); } },
       { label: 'Zoom to drawing', inline: 'Zoom', short: 'Drawing', kbd: 'Shift 2', run: zoomToInk },
       { label: 'Zoom to 100%', inline: 'Zoom', short: '100%', kbd: 'Shift 0', run: () => zoomToPct(100) },
@@ -758,8 +758,8 @@ $('#dUndo').onclick = undo;
 $('#dRedo').onclick = redo;
 $('#dGrid').onclick = () => { ui.showGrid = !ui.showGrid; syncDesignBar(); draw(); };
 $('#dFocus').onclick = () => toggleBoardFocus();
-$('#dZoomOut').onclick = () => zoomStep(-1, [cw / 2, chh / 2]);
-$('#dZoomIn').onclick = () => zoomStep(1, [cw / 2, chh / 2]);
+$('#dZoomOut').onclick = () => zoomStep(-1, viewMidPx());
+$('#dZoomIn').onclick = () => zoomStep(1, viewMidPx());
 $('#dZoom').onclick = e => { if (!justClosed('zoom')) zoomMenu(e.currentTarget, true); };
 $('#dFit').onclick = zoomToInk;
 $('#dLayers').onclick = () => togglePanel('layers');

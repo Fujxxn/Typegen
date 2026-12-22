@@ -220,7 +220,7 @@ async function addMediaFiles(files, at) {
   const ok = keep.map(f => [f, mediaKindOf(f)]).filter(x => x[1]);
   if (!ok.length) return files.some(f => /\.aae$/i.test(f.name)) ? (toast('.AAE files only hold Photos edits: drop the photo itself'), true) : false;
   if (!designing()) { setMode('design'); at = null; }
-  const c = at || [(cw / 2 - view.x) / view.z, (chh / 2 - view.y) / view.z];
+  const c = at || viewMid();
   let n = 0, gone = false, smaller = 0;
   const bad = [], opens = projectOpens;      // (another project opened while a file converts or decodes: the rest stops, nothing lands in it)
   for (const [orig, kind] of ok) {
@@ -240,9 +240,9 @@ async function addMediaFiles(files, at) {
     MEDIA.set(id, e);
     mediaPut(id, { blob: f, name: f.name, kind }).then(() => { e.stored = true; }, () => toast('This file is shown but not kept for next time: browser storage is full or turned off'));
     if (photoDepth) depthAdopt(id, photoDepth, 'iphone');
-    // 1:1 at 100% zoom, shrunk to fit in 70% of the view
+    // 1:1 at 100% zoom, shrunk to fit in 80% of the view between the windows
     let w = e.pw / Z100, h = e.ph / Z100;
-    const k = Math.min(1, 0.7 * cw / view.z / w, 0.7 * chh / view.z / h);
+    const s = insets(), k = Math.min(1, 0.8 * (cw - s.l - s.r) / view.z / w, 0.8 * (chh - s.t - s.b) / view.z / h);
     w *= k; h *= k;
     if (!n) checkpoint();
     const l = { id: layerId('M'), kind: 'media', name: orig.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Picture', visible: true, locked: false, opacity: 1, paused: false,
@@ -260,7 +260,7 @@ async function addMediaFiles(files, at) {
   if (n) {
     moveToolFor();
     renderLayers(); draw(); scheduleSave();
-    toast((n === 1 ? 'Placed. Drag to move it, drag a corner to resize (Shift: free shape)' : `Placed ${n} files`) + liveNote + (cant ? ' · ' + cant : ''), cant || live || gone || smaller ? 6000 : 3000);
+    toast((n === 1 ? 'Placed. Drag to move it, Ctrl T to resize or turn it' : `Placed ${n} files`) + liveNote + (cant ? ' · ' + cant : ''), cant || live || gone || smaller ? 6000 : 3000);
   } else if (cant) toast(cant, 5000);
   return true;
 }

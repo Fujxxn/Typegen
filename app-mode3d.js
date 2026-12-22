@@ -131,7 +131,7 @@ function m3dPlace() {
   delete s.view; s.inCam = true; s.camLock = true;
   setMode('design');
   const wpx = Math.min(480, cw * 0.5), w = wpx / view.z, h = w * sc.shot.h / sc.shot.w;
-  const c = [(cw / 2 - view.x) / view.z, (chh / 2 - view.y) / view.z];
+  const c = viewMid();
   const l = { id: layerId('F'), kind: 'frame3d', name: '3D frame', visible: true, locked: false, opacity: 1, x: c[0] - w / 2, y: c[1] - h / 2, w, h, scene: f3dClean(s) };
   insertLayer(l);
   setTool('move'); selectLayer(l.id);

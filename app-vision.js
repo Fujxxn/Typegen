@@ -388,6 +388,11 @@ function selEnd(ending) {
 
 /* ----- the step's bar and what it draws ----- */
 let visBar = null;
+// over the canvas between the windows, clear of the menus and the options bar (its height is CSS: styles.css › .vis-bar)
+function visBarPlace() {
+  const r = cv.getBoundingClientRect(), s = insets(), x0 = s.l + 50, x1 = cw - s.r;      // (50: the tools)
+  visBar.style.left = Math.round(r.left + (x0 + x1) / 2) + 'px'; visBar.style.maxWidth = Math.max(260, x1 - x0) + 'px';
+}
 function selBar() {
   if (!visBar) {
     visBar = mk('div', { id: 'visBar', className: 'vis-bar', hidden: true });
@@ -397,9 +402,7 @@ function selBar() {
   const st = SEL;
   visBar.hidden = !st;
   if (!st) return;
-  const r = cv.getBoundingClientRect();
-  visBar.style.left = Math.round(r.left + r.width / 2) + 'px';
-  visBar.style.top = Math.round(r.top + 8) + 'px';
+  visBarPlace();
   const ready = !!st.embed, any = !!st.alpha;
   const btn = (svg, label, title, run, off) => { const b = mk('button', { className: 'ly-tog', title, innerHTML: picSvg(svg) + (label ? `<span>${label}</span>` : ''), disabled: !!off }); b.setAttribute('aria-label', title); b.onclick = run; return b; };
   const msg = mk('span', { className: 'vis-msg', textContent: !ready ? visStep('selectEmbed', 'Reading the picture') + '…' : st.busy ? 'Working…' : 'Click the object · Alt+click to take away · drag a box' });
@@ -841,9 +844,7 @@ function eraseBar() {
   if (!visBar) selBar();
   visBar.hidden = !st;
   if (!st) return;
-  const r = cv.getBoundingClientRect();
-  visBar.style.left = Math.round(r.left + r.width / 2) + 'px';
-  visBar.style.top = Math.round(r.top + 8) + 'px';
+  visBarPlace();
   const btn = (svg, title, run, on, off) => { const b = mk('button', { className: 'ly-tog' + (on ? ' on' : ''), title, innerHTML: picSvg(svg), disabled: !!off }); b.setAttribute('aria-label', title); b.onclick = run; return b; };
   const msg = mk('span', { className: 'vis-msg', textContent: st.busy ? 'Filling in… ' + Math.round((st.p || 0) * 100) + '%' : st.object ? 'Click the thing to erase' : 'Paint over what should go · Alt paints back · [ ] brush size' });
   visBar.replaceChildren(msg,

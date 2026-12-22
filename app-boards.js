@@ -602,12 +602,12 @@ function pasteBoard() {
   toast(`Pasted “${nb.name}”`);
   return nb;
 }
-// the keys: Ctrl D, Ctrl C, Ctrl V with a board selected (Ctrl V: while the last copy made here was a board)
+// the keys: Ctrl D or Ctrl J, Ctrl C, Ctrl V with a board selected (Ctrl V: while the last copy made here was a board)
 window.addEventListener('keydown', e => {
   const mod = e.ctrlKey || e.metaKey, k = (e.key || '').toLowerCase();
   if (!mod || e.altKey || e.shiftKey || !designing() || (e.target.matches && e.target.matches('input, textarea, select, [contenteditable="true"]'))) return;
   const b = selBoard();
-  if (k === 'd' && b) { e.preventDefault(); e.stopImmediatePropagation(); duplicateBoard(b); }
+  if ((k === 'd' || k === 'j') && b) { e.preventDefault(); e.stopImmediatePropagation(); duplicateBoard(b); }
   else if (k === 'c' && b) { e.preventDefault(); e.stopImmediatePropagation(); copyBoard(b); }
   else if (k === 'v' && boardClip && clipOurs) { e.preventDefault(); e.stopImmediatePropagation(); pasteBoard(); }
 }, true);

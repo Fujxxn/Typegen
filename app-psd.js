@@ -99,7 +99,7 @@ async function psdImport(file, { place = false, at = null, into = null } = {}) {
       job.cancel = () => { job.cancelled = true; rej(Object.assign(new Error('cancelled'), { cancelled: true })); };
       left = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 1, Math.ceil(file.size / 4e6)));
       const keep = f => { kept = kept.then(f); kept.catch(rej); };
-      ws = psdWorkers(file, { z: Z100, place, at: place ? at || [(cw / 2 - view.x) / view.z, (chh / 2 - view.y) / view.z] : null, name, base }, left, m => {
+      ws = psdWorkers(file, { z: Z100, place, at: place ? at || viewMid() : null, name, base }, left, m => {
         if (PSD_JOB !== job) return;
         if (m.error) return rej(new Error(m.error));
         if (m.plan) { plan = m.plan; doc = m.doc; }

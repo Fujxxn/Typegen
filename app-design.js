@@ -1053,6 +1053,7 @@ const currentLayer = () => selMedia() || designInk();
 function selectLayer(id) {
   const l = layerById(id);
   if (!l) return;
+  clearBoardSel();                      // (one thing in hand: arrows and Del are the layer's now, not the artboard's)
   if (l.kind === 'ink') { font.design.active = l.id; designSel = null; } else designSel = l.id;
   // the rows stay (only their highlight moves): rebuilding them under a click would swallow a double-click (rename)
   if (!syncLayerSelection()) renderLayers();
@@ -1066,6 +1067,7 @@ function layerName(kind) {
 }
 // a new layer goes right above the current one
 function insertLayer(l) {
+  clearBoardSel();
   const ls = font.design.layers, at = layerIndex(currentLayer().id);
   ls.splice(at < 0 ? ls.length : at + 1, 0, l);
 }
