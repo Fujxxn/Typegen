@@ -488,11 +488,17 @@ function holoShow(on) {
 }
 // where it stands: where it was left, else at the top right of the canvas; always reachable
 const hxW = () => (hxCyber() ? 132 : 140);
+// under a step's bar (a layer mask's, Select and mask's) while that lies over its place
+function holoClear(x, w, y) {
+  for (const b of document.querySelectorAll('.vis-bar:not([hidden])')) { const q = b.getBoundingClientRect(); if (q.width && q.left < x + w && q.right > x && y < q.bottom + 8 && y + 60 > q.top) y = q.bottom + 8; }
+  return y;
+}
 function holoPlace() {
   if (holo.hidden) return;
   hxScale = Math.min(HOLO.k, Math.max(0.6, (innerHeight - 70) / Math.max(hxSpine.el.offsetHeight, 100)));
   const ins = insets(), r = cv.getBoundingClientRect(), w = hxW() * hxScale;
-  const x = HOLO.x == null ? r.right - ins.r - w - 14 : HOLO.x, y = HOLO.y == null ? r.top + ins.t + 18 : HOLO.y;
+  const con = HOLO.x == null && typeof conEl !== 'undefined' && conEl && !conEl.hidden ? conEl.getBoundingClientRect() : null, x0 = r.right - ins.r - w - 14;      // (beside the Modifier console, not under it)
+  const x = HOLO.x == null ? (con && con.left < x0 + w && con.right > x0 ? con.left - w - 8 : x0) : HOLO.x, y = holoClear(x, w, HOLO.y == null ? r.top + ins.t + 18 : HOLO.y);
   Object.assign(holo.style, { left: clamp(x, 24 - w, innerWidth - 24) + 'px', top: clamp(y, 34, Math.max(34, innerHeight - 60)) + 'px' });
   hxRig.style.setProperty('--k', hxScale.toFixed(3));
   holo.classList.toggle('flip', holo.offsetLeft < 230 * hxScale);

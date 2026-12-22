@@ -554,7 +554,7 @@ function lmGrainRows(v, { live, card, layer }) {
   const mult = x => (+x.toFixed(2)) + 'x', degrees = x => Math.round(x) + '\u00b0';
   const integer = x => String(Math.round(x));
   // Stops can rebuild their controls after the modifier panel was first created.
-  const scrub = (...args) => withModifierFields(() => pSlider(...args));
+  const limit = modifierLimit, scrub = (...args) => withModifierFields(() => pSlider(...args), limit);
   const row = (icon, title, key, step = 0.01, fmt = pc, spec = GRAIN_NUMBERS) =>
     scrub(icon, title, spec[key][0], spec[key][1], step,
       () => v[key] ?? spec[key][2], x => set(key, x), fmt);

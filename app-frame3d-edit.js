@@ -28,13 +28,13 @@ function f3dViewDir(cam, p) {
 // stand-in { id, pos, rot, scale } per selected vertex, in world space; its modalSync(m) writes them back)
 function f3dModalSel() { return f3dPlug('modalItems') || f3dSelObjs(); }
 const f3dMedian = os => os.length ? [0, 1, 2].map(k => os.reduce((s, o) => s + o.pos[k], 0) / os.length) : null;
-function f3dModalStart(kind) {
+function f3dModalStart(kind, joined) {      // (joined: part of the step just taken, a duplicate's)
   if (!F3D || F3D.modal) return;
   const os = f3dModalSel();
   if (!os.length) return f3dHint();
   const centre = f3dPlug('pivot', os) || f3dMedian(os), at = TGCam3D.toScreen(F3D.cam, centre);      // (a plugin may pick the pivot point)
   F3D.modal = {
-    kind, items: os, localRot: f3dPlug('localRot') || null, start: F3D.last.slice(), raw: F3D.last.slice(), accum: [0, 0], angle: 0, prevUp: [F3D.last[0], -F3D.last[1]],
+    kind, joined, items: os, localRot: f3dPlug('localRot') || null, start: F3D.last.slice(), raw: F3D.last.slice(), accum: [0, 0], angle: 0, prevUp: [F3D.last[0], -F3D.last[1]],
     centre, centreXY: at ? at.slice(0, 2) : [F3D.cam.w / 2, F3D.cam.h / 2], depth: at ? at[2] : F3D.cam.dist,
     orig: new Map(os.map(o => [o.id, { pos: o.pos.slice(), rot: o.rot.slice(), scale: o.scale.slice() }])),
     con: f3dPlug('moveCon', kind), indiv: !!f3dPlug('indiv'), precision: false, snap: false, num: ['', '', ''], numAt: 0, grid: TGGL3D.gridStep(F3D.cam),
@@ -226,7 +226,7 @@ function f3dModalEnd(keep) {
   const now = new Map(l.scene.objects.filter(o => m.orig.has(o.id)).map(o => [o.id, { pos: o.pos, rot: o.rot, scale: o.scale }]));
   for (const o of l.scene.objects) { const or = m.orig.get(o.id); if (or) Object.assign(o, { pos: or.pos.slice(), rot: or.rot.slice(), scale: or.scale.slice() }); }
   if (keep) {
-    checkpoint();
+    if (!m.joined) checkpoint();
     const L = f3dLayer();
     for (const o of L.scene.objects) { const n = now.get(o.id); if (n) Object.assign(o, n); }
   }
@@ -307,13 +307,8 @@ function f3dReveal() {
 function f3dPaste() {
   if (!f3dClip) return f3dHint('Nothing copied: Ctrl C copies the selected objects');
   checkpoint();
-  const L = f3dLayer(), names = new Set(L.scene.objects.map(o => o.name));
-  const copies = JSON.parse(f3dClip).map(o => {
-    let name = o.name, n = 1;
-    while (names.has(name)) name = o.name.replace(/\.\d{3}$/, '') + '.' + String(n++).padStart(3, '0');
-    names.add(name);
-    return { ...o, id: f3dId(), name, hidden: undefined };
-  });
+  const L = f3dLayer(), used = f3dNames(L), copies = JSON.parse(f3dClip).map(o => ({ ...o, id: f3dId(), name: f3dName(o.name, used), hidden: undefined }));
+  F3D.from = [...F3D.sel];
   L.scene.objects.push(...f3dClean({ objects: copies }).objects);
   F3D.sel = new Set(L.scene.objects.slice(-copies.length).map(o => o.id)); F3D.active = L.scene.objects[L.scene.objects.length - 1].id;
   f3dChanged(); f3dSideSync();
@@ -538,6 +533,8 @@ async function f3dImportFiles(files) {
   checkpoint();
   const L = f3dLayer(), added = f3dClean({ objects: objs.map(o => ({ ...o, type: 'mesh', id: f3dId() })) }).objects;
   if (!added.length) return toast('The model is too big or broken (up to 300,000 points per mesh)');
+  for (let i = 0, used = f3dNames(L); i < added.length; i++) added[i].name = f3dName(added[i].name, used);
+  F3D.from = [...F3D.sel];
   L.scene.objects.push(...added);
   const seen = added.filter(o => !o.hidden), show = seen.length ? seen : added;
   F3D.sel = new Set(show.map(o => o.id)); F3D.active = show[show.length - 1].id;

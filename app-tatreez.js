@@ -787,8 +787,8 @@ function tzbBar() {
     bar.innerHTML = '<div class="tzb-row"><b>Motif</b><input class="tzb-size" type="number" min="5" max="41" step="2" title="Size in cells (odd: a centre cell)">'
       + '<select class="tzb-sym" title="Symmetry: stitches are mirrored into the rest of the frame">' + TZB_SYMS.map(([k, v]) => `<option value="${k}">${v}</option>`).join('') + '</select>'
       + '<span class="tzb-rep" title="Repeat: how far apart a fill lays the saved motif (cells across, down, half-drop); empty: one cell more than the motif">'
-      + '<input class="tzb-rx" type="number" min="1" max="400" step="1" aria-label="Repeat across"><input class="tzb-ry" type="number" min="1" max="400" step="1" aria-label="Repeat down">'
-      + '<input class="tzb-ro" type="number" min="0" max="400" step="1" aria-label="Half-drop"></span>'
+      + 'Repeat <input class="tzb-rx" type="number" min="1" max="400" step="1" aria-label="Repeat across">×<input class="tzb-ry" type="number" min="1" max="400" step="1" aria-label="Repeat down">'
+      + 'Drop <input class="tzb-ro" type="number" min="0" max="400" step="1" aria-label="Half-drop"></span>'
       + '<button class="tzb-save" title="Save the motif to your library (Mine)">Save to library</button><button class="tzb-done" title="Close the builder; the motif stays on the layer">Done</button></div>'
       + '<div class="tzb-row tzb-form" hidden><input class="tzb-name" placeholder="Name"><input class="tzb-region" placeholder="Region"><input class="tzb-meaning" placeholder="Meaning"><input class="tzb-note" placeholder="Note"><button class="tzb-ok">Save</button></div>';
     document.body.append(bar);

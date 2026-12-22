@@ -357,7 +357,7 @@ function barPlace(el) {
 let lmBarEl = null;
 function lmBar() {
   const o = LM && lmOwner(LM.id);
-  if (!LM || !o || !o.userMask) { if (lmBarEl) lmBarEl.hidden = true; return; }
+  if (!LM || !o || !o.userMask) { if (lmBarEl && !lmBarEl.hidden) { lmBarEl.hidden = true; holoPlace(); } return; }
   if (!lmBarEl) { lmBarEl = mk('div', { id: 'lmBar', className: 'vis-bar' }); lmBarEl.addEventListener('pointerdown', e => e.stopPropagation()); document.body.append(lmBarEl); }
   lmBarEl.hidden = false;
   const r = cv.getBoundingClientRect();
@@ -386,6 +386,7 @@ function lmBar() {
     btn('<circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 010 11z" fill="currentColor"/>', 'Invert (Ctrl I)', false, () => lmInvert(lmOwner(LM.id))),
     btn('<path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2" fill="currentColor"/>', 'Show what is hidden in red (\\)', LM.red, () => { LM.red = !LM.red; }),
     btn('<path d="M3 8.5l3.2 3.2L13 5"/>', 'Done (Esc)', false, () => lmEnd()));
+  holoPlace();                           // (the Text window stands clear of it)
 }
 // a point of the pointer in the owner's frame
 const lmAt = (o, e) => { const p = gpos(e), F = lmFrame(o); return { p, q: F.from(p.x, p.y), F }; };

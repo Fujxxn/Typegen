@@ -684,6 +684,8 @@ function checkpoint() {
   histTrim();
   syncUndo();
 }
+// commands that each take a step of their own, run as part of the step just taken
+function inStep(fn) { const was = fxHold; fxHold = true; try { return fn(); } finally { fxHold = was; } }
 // What is selected after a step back or forward (a history step keeps the drawing layer in use, not a picked picture, text or
 // shape): the one layer that came back; for a picked layer that went, the one it had been put above
 const histPicked = () => ({ ids: font.design.layers.map(l => l.id), sel: designSel });
@@ -705,7 +707,23 @@ const selBack = was => {
   const id = selTrail.slice().reverse().find(x => font.design.layers.some(l => l.id === x));
   if (id && currentLayer().id !== id) selectLayer(id);
 };
+// Commands that take their step only when a picture has been made (Merge, Rasterize, Layer via copy…): an undo pressed meanwhile
+// is that step's, so it waits for it (it took back the step before, and the result then came in on top)
+let stepsLate = 0, stepQueue = [];
+const stepLate = f => function () {
+  const r = f.apply(this, arguments);
+  if (!r || !r.then) return r;
+  let over = false;
+  const end = () => {
+    if (over) return;
+    over = true; clearTimeout(t);
+    if (!--stepsLate) setTimeout(() => { const q = stepQueue; stepQueue = []; for (const g of q) g(); });
+  }, t = setTimeout(end, 8000);          // (never waited for longer)
+  stepsLate++;
+  return r.then(v => { end(); return v; }, e => { end(); throw e; });
+};
 function undo() {
+  if (stepsLate) { stepQueue.push(() => undo()); return; }
   if (!hist.length) return;
   const was = designing() ? currentLayer().id : null;
   fut.push(serialize());
@@ -714,6 +732,7 @@ function undo() {
   selBack(was);
 }
 function redo() {
+  if (stepsLate) { stepQueue.push(() => redo()); return; }
   if (!fut.length) return;
   hist.push(serialize());
   const keep = typeof designKeep === 'function' ? designKeep() : null;

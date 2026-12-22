@@ -481,20 +481,36 @@ const pIcon = (name, title) => { const e = mk('span', { className: 'ly-ico', tit
 const LY_SECTIONS = [['type', 'Type: font, size, style, spacing, paragraph, dynamic text'], ['letters', 'Letters: scatter, echo, texture, mask'], ['tatreez', 'Tatreez: look, cloth and thread']];      // (effects: the Layer Style window, app-fx.js)
 const lyFolded = new Set(['canvas', 'letters']);   // folded sections (this session): the canvas settings are a step away
 let propGesture = false;
-const propStart = () => { if (!propGesture) { propGesture = true; checkpoint(); if (typeof cueProps === 'function') cueProps(); } };      // (cueProps: the layers it changes lit, app-cues-tools.js)
-const propEnd = () => { propGesture = false; scheduleSave(); layersSoon(); };
+let propStep = 0;                       // (histN of the step a gesture took; 0: none)
+const propStart = () => { if (!propGesture) { propGesture = true; const n = histN; checkpoint(); propStep = histN > n ? histN : 0; if (typeof cueProps === 'function') cueProps(); } };      // (cueProps: the layers it changes lit, app-cues-tools.js)
+const propEnd = () => {
+  if (propGesture && propStep && propStep === histN && hist.length && hist[hist.length - 1] === serialize()) { hist.pop(); syncUndo(); }      // (dragged away and back, or against its end: nothing to undo)
+  propGesture = false; propStep = 0; scheduleSave(); layersSoon();
+};
 const propDone = () => { draw(); scheduleSave(); renderLayers(); };
 function mk(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
 const pRow = (icon, title, ...controls) => mk('div', { className: 'ly-prow' }, pIcon(icon, title), ...controls);
-let modifierFields = false;
-function withModifierFields(build) {
-  const previous = modifierFields;
-  modifierFields = true;
-  try { return build(); } finally { modifierFields = previous; }
+// limit: called after each change, puts the settings back inside what a file keeps → true when it had to (a number typed past
+// it showed until the first undo or the next start, then sprang back)
+let modifierFields = false, modifierLimit = null;
+function withModifierFields(build, limit = modifierLimit) {
+  const previous = modifierFields, was = modifierLimit;
+  modifierFields = true; modifierLimit = limit;
+  try { return build(); } finally { modifierFields = previous; modifierLimit = was; }
+}
+// the numbers of now held to those of kept (the same settings as the loader reads them back) → true if one moved
+function holdTo(now, kept) {
+  let hit = false;
+  if (now && kept) for (const k of Object.keys(now)) {
+    const a = now[k], b = kept[k];
+    if (typeof a === 'number' && typeof b === 'number') { if (Math.abs(a - b) > 1e-3 * Math.max(1, Math.abs(b))) { now[k] = b; hit = true; } }
+    else if (a && b && typeof a === 'object' && typeof b === 'object' && holdTo(a, b)) hit = true;
+  }
+  return hit;
 }
 function pSlider(icon, title, min, max, step, get, set, fmt = v => String(v)) {
   // Modifier controls use a number input so the old slider's maximum never limits entry or scrubbing.
-  const numeric = modifierFields;
+  const numeric = modifierFields, limit = numeric && modifierLimit;
   const input = mk('input', { type: numeric ? 'number' : 'range', step, title }), out = mk('output', { textContent: fmt(get()) });
   if (Number.isFinite(min)) input.min = min;
   if (!numeric) input.max = max;
@@ -516,7 +532,9 @@ function pSlider(icon, title, min, max, step, get, set, fmt = v => String(v)) {
   const apply = () => {
     const v = input.valueAsNumber;
     if (!Number.isFinite(v) || (numeric && (v < min || v === get()))) return;
-    propStart(); set(v); sync(); draw();
+    propStart(); set(v);
+    if (limit && limit()) input.value = get();
+    sync(); draw();
   };
   input.addEventListener('input', apply);
   input.addEventListener('change', () => {

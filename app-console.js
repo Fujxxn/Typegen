@@ -177,7 +177,7 @@ function conToggle(on = !CON.on) {
 // shown for the current layer in design mode; called after Properties is drawn again
 function conSync() {
   const show = CON.on && designing();
-  if (!show) { if (conEl && !conEl.hidden) { conTrayClose(); conEl.hidden = true; conSig = ''; conWas = null; } return; }
+  if (!show) { if (conEl && !conEl.hidden) { conTrayClose(); conEl.hidden = true; conSig = ''; conWas = null; holoPlace(); } return; }
   if (!conEl) conBuild();
   if (conPend && conPend.l !== conLayer() && (!conLayer() || conPend.l.id !== conLayer().id)) conPend = null;
   conRender();
@@ -273,7 +273,7 @@ function conPlace() {
   if (x == null) { const p = lyProps.getBoundingClientRect(); x = (p.width ? p.left : innerWidth - 60) - CON_W - 14; y = 74; }
   conEl.style.left = clamp(x, 4, Math.max(4, innerWidth - CON_W - 4)) + 'px';
   conEl.style.top = clamp(y, 4, Math.max(4, innerHeight - h - 4)) + 'px';
-  conTrayPlace();
+  conTrayPlace(); holoPlace();
 }
 
 /* ----- the screen ----- */
@@ -509,7 +509,7 @@ function conSeat(h, i, d) {
     if (d.s) {
       const from = stkOf(l).indexOf(d.s);
       if (from >= 0) { CON_CARDS.set(d.s, h.card); if (from !== i) stkMove(l, from, i); }
-    } else {
+    } else if (!stkFull(l)) {
       const s = stkNew(d.type || h.card.type, l);      // (the layer: a Volume on a drawing starts By stroke, thin)
       h.card.seated = true; CON_CARDS.set(s, h.card);
       checkpoint(); stkMake(l).splice(Math.min(i, stkOf(l).length), 0, s); stkChanged();

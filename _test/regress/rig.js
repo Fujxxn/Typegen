@@ -7745,6 +7745,85 @@
       const st = () => modeHook('status'); F3D.sel = new Set([font.scene3d.objects[0].id]); F3D.active = font.scene3d.objects[0].id; f3dMeEnter(); await wait(60); need(/Edit Mode/.test(JSON.stringify(st())), 'the status bar in Edit Mode: ' + JSON.stringify(st())); kd('Tab', { code: 'Tab' }); await wait(40);
       const flat = r => r.flatMap(i => (i && i.label ? [i.label] : [])), add = flat(f3dAddMore(100, 100)); need(new Set(add).size === add.length, 'Add lists twice: ' + add);
       res.ok = true;
+    } else if (scene === 'deepways') {
+      // selections, shapes, 3D and modifiers as a user met them (2026-12-22): one undo step each, names, limits. Every check
+      // runs; all that failed are listed
+      const bad = [], ok = (v, msg) => { if (!v) bad.push(msg); }, part = async (name, f) => { try { await f(); } catch (e) { bad.push(name + ' threw: ' + (e && e.message || e)); } };
+      const base = { app: 'typegen', version: 1, name: 'deepways', brushes: T.font.brushes, brushVersion: 40, glyphs: {} };
+      const ink = (id, strokes = []) => ({ id, kind: 'ink', name: id, visible: true, locked: false, opacity: 1, cells: [], strokes, paths: [] });
+      const word = id => ({ id, kind: 'text', name: id, visible: true, locked: false, opacity: 1, text: 'IO', color: '#111111', family: 'sans-serif', size: 4, weight: 700, x: 0, y: 0 });
+      const rect = (id, x, y, w, h) => ({ id, kind: 'vec', name: id, visible: true, locked: false, opacity: 1, x, y, w, h, color: '#e86a4a', vec: { t: 'rect', r: [0, 0, 0, 0] } });
+      const open = async (layers, more = {}) => { await T.openProject(JSON.stringify({ ...base, mode: 'design', design: { active: layers.find(l => l.kind === 'ink').id, bg: '#ffffff', layers, ...more } })); await wait(100); };
+      const steps = async f => { const h = histN; await f(); return histN - h; }, names = () => font.design.layers.map(l => l.name).join();
+      const at = (x, y) => { const r = cv.getBoundingClientRect(); return { bubbles: true, cancelable: true, button: 0, pointerId: 1, clientX: r.left + view.x + x * view.z, clientY: r.top + view.y + y * view.z }; };
+      const kd = (key, o = {}) => (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...o }));
+      const box = () => pselArea([0, 0, 3, 3], g => g.fillRect(0, 0, 3, 3), 0);
+
+      await part('copies', async () => {
+        await open([ink('E'), word('Star')], { boards: [{ id: 'B1', name: 'Board', x: -8, y: -8, w: 16, h: 16 }] });
+        T.selectLayer('Star'); for (let i = 0; i < 3; i++) duplicateLayer(currentLayer().id);
+        ok(names() === 'E,Star,Star copy,Star copy 2,Star copy 3', 'three duplicates are named ' + names());
+        copyAny(); pasteOurs(); await wait(30); ok(/,Star copy 4$/.test(names()), 'a pasted copy is named ' + names());
+        ok(/4 texts|5 texts/.test(modeHook('status').count), 'the status bar counts ' + modeHook('status').count);
+        // the Artboard tool: a right-click is the artboard's, also over a layer
+        T.setTool('board'); designMenu(new MouseEvent('contextmenu', at(1, 1))); await wait(20);
+        const m = pop.textContent; closePop(); ok(/Duplicate artboard/.test(m) && !/Transform/.test(m), 'right-click with the Artboard tool: ' + m.slice(0, 120));
+        T.setTool('move');
+      });
+      await part('selections', async () => {
+        await open([ink('E'), rect('R', -4, -4, 10, 10), word('W')]); T.selectLayer('R');
+        pselPut(box()); const h = T.hist.length;
+        const job = pselVia(false); undo(); await job; await wait(150);      // (Ctrl J, Ctrl Z at once)
+        ok(T.hist.length === h && names() === 'E,R,W' && pselNow(), 'Ctrl Z right after Ctrl J: ' + names() + ', ' + (T.hist.length - h) + ' steps, selection ' + !!pselNow());
+        for (const out of ['mask', 'layermask', 'layer']) {
+          await open([ink('E'), rect('R', -4, -4, 10, 10)]); T.selectLayer('R'); pselPut(box());
+          const n = await steps(async () => { psmStart(); PSM.out = out; await psmEnd(true); await wait(50); });
+          ok(n === 1, 'Select and mask to ' + out + ' took ' + n + ' undo steps');
+        }
+        // a polygonal lasso ends on a double-click, on a text too, and does not open the text
+        await open([ink('E'), word('W')]); T.setTool('plasso');
+        for (const [x, y] of [[0, 0], [3, 0], [1.5, 2.5]]) { cv.dispatchEvent(new PointerEvent('pointerdown', at(x, y))); cv.dispatchEvent(new PointerEvent('pointerup', at(x, y))); }
+        cv.dispatchEvent(new MouseEvent('dblclick', at(1.5, 2.5))); await wait(20);
+        ok(pselNow() && !PLY && T.tool === 'plasso' && !textEd, 'a double-click with the polygonal lasso: selection ' + !!pselNow() + ', tool ' + T.tool);
+        if (textEd) commitText(); T.setTool('brush'); cv.dispatchEvent(new MouseEvent('dblclick', at(1.5, 2))); await wait(20);
+        ok(T.tool === 'brush' && !textEd, 'two quick dabs of the brush on a text start typing in it'); if (textEd) commitText(); T.setTool('move');
+      });
+      await part('shape builder', async () => {
+        await open([ink('E'), rect('A', 0, 0, 5, 5), rect('B', 3, 3, 5, 5)]); T.selectLayer('B'); T.setTool('sbuild');
+        ok(sbLayers().length === 2, 'the Shape builder works on ' + sbLayers().length + ' of two shapes, the one just drawn selected'); T.setTool('move');
+      });
+      await part('modifiers', async () => {
+        await open([ink('E'), word('W')]); T.selectLayer('W'); const W = () => layerById('W'), many = n => { while (stkMake(W()).length < n) W().fx.stack.push(stkNew('array', W())); stkChanged(); };
+        many(STACK_MAX - 1); csAddBoth(W()); ok(stkOf(W()).length <= STACK_MAX, '3D Render went past the limit: ' + stkOf(W()).length);
+        W().fx.stack.length = 0; stkMake(W()).push(stkNew('stroke', W())); stkChanged(); stkShow(W(), 0); await wait(30);
+        const f = t => [...stkPop.querySelectorAll('input[type=number]')].find(i => i.title === t), put = (i, v) => { i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); };
+        put(f('Size'), 500); const live = stkOf(W())[0].size, kept = cleanStackList([stkOf(W())[0]])[0].size;
+        ok(live === kept, 'a stroke of ' + live + ' would come back as ' + kept);
+        const h = T.hist.length; put(f('Opacity'), 100); put(f('Opacity'), 150); ok(T.hist.length === h, 'a setting pushed against its end took ' + (T.hist.length - h) + ' undo steps'); stkClose();
+      });
+      await part('3D', async () => {
+        await open([ink('E')]); newFrame3d(); await wait(50); const sc = () => f3dLayer().scene;
+        let n = await steps(async () => { if (f3dDuplicate()) f3dModalStart('move', true); F3D.items = 0; f3dModalMouse([F3D.last[0] + 30, F3D.last[1]]); f3dModalEnd(true); });
+        ok(n === 1, 'Shift D and its move took ' + n + ' undo steps');
+        f3dDuplicate(); ok(sc().objects.map(o => o.name).join() === 'Cube,Cube.001,Cube.002', '3D copies are named ' + sc().objects.map(o => o.name));
+        f3dHistory(undo); f3dHistory(redo); ok(F3D.sel.size === 1 && f3dSelObjs()[0].name === 'Cube.002', 'a redone copy is not selected');
+        f3dMeEnter(); F3D.me.sel = new Set(f3dMeObj().mesh.pos.map((_, i) => i).filter(i => i < f3dMeObj().mesh.pos.length / 3)); f3dMeMerge(false); await wait(20);
+        const now = sc().objects.length; f3dHistory(undo); f3dHistory(redo); ok(sc().objects.length === now, 'an object merged to nothing: ' + now + ' objects, after undo and redo ' + sc().objects.length);
+        f3dLeave(); T.selectLayer(font.design.layers.find(l => l.kind === 'frame3d').id);
+        const d = document.createElement('dialog'); d.innerHTML = '<button>OK</button>'; document.body.append(d); d.showModal(); d.firstChild.focus(); kd('Enter'); ok(!F3D, 'Enter on a question goes into the 3D frame behind it'); d.close(); d.remove(); if (F3D) f3dLeave();
+        const l = font.design.layers.find(l => l.kind === 'frame3d'); f3dEnter(l); F3D.sel = new Set([sc().objects[0].id]); F3D.active = sc().objects[0].id; T.renderProps(); await wait(50);
+        const t = [...document.querySelectorAll('#lyProps .f3p-cap')].map(e => e.textContent).join(), v = [...document.querySelectorAll('#lyProps .f3p-stack .vfield')].map(e => e.dataset.name).join();
+        ok(t === 'Location,Rotation,Size' && /Metallic,Roughness/.test(v), 'the object’s rows are named ' + t + ' / ' + v); f3dLeave();
+        ok(/Edit Mode/.test($('#help').textContent) && /Shift A/.test($('#help').textContent.replace(/\s+/g, ' ')), 'the Shortcuts card has no 3D keys');
+      });
+      await part('photo floor', async () => {
+        const c = document.createElement('canvas'); c.width = 60; c.height = 40; const g = c.getContext('2d'); g.fillStyle = '#369'; g.fillRect(0, 0, 60, 40);
+        await open([ink('E')]); await addMediaFiles([new File([await new Promise(r => c.toBlob(r))], 'p.png', { type: 'image/png' })]); await wait(200);
+        const n = await steps(async () => { pmFromPicture(font.design.layers.find(l => l.kind === 'media')); await wait(50); });
+        ok(n === 1, 'Photo Floor on a picture took ' + n + ' undo steps'); if (F3D) f3dLeave();
+      });
+      if (bad.length) throw new Error('deepways: ' + bad.join(' | '));
+      res.ok = true;
     } else if (scene === 'vortex') {
       // the chrome vortex (app-vortex.js): a Rendered frame of blades and a sigil, saved as settings and edits
       const need = (ok, msg) => { if (!ok) throw new Error('vortex: ' + msg); };

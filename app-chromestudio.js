@@ -19,7 +19,7 @@ const csVol = l => { const r = csRunOf(l); return r ? r.vol : null; };
 const csRen = l => { const r = csRunOf(l); return r ? r.ren : null; };
 // the selected layer gets a Volume and a Render (one undo step)
 function csAddBoth(l) {
-  if (!l) return;
+  if (!l || stkFull(l, 2)) return;
   checkpoint();
   stkMake(l).push(stkNew('volume', l), stkNew('render', l));
   stkChanged(); renderProps(); draw(); csRefresh();

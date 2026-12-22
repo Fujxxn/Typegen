@@ -47,7 +47,6 @@ Line numbers are as of the last map run; confirm with `grep -n "name" app-grain.
   - `pc` :553
   - `mult` :554
   - `integer` :555
-  - `scrub` :557 — Stops can rebuild their controls after the modifier panel was first created.
   - `row` :558
   - `color` :561
   - `toggle` :562

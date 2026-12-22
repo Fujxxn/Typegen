@@ -443,7 +443,7 @@ function veilGrainFor(st) {
   const at = l && l.strokes ? l.strokes.indexOf(st) : -1;      // (pieces split off it at its corners come after it)
   if (at < 0 || !veil(st.brush) || l.strokes.slice(0, at).some(x => veil(x.brush))) return;
   const stack = stkMake(l);
-  if (!stack.some(s => s.type === 'grain' && s.v?.pattern === 'graphite')) {
+  if (stack.length < STACK_MAX && !stack.some(s => s.type === 'grain' && s.v?.pattern === 'graphite')) {
     stack.push(lmodGraphiteCard()); fxRev++;
     if (at > 0 || (l.paths || []).length) toast('Vesper Veil gave the whole layer its Graphite grain. Take it off in Properties › Effects, or draw it on a layer of its own', 6000);      // (what was there changes too: never without a word)
   }

@@ -253,6 +253,15 @@ function f3dMeApply(fn, hint) {
   if (!r) { f3dHint(hint); return null; }
   checkpoint();
   const O = f3dMeObj();
+  if (!r.mesh.pos.length) {              // (nothing left of it: the object goes too, an empty one would not come back from a file)
+    const L = f3dLayer();
+    f3dMeLeave();
+    L.scene.objects = L.scene.objects.filter(x => x !== O);
+    F3D.sel.delete(O.id); F3D.active = null; F3D.from = [];
+    toast(`Nothing was left of “${O.name}”: it is deleted (Ctrl Z brings it back)`);
+    f3dChanged();
+    return null;
+  }
   O.mesh = { pos: r.mesh.pos, idx: r.mesh.idx, fg: r.mesh.fg, ...(r.mesh.uv ? { uv: r.mesh.uv } : {}) };
   F3D.me.sel = r.sel;
   f3dChanged();
@@ -418,8 +427,8 @@ F3D_PLUGINS.unshift({      // (first in line: in Edit Mode it takes the keys and
       ...f3dMeMeshMenu(x, y), 'sep', ...f3dMeSelectMenu(), 'sep',
       { label: 'X-ray', kbd: 'Alt Z', checked: F3D.me.xray, run: () => { F3D.me.xray = !F3D.me.xray; f3dChanged(false); } },
       { label: 'Object Mode', kbd: 'Tab', run: f3dMeLeave },
-      { label: 'Leave 3D frame', kbd: 'Esc', run: f3dLeave },
-    ], x, y);
+      F3D.id !== M3D_ID && { label: 'Leave 3D frame', kbd: 'Esc', run: f3dLeave },
+    ].filter(Boolean), x, y);
     return true;
   },
   menu() { return f3dMeOn() ? [] : [{ label: 'Edit Mode', kbd: 'Tab', disabled: !f3dSelObjs().length, run: f3dMeEnter }]; },

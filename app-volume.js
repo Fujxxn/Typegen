@@ -128,6 +128,7 @@ function volRows(v, touch = checkpoint, redo = () => { stkChanged(); stkFill(); 
     rendered = !!(run && run.render);
     if (run && !st.slice(i + 1, run.end).some(x => x.type === 'render'))
       rows.push(r3Chips([['Add Render below', 'A Render modifier after this Volume: physically based surfaces (metals, emission), reflections of the other rendered layers', false, () => {
+        if (stkFull(card.l)) return;
         checkpoint(); stkMake(card.l).splice(run.end, 0, stkNew('render', card.l)); stkChanged(); renderProps(); draw(); }]]));
   } else {
     // Rendered (app-volrender.js): drawn as Blender's EEVEE draws it, with a surface; the Volume's light is then the sun

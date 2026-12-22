@@ -80,7 +80,7 @@ function f3dUiMenus() {
     ],
     Add: () => [...TGGL3D.SHAPES.map(type => ({ label: TGGL3D.SHAPE_NAMES[type], run: () => f3dAdd(type) })), 'sep', ...f3dAddMore()],
     Object: () => [
-      { label: 'Duplicate', inline: 'Edit', kbd: 'Shift D', disabled: !has(), run: () => { if (f3dDuplicate()) f3dModalStart('move'); } },
+      { label: 'Duplicate', inline: 'Edit', kbd: 'Shift D', disabled: !has(), run: () => { if (f3dDuplicate()) f3dModalStart('move', true); } },
       { label: 'Delete', inline: 'Edit', kbd: 'X', danger: true, disabled: !has(), run: f3dDelete },
       'sep',
       ...(typeof f3dJoin === 'function' ? [

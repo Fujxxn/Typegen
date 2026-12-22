@@ -103,7 +103,7 @@ function adjProps(l) {
   for (const c of T.colors || []) if (c[0] !== 'tint' || a.useTint) rows.push(color(c));
   for (const f of T.flags || []) rows.push(flag(f));
   const reset = mk('button', { type: 'button', className: 'ly-pbtn', textContent: 'Reset', title: 'Back to its first settings' });
-  reset.onclick = () => { checkpoint(); layerById(l.id).adjust = TGAdjust.create(a.type); adjUi.pt = -1; propDone(); };
+  reset.onclick = () => { const was = TGAdjust.create(a.type); if (JSON.stringify(was) === JSON.stringify(layerById(l.id).adjust)) return; checkpoint(); layerById(l.id).adjust = was; adjUi.pt = -1; propDone(); };
   rows.push(mk('div', { className: 'ly-pbtns' }, reset));
   return mk('section', { className: 'ly-sec2 adj-sec' }, mk('div', { className: 'adj-head', innerHTML: lmSvg(ADJ_ICON) }, mk('span', { textContent: T.name })), mk('div', { className: 'ly-pbody' }, ...rows));
 }

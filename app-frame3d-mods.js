@@ -70,7 +70,7 @@ function f3mSection(l, K) {
 function f3mRows(K, id) {
   const { L, mk } = K, O = () => L().scene.objects.find(o => o.id === id) || {}, mods = O().mods || [];
   const add = K.strip(...TGMods3D.TYPES.map(t => K.act(F3M_ICON[t], 'Add ' + TGMods3D.NAMES[t] + ' modifier', () => f3mAdd(t, [O()]))));
-  return [...withModifierFields(() => mods.map((m, i) => f3mCard(K, id, i, m))), add];
+  return [...withModifierFields(() => mods.map((m, i) => f3mCard(K, id, i, m)), () => mods.some(m => holdTo(m, TGMods3D.clean(JSON.parse(JSON.stringify(m)))))), add];
 }
 function f3mCard(K, id, i, m0) {
   const { L, mk, slider, free, pair, three, tog } = K;
@@ -89,8 +89,8 @@ function f3mCard(K, id, i, m0) {
     rows.push(K.strip(tog('f3mrel', 'Relative offset: steps in sizes of the shape', () => s().use_relative_offset, v => set('use_relative_offset', v), () => renderProps()),
       tog('f3mconst', 'Constant offset: steps in metres', () => s().use_constant_offset, v => set('use_constant_offset', v), () => renderProps()),
       tog('f3mmerge', 'Merge: weld the points where copies touch', () => s().use_merge_vertices, v => set('use_merge_vertices', v), () => renderProps())));
-    if (c.use_relative_offset) rows.push(three(...[0, 1, 2].map(k => free(ax[k], 'Relative offset ' + XYZ[k] + ' (sizes of the shape)', 0.01, () => s().relative_offset_displace[k], v => setAt('relative_offset_displace', k, v), f2, done))));
-    if (c.use_constant_offset) rows.push(three(...[0, 1, 2].map(k => free(ax[k], 'Constant offset ' + XYZ[k] + ' (metres)', 0.01, () => s().constant_offset_displace[k], v => setAt('constant_offset_displace', k, v), f2, done))));
+    if (c.use_relative_offset) rows.push(K.cap('Relative offset'), three(...[0, 1, 2].map(k => free(ax[k], 'Relative offset ' + XYZ[k] + ' (sizes of the shape)', 0.01, () => s().relative_offset_displace[k], v => setAt('relative_offset_displace', k, v), f2, done))));
+    if (c.use_constant_offset) rows.push(K.cap('Constant offset'), three(...[0, 1, 2].map(k => free(ax[k], 'Constant offset ' + XYZ[k] + ' (metres)', 0.01, () => s().constant_offset_displace[k], v => setAt('constant_offset_displace', k, v), f2, done))));
     if (c.use_merge_vertices) rows.push(pair(slider('f3mmerge', 'Merge distance (metres)', 0, 1, 0.001, () => s().merge_threshold, v => set('merge_threshold', v), f3, done), null));
   } else if (m0.type === 'mirror') {
     rows.push(K.strip(...[0, 1, 2].map(k => tog(ax[k], 'Mirror across ' + XYZ[k], () => s().use_axis[k], v => setAt('use_axis', k, v), done)),

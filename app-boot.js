@@ -6,6 +6,9 @@
 /* ---------------- boot ---------------- */
 // headless checks screenshot at once: no entrance motion there (styles.css › motion)
 if (/[?&]regress\b/.test(location.search)) document.documentElement.classList.add('no-motion');
+// (an undo pressed while one of these is still making its picture waits for it: stepLate, app.js)
+picKeep = stepLate(picKeep); mergeLayers = stepLate(mergeLayers); stampVisible = stepLate(stampVisible); rasterizeLayers = stepLate(rasterizeLayers); rasterizeText = stepLate(rasterizeText); rasterToDesign = stepLate(rasterToDesign);
+pselVia = stepLate(pselVia); pselPaste = stepLate(pselPaste); pselFill = stepLate(pselFill); pmUpload = stepLate(pmUpload); tzStitchText = stepLate(tzStitchText); smartOpenUp = stepLate(smartOpenUp);
 (function boot() {
   modesCheck();                        // every mode has every required hook (app-modes.js): a half-made mode stops here, loudly
   kindsCheck();                        // and every kind of layer (app-kinds.js)

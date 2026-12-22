@@ -49,7 +49,7 @@ const stkKind = l => !!(l && l.kind);      // (every layer: drawing, text, pictu
 const stkOf = l => layerFx(l).stack;
 function stkMake(l) { if (!l.fx || !l.fx.stack) { l.fx = layerFx(l); } return l.fx.stack; }
 // one more would be lost when the project is read back (undo, open): said, and not added
-const stkFull = l => stkOf(l).length >= STACK_MAX && (toast(`A layer holds at most ${STACK_MAX} modifiers: rasterize it, or take some off`, 5000), true);
+const stkFull = (l, n = 1) => stkOf(l).length + n > STACK_MAX && (toast(`A layer holds at most ${STACK_MAX} modifiers: rasterize it, or take some off`, 5000), true);
 const stkChanged = () => { fxRev++; propDone(); };
 const stkTypeName = type => FX_NAMES[type] || STK_LOOK_NAMES[type] || (lmodOf(type) && lmodOf(type).name) || type;      // (Array, Mirror, Solidify: app-layermods.js)
 const stkNew = (type, l) => (lmodOf(type) ? lmodNew(type) : type === 'adj' ? { type, on: true, a: { ...ADJ_DEF, saturate: 120 } }
@@ -367,7 +367,7 @@ function stkFill() {
       body.append(pToggle('fx', sub === 'contour' ? 'Contour' : 'Texture', () => !!s[sub], v => { s[sub] = v ? make() : null; fxRev++; }));
       if (s[sub]) body.append(...fxRows(s[sub], FX_FIELDS[sub], s));
     }
-  });
+  }, () => holdTo(s, cleanStackList([JSON.parse(JSON.stringify(s))])[0]));
   const top = stkPop.querySelector('.stk-pop-body'), scroll = top ? top.scrollTop : 0;
   const active = document.activeElement;
   const label = (grain || s.type === 'fractalGlass') && top?.contains(active) && active.getAttribute('aria-label');

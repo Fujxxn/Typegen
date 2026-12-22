@@ -475,7 +475,7 @@ function copyAny() {
 function pasteLayerClip() {
   const l = JSON.parse(layerClip.layer), n = ++layerClip.n;
   checkpoint();
-  Object.assign(l, { id: layerId(kindHook(l, 'letter')), name: (l.name + ' copy').slice(0, 40), x: l.x + n, y: l.y + n, visible: true, locked: false });
+  Object.assign(l, { id: layerId(kindHook(l, 'letter')), name: copyName(l.name), x: l.x + n, y: l.y + n, visible: true, locked: false });
   if (l.kind === 'text') l.autoName = false;
   insertLayer(l);
   designSel = l.id;

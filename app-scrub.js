@@ -107,7 +107,7 @@ document.addEventListener('keydown', e => {
 // processor) are picked up as they appear.
 // The name drawn beside a box: the real word, never a clipped one (no 'Opac', 'Contr'). Only a name of two words is
 // shortened, to the word that says it (the full name is the tooltip); two fields fit side by side in a 230 px column.
-const TINY = { 'offset x': 'X', 'offset y': 'Y', 'width': 'W', 'corner radius': 'Radius', 'cell size': 'Cell', 'halo width': 'Halo', 'pencil line': 'Line',
+const TINY = { 'floor shadow': 'Shadow', 'strands': 'Strand', 'thin film thickness': 'Thin film', 'thin film index of refraction': 'Film index', 'offset x': 'X', 'offset y': 'Y', 'width': 'W', 'corner radius': 'Radius', 'cell size': 'Cell', 'halo width': 'Halo', 'pencil line': 'Line',
   'trace width': 'Trace', 'pad size': 'Pad', 'letter spacing': 'Spacing', 'line height': 'Leading', 'saturate': 'Saturation', 'bloom radius': 'Radius', 'highlights in': 'Highlights in', 'shadows out': 'Shadows out', 'highlights out': 'Highlights out' };
 const tinyName = name => { const k = String(name || '').trim(); return TINY[k.toLowerCase()] || (k.length <= 10 ? k : k.split(/\s+/)[0]); };
 const vfSync = field => {

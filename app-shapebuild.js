@@ -1,5 +1,6 @@
 /* Typegen app: the Shape Builder tool (Illustrator's Shift M), design mode, in the Shape layer button's list (Shift U steps to it).
-   It works on the selected vector and shape layers (all visible, unlocked ones when none is selected): where they overlap
+   It works on the selected vector and shape layers (all visible, unlocked ones when fewer than two are: the one just drawn stays
+   selected, and alone there is nothing to build): where they overlap
    they are cut into faces (shapebuild.js), and lines cut them too.
    - Hover: the face under the pointer is lit. Click or drag across faces: they become one new shape, in the look of the top
      shape under the press, and the shapes they came from lose them. Alt: the faces are deleted instead. Shift + drag: a box.
@@ -22,7 +23,7 @@ const sbShapeLayer = l => l && ['vec', 'shape'].includes(l.kind) && l.visible &&
 function sbLayers() {
   if (!designing()) return [];
   const sel = (typeof selLayers === 'function' ? selLayers() : [currentLayer()]).filter(sbShapeLayer);
-  return sel.length ? font.design.layers.filter(l => sel.includes(l)) : font.design.layers.filter(sbShapeLayer);
+  return sel.length > 1 ? font.design.layers.filter(l => sel.includes(l)) : font.design.layers.filter(sbShapeLayer);
 }
 const sbKey = ls => JSON.stringify(ls.map(l => [l.id, l.x, l.y, l.w, l.h, l.vec, l.shape, l.rot, l.skx, l.sky, l.flipX, l.flipY, l.warp, l.mesh]));
 let SB = null;          // { key, layers, shapes, A } kept until a shape changes

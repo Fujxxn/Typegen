@@ -1103,13 +1103,22 @@ function deleteLayer(id) {
   toast(`Deleted “${gone.name}” (Ctrl Z brings it back)`);
   renderLayers(); draw(); scheduleSave();
 }
+// a copy's name, numbered: Star, Star copy, Star copy 2 … (used: the names taken, added to)
+const namesUsed = () => new Set([...font.design.layers, ...groupList()].map(o => o.name));
+function copyName(name, used = namesUsed()) {
+  const base = name.replace(/ copy( \d+)?$/, '').slice(0, 32) + ' copy';
+  let out = base;
+  for (let n = 2; used.has(out); n++) out = base + ' ' + n;
+  used.add(out);
+  return out;
+}
 function duplicateLayer(id) {
   const l = layerById(id);
   if (!l) return;
   checkpoint();
   const copy = { ...l, id: layerId(kindHook(l, 'letter')), ...(isBox(l) ? { x: l.x + 1, y: l.y + 1 } : {}), ...kindHook(l, 'copy') };
   lookCopy(l, copy);                    // (the copy's own settings: changing one does not change the other)
-  copy.name = l.name + ' copy';
+  copy.name = copyName(l.name);
   for (const k of ['strokes', 'paths']) if (Array.isArray(copy[k])) copy[k] = freshIds(copy[k]);      // (its strokes: ids of their own, placements kept)
   font.design.layers.splice(layerIndex(id) + 1, 0, copy);
   if (copy.kind === 'ink') font.design.active = copy.id; else designSel = copy.id;
@@ -1165,6 +1174,21 @@ const CM_ICONS = {
   pause: '<path d="M5.5 3v10M10.5 3v10"/>',
 };
 const cmSvg = k => `<svg viewBox="0 0 16 16">${CM_ICONS[k]}</svg>`;
+// an artboard's own rows: right-click › its name, or with the Artboard tool
+const boardRows = (b, x, y) => [
+  { label: `Export PNG${boardBleed(b) ? ' with bleed' : ''} (${boardOutPx(b).join(' × ')} px)`, run: () => exportBoardPNG(b) },
+  { label: `Export SVG${boardBleed(b) ? ' with bleed' : ''}`, run: () => exportBoardSVG(b) },
+  ...pdfMenuRows(b, 'Export '),
+  ...(typeof tzChartRows === 'function' ? tzChartRows(b, 'Export ') : []),      // (its Tatreez layers' stitch chart: app-tatreez-chart.js)
+  boardBleed(b) && { label: `Export PNG trimmed (${boardOutPx(b, true).join(' × ')} px)`, run: () => exportBoardPNG(b, 1, true) },
+  { label: 'Rasterize to one picture', run: () => rasterBoard(b) },
+  'sep',
+  ...boardMenuRows(b),      // (duplicate, copy, paste: app-boards.js)
+  'sep',
+  { label: 'Colour label…', run: () => boardColorMenu(b, x, y, false) },
+  { label: b.locked ? 'Unlock artboard size' : 'Lock artboard size', run: () => setBoard(b, { locked: !b.locked }) },
+  { label: `Delete “${b.name}”`, run: () => deleteBoard(b.id) },
+];
 function designMenu(e) {
   const ga = guideAt(gpos(e));      // a guide: its own menu
   if (ga) return openPop([
@@ -1174,6 +1198,7 @@ function designMenu(e) {
   ], e.clientX, e.clientY);
   const empty = designEmpty(), at = gpos(e), l = mediaAt(at), ink = designInk(), bd = typeof boardAt === 'function' ? (boardLabelAt(at) || (l ? null : boardAt(at))) : null;
   const x = e.clientX, y = e.clientY, sub = items => Object.assign(() => openPop(items.filter(Boolean), x, y), { items });
+  if (tool === 'board') { const b = boardLabelAt(at) || boardAt(at); if (b) { selectBoard(b.id); return openPop(boardRows(b, x, y).filter(Boolean), x, y); } }      // (the Artboard tool: the artboard's, not a layer's that lies on it)
   const pick = () => { setTool('move'); selectLayer(l.id); };
   const flip = k => () => { checkpoint(); if (l[k]) delete l[k]; else l[k] = true; draw(); scheduleSave(); };
   const boxOk = l && isBox(l) && !l.locked;
@@ -1204,20 +1229,7 @@ function designMenu(e) {
     { svg: cmSvg('raster'), label: 'Rasterize', more: true, disabled: empty, run: () => { if (l && !msIds().length) { if (tool === 'move') pick(); else selectLayer(l.id); } setTimeout(() => openPop(rasterMenu(), x, y, false, 'rasterSub'), 0); } },      // (app-raster.js)
     l && styleHas(l) && !msIds().length && styleRows([l])[0], l && styleClip && !msIds().length && styleRows([l])[1],      // (Copy / Paste Layer Style: app-fx.js)
     ...(l && !msIds().length ? bsRows(l) : []),      // (Save as brush shape: app-brushshape.js)
-    bd && { svg: cmSvg('board'), label: `“${bd.name}”`, more: true, run: sub([
-      { label: `Export PNG${boardBleed(bd) ? ' with bleed' : ''} (${boardOutPx(bd).join(' × ')} px)`, run: () => exportBoardPNG(bd) },
-      { label: `Export SVG${boardBleed(bd) ? ' with bleed' : ''}`, run: () => exportBoardSVG(bd) },
-      ...pdfMenuRows(bd, 'Export '),
-      ...(typeof tzChartRows === 'function' ? tzChartRows(bd, 'Export ') : []),      // (its Tatreez layers' stitch chart: app-tatreez-chart.js)
-      boardBleed(bd) && { label: `Export PNG trimmed (${boardOutPx(bd, true).join(' × ')} px)`, run: () => exportBoardPNG(bd, 1, true) },
-      { label: 'Rasterize to one picture', run: () => rasterBoard(bd) },
-      'sep',
-      ...boardMenuRows(bd),      // (duplicate, copy, paste: app-boards.js)
-      'sep',
-      { label: 'Colour label…', run: () => boardColorMenu(bd, x, y, false) },
-      { label: bd.locked ? 'Unlock artboard size' : 'Lock artboard size', run: () => setBoard(bd, { locked: !bd.locked }) },
-      { label: `Delete “${bd.name}”`, run: () => deleteBoard(bd.id) },
-    ]) },
+    bd && { svg: cmSvg('board'), label: `“${bd.name}”`, more: true, run: sub(boardRows(bd, x, y)) },
     'sep',
     { svg: cmSvg('place'), label: 'Place image…', run: () => $('#mediaIn').click() },
     { svg: cmSvg('layer'), label: 'New layer', run: addInkLayer },

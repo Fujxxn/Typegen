@@ -19,7 +19,8 @@ Object.assign(PI, {
   f3dlens: '<circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="2"/>', f3dbg: '<rect x="2.5" y="3.5" width="11" height="9" rx="1.5"/>',
   f3deye: '<path d="M2 8s2.2-4 6-4 6 4 6 4-2.2 4-6 4-6-4-6-4z"/><circle cx="8" cy="8" r="1.6"/>', f3deyeoff: '<path d="M2 8s2.2-4 6-4 6 4 6 4-2.2 4-6 4-6-4-6-4z" opacity=".45"/><path d="M3 13 13 3"/>',
 });
-const F3P_CSS = `#lyProps .ly-pair.f3p-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+const F3P_CSS = `#lyProps .ly-pair.f3p-3{grid-template-columns:repeat(3,minmax(0,1fr))}#lyProps .f3p-stack{display:grid;gap:4px}
+#lyProps .f3p-cap{font-size:var(--fs-small);line-height:14px;margin:2px 0 -2px 2px;color:var(--muted)}
 #lyProps .f3p-read{font-size:var(--fs-small);color:var(--muted);line-height:16px;padding:2px 2px 4px}#lyProps .f3p-read b{font-weight:500;color:var(--text)}
 #lyProps .f3p-warn{font-size:var(--fs-small);color:#ffb547;line-height:15px;padding:2px 2px 4px}
 #lyProps .f3p-ob{display:flex;align-items:center;gap:6px;height:24px;padding:0 4px 0 8px;border-radius:6px;cursor:pointer;font-size:var(--fs-body)}#lyProps .f3p-ob:hover{background:var(--panel-2)}
@@ -55,14 +56,15 @@ function f3pKit(l) {
     const lo = +(Math.floor((v - span) / step) * step).toFixed(6), hi = +(Math.ceil((v + span) / step) * step).toFixed(6);
     return slider(icon, title, lo, hi, step, get, set, fmt, after);
   };
-  const pair = (...rows) => mk('div', { className: 'ly-pair' }, ...rows.filter(Boolean));
+  const pair = (...rows) => mk('div', { className: 'f3p-stack' }, ...rows.filter(Boolean));      // (a row each, so every one shows its name)
+  const cap = text => mk('div', { className: 'f3p-cap', textContent: text });      // (what an X Y Z row is of)
   const three = (...rows) => mk('div', { className: 'ly-pair f3p-3' }, ...rows.filter(Boolean));
   const tog = (icon, title, get, set, after) => pToggle(icon, title, get, v => { set(v); if (after) after(); });
   const act = (icon, title, run) => pAction(icon, title, run);
   const color = (title, get, set, after) => pColor(get, v => { set(v); if (after) after(); }, title);
   const read = (html, warn) => mk('div', { className: warn ? 'f3p-warn' : 'f3p-read', innerHTML: html });
   const strip = (...b) => tools(...b);
-  return { L, sec, slider, free, pair, three, tog, act, color, read, strip, mk, select: pSelect };
+  return { L, sec, slider, free, pair, cap, three, tog, act, color, read, strip, mk, select: pSelect };
 }
 
 /* ---------------- the sections ---------------- */
@@ -83,7 +85,7 @@ function f3pActive() {
   return l.scene.objects.find(o => o.id === F3D.active && F3D.sel.has(o.id)) || f3dSelObjs().slice(-1)[0] || null;
 }
 function f3pObject(K, id) {
-  const { L, free, slider, three, pair, tog, color, mk } = K, O = () => L().scene.objects.find(o => o.id === id) || {};
+  const { L, free, slider, three, pair, cap, tog, color, mk } = K, O = () => L().scene.objects.find(o => o.id === id) || {};
   const a = O(), done = () => { f3dTag(); };
   const nm = mk('input', { className: 'f3p-name', value: a.name, title: 'Name' });
   nm.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') nm.blur(); });
@@ -93,9 +95,9 @@ function f3pObject(K, id) {
   const eul = () => f3dEuler(O().rot).map(f3dDeg);
   return [
     nm,
-    three(...[0, 1, 2].map(k => free(ax[k], 'Location ' + XYZ[k] + ' (metres)', 0.01, () => O().pos[k], v => { O().pos[k] = v; }, f2, done))),
-    three(...[0, 1, 2].map(k => slider(ax[k], 'Turn about ' + XYZ[k] + ' (degrees)', -180, 180, 1, () => eul()[k], v => { const o = O(), e = f3dEuler(o.rot); e[k] = f3dRad(v); o.rot = f3dQuatXYZ(e); }, deg, done))),
-    three(...[0, 1, 2].map(k => free(ax[k], 'Size ' + XYZ[k] + ' (metres)', 0.01, () => TGGL3D.dimensions(O())[k], v => { const o = O(), d = TGGL3D.dimensions(o)[k]; if (d > 1e-9 && v > 0) o.scale[k] *= v / d; }, f2, done))),
+    cap('Location'), three(...[0, 1, 2].map(k => free(ax[k], 'Location ' + XYZ[k] + ' (metres)', 0.01, () => O().pos[k], v => { O().pos[k] = v; }, f2, done))),
+    cap('Rotation'), three(...[0, 1, 2].map(k => slider(ax[k], 'Turn about ' + XYZ[k] + ' (degrees)', -180, 180, 1, () => eul()[k], v => { const o = O(), e = f3dEuler(o.rot); e[k] = f3dRad(v); o.rot = f3dQuatXYZ(e); }, deg, done))),
+    cap('Size'), three(...[0, 1, 2].map(k => free(ax[k], 'Size ' + XYZ[k] + ' (metres)', 0.01, () => TGGL3D.dimensions(O())[k], v => { const o = O(), d = TGGL3D.dimensions(o)[k]; if (d > 1e-9 && v > 0) o.scale[k] *= v / d; }, f2, done))),
     pair(slider('f3dmetal', 'Metallic', 0, 1, 0.05, () => O().metal ?? 0, v => { O().metal = v; }, f2), slider('f3drough', 'Roughness', 0, 1, 0.05, () => O().rough ?? 0.5, v => { O().rough = v; }, f2)),
     // opacity: see-through parts (imported glass); 100 % keeps no alpha at all
     slider('f3dalpha', 'Opacity', 0, 100, 1, () => Math.round((O().alpha ?? 1) * 100), v => { const o = O(); if (v >= 100) delete o.alpha; else o.alpha = Math.max(2, v) / 100; }, v => Math.round(v) + '%'),
@@ -139,14 +141,14 @@ function f3pExtrude(K, id) {
   return [pair(slider('f3dsize', 'Extrude depth', 0, 2, 0.01, () => S().extrude ?? 0.1, v => { S().extrude = v; }, f2, re), slider('f3dsoft', 'Bevel', 0, 0.5, 0.005, () => S().bevelDepth ?? 0.02, v => { S().bevelDepth = v; }, f2, re))];
 }
 function f3pLight(K) {
-  const { L, slider, pair, tog, color } = K, lt = () => L().scene.light || {}, set = (k, v) => { const sc = L().scene; sc.light = { ...(sc.light || {}), [k]: v }; };
+  const { L, slider, pair, tog, color } = K, lt = () => L().scene.light || {}, set = (k, v) => { const sc = L().scene; sc.light = { type: 'studio', strength: 1, azimuth: 45, elevation: 45, ...(sc.light || {}), [k]: v }; };      // (whole, as the loader reads it back)
   const sun = lt().type === 'sun', gr = () => L().scene.ground;
   const rows = [K.strip(tog('f3dsun', 'Sun (off: soft studio light)', () => lt().type === 'sun', v => { set('type', v ? 'sun' : 'studio'); }, () => renderProps()))];
   if (sun) rows.push(pair(slider('f3dturn', 'Sun around (degrees)', -180, 180, 1, () => lt().azimuth ?? 45, v => set('azimuth', v), v => Math.round(v) + '°'),
     slider('f3dheight', 'Sun height (degrees)', 1, 90, 1, () => lt().elevation ?? 45, v => set('elevation', v), v => Math.round(v) + '°')));
   rows.push(pair(slider('f3dstrength', 'Strength', 0, 4, 0.05, () => lt().strength ?? 1, v => set('strength', v), v => (+v).toFixed(2)),
     sun ? slider('f3dsoft', 'Softness: 0 sharp, 1 overcast', 0, 1, 0.05, () => lt().soft ?? 0.3, v => set('soft', v), v => Math.round(v * 100) + '%') : null));
-  if (gr()) rows.push(pair(sun ? slider('f3dshadow', 'Shadow on the floor', 0, 1, 0.05, () => gr().shadow ?? 0.6, v => { gr().shadow = v; }, v => Math.round(v * 100) + '%') : null,
+  if (gr()) rows.push(pair(sun ? slider('f3dshadow', 'Floor shadow', 0, 1, 0.05, () => gr().shadow ?? 0.6, v => { gr().shadow = v; }, v => Math.round(v * 100) + '%') : null,
     slider('f3dcontact', 'Contact shadow: the soft dark right under things', 0, 1, 0.05, () => gr().contact ?? 0.6, v => { gr().contact = v; }, v => Math.round(v * 100) + '%')));
   rows.push(K.mk('div', { className: 'f3p-col', title: 'Light colours: the sun’s, then the sky’s (shaded sides)' },
     ...(sun ? [color('Sun colour', () => lt().color || '#ffffff', v => set('color', v))] : []), color('Sky colour (shaded sides)', () => lt().sky || '#ffffff', v => set('sky', v)),      // (no sun: nothing, not a 'null' text node)

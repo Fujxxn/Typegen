@@ -547,7 +547,7 @@ function f3dKey(e) {
   if (ctrl && k === 's') { saveProject(); return true; }
   if (ctrl) return false;
   if (e.shiftKey && k === 'a') { f3dAddMenu(); return true; }
-  if (e.shiftKey && k === 'd') { if (f3dDuplicate()) f3dModalStart('move'); return true; }
+  if (e.shiftKey && k === 'd') { if (f3dDuplicate()) f3dModalStart('move', true); return true; }
   if (e.altKey && k === 'a') { F3D.sel.clear(); F3D.active = null; f3dChanged(false); return true; }
   if (e.shiftKey || e.altKey) return false;
   if (k === 'a') { const l = f3dLayer(); F3D.sel = new Set(l.scene.objects.map(o => o.id)); if (!F3D.active && l.scene.objects.length) F3D.active = l.scene.objects[l.scene.objects.length - 1].id; f3dChanged(false); return true; }
@@ -563,13 +563,24 @@ function f3dHistory(fn) {
   const nl = f3dLayer();
   if (!nl) return f3dLeave();
   if (camNow) nl.scene.camera = camNow;
-  const ids = new Set(nl.scene.objects.map(o => o.id));
-  F3D.sel = new Set([...F3D.sel].filter(id => ids.has(id)));
-  if (!ids.has(F3D.active)) F3D.active = null;
+  // selected after it: what came back, else what still stands, else what was in hand before the object that went was made
+  const ids = new Set(nl.scene.objects.map(o => o.id)), had = new Set(l ? l.scene.objects.map(o => o.id) : []), back = [...ids].filter(id => !had.has(id)), left = a => a.filter(id => ids.has(id)), were = F3D.sel.size;
+  F3D.sel = new Set(back.length ? back : left([...F3D.sel]));
+  if (!F3D.sel.size && were) F3D.sel = new Set(left(F3D.from || []));
+  if (!F3D.sel.has(F3D.active)) F3D.active = [...F3D.sel].pop() || null;
   f3dChanged(false);
 }
 
 /* ----- adding, duplicating, deleting ----- */
+// a name nothing in the scene has, numbered as Blender does: Cube, Cube.001, Cube.002 (used: the names taken, added to)
+const f3dNames = l => new Set(l.scene.objects.map(o => o.name));
+function f3dName(name, used) {
+  const base = name.replace(/\.\d{3}$/, '');
+  let out = used.has(name) ? null : name;
+  for (let n = 1; !out; n++) { const t = base + '.' + String(n).padStart(3, '0'); if (!used.has(t)) out = t; }
+  used.add(out);
+  return out;
+}
 function f3dAddMenu(x, y) {
   if (!F3D) return;
   const r = F3D.el.getBoundingClientRect();
@@ -581,6 +592,8 @@ function f3dAdd(type) {
   if (!l) return;
   checkpoint();
   const L = f3dLayer(), o = f3dShape(type, f3dCursor());
+  o.name = f3dName(o.name, f3dNames(L));
+  F3D.from = [...F3D.sel];
   L.scene.objects.push(o);
   for (const p of f3dPlugins()) if (p.added) p.added(o);
   F3D.sel = new Set([o.id]); F3D.active = o.id;
@@ -591,7 +604,8 @@ function f3dDuplicate() {
   const os = f3dSelObjs();
   if (!os.length) { f3dHint(); return false; }
   checkpoint();
-  const L = f3dLayer(), copies = f3dSelObjs().map(o => ({ ...JSON.parse(JSON.stringify(o)), id: f3dId(), name: o.name.replace(/(\.\d{3})?$/, '') + '.001' }));
+  const L = f3dLayer(), used = f3dNames(L), copies = f3dSelObjs().map(o => ({ ...JSON.parse(JSON.stringify(o)), id: f3dId(), name: f3dName(o.name, used) }));
+  F3D.from = [...F3D.sel];
   L.scene.objects.push(...copies);
   F3D.sel = new Set(copies.map(o => o.id)); F3D.active = copies[copies.length - 1].id;
   f3dChanged();
@@ -617,7 +631,7 @@ function f3dMenu(x, y) {
     { label: 'Move', inline: 'Transform', kbd: 'G', disabled: !has, run: () => f3dModalStart('move') },
     { label: 'Rotate', inline: 'Transform', kbd: 'R', disabled: !has, run: () => f3dModalStart('rotate') },
     { label: 'Scale', inline: 'Transform', kbd: 'S', disabled: !has, run: () => f3dModalStart('scale') },
-    { label: 'Duplicate', inline: 'Edit', kbd: 'Shift D', disabled: !has, run: () => { if (f3dDuplicate()) f3dModalStart('move'); } },
+    { label: 'Duplicate', inline: 'Edit', kbd: 'Shift D', disabled: !has, run: () => { if (f3dDuplicate()) f3dModalStart('move', true); } },
     { label: 'Delete', inline: 'Edit', kbd: 'X', danger: true, disabled: !has, run: f3dDelete },
     'sep',
     { label: 'Colour…', disabled: !has, run: () => f3dColour() },
@@ -654,7 +668,7 @@ function f3dToDesign(e, Kind, more) {
 document.addEventListener('pointerdown', e => { if (F3D && F3D.id !== M3D_ID && e.target === cv && !f3dPassing) f3dLeave(); }, true);      // a click on the design canvas outside the frame closes it; panels, tools and menus keep it open (in Design keys)
 window.addEventListener('keydown', e => {
   if (F3D || e.key !== 'Enter' || e.ctrlKey || e.altKey || e.shiftKey || e.metaKey || !designing()) return;
-  if (e.target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+  if (e.target.closest?.('input, textarea, select, [contenteditable="true"]') || document.querySelector('dialog[open]') || (e.target.closest && kbdNav(e))) return;      // (a question's own button, a control in focus)
   const l = selMedia();
   if (l && l.kind === 'frame3d' && !tfActive(l)) { e.preventDefault(); f3dEnter(l); }
 });

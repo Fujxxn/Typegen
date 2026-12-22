@@ -76,14 +76,17 @@ function pmFromPicture(pic) {
   if (!designing() || !pic) return;
   selectLayer(pic.id);
   const b = boxOf(pic);
-  newFrame3d({ x: b.x, y: b.y, w: b.w, h: b.h });
-  const l = f3dLayer();
-  if (!l) return;
-  l.name = 'Photo Floor';
-  const cube = l.scene.objects[0];
-  if (cube) cube.scale = [0.5, 0.5, 0.5];
-  pmStart();
-  pmLightFromPicture();      // (a picture's own light colours, when it has loaded)
+  checkpoint();
+  inStep(() => {                         // (the frame, the floor and the light: one undo step)
+    newFrame3d({ x: b.x, y: b.y, w: b.w, h: b.h });
+    const l = f3dLayer();
+    if (!l) return;
+    l.name = 'Photo Floor';
+    const cube = l.scene.objects[0];
+    if (cube) cube.scale = [0.5, 0.5, 0.5];
+    pmStart();
+    pmLightFromPicture();      // (a picture's own light colours, when it has loaded)
+  });
 }
 // a photo from a file, or dropped on the frame: it goes under the frame, as wide as the frame, and the frame takes the
 // photo's shape (same centre), so the photo fills it exactly; Photo match starts when it is off
@@ -111,8 +114,10 @@ async function pmUpload(file) {
   selectLayer(id); renderLayers(); scheduleSave(); draw();
   f3dEnter(fr);
   if (!F3D || F3D.id !== id) return false;
-  if (!fr.scene.match) pmStart(); else { pmApply(fr); f3dChanged(); }
-  pmLightFromPicture();
+  inStep(() => {                         // (part of the photo's own step)
+    if (!fr.scene.match) pmStart(); else { pmApply(fr); f3dChanged(); }
+    pmLightFromPicture();
+  });
   return true;
 }
 const pmPicItem = l => l && l.kind === 'media' && l.media && l.media.type === 'image' && !l.locked && designing()

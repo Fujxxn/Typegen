@@ -544,13 +544,7 @@ function boardFreeX(near, w, h) {
   }
   return x;
 }
-function boardCopyName(name) {
-  const base = name.replace(/ copy( \d+)?$/, '') + ' copy', names = new Set(boardList().map(b => b.name));
-  if (!names.has(base)) return base.slice(0, 40);
-  let n = 2;
-  while (names.has(base + ' ' + n)) n++;
-  return (base + ' ' + n).slice(0, 40);
-}
+const boardCopyName = name => copyName(name, new Set(boardList().map(b => b.name)));      // (copyName: app-design.js)
 // a snapshot placed with its corner at x, y. history: false when the caller has made the undo step. under: the board it
 // lies on (an Alt-drag's copy starts on its original): put below it, so the original keeps its layers until the copy is
 // dragged off (each layer goes to the top board under its middle). → the new board (its layers' ids in .made)

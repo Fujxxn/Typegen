@@ -398,7 +398,7 @@ function plyClick(p, e, mode) {
     return draw();
   }
   const first = PLY.pts[0];
-  if (e.detail > 1 || (PLY.pts.length > 2 && Math.hypot(p.x - first[0], p.y - first[1]) * view.z < 8)) return plyDone();
+  if (PLY.pts.length > 2 && Math.hypot(p.x - first[0], p.y - first[1]) * view.z < 8) return plyDone();      // (or a double-click: a press does not say it is one, so below)
   plyFix(p);
   draw();
 }
@@ -423,6 +423,7 @@ function plyBack() {
   if (PLY.sc) { const q = PLY.src.at(...PLY.pts[PLY.pts.length - 1]); PLY.sc.seed(q[0] * PLY.k, q[1] * PLY.k); }
   draw();
 }
+cv.addEventListener('dblclick', () => plyDone());
 function plyDone() {
   const y = PLY;
   if (!y) return;
@@ -807,7 +808,7 @@ function pselPixels(ids) {
   return { canvas: c, x: pic.x + x0 / k, y: pic.y + y0 / k, w: c.width / k, h: c.height / k };
 }
 let pselDoing = false;
-async function pselVia(cut) {           // Layer via copy / cut
+async function pselVia(cut, stepped) {      // Layer via copy / cut (stepped: its undo step is taken)
   const ls = selLayers().filter(l => l.visible && !l.adjust);
   if (pselDoing || !pselNow() || !ls.length) return;
   if (cut && ls.some(l => l.locked)) return toast('That layer is locked');
@@ -815,10 +816,10 @@ async function pselVia(cut) {           // Layer via copy / cut
   try {
     const top = ls[ls.length - 1], pic = pselPixels(ls.map(l => l.id));
     if (!pic) return toast('No pixels of this layer are selected');
-    const put = await pictureLayer(pic, top.name.slice(0, 34) + (cut ? ' cut' : ' copy'));
+    const put = await pictureLayer(pic, cut ? top.name.slice(0, 34) + ' cut' : copyName(top.name));
     if (!font.design.layers.includes(top)) return;
     const hold = pselNow(), step = hist.length;
-    if (cut) pselClear(true); else checkpoint();
+    if (cut) pselClear(true); else if (!stepped) checkpoint();
     if (top.group) put.group = top.group;
     boardCarry(top, put);
     font.design.layers.splice(font.design.layers.indexOf(top) + 1, 0, put);
@@ -963,12 +964,13 @@ async function psmEnd(keep) {
   const s = keep && psmWork(m);
   if (!keep) return draw();
   if (!s) { draw(); return toast('Nothing would be left selected'); }
-  pselPut(s, true);
-  if (m.out === 'sel') return;
+  if (m.out === 'sel') return pselPut(s, true);
+  checkpoint();                          // (the selection and what is made of it: one undo step)
+  inStep(() => pselPut(s, true));
   const l = currentLayer();
-  if (m.out === 'mask') { const o = lmTarget(); checkpoint(); o.userMask = pselMask(o); pselLast = s.id; delete font.design.pxsel; lmChanged(); return pselChanged(); }
-  if (m.out === 'layer') return pselVia(false);
-  duplicateLayer(l.id);
+  if (m.out === 'mask') { const o = lmTarget(); o.userMask = pselMask(o); pselLast = s.id; delete font.design.pxsel; lmChanged(); return pselChanged(); }
+  if (m.out === 'layer') return pselVia(false, true);
+  inStep(() => duplicateLayer(l.id));
   const c = currentLayer();
   if (c === l) return;
   if (isBox(c)) { c.x = l.x; c.y = l.y; }

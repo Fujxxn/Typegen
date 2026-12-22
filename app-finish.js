@@ -684,11 +684,14 @@ cv.addEventListener('pointerup', endDrag);
 cv.addEventListener('pointercancel', endDrag);
 cv.addEventListener('pointerleave', () => { hover = null; if (!drag) draw(); });
 cv.addEventListener('contextmenu', e => e.preventDefault());
+// (a double-click opens what is under it, but not with a tool that draws or selects: two quick dabs of a brush, or the press
+// that closes a polygonal lasso, stay that tool's)
+const DBL_OWN = ['pen', 'brush', 'line', 'eraser', 'paint', 'shape', 'pencil', 'rect', 'width', 'stamp', 'heal', 'spot'], dblOpens = () => !DBL_OWN.includes(tool) && !pselTool();
 cv.addEventListener('dblclick', e => {
-  if (designing() && tool !== 'pen' && typeof f3dAt === 'function') { const f = f3dAt(gpos(e)); if (f && !f.locked) return f3dEnter(f); }      // work inside a 3D frame (app-frame3d.js)
+  if (designing() && dblOpens() && typeof f3dAt === 'function') { const f = f3dAt(gpos(e)); if (f && !f.locked) return f3dEnter(f); }      // work inside a 3D frame (app-frame3d.js)
   if (designing() && tool === 'move' && smartDouble(gpos(e))) return;      // a smart object: its contents (app-smart.js)
   if (designing() && tool === 'move' && psdDouble(gpos(e))) return;      // a text Photoshop stored: made editable, then typed in (app-psd.js)
-  if (designing() && tool !== 'pen') { const t = textAt(gpos(e)); if (t && !t.locked) { if (textEd && textEd.l === t) return; setTool('text'); designSel = t.id; return editText(t, false, gpos(e)); } }      // edit text in place, the caret where it was pressed
+  if (designing() && dblOpens()) { const t = textAt(gpos(e)); if (t && !t.locked) { if (textEd && textEd.l === t) return; setTool('text'); designSel = t.id; return editText(t, false, gpos(e)); } }      // edit text in place, the caret where it was pressed
   if (tool === 'pen') return finishPen();          // double-click ends the outline
   if (tool !== 'node') return;
   const p = gpos(e), hn = hitNode(p);
