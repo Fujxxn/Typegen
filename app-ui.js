@@ -1159,6 +1159,7 @@ document.addEventListener('keyup', e => {
 
 let firstLayout = true;
 new ResizeObserver(() => {
+  if (!window.typegen) { firstLayout = false; return; }      // (the page laid out while its scripts still come in: app-boot.js does this at the end)
   resizeCanvas();
   // the window often reports a small size first and its real size a moment later: keep the glyph fitted until the
   // user pans or zooms themselves

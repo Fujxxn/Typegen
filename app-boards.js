@@ -630,8 +630,35 @@ document.addEventListener('DOMContentLoaded', () => {
 function setBoard(b, props) { checkpoint(); Object.assign(b, props); if (props.clip === true) delete b.clip; if ('color' in props && !props.color) delete b.color; if ('print' in props && !props.print) delete b.print; adoptLayers(); syncBoardBar(); draw(); layersSoon(); scheduleSave(); }
 
 /* ----- export: one board at its own pixel size, white, with its own visible layers ----- */
-// the board PNG / SVG exports take when the design has any: the selected one, else the one in the middle of the view, else the first
-function boardToExport() { return (font.design.boards || []).length ? layoutBoard() : null; }
+// the board PNG / SVG exports take when the design has any: the selected one, else the one looked at (boardsByView, app-guides.js)
+// (none selected: an empty one gives way to one with something on it; all of them empty and the drawing beside them: null, the whole canvas)
+function boardToExport() {
+  const bs = font.design.boards || [], drawn = l => l.visible && !l.adjust && (isBox(l) || !isEmpty(l));
+  if (!bs.length) return null;
+  const b = layoutBoard(), holds = x => { const on = boardShown(x); return font.design.layers.some(l => on.has(l.id) && drawn(l)); };
+  if (selBoard() || holds(b)) return b;
+  return boardsByView().find(holds) || (font.design.layers.some(drawn) ? null : b);
+}
+// the white sheets under a file of the whole canvas, as on screen: on a coloured canvas only (on a white one a sheet is not seen
+// and would be a blank frame; a transparent one keeps just what is drawn). → [[x, y, w, h]] in units; painted when g is given
+function boardSheets(g) {
+  const bg = font.design.bg, on = !!bg && bg !== 'transparent' && !/^#f{3,8}$/i.test(bg) && bg !== 'white', out = on ? boardList().map(b => boardCut(b)) : [];
+  if (g) { g.save(); g.fillStyle = '#ffffff'; for (const r of out) g.fillRect(...r); g.restore(); }
+  return out;
+}
+// The ids of the layers that show on a board, which is what a file of it holds: its own, and those of no artboard (or of one
+// that lets them past its edge) that lie over it. A drawing whose middle is off the board belongs to none, yet it is seen
+// there: a board moved half off it came out blank.
+function boardShown(b) {
+  const r = boardCut(b), m = fxReachAll() + 1, out = new Set();
+  const over = l => { const q = l.adjust ? r : !isBox(l) && isEmpty(l) ? null : layerBounds(l); return !!q && q[2] + m > r[0] && q[0] - m < r[0] + r[2] && q[3] + m > r[1] && q[1] - m < r[1] + r[3]; };
+  let on = false;
+  for (const l of font.design.layers) {
+    if (!l.clip) { const o = boardOf(l); on = l.visible && (o === b || ((!o || o.clip === false) && over(l))); }      // (a clipped layer: with the one it is clipped to)
+    if (on) out.add(l.id);
+  }
+  return out;
+}
 // With a print size: the bleed round it (trim: cut at the board's edge), the file saying its dpi (times the scale, so it
 // prints at the same size), named after the board (+ "-bleed" / "-trim").
 async function exportBoardPNG(b, scale = 1, trim = false) {
@@ -643,7 +670,7 @@ async function exportBoardPNG(b, scale = 1, trim = false) {
   g.fillStyle = '#ffffff'; g.fillRect(0, 0, out.width, out.height);
   g.setTransform(ppu, 0, 0, ppu, -r[0] * ppu, -r[1] * ppu);
   adoptLayers();
-  drawDesignLayers(g, true, b.id);
+  matAt(ppu, () => drawDesignLayers(g, true, boardShown(b)));
   const name = boardFileName(b, trim) + '.png';
   out.toBlob(async blob => {
     if (!blob) return toast('Could not export: a picture on the canvas blocks it');
@@ -653,7 +680,7 @@ async function exportBoardPNG(b, scale = 1, trim = false) {
   }, 'image/png');
 }
 function boardFileName(b, trim) {
-  return fileBase() + '-' + b.name.replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-') + (boardBleed(b) ? trim ? '-trim' : '-bleed' : '');
+  return fileBase() + '-' + fileWords(b.name, 'Artboard') + (boardBleed(b) ? trim ? '-trim' : '-bleed' : '');
 }
 
 /* ----- the options bar: size of the selected board (or of the next one placed), lock, export, delete ----- */

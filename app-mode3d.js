@@ -92,7 +92,7 @@ function m3dPicture(k = 2) {
 function m3dExportPNG() {
   const c = m3dPicture();
   if (!c) return toast(font.scene3d && font.scene3d.objects.some(o => !o.hidden) ? '3D export needs WebGL 2' : 'Nothing to export');
-  const name = (font.name || 'Typegen').replace(/[^\w .-]+/g, '_') + '-3d.png';
+  const name = fileBase() + '-3d.png';
   c.toBlob(b => { if (b) { download(b, name, 'image/png'); toast(`Exported ${c.width} × ${c.height} px to ${name}`); } }, 'image/png');
 }
 const m3dExportItems = () => [{ label: 'Export PNG', kbd: 'Ctrl E', run: m3dExportPNG }, { label: 'Export model (.glb)', run: f3dExportGLB }];

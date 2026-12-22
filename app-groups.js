@@ -453,7 +453,7 @@ function layersPicture(ids, opts = {}) {
     c.width = Math.max(1, Math.ceil((r[2] - r[0]) * ppu)); c.height = Math.max(1, Math.ceil((r[3] - r[1]) * ppu));
     const g = c.getContext('2d', { willReadFrequently: true });
     g.setTransform(ppu, 0, 0, ppu, -r[0] * ppu, -r[1] * ppu);
-    drawItems(g, layerTree(), o);
+    matAt(ppu, () => drawItems(g, layerTree(), o));
     return c;
   };
   const cut = c => {

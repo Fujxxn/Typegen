@@ -618,7 +618,7 @@ async function f3dExportGLB() {
   }
   const textureOf = o => (o.image && bytes.get(o.image.id)) || null;
   const buf = TGModelIO.writeGLB(objs, o => TGGL3D.geometry(o), { generator: 'Typegen', sceneName: l.name, textureOf, mapOf: (o, k) => (o.maps && o.maps[k] && bytes.get(o.maps[k].id)) || null });
-  download(buf, (l.name || '3D frame').replace(/[^\w .-]+/g, '_') + '.glb', 'model/gltf-binary');
+  download(buf, fileWords(l.name, '3D-frame') + '.glb', 'model/gltf-binary');
 }
 
 /* ---------------- the camera shot ---------------- */

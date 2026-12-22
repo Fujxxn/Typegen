@@ -46,8 +46,8 @@ async function exportBoardPDF(bd, o = {}) {
   const e = o.trim ? 0 : boardBleed(bd), r = boardCut(bd, o.trim), area = [r[0], r[1], r[0] + r[2], r[1] + r[3]], defs = [];
   toast('Writing PDF…');
   adoptLayers();
-  const vt = await vtPrepare(font.design.layers.filter(l => l.board === bd.id));      // (text as outlines where it can be)
-  const { body, lost } = svgDesignBody(area, bd.id, defs, { flat: true, ppu: Z100 * PDF_DPI / dpi, vec: vt.vec });
+  const on = svgOnBoard(bd), vt = await vtPrepare(font.design.layers.filter(on));      // (text as outlines where it can be)
+  const { body, lost } = svgDesignBody(area, on, defs, { board: bd, flat: true, ppu: Z100 * PDF_DPI / dpi, vec: vt.vec });
   const svg = svgDoc(r[0], r[1], r[2], r[3], body, defs, '#ffffff');
   try {
     const cm = typeof colorPdf === 'function' ? await colorPdf() : null;      // (CMYK: app-color.js; null: RGB)

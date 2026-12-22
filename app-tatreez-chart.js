@@ -290,7 +290,7 @@ function tzChartPage(t) {
   if (pr && bd.w > 0 && bd.h > 0) return { page: [bd.w * Z100 / pr.dpi * 72, bd.h * Z100 / pr.dpi * 72], label: `“${bd.name}” print size` };
   return { page: TZC_A4, label: 'A4' };
 }
-const tzChartName = t => ((t && t.name) || 'Tatreez').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || 'Tatreez';
+const tzChartName = t => fileWords(t && t.name, 'Tatreez');
 // the settings last used (this session)
 const TZC = { fabric: 14, overTwo: false, symbols: true, colour: true };
 

@@ -231,14 +231,16 @@ function download(data, filename, type) {
   told.then(() => URL.revokeObjectURL(a.href));      // (a native dialog can stay open for minutes: the blob is kept until it closes)
   return told;
 }
-const fileBase = () => (font.name.trim() || 'Untitled').replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-') || 'font';
+// a name as a file's: letters and digits of any script (an Arabic or accented name keeps its letters), spaces as dashes
+const fileWords = (s, or) => String(s || '').normalize('NFC').replace(/[^\p{L}\p{M}\p{N}_\- ]+/gu, '').trim().replace(/\s+/g, '-') || or;
+const fileBase = () => fileWords(font.name.trim() || 'Untitled', 'font');
 
 function exportFont() {
   if (typeof opentype === 'undefined') return toast('Font export is unavailable: vendor/opentype.min.js is missing from the Typegen folder');
   const { otf, count } = buildOpenType();
   if (!count) return toast('Draw at least one glyph before exporting');
   download(otf.toArrayBuffer(), fileBase() + '.otf', 'font/otf');
-  toast(`Exported ${count} glyphs to ${fileBase()}.otf`);
+  toast(`Exported ${count} glyph${count === 1 ? '' : 's'} to ${fileBase()}.otf`);
 }
 const projectJSON = () => projectText(true);         // a .typegen.json: the project plus the frozen engines its locks use
 const saveProject = async name => {     // (a .typegen.json, or past 50 MB of pictures a .typegen: app-media.js)

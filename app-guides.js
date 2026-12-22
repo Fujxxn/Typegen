@@ -198,12 +198,21 @@ function drawGuides() {
 }
 
 /* ---------------- layout grid on an artboard ---------------- */
-// the artboard a layout command works on: the selected one, else the one in the middle of the view, else the first
+// the artboard a layout command works on: the selected one, else the one looked at (boardsByView)
 function layoutBoard() {
   const bs = font.design.boards || [];
-  if (selBoard()) return selBoard();
-  const cx = (cw / 2 - view.x) / view.z, cy = (chh / 2 - view.y) / view.z;
-  return bs.find(b => cx >= b.x && cx <= b.x + b.w && cy >= b.y && cy <= b.y + b.h) || bs[0] || null;
+  return selBoard() || boardsByView()[0] || null;
+}
+// the artboards, the one a look at the canvas means first: under the middle of the view (of what the windows leave free of it),
+// else the most of it in view, else the nearest
+function boardsByView() {
+  const bs = font.design.boards || [], n = insets(), k = view.z, x0 = (n.l - view.x) / k, y0 = (n.t - view.y) / k, x1 = (cw - n.r - view.x) / k, y1 = (chh - n.b - view.y) / k, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const at = b => {
+    const seen = Math.max(0, Math.min(x1, b.x + b.w) - Math.max(x0, b.x)) * Math.max(0, Math.min(y1, b.y + b.h) - Math.max(y0, b.y));
+    const far = Math.hypot(Math.max(b.x - cx, 0, cx - b.x - b.w), Math.max(b.y - cy, 0, cy - b.y - b.h));
+    return { b, seen, far };
+  };
+  return bs.map(at).sort((p, q) => (q.far === 0) - (p.far === 0) || q.seen - p.seen || p.far - q.far).map(p => p.b);
 }
 let layoutDlg = null;
 function openLayoutDlg(b) {

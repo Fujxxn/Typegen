@@ -569,8 +569,18 @@ function letteringPNG(scale) {
   const g = out.getContext('2d');
   VOL_UNIT = r.ppu;      // (the typeface's Volume: this run is drawn in px, app-volume.js)
   try { typefaceFxPaint(g, gg => { shadowOf(gg, r.ppu); gg.drawImage(r.canvas, pad, pad); }, true, 'png|' + scale + '|' + out.width + 'x' + out.height + '|' + fxRev); } finally { VOL_UNIT = 1; }
-  out.ppu = r.ppu;
-  return out;
+  const t = trimmed(out); t.ppu = r.ppu;
+  return t;
+}
+// a picture cut to what is painted on it: the room left for a halo, a shadow or a style is no part of the file
+function trimmed(c) {
+  const w = c.width, h = c.height, d = c.getContext('2d').getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = 0, y1 = 0;
+  for (let y = 0, i = 3; y < h; y++) for (let x = 0; x < w; x++, i += 4) if (d[i]) { if (x < x0) x0 = x; if (x >= x1) x1 = x + 1; if (y < y0) y0 = y; y1 = y + 1; }
+  if (x1 <= x0 || (x1 - x0 === w && y1 - y0 === h)) return c;
+  const o = document.createElement('canvas'); o.width = x1 - x0; o.height = y1 - y0;
+  o.getContext('2d').drawImage(c, -x0, -y0);
+  return o;
 }
 function exportPNG(scale) {
   if (designing()) return boardToExport() ? exportBoardPNG(boardToExport(), scale) : exportDesignPNG(scale);      // (a design with artboards: one artboard alone, boardToExport)

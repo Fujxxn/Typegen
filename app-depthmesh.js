@@ -162,7 +162,7 @@ async function dmStoredId(l) {
   dmStored.set(l.media.id, { canvas: c, id: p.id });
   return p.id;
 }
-const dmFile = l => (String(l.name || 'picture').replace(/\.[^.]+$/, '').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || 'picture') + '-3d';
+const dmFile = l => fileWords(String(l.name || '').replace(/\.[^.]+$/, ''), 'picture') + '-3d';
 async function dmExport(l, kind) {
   const mesh = dmBuild(l);
   if (!mesh) { toast('Nothing is left of the model: lower Drop far parts, or clear the mask'); return null; }

@@ -424,7 +424,7 @@ async function smartExport(l) {
   if (!p) return toast('Its contents are not ready');
   const ls = smartDesign(e).layers.filter(q => q.visible && (q.kind !== 'ink' || !isEmpty(q))), one = ls.length === 1 && ls[0].kind === 'media' && MEDIA.get(ls[0].media.id);
   if (one && one.blob) return download(await one.blob.arrayBuffer(), ls[0].media.name, one.blob.type);
-  p.cv.toBlob(async b => { if (b) download(await b.arrayBuffer(), (l.name || 'contents').replace(/[^\w\- ]+/g, '') + '.png', 'image/png'); }, 'image/png');
+  p.cv.toBlob(async b => { if (b) download(await b.arrayBuffer(), fileWords(l.name, 'contents') + '.png', 'image/png'); }, 'image/png');
 }
 const smartCan = l => !!l && (l.kind === 'smart' || (psdLive(l) && l.psd.type === 'smart'));
 function smartMenuItems(l = currentLayer()) {

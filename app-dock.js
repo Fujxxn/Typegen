@@ -606,7 +606,7 @@ function syncOptRoom() {
   applyPanels();
   if (typeof draw === 'function') draw();
 }
-new MutationObserver(() => { if (!optRoomRaf) optRoomRaf = requestAnimationFrame(() => { optRoomRaf = 0; syncOptRoom(); }); })
+new MutationObserver(() => { if (!optRoomRaf) optRoomRaf = requestAnimationFrame(() => { optRoomRaf = 0; if (window.typegen) syncOptRoom(); }); })
   .observe(optBar, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'style', 'class'] });
 
 /* ----- which window is being worked in (highlighted, in front), folding, resetting ----- */

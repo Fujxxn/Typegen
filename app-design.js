@@ -520,8 +520,20 @@ const tokenOf = o => { if (!objTokens.has(o)) objTokens.set(o, ++objTokenN); ret
 const matOn = l => kindHas(l, 'shapeKey') && l.material && l.material.type !== 'none' && !l.material.off;
 const matKeyOf = l => (isBox(l) ? kindHook(l, 'shapeKey') : tokenOf(layerPath(l))) + '#' + JSON.stringify(l.material)
   + (growOn(l) ? '#g' + ((growResult(l) || {}).key || '') : '');      // (grown parts change the mask: app-growth.js)
+// A file is not the screen: its materials are worked out at once, at its own resolution (matAt, ppu: pixels per unit). Drawn from the
+// screen's picture, an export made while zoomed out was that small picture blown up, and one made right after a change had none.
+let matFile = null;      // { ppu, made: Map(layer → its picture) } while a file is being drawn
+function matAt(ppu, paint) {
+  const was = matFile; matFile = { ppu, made: was && was.ppu === ppu ? was.made : new Map() };
+  try { return paint(); } finally { matFile = was; }
+}
 function matImage(l) {
   if (!matOn(l)) return null;
+  if (matFile) {
+    const k = matKeyOf(l); let e = matFile.made.get(l);
+    if (!e || e.key !== k) matFile.made.set(l, e = renderLayerMat(l, matFile.ppu));
+    return e.canvas ? e : null;
+  }
   const want = Math.min(view.z * dpr, 90), key = matKeyOf(l), e = matCache.get(l);
   // (the wait starts when the layer joins the queue: asking again on every redraw, as a playing video's redraws do, must
   // not push the render back forever)
@@ -534,8 +546,8 @@ function runDesignMat() {
   matQueue.clear();
   draw();
 }
-function renderLayerMat(l) {
-  const key = matKeyOf(l), want = Math.min(view.z * dpr, 90), b = layerBox(l);
+function renderLayerMat(l, want = Math.min(view.z * dpr, 90)) {
+  const key = matKeyOf(l), b = layerBox(l);
   if (!b) return { key, want, canvas: null };
   // (padFor: 1.2 units for the old materials, more for a glow; grown parts are already inside b)
   const pad = TGMaterial.padFor(l.material, 0) + (l.kind === 'text' ? textLayout(l).pad || 0 : 0), wu = b[2] - b[0] + 2 * pad, hu = b[3] - b[1] + 2 * pad;
@@ -615,12 +627,13 @@ function scratchFor(c, slot = 0) {
 // c is in canvas units (draw() has translated and scaled it). forExport: no placeholders for media still loading.
 // A layer on an artboard (app-boards.js) is cut at the board's edge unless the board's clip is off. only: draw just the
 // layers of that board (its PNG export).
+// only: an artboard's id (the layers it owns), or a Set of layer ids (what shows on it: boardShown, app-boards.js); either lies on its white sheet
 function drawDesignLayers(c, forExport, only) {
   if (typeof visionLightSync === 'function') visionLightSync();      // text and drawings lit like the picture below them (app-vision.js)
   // (off-screen layers skipped; not for an export, nor while an artboard drags its drawing layers along un-moved)
   const vr = !forExport && !(drag && drag.k === 'board') ? visibleRect(c) : null;
   const opaque = forExport ? !!only || (!!font.design.bg && font.design.bg !== 'transparent') : c.canvas === cv;      // (what is under the layers has no holes: app-groups.js groupLerp)
-  if (drawItems(c, layerTree(), { forExport, only, vr, opaque }) && !forExport) mediaAnimate();     // a GIF or a video on show: paint again next frame
+  if (drawItems(c, layerTree(), { forExport, ...(only instanceof Set ? { keep: only } : { only }), vr, opaque }) && !forExport) mediaAnimate();     // a GIF or a video on show: paint again next frame
 }
 // The layers of one level of the tree (layerTree, app-groups.js): layers, and groups as { g, items }. o: { forExport, only,
 // vr: the part in view, opaque, and for a merge keep: just these layers, noclip: drawn as if not clipped, flat }
@@ -1230,10 +1243,18 @@ function designMenu(e) {
 function designPNG(scale) {
   const b = designBox();
   if (!b) return null;
+  const c = matAt(Z100 * scale, () => designPicture(b, scale));
+  // (what counts as drawn may lie far past what shows, hidden by a mask, clipped away, an empty artboard: when that room made
+  // the picture smaller, it is drawn again on what shows)
+  const full = Z100 * scale, m = 1.5 / c.ppu, on = (v, o) => o + Math.floor((v - m - o) * full) / full;      // (a pixel of the small one more on each side; b's corner stays on a whole pixel)
+  const t = [on(c.x0, b[0]), on(c.y0, b[1]), c.x0 + c.width / c.ppu + m, c.y0 + c.height / c.ppu + m];
+  return c.ppu < full - 1e-6 && c.width * c.height < 12e6 ? matAt(full, () => designPicture(t, scale, true)) : c;
+}
+function designPicture(b, scale, shown) {
   // The room styles might reach (fxReachAll: the design's widest, a Volume or a long shadow) is only where to look: a small
   // paint first finds where the pixels really are, and the picture is that box. Padding every side by it made a frame far
   // bigger than the drawing, and past the size limit the whole picture, drawing too, was made smaller.
-  const pad = 1 + fxReachAll(), R = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad], seen = designSeen(R);
+  const pad = 1 + fxReachAll(), R = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad], seen = shown ? null : designSeen(R);
   let x0 = Math.min(b[0], seen ? seen[0] : b[0]), y0 = Math.min(b[1], seen ? seen[1] : b[1]);
   const x1 = Math.max(b[2], seen ? seen[2] : b[2]), y1 = Math.max(b[3], seen ? seen[3] : b[3]);
   let ppu = Z100 * scale;
@@ -1249,6 +1270,7 @@ function designPNG(scale) {
   const g = out.getContext('2d');
   if (font.design.bg && font.design.bg !== 'transparent') { g.fillStyle = font.design.bg; g.fillRect(0, 0, out.width, out.height); }
   g.setTransform(ppu, 0, 0, ppu, -x0 * ppu, -y0 * ppu);
+  boardSheets(g);
   drawDesignLayers(g, true);
   out.ppu = ppu; out.x0 = x0; out.y0 = y0;      // (where it lies on the canvas, in units)
   return out;
@@ -1261,6 +1283,7 @@ function designEdges(ox, oy, w, h, ppu) {
   c.width = w; c.height = h;
   const g = c.getContext('2d', { willReadFrequently: true });
   g.setTransform(ppu, 0, 0, ppu, -ox * ppu, -oy * ppu);
+  boardSheets(g);
   drawDesignLayers(g, true);
   let d;
   try { d = g.getImageData(0, 0, w, h).data; } catch (e) { return [0, 0, w, h]; }      // (a picture that blocks reading: the export says so)
@@ -1283,6 +1306,7 @@ function designSeen(R) {
   c.width = Math.max(1, Math.ceil(w * ppu)); c.height = Math.max(1, Math.ceil(h * ppu));
   const g = c.getContext('2d', { willReadFrequently: true });
   g.setTransform(ppu, 0, 0, ppu, -R[0] * ppu, -R[1] * ppu);
+  boardSheets(g);
   drawDesignLayers(g, true);
   const d = g.getImageData(0, 0, c.width, c.height).data;
   let x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1;

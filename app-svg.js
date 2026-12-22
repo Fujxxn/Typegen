@@ -37,7 +37,7 @@ const svgMode = b => { const m = TGBlend.NEAREST[b] || b; return m === 'source-o
 const svgBlend = l => (l.blend && l.blend !== 'source-over' ? ` style="mix-blend-mode:${svgMode(l.blend)}"` : '');
 
 // One layer (or a clip group, when `group` is given) drawn alone at ppu, cropped to the pixels it covers: an <image>.
-// area: [x0, y0, x1, y1] in units that surely holds it. null: nothing showed (or the canvas was blocked by a picture).
+// area: [x0, y0, x1, y1] in units that surely holds it. '': nothing showed; null: a picture blocks reading the canvas.
 function svgRaster(area, paint, ppu) {
   const w = area[2] - area[0], h = area[3] - area[1];
   ppu = Math.min(ppu, Math.sqrt(16e6 / Math.max(w * h, 1e-6)));
@@ -53,7 +53,7 @@ function svgRaster(area, paint, ppu) {
     const row = y * c.width * 4;
     for (let x = 0; x < c.width; x++) if (px[row + x * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   }
-  if (x1 < 0) return null;
+  if (x1 < 0) return '';
   const cw = x1 - x0 + 1, ch = y1 - y0 + 1, out = document.createElement('canvas');
   out.width = cw; out.height = ch;
   out.getContext('2d').drawImage(c, x0, y0, cw, ch, 0, 0, cw, ch);
@@ -80,10 +80,12 @@ function svgInk(l, defs, id) {
 }
 
 // The body of a design export: area is the exported region in units (rasters are drawn within it, with room to spare).
-// only: an artboard id (its layers), or a test on a group's base layer (Copy as SVG), or null for every layer.
+// only: a test on a group's base layer (Copy as SVG; an artboard's file: what shows on it), or null for every layer.
+// o.board: the artboard the file is of: its white sheet lies under all, and what another or none owns is cut at its edge.
 // o.flat: what needs an SVG filter or gradient goes in as a picture instead (PDF: app-pdf.js); o.ppu: pictures' pixels per unit;
 // o.vec: Map(layer id → SVG) of text layers already turned into outlines (app-pdf.js vtPrepare)
-function svgDesignBody(area, only, defs, o = {}) {
+const svgDesignBody = (area, only, defs, o = {}) => matAt(o.ppu || Z100 * 2, () => svgLayers(area, only, defs, o));      // (materials at the file's resolution)
+function svgLayers(area, only, defs, o) {
   const ls = font.design.layers, body = [], rm = 4 + fxReachAll(), room = [area[0] - rm, area[1] - rm, area[2] + rm, area[3] + rm];      // (room for styles that reach out: glows, shadows)
   const ppu = o.ppu || Z100 * 2;
   let n = 0, lost = 0;
@@ -98,10 +100,10 @@ function svgDesignBody(area, only, defs, o = {}) {
   // (flat: an ink layer whose paths ask for a filter or a gradient is sent as its picture)
   const svgFlat = (s, l) => (o.flat && /url\(#/.test(s) ? raster(g => paintLayer(g, l, true), l) : s);
   adoptLayers();
-  const inOnly = l => !only || (typeof only === 'function' ? only(l) : l.board === only);
+  const inOnly = l => !only || only(l);
   // an adjustment layer changes the colours under it, which vector shapes cannot say: all of it as one picture
   if (ls.some(l => l.adjust && l.visible && l.opacity > 0 && inOnly(l))) {
-    const keep = new Set(ls.filter(inOnly).map(l => l.id)), img = svgRaster(area, g => { const bg = font.design.bg; if (!only && bg && bg !== 'transparent') { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = bg; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); } drawItems(g, layerTree(), { forExport: true, keep, opaque: false }); }, ppu);
+    const keep = new Set(ls.filter(inOnly).map(l => l.id)), img = svgRaster(area, g => { const bg = o.board ? '#ffffff' : only ? '' : font.design.bg; if (bg && bg !== 'transparent') { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = bg; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); } if (!only) boardSheets(g); drawItems(g, layerTree(), { forExport: true, keep, opaque: !!o.board }); }, ppu);
     if (img === null) lost++;
     return { body: img ? [img] : [], lost };
   }
@@ -120,7 +122,7 @@ function svgDesignBody(area, only, defs, o = {}) {
       if (im) body.push(im);
       continue;
     }
-    if (!base.visible || (only && !(typeof only === 'function' ? only(base) : base.board === only))) continue;
+    if (!base.visible || !inOnly(base)) continue;
     let out;
     if (!clips.length) out = one(base);
     else if (svgVector(base) && base.opacity >= 1 && !layerOutline(base).on) {
@@ -135,8 +137,8 @@ function svgDesignBody(area, only, defs, o = {}) {
       }, base);
     }
     if (!out) continue;
-    const bd = typeof boardOf === 'function' ? boardOf(base) : null;
-    if (bd && bd.clip !== false) {      // cut at its artboard's edge
+    const own = typeof boardOf === 'function' ? boardOf(base) : null, bd = own && own.clip !== false ? own : o.board && own !== o.board ? o.board : null;
+    if (bd) {      // cut at its artboard's edge
       const cid = `board${++n}`;
       const r = boardCut(bd);      // (at its bleed's edge)
       defs.push(`<clipPath id="${cid}"><rect x="${svgN(r[0])}" y="${svgN(r[1])}" width="${svgN(r[2])}" height="${svgN(r[3])}"/></clipPath>`);
@@ -156,13 +158,15 @@ function exportDesignSVG() {
   const pic = designPNG(1), area = [pic.x0, pic.y0, pic.x0 + pic.width / pic.ppu, pic.y0 + pic.height / pic.ppu], defs = [];      // (the same box as the PNG: no frame of background round it)
   const { body, lost } = svgDesignBody(area, null, defs);
   const bg = font.design.bg && font.design.bg !== 'transparent' ? font.design.bg : null;
+  body.unshift(...boardSheets().map(r => `<rect x="${svgN(r[0])}" y="${svgN(r[1])}" width="${svgN(r[2])}" height="${svgN(r[3])}" fill="#ffffff"/>`));
   svgSave(svgDoc(area[0], area[1], area[2] - area[0], area[3] - area[1], body, defs, bg), fileBase() + '.svg', 'the canvas' + svgLostNote(lost));
 }
 // With a print size: the bleed round it (trim: cut at the board's edge) and width / height in its unit, so Illustrator
 // opens it at its size on paper (pt, mm, cm, in as they are; px as points at its dpi).
+const svgOnBoard = bd => { adoptLayers(); const on = boardShown(bd); return l => on.has(l.id); };
 function exportBoardSVG(bd, trim = false) {
   const defs = [], r = boardCut(bd, trim), area = [r[0], r[1], r[0] + r[2], r[1] + r[3]], pr = boardPrint(bd);
-  const { body, lost } = svgDesignBody(area, bd.id, defs);
+  const { body, lost } = svgDesignBody(area, svgOnBoard(bd), defs, { board: bd });
   const u = pr && (pr.unit === 'px' ? 'pt' : pr.unit), paper = pr && [r[2], r[3]].map(v => TGPrintMeta.fmt(TGPrintMeta.fromPx(v * Z100, u, pr.dpi), 4) + u);
   svgSave(svgDoc(r[0], r[1], r[2], r[3], body, defs, '#ffffff', paper), boardFileName(bd, trim) + '.svg', `“${bd.name}”` + svgLostNote(lost));
 }
@@ -211,7 +215,7 @@ async function copySVG(l) {
 function exportLetteringSVG() {
   const b = pieceBounds();
   if (!b) return toast('Draw something before exporting');
-  const pad = 1, body = [];
+  const pad = 0, body = [];      // (no frame round the word, as in its PNG)
   for (const L of piece().letters) {
     const d = toD(lpath(L).cs);
     if (d) body.push(`<path transform="matrix(${LT.matrix(L).map(svgN).join(' ')})" d="${d}" fill="#111111" fill-rule="nonzero"/>`);

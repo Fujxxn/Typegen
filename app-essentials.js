@@ -34,23 +34,27 @@ window.addEventListener('beforeunload', e => {
 });
 
 /* ----- downloads: project saves clear the dot; a picture can be caught instead of saved ----- */
-let essGrab = null;                    // { resolve } while a picture is being caught for copy / print / JPEG
+let essGrab = null;                    // { resolve, reject } while a picture is being caught for copy / print / JPEG
 {
   const dl0 = download, toast0 = toast;
   download = function (data, filename, type) {
     if (essGrab && type === 'image/png' && data instanceof Blob) { const g = essGrab; essGrab = null; g.resolve(data); return; }
     return dl0.call(this, data, filename, type);
   };
-  toast = function (msg, ms) { if (essGrab && /^Exported/.test(msg)) return; return toast0.call(this, msg, ms); };
+  toast = function (msg, ms) {
+    if (essGrab && /^Exported/.test(msg)) return;
+    if (essGrab && /before exporting|^(Not|Could not) export/.test(msg)) { const g = essGrab; essGrab = null; g.reject(new Error(msg)); return; }      // (no file is coming: said once, and the next real export is not caught)
+    return toast0.call(this, msg, ms);
+  };
 }
 // The picture this mode exports, as a PNG blob (Print, Copy picture, JPEG / WebP): each mode's `picture` hook
 // (app-modes.js). Font mode gives the glyph sheet, Design and Lettering their PNG export at 2x, 3D its own (app-mode3d.js).
 const essCanvasBlob = (c, empty) => c ? new Promise(r => c.toBlob(r, 'image/png')) : Promise.reject(new Error(empty));
 function essGrabPNG(scale) {      // exportPNG's download caught as a blob
   return new Promise((resolve, reject) => {
-    essGrab = { resolve };
+    const mine = essGrab = { resolve, reject };
     try { exportPNG(scale); } catch (err) { essGrab = null; return reject(err); }
-    setTimeout(() => { if (essGrab) { essGrab = null; reject(new Error('Nothing to export')); } }, 8000);
+    setTimeout(() => { if (essGrab === mine) { essGrab = null; reject(new Error('Nothing to export')); } }, 8000);
   });
 }
 defineMode('font', { picture: () => essCanvasBlob(essGlyphSheet(), 'Draw at least one glyph first'), quickExport: () => exportFont() });
@@ -74,6 +78,7 @@ function essSaveAs() {
 function essQuickExport() { return modeHook('quickExport'); }      // Ctrl E: each mode's `quickExport` hook
 async function essExportAs(type, ext) {
   try {
+    const bd = designing() && boardToExport(), name = (bd ? boardFileName(bd) : fileBase()) + '.' + ext;      // (an artboard's file has its name, as its PNG)
     const img = await essBlobImage(await essPicture(2));
     const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
     const g = c.getContext('2d');
@@ -83,10 +88,10 @@ async function essExportAs(type, ext) {
     const b = await new Promise(r => c.toBlob(r, type, 0.92));
     if (!b) return toast('Could not export: a picture on the canvas blocks it');
     if (b.type !== type) return toast(`This browser cannot write ${ext.toUpperCase()} files`);
-    const pb = designing() && boardPrint(boardToExport());      // (an artboard with a print size: its dpi in the JFIF header, app-boards.js)
-    if (pb && type === 'image/jpeg') return download(new Blob([TGPrintMeta.jpegDpi(new Uint8Array(await b.arrayBuffer()), pb.dpi)], { type }), fileBase() + '.' + ext, type), toast(`Exported ${c.width} × ${c.height} px at ${pb.dpi} dpi to ${fileBase()}.${ext}`);
-    download(b, fileBase() + '.' + ext, type);
-    toast(`Exported ${c.width} × ${c.height} px to ${fileBase()}.${ext}`);
+    const pb = bd && boardPrint(bd);      // (an artboard with a print size: its dpi in the JFIF header, app-boards.js)
+    if (pb && type === 'image/jpeg') return download(new Blob([TGPrintMeta.jpegDpi(new Uint8Array(await b.arrayBuffer()), pb.dpi)], { type }), name, type), toast(`Exported ${c.width} × ${c.height} px at ${pb.dpi} dpi to ${name}`);
+    download(b, name, type);
+    toast(`Exported ${c.width} × ${c.height} px to ${name}`);
   } catch (err) { toast(err && err.message || 'Draw something before exporting'); }
 }
 

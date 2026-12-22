@@ -4310,6 +4310,55 @@
       { let svg = null; const dl = window.download; window.download = d => { svg = d; }; try { font.design.layers = font.design.layers.filter(l => l.kind === 'ink'); vec({}); exportDesignSVG(); await wait(200); } finally { window.download = dl; }
         if (svg instanceof Blob) svg = await svg.text(); const vb = /viewBox="([^"]+)"/.exec(svg || ''); need(vb, 'no SVG'); const v = vb[1].split(/[ ,]+/).map(Number); need(Math.abs(v[2] / v[3] - 0.8) < 0.003, 'the SVG has a frame: ' + vb[1]); }
       res.ok = true;
+    } else if (scene === 'export-move') {
+      // a file is what is seen, wherever the view, the artboards and the drawing have been moved to (boardShown, boardToExport,
+      // matAt, designPNG, letteringPNG)
+      const need = (ok, msg) => { if (!ok) throw new Error('export-move: ' + msg); };
+      T.setMode('design'); await wait(150); font.design.bg = '#ffffff';
+      const ink0 = font.design.layers.find(l => l.kind === 'ink'), D = font.design;
+      const vec = o => ({ id: layerId('S'), kind: 'vec', name: 'v', visible: true, locked: false, opacity: 1, x: 0, y: 0, w: 10, h: 10, color: '#002d6c', vec: TGVec.clean({ t: 'rect', r: 0 }), ...o });
+      const set = (boards, ...ls) => { D.boards = boards.map((b, i) => ({ id: 'B' + i, name: 'Board ' + i, w: 10, h: 10, y: 0, locked: false, ...b })); D.layers = [ink0, ...ls]; clearBoardSel(); T.refresh(); };
+      const look = (x, y) => { view.user = true; view.z = 20; view.x = Math.round(cw / 2 - x * 20); view.y = Math.round(chh / 2 - y * 20); T.refresh(); };
+      const got = []; const dl = window.download; window.download = (d, n, type) => { if (essGrab) return dl(d, n, type); got.push({ d, n }); };
+      const file = async run => { const n = got.length; run(); for (let i = 0; i < 100 && got.length === n; i++) await wait(50); need(got.length > n, 'no file from ' + run); return got[got.length - 1]; };
+      const px = async f => { const i = await createImageBitmap(f.d instanceof Blob ? f.d : new Blob([f.d])), c = Object.assign(document.createElement('canvas'), { width: i.width, height: i.height }), g = c.getContext('2d'); g.drawImage(i, 0, 0); return { w: i.width, h: i.height, at: (x, y) => [...g.getImageData(x, y, 1, 1).data] }; };
+      const dark = p => p[0] < 60 && p[3] === 255, svgOf = async f => (typeof f.d === 'string' ? f.d : f.d.text());
+      try {
+        // a drawing that lies half over the board with its middle off it belongs to none, and is seen there all the same
+        const l = vec({ x: 6, w: 20 }); set([{ x: 0 }], l); look(5, 5);
+        need(!boardOf(l), 'the drawing belongs to the board: nothing tried here');
+        let p = await px(await file(() => exportPNG(1)));
+        need(p.w === 300 && dark(p.at(200, 150)) && !dark(p.at(100, 150)), 'the board is blank where a drawing of no artboard lies: ' + p.at(200, 150));
+        let s = await svgOf(await file(exportSVG)); need(/#002d6c/.test(s) && /clip-path/.test(s), 'the board SVG has not the drawing, cut at its edge');
+        // …not one that another board cuts at its edge
+        set([{ x: 0 }, { x: 10 }], vec({ x: 5, w: 14 })); look(5, 5);
+        p = await px(await file(() => exportBoardPNG(D.boards[0]))); need(!dark(p.at(250, 150)), 'what the next board cuts off is in the file');
+        // the board looked at is the one exported: most in view, never an empty one while another holds something
+        set([{ x: 0 }, { x: 40 }], vec({ x: 41, y: 1, w: 8, h: 8 })); look(53, 5);
+        need(boardToExport().id === 'B1', 'the export takes a board that is out of view'); look(5, 5);
+        need(boardToExport().id === 'B1', 'the export takes an empty board'); selectBoard('B0'); need(boardToExport().id === 'B0', 'the selected board is not taken'); clearBoardSel();
+        set([{ x: 0 }], vec({ x: 100 })); need(boardToExport() === null, 'an empty board beside the drawing gives a blank file');
+        // the whole of a coloured canvas has its white sheets
+        set([{ x: 0 }], vec({ x: 2, y: 2, w: 4, h: 4 })); D.bg = '#202020';
+        { const c = designPNG(1), q = c.getContext('2d').getImageData(c.width - 5, 5, 1, 1).data; need(c.width === 300 && q[0] === 255, 'no white sheet on a coloured canvas: ' + c.width + ' ' + q); }
+        s = await svgOf(await file(exportDesignSVG)); need((s.match(/fill="#ffffff"/g) || []).length === 1, 'the SVG has no white sheet'); D.bg = '#ffffff';
+        // what is hidden far away does not make the picture smaller
+        set([], vec({}), vec({ x: 900, y: 900, userMask: { on: true, density: 1, feather: 0, base: 'hide', ops: [] } }));
+        { const c = designPNG(2); need(c.width === 600, 'a hidden layer far away made the picture ' + c.width + ' px wide, not 600'); }
+        // a material at the file's own resolution, whatever the zoom, and also right after it was set
+        const m = vec({ material: { ...window.TGLettering.newMaterial(), ...TGMaterial.PRESETS.chrome, type: 'chrome' } }); set([], m);
+        const pic = z => { look(5, 5); view.z = z; T.refresh(); return designPNG(2).toDataURL(); };
+        const first = pic(4); await wait(300); need(pic(4) === first, 'a material not yet on screen is not in the file'); view.z = 80; T.refresh(); await wait(300); need(pic(80) === first, 'the material in the file follows the zoom');
+        // a copy with nothing to copy says so at once and does not catch the next export
+        set([]); let said = ''; await essGrabPNG(1).catch(e => { said = e.message; }); need(/Draw something/.test(said) && !essGrab, 'an empty copy waits for a picture: ' + said);
+        const name = font.name; try { font.name = 'خط Größe 1'; need(fileBase() === 'خط-Größe-1', 'the file name lost its letters: ' + fileBase()); } finally { font.name = name; }
+        // Lettering: the word to its edge
+        T.setMode('lettering'); await wait(100);
+        const inp = document.querySelector('input[placeholder="Type a word"]'); inp.value = 'A'; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); await wait(200);
+        const L = font.piece.letters[0]; need(L, 'no letter'); L.paths = [{ closed: true, nodes: [[0, -6], [4, -6], [4, 0], [0, 0]].map(([x, y]) => ({ x, y, ix: x, iy: y, ox: x, oy: y })) }]; T.pieceChanged(L);
+        { const c = letteringPNG(1), d = c.getContext('2d'), b = pieceBounds(); need(Math.abs(c.width - (b[2] - b[0]) * 30) <= 2 && d.getImageData(0, c.height >> 1, 1, 1).data[3] && d.getImageData(c.width - 1, c.height >> 1, 1, 1).data[3], 'a blank frame round the word: ' + c.width + ' for ' + (b[2] - b[0]) * 30); }
+      } finally { window.download = dl; }
+      res.ok = true;
     } else if (scene === 'strokes') {
       // the strokes of a drawing layer as objects (app-strokes.js): with the Move tool a press on a stroke selects it and a
       // drag moves only it; Ctrl C / Ctrl V paste a copy; Ctrl Shift J moves it to a new layer; Delete removes it
