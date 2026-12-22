@@ -18,7 +18,7 @@ const args = process.argv.slice(2), opt = n => { const i = args.indexOf('--' + n
 const root = path.resolve(opt('root') || path.join(__dirname, '..', '..'));
 const baseFile = path.resolve(opt('baseline') || path.join(__dirname, 'baseline.json'));
 const only = opt('only'), write = args.includes('--write'), locks = args.includes('--locks'), forkRun = args.includes('--fork'), asLocked = args.includes('--as-locked');
-const EDGE = process.env.EDGE || 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+const { EDGE, ROOT_ARGS } = require('../tools/browser.js');
 const cases = require(path.join(root, '_test', 'regress', 'cases.js'));
 const cold = cases.filter(c => c.coldOnly).map(c => c.id);      // first-render-only cases: each gets a fresh page load (see rig.js)
 // one headless load of <root>/index.html?regress[&only=...] in a fresh profile (no autosave, no cache); returns the rig's result
@@ -27,7 +27,7 @@ function load(onlyIds, locksMode, rootDir) {
   const mode = typeof locksMode === 'string' && locksMode.startsWith('fork') ? '&fork=' + locksMode : locksMode === 'perf' ? '&perf' : locksMode === 'aslocked' ? '&aslocked' : locksMode ? '&locks' : '';
   const url = 'file:///' + path.join(rootDir || root, 'index.html').split(path.sep).join('/') + '?regress' + mode + (onlyIds ? '&only=' + encodeURIComponent(onlyIds.join(',')) : '');
   const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'tgregress-'));
-  const r = cp.spawnSync(EDGE, ['--headless=new', '--edge-skip-compat-layer-relaunch', '--disable-gpu', '--allow-file-access-from-files', '--no-first-run', '--user-data-dir=' + prof, '--virtual-time-budget=120000', '--dump-dom', url], { encoding: 'utf8', maxBuffer: 1 << 28, timeout: 280000 });
+  const r = cp.spawnSync(EDGE, ['--headless=new', ...ROOT_ARGS, '--edge-skip-compat-layer-relaunch', '--disable-gpu', '--allow-file-access-from-files', '--no-first-run', '--user-data-dir=' + prof, '--virtual-time-budget=120000', '--dump-dom', url], { encoding: 'utf8', maxBuffer: 1 << 28, timeout: 280000 });
   try { fs.rmSync(prof, { recursive: true, force: true }); } catch (e) { /* edge may still hold it */ }
   const m = (r.stdout || '').match(/<pre id="regress-out"[^>]*>([\s\S]*?)<\/pre>/);
   if (!m) { console.error('no #regress-out in the page' + (r.error ? ': ' + r.error.message : '') + '\n' + (r.stderr || '').slice(0, 500)); process.exit(2); }

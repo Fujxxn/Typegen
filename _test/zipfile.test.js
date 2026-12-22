@@ -86,6 +86,6 @@ test('Windows\' own tar reads it', async t => {
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tgz-')), 'p.zip');
   fs.writeFileSync(f, Buffer.from(await (await make([['project.json', '{}'], ['media/x', bytes(900)]])).arrayBuffer()));
   const r = cp.spawnSync(process.platform === 'win32' ? 'C:\\Windows\\System32\\tar.exe' : 'tar', ['-tf', f], { encoding: 'utf8' });
-  if (r.error) return t.skip('no tar here');
+  if (r.error || (process.platform !== 'win32' && /not look like a tar/.test(r.stderr))) return t.skip('no tar that reads zips here');      // (GNU tar does not; Windows' bsdtar does)
   assert.deepStrictEqual(r.stdout.trim().split(/\r?\n/), ['project.json', 'media/x'], r.stderr);
 });

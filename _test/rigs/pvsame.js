@@ -15,7 +15,7 @@
 const cp = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
 const args = process.argv.slice(2), opt = n => { const i = args.indexOf('--' + n); return i < 0 ? null : args[i + 1]; };
 const ROOT = path.resolve(opt('root') || path.join(__dirname, '..', '..'));
-const EDGE = process.env.EDGE || 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+const { EDGE, ROOT_ARGS } = require('../tools/browser.js');
 const RIB = opt('ribgpu') === 'on' ? 'on' : 'off', SOFT = args.includes('--software'), ASLOCKED = args.includes('--aslocked');
 
 // Runs in the page. worker: go through pvOffload (else call the job's function, as the page always did).
@@ -94,7 +94,7 @@ async function evalIn(c, expr) {
 }
 async function load(query, worker) {
   const port = 9300 + Math.floor(Math.random() * 600), prof = fs.mkdtempSync(path.join(os.tmpdir(), 'tgpvsame-'));
-  const flags = ['--headless=new', '--edge-skip-compat-layer-relaunch', '--no-first-run', '--allow-file-access-from-files', '--window-size=1400,900', '--remote-debugging-port=' + port, '--user-data-dir=' + prof];
+  const flags = ['--headless=new', ...ROOT_ARGS, '--edge-skip-compat-layer-relaunch', '--no-first-run', '--allow-file-access-from-files', '--window-size=1400,900', '--remote-debugging-port=' + port, '--user-data-dir=' + prof];
   if (SOFT) flags.push('--disable-gpu');
   const p = cp.spawn(EDGE, flags.concat('about:blank'), { stdio: 'ignore' });
   try {

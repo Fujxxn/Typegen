@@ -5,7 +5,7 @@
 const fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
 // (--edge-skip-compat-layer-relaunch, here and wherever Edge is started: without it Edge 159 starts itself again and exits at once,
 // so its output is lost and killing the process leaves the real browser running)
-const EDGE = process.env.EDGE || 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+const { EDGE, ROOT_ARGS } = require('./browser.js');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // Edge never outlives the script that started it (leftover headless Edges, each with its renderer, piled up and slowed the whole PC):
 // guard(p) ends it when this script ends, however it ends; a script killed outright leaves tg-owner.json in the profile, and the next
@@ -29,7 +29,7 @@ function sweep() {
 async function open(url, { args = [], size = '1280,800', onCrash } = {}) {
   sweep();
   const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'tglive-'));
-  const p = cp.spawn(EDGE, ['--headless=new', '--edge-skip-compat-layer-relaunch', '--disable-gpu', '--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check', '--allow-file-access-from-files', '--user-data-dir=' + prof, '--window-size=' + size, '--disable-background-timer-throttling', '--disable-renderer-backgrounding', ...args, 'about:blank'], { stdio: 'ignore' });
+  const p = cp.spawn(EDGE, ['--headless=new', ...ROOT_ARGS, '--edge-skip-compat-layer-relaunch', '--disable-gpu', '--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check', '--allow-file-access-from-files', '--user-data-dir=' + prof, '--window-size=' + size, '--disable-background-timer-throttling', '--disable-renderer-backgrounding', ...args, 'about:blank'], { stdio: 'ignore' });
   guard(p);
   try { fs.writeFileSync(path.join(prof, 'tg-owner.json'), JSON.stringify({ node: process.pid, edge: p.pid })); } catch (e) { /* profile gone */ }
   let port = 0;

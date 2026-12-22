@@ -24,7 +24,7 @@ const path = require('path');
 const args = process.argv.slice(2);
 const opt = n => { const i = args.indexOf('--' + n); return i < 0 ? null : args[i + 1]; };
 const ROOT = path.resolve(opt('root') || path.join(__dirname, '..', '..'));
-const EDGE = process.env.EDGE || 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+const { EDGE, ROOT_ARGS } = require('./browser.js');
 // --project <file>: the project the moveproj scenario opens (as a string literal in the page)
 const PROJECT_JSON = JSON.stringify(opt('project') ? fs.readFileSync(opt('project'), 'utf8') : '{}');
 const PROFILE = args.includes('--profile'), GPU = args.includes('--gpu'), QUERY = opt('query') || '';
@@ -476,7 +476,7 @@ const SCENARIOS = {
 
 function edge(url, port, keep) {
   const prof = keep || fs.mkdtempSync(path.join(os.tmpdir(), 'tgperf-'));
-  const p = cp.spawn(EDGE, ['--headless=new', '--edge-skip-compat-layer-relaunch', ...(GPU ? [] : ['--disable-gpu']), '--no-first-run', '--allow-file-access-from-files', '--window-size=1400,900',
+  const p = cp.spawn(EDGE, ['--headless=new', ...ROOT_ARGS, '--edge-skip-compat-layer-relaunch', ...(GPU ? [] : ['--disable-gpu']), '--no-first-run', '--allow-file-access-from-files', '--window-size=1400,900',
     '--remote-debugging-port=' + port, '--user-data-dir=' + prof, url], { stdio: 'ignore' });
   require('./live.js').guard(p);
   return { p, prof };

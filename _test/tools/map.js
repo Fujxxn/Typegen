@@ -13,7 +13,7 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const OUT = path.join(ROOT, 'docs', 'map');
-const GENERATED = new Set(['outline-seeds.js', 'rib-seeds.js', 'sigil-seeds.js', 'snap-brain-data.js', 'version.js']);
+const GENERATED = new Set(['outline-seeds.js', 'rib-seeds.js', 'sigil-seeds.js', 'snap-brain-data.js']);
 const CLIP = 130;
 
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');
@@ -60,7 +60,7 @@ const md = s => s.replace(/\|/g, '\\|');
 function appFiles() {
   const html = read('index.html');
   const order = [...html.matchAll(/<script src="([^"?]+\.js)/g)].map(m => m[1]).filter(f => !f.includes('/'));
-  const all = fs.readdirSync(ROOT).filter(f => f.endsWith('.js'));
+  const all = fs.readdirSync(ROOT).filter(f => f.endsWith('.js') && f !== 'version.js');
   const rest = all.filter(f => !order.includes(f)).sort();
   return { order, files: [...order.filter(f => all.includes(f)), ...rest] };
 }

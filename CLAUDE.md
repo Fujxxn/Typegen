@@ -234,6 +234,15 @@ The map comes from `_test/tools/map.js`. The pre-commit hook (`.githooks/pre-com
 | `node _test/tools/perf.js [ui|switcher|nodeopen|jobs|many|heavy] [--profile]` | real-clock timings in headless Edge over DevTools, each scenario three ways (first session, after idle, second session): `ui` startup + every panel's first/second open, `switcher` open / scroll steps, `jobs` each background picture job, `many` a 3000-layer, 150-artboard design (paint, pan, Layers panel, undo), `heavy` wheel zoom / pan over layers with Volume, long Arrays and Layer Style (each step's paint, when the sharp picture lands, stand-in vs sharp), `--profile` adds the functions that took the most time. `--root <dir>` measures another copy, e.g. an old commit | ~1–2 min |
 | `node _test/tools/map.js --check` | `docs/map/` matches the code (exit 1 if stale; plain run rewrites it) | <1 s |
 
+### In a cloud (Linux) session
+
+The checks above run there with nothing installed or set: `_test/tools/browser.js` finds Edge on Windows and the container's Chromium elsewhere (`EDGE=<path>` overrides both), and gives the UI scenes the window size they need. The 37 render cases match the Windows baseline exactly; `gallery` has a baseline of its own (`gallery-baseline-linux.json`), because text is drawn with other fonts. Expected to fail or skip there, none of them a known fault of the app:
+
+- `color` (needs `passes/color/CoatedFOGRA39.icc`) and `wildref`, `wildref-mouse`, `wildref-spines` (need `training-data/wildstyle/`): files that are not versioned.
+- `run.js --as-locked`: needs `engines/locks.json`, written on the user's PC by the running app.
+- `heavyfont` (a time limit), `render-split` (a pixel count measured in the PC's window), `volume-type` (the preview strip): not yet passing on Linux.
+- Unit tests that compare with Blender, Adobe's profiles or a Windows font skip.
+
 ## Brush locks: how to change a brush
 
 - Every brush / style is locked to a frozen engine copy (spec: `docs/superpowers/specs/2026-11-20-brush-locks-design.md`). Lock controls live only in Edit › Preferences › Brush locks.

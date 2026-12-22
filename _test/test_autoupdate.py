@@ -10,7 +10,8 @@ spec = importlib.util.spec_from_file_location('autoupdate', os.path.join(ROOT, '
 au = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(au)
 
-EDGE = os.environ.get('EDGE') or r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
+EDGE = os.environ.get('EDGE') or (r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe' if os.name == 'nt'
+    else next((p for p in map(shutil.which, ('google-chrome', 'chromium', 'microsoft-edge')) if p), '/opt/pw-browsers/chromium'))
 
 
 def make_app(files=('brushes.js', 'helpers.js', 'index.html', 'locks.js', 'outline-seeds.js', 'rib-seeds.js', 'sigil-seeds.js', 'snap-brain-data.js')):

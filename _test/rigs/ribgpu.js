@@ -20,7 +20,7 @@ const cp = require('child_process'), fs = require('fs'), os = require('os'), pat
 const args = process.argv.slice(2), opt = n => { const i = args.indexOf('--' + n); return i < 0 ? null : args[i + 1]; };
 const ROOT = path.resolve(opt('root') || path.join(__dirname, '..', '..'));
 const OUT = path.join(ROOT, 'passes', 'ribcage-gpu');
-const EDGE = process.env.EDGE || 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+const { EDGE, ROOT_ARGS } = require('../tools/browser.js');
 const RUNS = Math.max(1, +(opt('runs') || 4)), PROFILE = args.includes('--profile'), ASLOCKED = args.includes('--aslocked'), SOFT = args.includes('--software'), AUTO = args.includes('--auto'), LINES = args.includes('--lines'), ONLY = args.includes('--stroke-only');
 const IDS = ONLY ? [] : ['rib-claws', 'rib-mixed', 'rib-default-nosty', 'brush-ribcage'];
 const CASES = require(path.join(ROOT, '_test', 'regress', 'cases.js')).filter(c => IDS.includes(c.id));
@@ -144,7 +144,7 @@ function topSelf(p) {
 // one load of index.html<query> in a fresh profile; fn(c) runs with the page ready
 async function withPage(query, fn) {
   const port = 9300 + Math.floor(Math.random() * 600), prof = fs.mkdtempSync(path.join(os.tmpdir(), 'tgribgpu-'));
-  const flags = ['--headless=new', '--edge-skip-compat-layer-relaunch', '--no-first-run', '--allow-file-access-from-files', '--window-size=1400,900', '--remote-debugging-port=' + port, '--user-data-dir=' + prof];
+  const flags = ['--headless=new', ...ROOT_ARGS, '--edge-skip-compat-layer-relaunch', '--no-first-run', '--allow-file-access-from-files', '--window-size=1400,900', '--remote-debugging-port=' + port, '--user-data-dir=' + prof];
   if (SOFT) flags.push('--disable-gpu');
   const p = cp.spawn(EDGE, flags.concat('about:blank'), { stdio: 'ignore' });
   try {
