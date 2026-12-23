@@ -326,7 +326,7 @@ const boardOf = l => (l && l.board && boardById(l.board)) || null;
 const boardKids = id => font.design.layers.filter(l => l.board === id);
 // [x0, y0, x1, y1] round a layer as it sits on the canvas, or null (an empty drawing layer)
 function layerBounds(l) {
-  return isBox(l) ? quadBounds(l) : inkBounds(l);      // (ink bounds are kept with the ink: app-design.js)
+  return isBox(l) ? quadBounds(l) : inkFrame(l);      // (ink bounds are kept with the ink: app-design.js)
 }
 // A pinned layer (l.pin) keeps its artboard wherever its middle is: a design opened from a PSD, whose layers run past the
 // edge. It lets go only when it touched its board and is moved on it so far that it no longer does (a board moved, resized

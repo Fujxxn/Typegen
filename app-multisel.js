@@ -206,7 +206,7 @@ function msMoveStart(p, e, hit) {
 // several selected, a selected group as a whole group, else the top layer there; on an empty part of an artboard, the
 // artboard: boardAltDrag, app-boards.js). One undo step; an Alt-click that does not move leaves no copy (msDragEnd).
 function altDupeDown(p, e) {
-  const stack = moveStack(p), top = stack[0] || null;
+  const held = inkHeld(p), stack = held ? [held, ...moveStack(p)] : moveStack(p), top = stack[0] || null;      // (between the letters of the text in hand too: app-pick.js)
   if (!top) {
     const b = typeof boardAt === 'function' ? boardAt(p) : null;
     return !!(b && typeof boardAltDrag === 'function' && boardAltDrag(b, p));
