@@ -797,9 +797,9 @@ function spotAt(pts, p) {
 // the cursor for pulling something along (dx, dy), whichever way its box is turned
 const pullCursor = (dx, dy) => ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'][((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) % 4) + 4) % 4];
 // the path in hand as a selection's outline: blue on a thin pale edge, so it shows on blue, dark and busy pictures alike
-function strokeSel(w = 1.5) {
+function strokeSel(w = 1.5, color = '#0d99ff') {
   ctx.lineWidth = w + 1.5; ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)'; ctx.stroke();
-  ctx.lineWidth = w; ctx.strokeStyle = '#0d99ff'; ctx.stroke();
+  ctx.lineWidth = w; ctx.strokeStyle = color; ctx.stroke();
 }
 const mediaCorners = l => worldQuad(l).map(q => [view.x + q[0] * view.z, view.y + q[1] * view.z]);
 // a handle in the middle of each side (top, right, bottom, left): a text box's moves that side alone
