@@ -869,7 +869,7 @@ function syncInputs() {
   const s = font.style;
   $('#fontName').value = font.name; nameTip();
   $$('#shapeSeg button').forEach(b => b.classList.toggle('on', b.dataset.shape === s.shape));
-  $$('[data-style]').forEach(el => {
+  $$('input[data-style]').forEach(el => {
     const k = el.dataset.style;
     if (el.type === 'checkbox') el.checked = !!s[k];
     else { el.value = s[k]; el.nextElementSibling.textContent = STYLE_FMT[k](+s[k]); }
@@ -894,7 +894,7 @@ $('#shapeSeg').addEventListener('click', e => {
 });
 
 let styleDirty = false;
-$$('[data-style]').forEach(el => {
+$$('input[data-style]').forEach(el => {
   el.addEventListener('input', () => {
     if (!styleDirty) { checkpoint(); styleDirty = true; }      // one undo step per slider drag
     const k = el.dataset.style;

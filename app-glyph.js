@@ -154,7 +154,7 @@ function drawPreview() {
   let x = pad, line = 0;
   const advOf = cp => {
     const g = font.glyphs[cp], has = g && (!isEmpty(g) || cp === 32);
-    return { has, adv: ((has ? g.adv : cp === 32 ? 4 : 6) * s.width + s.tracking) * k };
+    return { has, adv: Math.max(0, (has ? g.adv : cp === 32 ? 4 : 6) * s.width + s.tracking) * k };
   };
   for (const word of $('#pvText').value.split(/(\s+)/)) {      // wrap on whole words
     const cps = [...word].map(c => c.codePointAt(0));
@@ -199,7 +199,7 @@ function buildOpenType() {
   const sp = font.glyphs[32];
   glyphs.push(new opentype.Glyph({
     name: 'space', unicode: 32, path: new opentype.Path(),
-    advanceWidth: Math.round(((sp ? sp.adv : 4) * s.width + s.tracking) * U),
+    advanceWidth: Math.max(0, Math.round(((sp ? sp.adv : 4) * s.width + s.tracking) * U)),
   }));
   for (const cp of cps) {
     const g = font.glyphs[cp], path = new opentype.Path();
@@ -214,7 +214,7 @@ function buildOpenType() {
     }
     glyphs.push(new opentype.Glyph({
       name: (cp > 0xffff ? 'u' : 'uni') + cp.toString(16).toUpperCase().padStart(4, '0'), unicode: cp,      // (Adobe's glyph names: uniXXXX has four digits only)
-      advanceWidth: Math.round((g.adv * s.width + s.tracking) * U), path,
+      advanceWidth: Math.max(0, Math.round((g.adv * s.width + s.tracking) * U)), path,      // (a font file has no negative widths)
     }));
   }
   const otf = new opentype.Font({

@@ -294,7 +294,7 @@ function cueMove(e) {
   const can = cueIn && tool === 'move' && !drag && !spaceDown && !zoomKey && !textEd && !MT && !PST && !PSM && !PCR && !LM && !(typeof RT !== 'undefined' && RT) && !(typeof SEL !== 'undefined' && SEL) && !(typeof pickEl !== 'undefined' && !pickEl.hidden);
   if (!can) cueOverSet(null);
   else if (performance.now() >= cueNext) {
-    const t0 = performance.now(), l = moveStack(gpos(e))[0] || null, took = performance.now() - t0, s = selMedia();
+    const t0 = performance.now(), l = inkHeld(gpos(e)) || moveStack(gpos(e))[0] || null, took = performance.now() - t0, s = selMedia();
     cueNext = t0 + (took > 20 ? took * 12 : 45);      // (a heavy design: asked less often, never in the way of the pointer)
     cueOverSet(l && l !== s && !msIds().includes(l.id) ? l.id : null);
   }

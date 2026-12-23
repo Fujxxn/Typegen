@@ -697,7 +697,7 @@ function grpClickTarget(l) {
     if (designing() && tool === 'move' && e && e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !MT && !textEd) {
       const s = selMedia();
       if (!(s && (cornerAt(p, s) >= 0 || rotAt(p, s) || cornerRotAt(p, s) || tfActive(s)))) {
-        const top = moveStack(p)[0], g = top && grpClickTarget(top);
+        const top = inkHeld(p) || moveStack(p)[0], g = top && grpClickTarget(top);
         if (g) { selectGroup(g.id); if (groupLayers(g.id).length > 1) return msMoveStart(p, e, top); }
         else if (top && !groupChain(top).length) grpIn = null;
       }

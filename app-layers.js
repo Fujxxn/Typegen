@@ -598,9 +598,9 @@ const pct = v => v + '%';
 function renderProps() {
   if (in3d()) return m3dProps();      // (the 3D mode: only its scene's sections, app-mode3d.js)
   const l = currentLayer(), ink = l.kind === 'ink';
-  const out = [];
-  if (l.adjust) out.push(adjProps(l));      // an adjustment layer: its settings only (app-adjust.js)
-  for (const [k, title] of l.adjust ? [] : LY_SECTIONS) {
+  const out = [], bd = selBoard();      // (an artboard selected: its settings are on the options bar, and the drawing layer's here were not its)
+  if (l.adjust && !bd) out.push(adjProps(l));      // an adjustment layer: its settings only (app-adjust.js)
+  for (const [k, title] of l.adjust || bd ? [] : LY_SECTIONS) {
     if ((k === 'vec' && !['vec', 'shape'].includes(l.kind)) || (k === 'tf' && l.kind !== 'media') || ((k === 'type' || k === 'letters') && l.kind !== 'text') || (k === 'stack' && !stkKind(l)) || (k === 'tatreez' && !(typeof tzOn === 'function' && tzOn(l)))) continue;
     const folded = lyFolded.has(k);
     const head = mk('button', { className: 'ly-sechead' + (folded ? ' folded' : ''), title, type: 'button', innerHTML: `<svg viewBox="0 0 16 16">${PI[k]}</svg>` });
@@ -608,7 +608,7 @@ function renderProps() {
     head.onclick = () => { if (lyFolded.has(k)) lyFolded.delete(k); else lyFolded.add(k); renderProps(); };
     out.push(mk('section', { className: 'ly-sec2' }, head, ...(folded ? [] : [mk('div', { className: 'ly-pbody' + (k === 'stack' ? ' stk-list' : '') }, ...(k === 'stack' ? stackRows(l) : sectionRows(k, l, ink)))])));
   }
-  if (typeof f3dPropSections === 'function') out.push(...f3dPropSections(l));      // (a 3D frame's own sections: app-frame3d-props.js)
+  if (typeof f3dPropSections === 'function' && !bd) out.push(...f3dPropSections(l));      // (a 3D frame's own sections: app-frame3d-props.js)
   lyProps.replaceChildren(...out);
   if (typeof stkSync === 'function') stkSync();      // (a modifier's window follows its card: app-stack.js)
   if (!out.length !== emptyPanels.has('props')) { if (out.length) emptyPanels.delete('props'); else emptyPanels.add('props'); layoutSoon(); }      // (nothing to show: the place folds to its header)

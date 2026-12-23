@@ -88,7 +88,7 @@ defineKind('text', { noun: 'Text layer', base: 'Text', letter: 'T', box: true,
   read(l, { num }) {
     const out = { text: String(l.text || '').slice(0, 4000), autoName: !!l.autoName,
       family: typeof l.family === 'string' && l.family.length <= 120 ? l.family : 'Inter, system-ui, sans-serif',
-      size: clamp(num(l.size, 2.4), 0.1, 400), weight: +l.weight >= 1 && +l.weight <= 1000 ? Math.round(+l.weight) : 600, italic: !!l.italic,
+      size: clamp(num(l.size, 2.4), 0.001, 1e5), weight: +l.weight >= 1 && +l.weight <= 1000 ? Math.round(+l.weight) : 600, italic: !!l.italic,
       tracking: clamp(num(l.tracking, 0), -0.5, 2), leading: clamp(num(l.leading, 1.2), 0.5, 4), align: ['left', 'center', 'right', 'justify', 'justify-center', 'justify-right', 'justify-all'].includes(l.align) ? l.align : 'left',
       x: num(l.x, 0), y: num(l.y, 0) };
     if (num(l.bw, 0) > 0) out.bw = clamp(num(l.bw, 0), 0.2, 4000);      // (a text box: its lines wrap at this width)

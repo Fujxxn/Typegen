@@ -755,7 +755,7 @@ function openPalette(opts) {
 }
 function closePalette() { pal.hidden = true; palOpts = null; }
 
-palIn.addEventListener('input', () => { palActive = 0; palRender(); });
+palIn.addEventListener('input', () => { if (!palOpts) return; palActive = 0; palRender(); });
 palIn.addEventListener('keydown', e => {
   e.stopPropagation();
   const k = e.key;

@@ -479,7 +479,7 @@
     root.querySelector('.only').onchange = e => { onlyUnused = e.target.checked; render(); };
     root.querySelector('.refresh').onclick = render;
     let typing = 0;
-    root.querySelector('.search').oninput = e => { clearTimeout(typing); typing = setTimeout(() => { query = e.target.value; render(); }, 160); };
+    root.querySelector('.search').oninput = e => { clearTimeout(typing); typing = setTimeout(() => { if (!root) return; query = e.target.value; render(); }, 160); };
     root.querySelector('.brushpick').onchange = e => pickBrush(e.target.value);
     root.querySelector('.x').onclick = close;
     root.addEventListener('pointerdown', e => e.stopPropagation());

@@ -9583,6 +9583,71 @@
       const k0 = bx.size; dragBy(...cornerOf(bx, 2), 50, 20); await wait(60);
       need(Math.abs(bx.indentL - bx.size / k0) < 0.01, 'the indent did not scale with the text: ' + [bx.indentL, bx.size / k0]);
       res.ok = true; done();
+    } else if (scene === 'soakfinds') {
+      // what long random sessions and the last small list turned up. Every line is asked, then all that fail are named
+      const bad = [], need = (ok, msg) => { if (!ok) bad.push(msg); }, errs = [];
+      addEventListener('error', e => errs.push(e.message));
+      const press = (k, o = {}, el) => (el || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, code: /^[a-z]$/.test(k) ? 'Key' + k.toUpperCase() : k, bubbles: true, cancelable: true, ...o }));
+      setMode('design'); await wait(60); view.user = true;
+      const pic = (w, h, color, name) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, w, h); c.toBlob(b => r2(new File([b], name + '.png', { type: 'image/png' }))); });
+      await addMediaFiles([await pic(300, 200, '#88aacc', 'Photo')], [0, 0]); await wait(120);
+      const photo = font.design.layers.find(l => l.kind === 'media'); Object.assign(photo, { x: -10, y: -8, w: 20, h: 16 });
+      addInkLayer(); const ink = designInk(); ink.strokes = [{ w: 0.6, pts: [-5, -4, 5, -4] }, { w: 0.6, pts: [-5, 4, 5, 4] }]; designCache.delete(ink); selectLayer(ink.id); setTool('move');
+      const cr = cv.getBoundingClientRect(); Object.assign(view, { z: 20, x: cr.width / 2, y: cr.height / 2 }); draw();
+      const scr = (x, y) => [cr.left + view.x + x * view.z, cr.top + view.y + y * view.z];
+      const pe = (t, x, y) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 7, pointerType: 'mouse' }));
+      const dragBy = async (x, y, d) => { const [a, b] = scr(x, y); pe('pointerdown', a, b); pe('pointermove', a + d / 2, b); pe('pointermove', a + d, b); pe('pointerup', a + d, b); await wait(60); };
+      // a selected drawing over a photo: a drag inside its outline, off its paint, moves all of it; a click there takes the photo
+      const n0 = hist.length; await dragBy(0, 0, 40);
+      need(Math.abs(ink.strokes[0].pts[0] + 3) < 0.2 && Math.abs(ink.strokes[1].pts[0] + 3) < 0.2 && photo.x === -10, 'a drag between a selected drawing\'s strokes over a photo did not move the drawing: ' + ink.strokes.map(s => s.pts[0]) + ' photo ' + photo.x);
+      need(hist.length === n0 + 1, 'that drag took ' + (hist.length - n0) + ' undo steps');
+      const n1 = hist.length, [px, py] = scr(2, 0); pe('pointerdown', px, py); pe('pointerup', px, py); await wait(60);
+      need(designSel === photo.id && hist.length === n1, 'a click there did not take the photo, or cost an undo step: ' + designSel + ', ' + (hist.length - n1));
+      await dragBy(0, 0, 20); need(photo.x > -9.5, 'the photo, once clicked, does not drag');
+      // a click on a drawing's wide ink, away from its middle line, over a photo: no step of the user's is lost
+      ink.strokes = [{ w: 6, pts: [-4, 0, 4, 0] }]; designCache.delete(ink); selectLayer(ink.id); draw(); await wait(130);
+      const real = strokeAt; strokeAt = () => null; const n2 = hist.length, [qx, qy] = scr(1, 1); pe('pointerdown', qx, qy); pe('pointerup', qx, qy); strokeAt = real; await wait(60);
+      need(hist.length === n2, 'a click on a drawing over a photo changed the history by ' + (hist.length - n2)); pickClose();
+      // an artboard selected: Properties is not the drawing layer's
+      selectLayer(ink.id); await wait(80); const had = lyProps.children.length;
+      font.design.boards = font.design.boards || []; if (!font.design.boards.length) font.design.boards.push({ id: 'Btest', name: 'Artboard 1', x: -12, y: -10, w: 24, h: 20 });
+      selectBoard(font.design.boards[0].id); renderProps();
+      need(had > 0 && !lyProps.children.length, 'with an artboard selected Properties still shows ' + lyProps.textContent.slice(0, 40)); clearBoardSel(); font.design.boards = [];
+      // a line has no fill
+      const line = newVecLayer('line', { x: 0, y: 0, w: 5, h: 5 }), rect = newVecLayer('rect', { x: 0, y: 0, w: 5, h: 5 });
+      const names = l => vecProps(l).map(r => r.dataset.label || r.textContent + ' ' + (r.title || '') + ' ' + (r.querySelector('[data-name]') || { dataset: {} }).dataset.name).join('|');
+      need(!/No fill/.test(names(line)) && /No fill/.test(names(rect)), 'a line shows a Fill row (or a rectangle none): ' + names(line).slice(0, 80));
+      // Layer Style: Esc with the focus on a button outside it closes it; never moved, it opens where it hides least
+      try { localStorage.removeItem('typegen.fxdlg'); } catch (e) { /* off */ }
+      Object.assign(photo, { x: -2, y: -2, w: 4, h: 4 }); selectLayer(photo.id); fxDlg.removeAttribute('style'); view.x = 330; draw(); openFx({ kind: 'layer', layer: photo }); await wait(30);
+      const at = fxDlg.getBoundingClientRect(), p0 = cr.left + view.x - 2 * view.z, p1 = p0 + 4 * view.z, hides = x => Math.max(0, Math.min(p1, x + at.width) - Math.max(p0, x)), least = hides(innerWidth - at.width - 8);
+      need(hides(at.left) <= least + 1, 'Layer Style opened over the layer where it had room beside it: hides ' + Math.round(hides(at.left)) + ' px, could hide ' + Math.round(least));
+      const mb = $('#modeSeg button'); mb.focus(); press('Escape', {}, mb); need(!fxWin, 'Esc with the focus on a button left Layer Style open'); if (fxWin) closeFx(false);
+      // while a crop lands: nothing else is taken, Esc is its own
+      const over = typeof appWait === 'function' ? appWait('Cropping…', () => { over.said = 1; }) : null;
+      if (over) { over.said = 0; const m = serialize(); press('Delete'); need(serialize() === m && document.elementFromPoint(300, 300).closest('.app-wait'), 'a key or press is still taken while a crop lands'); press('Escape'); need(over.said, 'Esc does not stop it'); over(); need(!document.querySelector('.app-wait'), 'the wait stays'); } else need(false, 'nothing holds presses while a crop lands');
+      // very small and very large text is what it was after a reload or an undo
+      const t = newTextLayer('a', 0, 0); t.size = 1 / 30; insertLayer(t); const t2 = newTextLayer('b', 0, 0); t2.size = 900; insertLayer(t2); const back = deserialize(serialize()).design.layers;
+      need(Math.abs(back.find(l => l.id === t.id).size - 1 / 30) < 1e-6 && back.find(l => l.id === t2.id).size === 900, 'text of 1 px or 27,000 px changes size when read back');
+      deleteLayer(t.id); deleteLayer(t2.id);
+      // Seed library open: Undo works; closed while its search waits: no error
+      setMode('font'); await wait(60); SeedLib.open(); await wait(60); checkpoint(); font.style.slant = 5; try { undo(); } catch (e) { need(false, 'Undo with the Seed library open: ' + e.message); }
+      const sq = document.querySelector('.seedlib .search, .seedlib-head .search, .search'); if (sq) { sq.value = 'x'; sq.dispatchEvent(new Event('input', { bubbles: true })); } SeedLib.close(); await wait(220);
+      // the glyph's name line stays clear of the options bar whichever tool is in hand
+      setTool('move'); fitView(); const y0 = view.y, z0 = view.z; setTool('brush'); await wait(80); fitView(); need(Math.abs(view.y - y0) < 1 && Math.abs(view.z - z0) < 0.01, 'the glyph is fitted elsewhere when the brush bar shows: ' + y0 + ' → ' + view.y);
+      const topY = view.y - font.metrics.ascent * view.z; need(topY - 16 > TOP_H, 'the glyph\'s name line is under the options bar: ' + Math.round(topY - 16) + ' < ' + TOP_H);
+      // Spacing under 0: kept, in the exported font, never a negative width
+      font.style.tracking = -2; G().strokes = [{ w: 1, pts: [1, -1, 5, -5] }]; const wide = font.glyphs[curCp].adv, U = 1000 / rows(); const otf = opentype.parse(buildOpenType().otf.toArrayBuffer());
+      need(otf.charToGlyph(String.fromCodePoint(curCp)).advanceWidth === Math.round((wide * font.style.width - 2) * U), 'Spacing -2 is not in the exported font'); font.glyphs[curCp].adv = 1; need(opentype.parse(buildOpenType().otf.toArrayBuffer()).charToGlyph(String.fromCodePoint(curCp)).advanceWidth === 0, 'a narrow glyph with Spacing -2 has no width of 0');
+      need(+$('[data-style="tracking"]').min < 0 && deserialize(serialize()).style.tracking === -2, 'Spacing cannot go below 0, or is not kept');
+      // Flip or Free Transform with an outline of one point still open: it ends first, no error
+      setMode('design'); await wait(60); addInkLayer(); const fl = designInk(); fl.strokes = [{ w: 0.5, pts: [0, 0, 4, 2] }]; selectLayer(fl.id); setTool('pen'); penPath = { closed: false, nodes: [{ x: 1, y: 1, ix: 1, iy: 1, ox: 1, oy: 1 }] }; fl.paths.push(penPath);
+      try { stCommand(stFlip(-1, 1)); } catch (e) { need(false, 'Flip with an outline just begun: ' + e.message); } need(designInk().strokes[0].pts[0] > 3.5, 'that flip did nothing: ' + designInk().strokes[0].pts);
+      // the brush list closed, its search box undone by the browser: no error
+      brushHudOpen(true); await wait(30); brushHudClose(); $('#brushHud input').dispatchEvent(new Event('input', { bubbles: true })); await wait(30);
+      need(!errs.length, 'errors: ' + errs.join(' ; '));
+      if (bad.length) throw new Error('soakfinds: ' + bad.join(' || '));
+      res.ok = true;
     } else if (scene === 'find') {
       // can someone new find things and do them: ordinary words in the palette, greyed rows that say why, Cut / Flip in
       // Edit, Esc on a menu, windows behind a tab, keys from a field, Preferences inside its frame, damaged files

@@ -82,6 +82,7 @@ function stNow() {
 const stBase = (l, t) => ({ s: t.s.map(i => l.strokes[i]), p: t.p.map(i => l.paths[i]), mask: t.whole && l.userMask ? l.userMask : null });
 // any selection of strokes, or the whole drawing in hand: true when it started
 function stStart() {
+  finishPen();                           // (an outline still being drawn ends first: one of a point or two goes, and would be asked for here)
   let q = strokeSelNow();
   if (!q) {
     const l = designInk(), ok = l && sgOk(l);

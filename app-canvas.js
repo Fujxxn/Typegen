@@ -121,7 +121,8 @@ defineMode('design', { fit: () => fitDesign() });
 defineMode('lettering', { fit: () => fitLettering() });
 function fitGlyph() {
   const g = G(), m = font.metrics, h = rows();
-  const ins = insets(), aw = cw - ins.l - ins.r, ah = chh - ins.t - ins.b;   // area not covered by docked UI
+  const ins = insets(); if (optBar.hidden) ins.t += OPT_H;      // (room for the options bar whether it shows or not: a tool that brings it hid the glyph's name line)
+  const aw = cw - ins.l - ins.r, ah = chh - ins.t - ins.b;   // area not covered by docked UI
   view.z = clamp(Math.min((aw - 220) / g.adv, (ah - 60) / h), 4, 70);
   view.user = false;                     // fitted by the app: keep fitting when the window changes size
   view.x = Math.round(ins.l + (aw - g.adv * view.z) / 2);

@@ -441,7 +441,18 @@ function openFx(target, focus) {
   if (p && p.w) Object.assign(fxDlg.style, { width: Math.min(p.w, innerWidth - 8) + 'px', height: Math.min(p.h, innerHeight - 8) + 'px' });
   fxRender();
   if (!fxDlg.open) fxDlg.show();
+  if (!p) fxBeside(target.layer);
   draw();
+}
+// Never moved yet: where it hides least of what it changes (at the canvas's left or right, or the window's right edge over the
+// panels). Once moved or sized it opens where it was put.
+function fxBeside(l) {
+  const b = l && layerBounds(l), r = cv.getBoundingClientRect(), w = fxDlg.offsetWidth, h = fxDlg.offsetHeight;
+  if (!b) return;
+  const x0 = Math.max(r.left, r.left + view.x + b[0] * view.z), x1 = Math.min(r.right, r.left + view.x + b[2] * view.z);
+  const hides = x => Math.max(0, Math.min(x1, x + w) - Math.max(x0, x));
+  const at = [r.left + 48, r.right - w - 8, innerWidth - w - 8].map(x => clamp(x, 0, Math.max(0, innerWidth - w))).reduce((a, x) => (hides(x) < hides(a) - 1 ? x : a));
+  Object.assign(fxDlg.style, { left: Math.round(at) + 'px', top: Math.round(clamp(fxDlg.getBoundingClientRect().top, 0, Math.max(0, innerHeight - h))) + 'px', margin: '0' });
 }
 function fxAdd(type) {
   const s = TGLayerFx.make(type);
@@ -688,7 +699,7 @@ fxDlg.addEventListener('keydown', e => {
 // Enter are still this window's, unless a menu, a modifier's own window or a field is what they belong to
 addEventListener('keydown', e => {
   if ((e.key !== 'Escape' && e.key !== 'Enter') || !fxWin || !fxDlg.open || fxDlg.contains(e.target) || !pop.hidden || stkOpen || stkLibEl || drag || !$('#help').hidden) return;
-  if (e.target.closest?.('input, select, textarea, button, [contenteditable="true"]') || document.querySelector('dialog[open]:not(#fxDlg)')) return;
+  if (e.target.closest?.('input, select, textarea, [contenteditable="true"]' + (e.key === 'Enter' ? ', button' : '')) || document.querySelector('dialog[open]:not(#fxDlg)')) return;
   e.preventDefault(); e.stopPropagation(); closeFx(e.key === 'Enter');
 }, true);
 // the corner grip resizes the window; its size is kept with its place

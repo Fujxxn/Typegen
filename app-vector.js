@@ -786,7 +786,7 @@ function vecProps(l) {
     if (!all) name.forEach((n, i) => out.push(pSlider('corner', 'Corner, ' + n, 0, Math.max(1, Math.round(Math.min(l.w, l.h) / 2 * Z100)), 1, () => Math.round(l.vec.r[i] * Z100), v => { l.vec = { ...l.vec, r: l.vec.r.map((x, k) => (k === i ? v / Z100 : x)) }; }, px)));
   }
   const fill = () => l.paint; fill.color = () => vecColor(l); fill.setColor = v => { l.color = v; vecLast = v; };
-  paintRows(fill, v => { if (v) l.paint = v; else delete l.paint; }, 'Fill', out);
+  if (!(l.kind === 'vec' && l.vec.t === 'line')) paintRows(fill, v => { if (v) l.paint = v; else delete l.paint; }, 'Fill', out);      // (a line has nothing to fill)
   out.push(pToggle('outline', 'Stroke', () => !!(l.stroke && l.stroke.on), v => { l.stroke = strokeClean({ ...STROKE_DEF, ...(l.stroke || {}), on: v }); if (v && !l.stroke.w) l.stroke.w = STROKE_DEF.w; }));
   if (l.stroke && l.stroke.on) {
     const s = l.stroke, put = o => { l.stroke = strokeClean({ ...l.stroke, ...o }); }, sp = () => l.stroke.paint; sp.color = () => l.stroke.color; sp.setColor = v => put({ color: v });

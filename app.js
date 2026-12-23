@@ -722,6 +722,23 @@ const stepLate = f => function () {
   stepsLate++;
   return r.then(v => { end(); return v; }, e => { end(); throw e; });
 };
+// Something that takes seconds and must land before anything else is done: presses and keys go nowhere meanwhile, the pointer and
+// (after a moment) a label say so, Esc stops it. The function returned ends it.
+let appWaits = null;
+function appWait(text, stop) {
+  const el = document.createElement('div');
+  el.className = 'app-wait'; el.setAttribute('role', 'status');
+  el.append(Object.assign(document.createElement('span'), { textContent: text + (stop ? ' Esc cancels' : '') }));
+  document.body.append(el);
+  const w = appWaits = { stop }, was = document.activeElement;
+  if (was && was !== document.body) was.blur();
+  return () => { el.remove(); if (appWaits === w) appWaits = null; };
+}
+for (const type of ['keydown', 'keypress', 'paste', 'cut', 'copy', 'drop']) addEventListener(type, e => {
+  if (!appWaits) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (type === 'keydown' && e.key === 'Escape' && appWaits.stop) appWaits.stop();
+}, true);
 // f's own undo, of steps it knows are there (a transform cancelled): not one that waits
 function undoNow(n = 1) { const late = stepsLate; stepsLate = 0; try { while (n-- > 0) undo(); } finally { stepsLate = late; } }
 function undo() {

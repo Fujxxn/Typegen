@@ -918,7 +918,7 @@ function brushHudOpen(pinned) {
       + '<div class="bh-keys"><span class="held">scroll or click &nbsp;·&nbsp; let <kbd>B</kbd> go to draw &nbsp;·&nbsp; type to search</span><span class="pin"><kbd>↑</kbd><kbd>↓</kbd> move &nbsp; <kbd>Enter</kbd> pick &nbsp; <kbd>Esc</kbd> close</span></div>';
     document.body.append(el);
     const input = el.querySelector('.bh-search input');
-    input.addEventListener('input', () => { catPin(); brushHud.q = input.value; catRender(); });
+    input.addEventListener('input', () => { if (!brushHud) return; catPin(); brushHud.q = input.value; catRender(); });
     input.addEventListener('focus', catPin);
     for (const b of el.querySelectorAll('.bh-view button')) b.onclick = () => { catPin(); catPrefs.view = b.dataset.view; catSave(); catRender(); };
     el.addEventListener('pointerdown', () => catPin());

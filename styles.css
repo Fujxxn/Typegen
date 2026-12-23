@@ -1507,6 +1507,8 @@ body .ly-top > .ly-tog[data-label] > svg { width: 13px; height: 13px; }
 .panel-body.pad > *, .ly-pbody > *, .proc-card > * { flex: 1 1 100%; min-width: 0; }
 .panel-body.pad > .row.vf, .ly-pbody > .ly-prow:has(.vfield), .proc-card > .ly-prow:has(.vfield) { flex: 1 1 calc(50% - 4px); min-width: 78px; }
 body:not(.lbl-icons) #p-material .panel-body.pad > .row.vf { min-width: 104px; }      /* (Roughness, Metalness in full: side by side only where both fit) */
+#p-style .panel-body.pad > .row.vf:has([data-style="tracking"]) { flex-basis: 100%; }      /* (Spacing in full: beside Slant it was "Spaci…") */
+.ly-pbody > .ly-prow:has(.vfield[data-name="Opacity"]) { min-width: 100px; }      /* ("Opacity 100%" in full: a row of its own in a narrow column, not "Opac…") */
 .ly-name { line-height: 22px; }
 /* a long name (Brightness, Saturation) gets a whole row, so no word is ever cut; in a field too narrow for name and value the name is left out (it is the tooltip) */
 .panel-body.pad > .row.vf:has(.vfield[data-long]), .ly-pbody > .ly-prow:has(.vfield[data-long]), .proc-card > .ly-prow:has(.vfield[data-long]) { flex-basis: 100%; }
@@ -2707,3 +2709,7 @@ body:not(.lbl-icons) #csStudio .ly-prow > .ly-ico[data-label] { width: auto; min
 #tzChartDlg .tzc-page { color: #666; }
 #tzChartDlg .tzc-btns { display: flex; gap: 4px; justify-content: flex-end; margin-top: 2px; }
 #tzChartDlg button { font-size: 11px; padding: 2px 8px; }
+/* something that must land before anything else is done (appWait, app.js): takes every press; its label comes only when it lasts */
+.app-wait { position: fixed; inset: 0; z-index: 900; cursor: progress; display: grid; place-items: center; }
+.app-wait span { padding: 6px 12px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line-2); color: var(--text); font-size: 12px; animation: app-wait 0s 0.3s both; }
+@keyframes app-wait { from { visibility: hidden; } to { visibility: visible; } }

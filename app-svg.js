@@ -252,7 +252,7 @@ function exportFontSVG() {
         const d = gpath(cp).d;
         if (d) { body.push(`<path transform="translate(${svgN(x)} ${svgN(y)}) ${svgGlyphTf()}" d="${d}" fill="#111111" fill-rule="nonzero"/>`); any = true; }
       }
-      x += ((g && (has || cp === 32) ? g.adv : cp === 32 ? 4 : 6) * s.width + s.tracking);
+      x += Math.max(0, (g && (has || cp === 32) ? g.adv : cp === 32 ? 4 : 6) * s.width + s.tracking);
     }
     x1 = Math.max(x1, x);
     y += lh;
@@ -264,7 +264,7 @@ function exportFontSVG() {
 function exportGlyphSVG() {
   const g = font.glyphs[curCp], m = font.metrics;
   if (!g || isEmpty(g)) return toast('Draw this glyph before exporting it');
-  const d = gpath(curCp).d, w = g.adv * font.style.width + font.style.tracking, pad = 1;
+  const d = gpath(curCp).d, w = Math.max(0, g.adv * font.style.width + font.style.tracking), pad = 1;
   const body = [`<path transform="translate(0 ${svgN(m.ascent)}) ${svgGlyphTf()}" d="${d}" fill="#111111" fill-rule="nonzero"/>`];
   const name = fileBase() + '-' + (String.fromCodePoint(curCp).match(/[\w]/) ? String.fromCodePoint(curCp) : 'U+' + curCp.toString(16).toUpperCase().padStart(4, '0')) + '.svg';
   svgSave(svgDoc(-pad, -pad, w + 2 * pad, m.ascent + m.descent + 2 * pad, body, [], null), name, 'the glyph');

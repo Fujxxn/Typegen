@@ -447,8 +447,14 @@ function cropDrag(st, p, shift) {
   }
   st.c = { u0: Math.min(c.u0, c.u1), u1: Math.max(c.u0, c.u1), v0: Math.min(c.v0, c.v1), v1: Math.max(c.v0, c.v1) };
 }
+// (a large picture takes seconds to write: what was clicked meanwhile was done before the crop landed, and Undo took them back
+// in the wrong order. Nothing else is taken until it is in: appWait, app.js)
 async function cropApply(st) {
   if (st.busy) return;
+  const over = appWait('Cropping…', rtEnd);
+  try { await cropRun(st); } finally { over(); }
+}
+async function cropRun(st) {
   const c = st.c, W = st.W, H = st.H, nw = Math.max(1, Math.round((c.u1 - c.u0) * W)), nh = Math.max(1, Math.round((c.v1 - c.v0) * H));
   const ox = -c.u0 * W, oy = -c.v0 * H, out = rtCanvas(nw, nh), og = out.getContext('2d');
   const past = c.u0 < 0 || c.v0 < 0 || c.u1 > 1 || c.v1 > 1;
@@ -474,7 +480,7 @@ async function cropApply(st) {
   }
   og.drawImage(st.img, ox, oy);
   const l = st.layer, fx0 = l.flipX ? 1 - c.u1 : c.u0, fx1 = l.flipX ? 1 - c.u0 : c.u1, fy0 = l.flipY ? 1 - c.v1 : c.v0, fy1 = l.flipY ? 1 - c.v0 : c.v1;
-  rtKeep(st, out, 'cropped', false, l => {
+  await rtKeep(st, out, 'cropped', false, l => {
     // the kept part stays exactly where it was: the new box is centred where the old turn and slant put its middle
     const b = boxOf(l), cx = b.x + (fx0 + fx1) / 2 * b.w, cy = b.y + (fy0 + fy1) / 2 * b.h, Wc = tfPoint(l, cx, cy);
     const w = (fx1 - fx0) * b.w, h = (fy1 - fy0) * b.h;
