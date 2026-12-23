@@ -410,6 +410,10 @@ function fxMovePaint(c, l, forExport, scopes, paint) {
   FX_MOVE = e && !moving ? { d: drag, id: l.id, sc, off: mv.off.slice(), m, e } : null;      // (a playing video keeps being worked out)
   return moving;
 }
+// A layer painted in several parts, one over the other (its outline and its fill, a text's echo or background),
+// fades and blends as one thing, as a group in an SVG does: painted whole first, else the outline showed through the fill
+const inParts = l => ((l.kind === 'ink' || l.kind === 'text' || l.kind === 'shape' || l.kind === 'vec') && layerOutline(l).on) || (l.kind === 'text' ? !!(l.echoN || (l.bg && l.bg.on)) : l.kind === 'ink' ? wildLookOn(l) : (l.kind === 'shape' || l.kind === 'vec') && strokeOn(l));
+let wholeOf = null;                     // (the layer being painted whole: its opacity comes after)
 function paintLayer(c, l, forExport, plain) {
   if (l.plane && !l.depthOff && typeof planeSync === 'function') planeSync(l);      // (laid on a photo's surface: its corners follow the surface, app-depthfx.js)
   if (!plain && !fxNoFx && fxWants(l, fxScope || ['typeface', 'element', 'layer'])) {
@@ -421,8 +425,16 @@ function paintLayer(c, l, forExport, plain) {
   const t = c.getTransform(), k = Math.hypot(t.a, t.b);         // device pixels per unit (shadows and filters work in device pixels)
   if (!plain && isBox(l) && ((warpOf(l) && !(l.plane && l.depthOff)) || meshOf(l))) {      // (Depth effects off: a layer on a surface lies flat)
  const done = paintWarped(c, l, forExport, k); if (done) return done.moving; }
+  if (!plain && !fxNoFx && wholeOf !== l && (l.opacity < 1 || !/^source-/.test(c.globalCompositeOperation)) && inParts(l)) {
+    const S = scratchFor(c, 8), was = wholeOf;
+    wholeOf = l;
+    let moving = false;
+    try { moving = paintLayer(S, l, forExport); } finally { wholeOf = was; }
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha *= l.opacity; c.drawImage(S.canvas, 0, 0); c.restore();
+    return moving;
+  }
   c.save();
-  if (!plain && !fxNoFx) c.globalAlpha *= l.opacity;
+  if (!plain && !fxNoFx && wholeOf !== l) c.globalAlpha *= l.opacity;
   if (!plain && isBox(l) && tfOn(l)) { const [cx, cy] = tfCentre(l), m = tfMat(l); c.translate(cx, cy); c.transform(m[0], m[1], m[2], m[3], 0, 0); c.translate(-cx, -cy); }      // turned / slanted about its centre
   const f = plain ? 'none' : filterOf(l, k);
   if (f !== 'none') c.filter = f;

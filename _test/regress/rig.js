@@ -890,6 +890,12 @@
       { await T.openProject(file([{ id: 'Tw', kind: 'text', name: 'W', visible: true, opacity: 0.5, text: 'WAR', color: '#000000', family: 'Arial, Helvetica, sans-serif', size: 3, weight: 700, tracking: 0, leading: 1.2, align: 'left', x: 1, y: 1, bw: 8, bh: 5, shape: 'warp', warp: 'disc', warpAmt: 0.6 }, ink('La', { strokes: [] })]));
         const c = Object.assign(document.createElement('canvas'), { width: 600, height: 420 }), g = c.getContext('2d', { willReadFrequently: true }); g.setTransform(60, 0, 0, 60, 0, 0); T.drawDesignLayers(g, true);
         const d = g.getImageData(0, 0, 600, 420).data; let on = 0, over = 0; for (let i = 3; i < d.length; i += 4) { if (d[i] > 100) on++; if (d[i] > 135) over++; } ck(on > 2000 && over < on / 200, `warped text at half opacity: ${over} of ${on} pixels darker, in stripes`); }
+      // a layer of several parts fades and blends as one: the outline is not seen through the fill
+      { const rim = { element: [], layer: [{ ...TGLayerFx.make('stroke'), color: '#ff0000', size: 0.4 }] };
+        for (const [o, want] of [[{ opacity: 0.5 }, [127, 127, 127]], [{ blend: 'multiply' }, [0, 0, 0]]]) {
+          await T.openProject(file([box('Va', '#ffff00', 0, 8, { visible: !!o.blend }), ink('La', { color: '#000000', strokes: [{ w: 2, pts: [2, 2, 6, 2] }], fx: rim, ...o })]));
+          const g = Object.assign(document.createElement('canvas'), { width: 160, height: 80 }).getContext('2d', { willReadFrequently: true }); g.fillStyle = '#ffffff'; g.fillRect(0, 0, 160, 80); g.setTransform(20, 0, 0, 20, 0, 0); T.drawDesignLayers(g, true);
+          const a = px(g, 4, 1.2); ck(a.every((v, i) => Math.abs(v - want[i]) <= 3), `an outlined drawing ${JSON.stringify(o)}: ${a} inside its edge, not ${want}`); } }
       if (bad.length) { window.__first = 'filesafe: ' + bad.join(' | '); throw new Error(window.__first); }
       res.ok = true; done();
     } else if (scene === 'pvworker') {

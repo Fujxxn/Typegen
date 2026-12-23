@@ -173,9 +173,9 @@ What each kind of layer is and does. `kindHook(l, name, …)` calls the layer's 
 |---|---|
 | `unknown` | app-kinds.js:121 |
 | `ink` | app.js:76 |
-| `ink` | app-design.js:437 |
-| `adjust` | app-design.js:472 |
-| `unknown` | app-design.js:473 |
+| `ink` | app-design.js:449 |
+| `adjust` | app-design.js:484 |
+| `unknown` | app-design.js:485 |
 | `adjust` | app-adjust.js:12 |
 | `text` | app-text.js:87 |
 | `media` | app-media.js:15 |
