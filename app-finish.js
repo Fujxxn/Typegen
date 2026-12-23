@@ -605,7 +605,7 @@ function dragCancel() {
   flushDeferred(); syncUndo(); syncCursor(); draw();
   return true;
 }
-const CLICK_ONLY = new Set(['erase', 'width', 'node', 'handle', 'pathmove', 'move', 'adv', 'metric']);
+const CLICK_ONLY = new Set(['erase', 'width', 'node', 'handle', 'pathmove', 'move', 'adv', 'metric', 'rect']);
 function endDrag(ev) {
   if (!drag) return;
   if (drag.k === 'strokes') return strokeDragEnd();      // strokes of a drawing layer moved by the Move tool (app-strokes.js)
