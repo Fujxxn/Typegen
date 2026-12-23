@@ -35,7 +35,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `mesh3d.js` | 339 | [mesh3d.md](mesh3d.md) | Typegen solid meshes from 2D outlines (TGMesh3D): fill, extrude, offset and round bevel, as Blender's 2D curve and text objects do. No DOM.… |
 | `vortex.js` | 278 | [vortex.md](vortex.md) | TGVortex: the chrome vortex's geometry, after the Blender study _test/rigs/chrome-vortex.py: blades (crescent outlines pointed at both ends… |
 | `meshedit.js` | 204 | [meshedit.md](meshedit.md) | TGMeshEdit: the maths of a 3D frame's Edit Mode (app-frame3d-mesh.js), as Blender's. A mesh is { pos, idx, fg?, uv? }: welded vertices (pos… |
-| `volume.js` | 470 | [volume.md](volume.md) | Typegen: Volume (TGVolume). A flat shape given real depth the way Blender's text and curve objects get it: its outline traced from the pixe… |
+| `volume.js` | 476 | [volume.md](volume.md) | Typegen: Volume (TGVolume). A flat shape given real depth the way Blender's text and curve objects get it: its outline traced from the pixe… |
 | `pieces3d.js` | 170 | [pieces3d.md](pieces3d.md) | TGPieces: the pieces of a 3D run (app-pieces.js, app-rendermod.js), pure maths, no DOM. - parts(alpha, w, h, { min }): a picture's separate… |
 | `deform3d.js` | 175 | [deform3d.md](deform3d.md) | TGDeform3D: the 3D modifiers of a Volume's run (app-mods3d.js), pure maths, no DOM. They work on pieces { id, mesh: { pos, nrm, idx, uv, fa… |
 | `depthmesh.js` | 525 | [depthmesh.md](depthmesh.md) | TGDepthMesh: a picture's depth map (depth.js: 0..1, 1 = nearest) made into a 3D model, a displaced grid (a heightfield) with UVs on the pic… |
@@ -135,7 +135,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-volume.js` | 181 | [app-volume.md](app-volume.md) | Typegen app: Volume, a modifier in the Effects stack (app-stack.js) that gives a drawing or text layer real depth, outside 3D frames: every… |
 | `app-volgizmo.js` | 201 | [app-volgizmo.md](app-volgizmo.md) | Typegen app: Blender's rotate and move for 3D layers in design mode. A layer whose Effects stack has a Volume (app-volume.js) is a solid se… |
 | `app-grain.js` | 871 | [app-grain.md](app-grain.md) | Grain modifier: settings, controls and seeded texture over the incoming layer pixels. |
-| `app-layermods.js` | 912 | [app-layermods.md](app-layermods.md) | Typegen app: Blender's Array, Mirror and Solidify as modifiers in a layer's Effects stack (app-stack.js, Add modifier › Generate), outside … |
+| `app-layermods.js` | 916 | [app-layermods.md](app-layermods.md) | Typegen app: Blender's Array, Mirror and Solidify as modifiers in a layer's Effects stack (app-stack.js, Add modifier › Generate), outside … |
 | `app-layermods-blender.js` | 721 | [app-layermods-blender.md](app-layermods-blender.md) | Typegen app: more of Blender's modifiers in a layer's Effects stack (Add modifier › Generate and Deform), beside Array, Mirror and Solidify… |
 | `app-asciimarks.js` | 364 | [app-asciimarks.md](app-asciimarks.md) | Typegen app: the ASCII modifier's poster tools (Add modifier › Surface › ASCII; the modifier itself is in app-layermods.js). Adds to its ca… |
 | `app-stack-thumbs.js` | 245 | [app-stack-thumbs.md](app-stack-thumbs.md) | Typegen app: Add modifier's moving previews (app-stack.js's wide menu). Hovering a tile shows a small card at the pointer, following it (a … |
@@ -375,7 +375,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### volume.js
 
 - 28–274  the mesh  _(247 lines)_
-- 275–470  WebGL2  _(196 lines)_
+- 275–476  WebGL2  _(202 lines)_
 
 ### deform3d.js
 
@@ -1034,18 +1034,18 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-layermods.js
 
-- 10–805  the three modifiers  _(796 lines)_
+- 10–809  the three modifiers  _(800 lines)_
   - 65–285  ASCII  _(221 lines)_
   - 286–458  Fractal Glass  _(173 lines)_
   - 459–482  modifiers that became others: an old file's cards, as what they are now (cleanStackList in app.js)  _(24 lines)_
-  - 483–525  shared  _(43 lines)_
-  - 526–633  where an Array's copies are, for selecting: the outline round them all and clicks on any copy (app-pick.js)  _(108 lines)_
-  - 634–673  Free transform on the whole row: a corner of the outline round every copy scales the layer about the opposite one  _(40 lines)_
-  - 674–689  Array: copies stepped by the shape's size and / or a distance, along the layer's axes; the first copy in front  _(16 lines)_
-  - 690–747  Mirror: a flipped copy across the layer's X, then Y; the fold through the middle of the shape or along an edge  _(58 lines)_
-  - 748–805  Solidify: the shape as a wall along its edge, t thick, from -1 (all inside) to 1 (all outside)  _(58 lines)_
-- 806–912  the stack's hooks (app-stack.js, app-fx.js, app.js)  _(107 lines)_
-  - 849–912  Mirror's own line: drawn on the canvas, shown while its layer is selected  _(64 lines)_
+  - 483–529  shared  _(47 lines)_
+  - 530–637  where an Array's copies are, for selecting: the outline round them all and clicks on any copy (app-pick.js)  _(108 lines)_
+  - 638–677  Free transform on the whole row: a corner of the outline round every copy scales the layer about the opposite one  _(40 lines)_
+  - 678–693  Array: copies stepped by the shape's size and / or a distance, along the layer's axes; the first copy in front  _(16 lines)_
+  - 694–751  Mirror: a flipped copy across the layer's X, then Y; the fold through the middle of the shape or along an edge  _(58 lines)_
+  - 752–809  Solidify: the shape as a wall along its edge, t thick, from -1 (all inside) to 1 (all outside)  _(58 lines)_
+- 810–916  the stack's hooks (app-stack.js, app-fx.js, app.js)  _(107 lines)_
+  - 853–916  Mirror's own line: drawn on the canvas, shown while its layer is selected  _(64 lines)_
 
 ### app-layermods-blender.js
 

@@ -9583,6 +9583,22 @@
       const k0 = bx.size; dragBy(...cornerOf(bx, 2), 50, 20); await wait(60);
       need(Math.abs(bx.indentL - bx.size / k0) < 0.01, 'the indent did not scale with the text: ' + [bx.indentL, bx.size / k0]);
       res.ok = true; done();
+    } else if (scene === 'effectfinds') {
+      // what a sweep of every modifier at its ends, undo and reopening turned up
+      const bad = [], need = (ok, msg) => { if (!ok) bad.push(msg); };
+      const word = { id: 'W', kind: 'text', name: 'W', visible: true, locked: false, opacity: 1, text: 'TG', color: '#2a6fe0', family: 'sans-serif', size: 5, weight: 800, x: 0, y: 0 };
+      await T.openProject(JSON.stringify({ app: 'typegen', version: 1, name: 'effectfinds', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'W', bg: '#ffffff', layers: [word] } })); await wait(200);
+      const W = () => layerById('W'), ink = () => { const c = T.designPNG(1), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] < 740) n++; return n; };
+      const put = (...types) => { delete W().fx; for (const t of types) stkMake(W()).push(stkNew(t, W())); stkChanged(); return stkOf(W()); };
+      T.selectLayer('W');
+      // copies sent far off and brought back: the layer was gone for good
+      { const s = put('volume', 'array3d'), was = ink(); s[1].v.scale = 1000; stkChanged(); ink(); s[1].v.scale = 100; stkChanged(); const now = ink();
+        need(was > 500 && Math.abs(now - was) < was * 0.02, 'Array 3D put back after a huge scale: ' + now + ' px of ' + was); }
+      // the graphics card's context taken away: a Volume is still drawn
+      { const s = put('volume'), was = ink(), lose = TGVolume.glContext().getExtension('WEBGL_lose_context'); need(lose && was > 500, 'no Volume to lose: ' + was);
+        if (lose) { lose.loseContext(); s[0].v.turn += 5; stkChanged(); need(ink() > was * 0.7, 'a Volume after its context was lost: ' + ink() + ' px of ' + was); } }
+      if (bad.length) throw new Error('effectfinds: ' + bad.join(' | '));
+      res.ok = true;
     } else if (scene === 'soakfinds') {
       // what long random sessions and the last small list turned up. Every line is asked, then all that fail are named
       const bad = [], need = (ok, msg) => { if (!ok) bad.push(msg); }, errs = [];
