@@ -237,7 +237,7 @@ kbd { font: inherit; color: var(--muted); border: 1px solid var(--border); borde
 }
 .menu button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 6px 8px; }
 .menu button:hover:not(:disabled) { background: var(--accent-fill); }
-.menu button:hover kbd { color: #fff; border-color: rgba(255, 255, 255, 0.5); }
+.menu button:hover kbd, .menu button:focus-visible kbd { color: #fff; }
 .menu .mi { width: 16px; height: 16px; display: grid; place-items: center; flex: none; }
 .menu .mi svg { width: 16px; height: 16px; }
 .menu .ml { flex: 1; }
@@ -255,10 +255,7 @@ kbd { font: inherit; color: var(--muted); border: 1px solid var(--border); borde
 /* ----- compact menus (app-ui.js popFold): submenus beside their row, folds with a switch, rows of small buttons ----- */
 .menu { max-height: calc(100vh - 16px); overflow-y: auto; }
 .menu button { position: relative; }
-.menu button > kbd { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); opacity: 0; pointer-events: none; background: #262626; transition: opacity 0.1s; }
-.menu button:hover > kbd, .menu button:focus-visible > kbd { opacity: 1; }
-.menu button.has-sub > kbd { right: 22px; }
-.menu button[data-head] > kbd { right: 50px; }
+.menu button > kbd { flex: none; padding: 0; margin-left: 14px; border: 0; white-space: nowrap; pointer-events: none; }      /* (always there, faint: seen only under the pointer, nobody learned them) */
 .menu button.open { background: var(--accent-fill); }
 .menu button.open .mchev, .menu button:hover .mchev { color: #fff; }
 .menu .mchev { margin-left: auto; padding-left: 6px; }
