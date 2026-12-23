@@ -12397,6 +12397,9 @@
       // the size pill: never under the status bar, a right-click opens its sizes
       { selectLayer(b.id); setTool('move'); view.y = innerHeight - (b.y + b.h) * view.z - 2; view.x = 300 - b.x * view.z; view.user = true; draw(); await wait(60); const pill = $('#sizePill').getBoundingClientRect(), bar = $('#statusBar').getBoundingClientRect(); need(!$('#sizePill').hidden && pill.bottom <= bar.top, 'the size pill lies under the status bar: ' + pill.bottom + ' of ' + bar.top);
         $('#sizePill .sz-corner').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); need(!$('#pop').hidden && /Square/.test($('#pop').textContent), 'a right-click on the size pill opens nothing'); closePop(); }
+      // a shape is called what it is until it is renamed; a renamed text keeps its name when its words change
+      { newShapeLayer({ x: 20, y: 20, w: 4, h: 4 }); const s1 = currentLayer(), nm = [s1.name]; s1.shape = shpClean({ n: 5, v: 0.38 }); renderLayers(); nm.push(s1.name); setLayer(s1.id, { name: 'Logo' }); s1.shape = shpClean({ n: 3, v: 0 }); renderLayers(); nm.push(s1.name); need(nm.join() === 'Square,5-point star,Logo', 'the names of a shape: ' + nm);
+        const tx = layerById(l.id); setLayer(tx.id, { name: 'Headline' }); need(!tx.autoName, 'a renamed text is still named by its words'); }
       // the view of a mode is kept; the Export button opens a menu with the PDF in it
       Object.assign(view, { x: 123, y: 77, z: 44, user: true }); T.setMode('font'); need(!view.user, 'Font did not start with its own fit'); T.setMode('design'); need(view.x === 123 && view.y === 77 && view.z === 44, 'Design forgot where it was: ' + JSON.stringify(view));
       need($('#exportBtn').dataset.label === 'Export' && modeHook('exportItems').some(i => /PDF/.test(i.label || '')), 'the Export button: ' + $('#exportBtn').dataset.label);

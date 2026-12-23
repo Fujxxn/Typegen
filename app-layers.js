@@ -77,6 +77,7 @@ function renderLayers() {
   syncTfBar();
   if (in3d() && !drag && layout.props.open) return renderProps();      // (the 3D mode: Properties only, its scene's sections)
   if (!designing() || drag) return;
+  shpNames();
   if (typeof adoptLayers === 'function') adoptLayers();      // (a layer placed, pasted or moved: on which artboard it now is)
   if (!layout.layers.open) { if (layout.props.open) renderProps(); return; }
   const cur = currentLayer(), ls = font.design.layers;

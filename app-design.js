@@ -1330,6 +1330,7 @@ function setLayer(id, props, undoable = true) {
   if (!l) return;
   if (undoable) checkpoint();
   Object.assign(l, props);
+  if ('name' in props) delete l.autoName;      // (a name given by hand stays: a renamed text was called by its words again at the next edit)
   if ('paused' in props) mediaPlayState(l);
   renderLayers(); draw(); scheduleSave();
 }

@@ -410,8 +410,8 @@ function vecCombine(op) {
   const order = all.filter(l => ls.includes(l)), base = order[0], subs = order.flatMap((l, i) => vecUnits(l).map(s => (i ? { ...s, op: s.same ? s.op : op } : s))), u = TGVec.fromUnits(subs);
   if (!u) return null;
   checkpoint();
-  const n = { ...base, id: layerId('V'), kind: 'vec', name: base.name, color: vecColor(base), ...u.box, vec: u.v };
-  delete n.shape;
+  const n = { ...base, id: layerId('V'), kind: 'vec', name: base.autoName ? 'Shape' : base.name, color: vecColor(base), ...u.box, vec: u.v };
+  delete n.shape; delete n.autoName;
   for (const k of ['rot', 'skx', 'sky', 'warp', 'mesh', 'flipX', 'flipY', 'userMask']) delete n[k];
   vecPaintsMoved(n, base, u.box);
   if (base.userMask) lmCarry(base, n);

@@ -103,9 +103,9 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-hud.js` | 989 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
 | `app-switchskin.js` | 371 | [app-switchskin.md](app-switchskin.md) | Typegen app: Arcade, the skin of the Switcher (hold Tab) and the Variant Switcher (Shift + Tab): a game select screen after references/misc… |
 | `app-pvwork.js` | 229 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
-| `app-design.js` | 1568 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
+| `app-design.js` | 1569 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
 | `app-transform.js` | 422 | [app-transform.md](app-transform.md) | Typegen app: transform modes for pictures and text boxes (design mode, Move tool). Shares one scope with the other app files (classic scrip… |
-| `app-layers.js` | 994 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
+| `app-layers.js` | 995 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-layermask.js` | 508 | [app-layermask.md](app-layermask.md) | Typegen app: layer masks (Photoshop's userMask) on every kind of layer, on adjustment layers and on groups, in design mode. A mask hides pa… |
 | `app-blend.js` | 64 | [app-blend.md](app-blend.md) | Typegen app: blend modes past a canvas's own (blend.js, blend-gpu.js) where layers are drawn: a layer, a clip group, a group, a clipped lay… |
 | `app-adjust.js` | 156 | [app-adjust.md](app-adjust.md) | Typegen app: adjustment layers (design mode): a layer that changes the colours of everything below it, and nothing on the layers themselves… |
@@ -165,7 +165,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-vortex.js` | 161 | [app-vortex.md](app-vortex.md) | The chrome vortex (a 3D frame plugin; spec docs/superpowers/specs/2026-12-02-rendered-look-design.md §5): File › New chrome vortex makes a … |
 | `app-chromestudio.js` | 140 | [app-chromestudio.md](app-chromestudio.md) | The 3D Render panel (design mode): a wide panel docked on the right with the rendered (PBR) settings of the selected layer, the canvas besi… |
 | `app-mode3d.js` | 190 | [app-mode3d.md](app-mode3d.md) | Typegen app: the 3D mode (font.mode '3d'): a full-window 3D view of the project's own scene, font.scene3d, worked with every tool a 3D fram… |
-| `app-shapes.js` | 396 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
+| `app-shapes.js` | 399 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
 | `app-wild.js` | 229 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
 | `app-tatreez.js` | 1264 | [app-tatreez.md](app-tatreez.md) | Typegen app: the Tatreez (Palestinian cross-stitch) brush on a layer. The brush engine only ever draws one stroke's own cells (tatreez.js's… |
 | `app-tatreez-chart.js` | 367 | [app-tatreez-chart.md](app-tatreez-chart.md) | Typegen app: the stitch chart of a Tatreez piece (the deliverable a stitcher works from), as a PDF and a PNG. The chart is made from the sa… |
@@ -763,7 +763,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-design.js
 
-- 7–1568  design mode  _(1562 lines)_
+- 7–1569  design mode  _(1563 lines)_
   - 152–215  many layers: only what is on screen is painted  _(64 lines)_
   - 216–303  a drawing layer moved whole: its traced contours shifted, not traced again  _(88 lines)_
   - 304–362  the endless background: paper, a grid that keeps its spacing on screen at any zoom, the origin  _(59 lines)_
@@ -774,8 +774,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 871–923  rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked  _(53 lines)_
   - 924–993  smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin  _(70 lines)_
   - 994–1161  the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect)  _(168 lines)_
-  - 1162–1336  layer operations (the Layers panel, menus and keys call these)  _(175 lines)_
-  - 1337–1568  File > New design canvas, right-click menu, PNG export  _(232 lines)_
+  - 1162–1337  layer operations (the Layers panel, menus and keys call these)  _(176 lines)_
+  - 1338–1569  File > New design canvas, right-click menu, PNG export  _(232 lines)_
 
 ### app-transform.js
 
@@ -789,13 +789,13 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-layers.js
 
-- 7–994  layers panel  _(988 lines)_
-  - 29–150  many layers: rows kept, thumbnails painted only when they scroll into view  _(122 lines)_
-  - 151–460  clipping masks in the list  _(310 lines)_
-  - 461–741  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(281 lines)_
-  - 742–752  blend, opacity, clipping: one row at the top of the Layers window (where Photoshop keeps them)  _(11 lines)_
-  - 753–821  position, size, flip: in the options bar while a picture is selected with the Move tool  _(69 lines)_
-  - 822–994  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(173 lines)_
+- 7–995  layers panel  _(989 lines)_
+  - 29–151  many layers: rows kept, thumbnails painted only when they scroll into view  _(123 lines)_
+  - 152–461  clipping masks in the list  _(310 lines)_
+  - 462–742  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(281 lines)_
+  - 743–753  blend, opacity, clipping: one row at the top of the Layers window (where Photoshop keeps them)  _(11 lines)_
+  - 754–822  position, size, flip: in the options bar while a picture is selected with the Move tool  _(69 lines)_
+  - 823–995  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(173 lines)_
 
 ### app-layermask.js
 
@@ -1233,12 +1233,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-shapes.js
 
-- 12–44  the layer  _(33 lines)_
-- 45–70  geometry, kept per layer  _(26 lines)_
-- 71–204  the four handles  _(134 lines)_
-  - 194–204  the Shape layer tool: drag a box (Shift: square), or click for a 160 px square  _(11 lines)_
-- 205–298  on screen: the handles, a hovered handle's hint, the drag's guides and readout  _(94 lines)_
-- 299–396  the panel: ready-made shapes, then every setting, each row with its handle's icon  _(98 lines)_
+- 12–47  the layer  _(36 lines)_
+- 48–73  geometry, kept per layer  _(26 lines)_
+- 74–207  the four handles  _(134 lines)_
+  - 197–207  the Shape layer tool: drag a box (Shift: square), or click for a 160 px square  _(11 lines)_
+- 208–301  on screen: the handles, a hovered handle's hint, the drag's guides and readout  _(94 lines)_
+- 302–399  the panel: ready-made shapes, then every setting, each row with its handle's icon  _(98 lines)_
 
 ### app-wild.js
 
