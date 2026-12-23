@@ -1,12 +1,12 @@
-/* Typegen app: colour management for print (design mode), as Photoshop's Color Settings and Proof Colors.
+/* Typegen app: colour management for print (design mode), as Photoshop's Color Settings and Proof Setup.
    COLOR (kept in this browser): the working CMYK profile (by file name), rendering intent, black point compensation,
    whether pure black (#000) prints as K only, and what PDF exports write (CMYK or RGB). The profile's bytes are kept in
    IndexedDB `typegen-color`; the installed ones are listed by the watcher (autoupdate.py GET /icc: Adobe's and the
    system's), and any .icc / .icm file can be loaded. Default: Coated FOGRA39, relative colorimetric with black point
    compensation (Adobe's "Europe General Purpose 3").
-   Edit › Colour Settings… (Ctrl Shift K) opens Preferences › Colour. View › Proof Colors (Ctrl Alt Y; Ctrl Y is Redo here)
+   Edit › Colour Settings… (Ctrl Shift K) opens Preferences › Colour. View › Proof colours (Ctrl Alt Y; Ctrl Y is Redo here)
    shows the canvas as it prints: each colour through the CMYK profile and back, in one WebGL pass over a 33³ cube after
-   the layers are drawn (`boardFocusMask` is wrapped: over the layers, under the overlays); View › Gamut Warning
+   the layers are drawn (`boardFocusMask` is wrapped: over the layers, under the overlays); View › Gamut warning
    (Ctrl Shift Y) greys what the press cannot print (the profile's own gamut table). PDF exports in CMYK: app-pdf.js asks
    `colorPdf()`. Maths in icc.js (TGIcc). Shares one scope with the other app files (see app.js). Check: ui.js color
 */
@@ -223,7 +223,7 @@ function colorRender() {
 /* ----- menus, keys, and the wraps (once every app file has loaded) ----- */
 function colorMenu(name) {
   if (name === 'edit') return [{ label: 'Colour Settings…', kbd: 'Ctrl Shift K', run: () => openPrefs('color') }];
-  if (name === 'view' && designing()) return ['sep', { label: 'Proof Colors', kbd: 'Ctrl Alt Y', checked: COLOR.proof, run: colorProofToggle }, { label: 'Gamut Warning', kbd: 'Ctrl Shift Y', checked: COLOR.gamut, run: colorGamutToggle }];
+  if (name === 'view' && designing()) return ['sep', { label: 'Proof colours', kbd: 'Ctrl Alt Y', checked: COLOR.proof, run: colorProofToggle }, { label: 'Gamut warning', kbd: 'Ctrl Shift Y', checked: COLOR.gamut, run: colorGamutToggle }];
   return [];
 }
 window.addEventListener('keydown', e => {      // (before app-ui.js: Ctrl Y is Redo there and Ctrl K Preferences)

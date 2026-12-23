@@ -76,7 +76,7 @@ const CMD_WORDS = [
   [/^View: Snap/, 'smart guides, magnet, stick'], [/^View: New guide/, 'margin, line'], [/^View: Layout grid/, 'columns, margins, baseline'],
   [/^View: Zoom to (fit|drawing)/, 'fit to screen, see everything, centre view, find my drawing, lost, show all'], [/^View: Zoom to 100/, 'actual size, real size'],
   [/^View: Hide interface/, 'hide panels, distraction free, zen, preview, presentation'], [/^View: Full screen/, 'presentation, bigger window'],
-  [/^View: Proof/, 'cmyk preview, soft proof'],
+  [/^View: Proof/, 'proof colors, cmyk preview, soft proof'],
   [/^Window: Layout: |^Window: Reset layout/, 'workspace, restore panels, missing panel, lost panel'], [/^Window: Properties/, 'inspector, settings, options'],
   [/^Window: Colours/, 'color picker, swatches, palette, eyedropper, fill, recolour'], [/^Window: Glyphs/, 'characters, letters, alphabet'],
   [/^Window: Text/, 'character, paragraph, type settings, font, letter spacing, kerning, tracking, leading, line spacing, space between lines, bold, text size, text bigger, text smaller, bigger letters, size of letters'], [/^Window: Brush nodes/, 'brush settings, brush editor, make a brush, save my brush, duplicate brush, export brush, rename brush'],

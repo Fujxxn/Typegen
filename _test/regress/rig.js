@@ -3565,7 +3565,7 @@
       res.ok = true;
     } else if (scene === 'color') {
       // CMYK (app-color.js, icc.js): Colour Settings page, the working profile (Coated FOGRA39, copied into passes/color/ by
-      // _test/tools/make-icc-fixtures.py: Adobe's profiles are not versioned), Proof Colors and Gamut Warning by their keys and
+      // _test/tools/make-icc-fixtures.py: Adobe's profiles are not versioned), Proof colours and Gamut warning by their keys and
       // menu rows, and a CMYK PDF: colours through the profile, pure black as K only, the profile as Output Intent
       const need = (ok, msg) => { if (!ok) throw new Error('color: ' + msg); };
       T.setMode('design'); await wait(150);
@@ -3597,17 +3597,17 @@
       const at = (x, y) => [...g.getImageData(Math.round((T.view.x + x * T.view.z) * k), Math.round((T.view.y + y * T.view.z) * k), 1, 1).data].slice(0, 3);
       const neon0 = at(u(62), u(22));
       need(neon0[1] > 240 && neon0[0] < 20, 'neon not drawn: ' + neon0);
-      // Proof Colors (Ctrl Alt Y): the neon shown as the press prints it (as icc.js's round trip says)
+      // Proof colours (Ctrl Alt Y): the neon shown as the press prints it (as icc.js's round trip says)
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'y', ctrlKey: true, altKey: true, bubbles: true, cancelable: true })); await wait(30);
-      need(COLOR.proof, 'Ctrl Alt Y did not turn Proof Colors on');
+      need(COLOR.proof, 'Ctrl Alt Y did not turn Proof colours on');
       T.refresh(); draw(); await wait(40);
       const want = colorFns().back(colorFns().to([0, 1, 0.4])).map(v => Math.round(v * 255)), got = at(u(62), u(22));
       res.proof = { got, want, gpu: !PROOF.dead && !!PROOF.gl };
       need(got.every((v, i) => Math.abs(v - want[i]) <= 4), 'the proof shows ' + got + ', the profile says ' + want);
-      need(essentialsMenu('view').some(it => it && it.label === 'Proof Colors' && it.checked), 'View › Proof Colors is not ticked');
-      // Gamut Warning (Ctrl Shift Y): the neon greyed, a mid grey left alone
+      need(essentialsMenu('view').some(it => it && it.label === 'Proof colours' && it.checked), 'View › Proof colours is not ticked');
+      // Gamut warning (Ctrl Shift Y): the neon greyed, a mid grey left alone
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Y', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true })); await wait(30);
-      need(COLOR.gamut && hist.length >= 0, 'Ctrl Shift Y did not turn Gamut Warning on');
+      need(COLOR.gamut && hist.length >= 0, 'Ctrl Shift Y did not turn Gamut warning on');
       T.refresh(); draw(); await wait(40);
       const grey = at(u(62), u(22));
       need(grey.every(v => Math.abs(v - 128) <= 3), 'the neon is not greyed: ' + grey);
