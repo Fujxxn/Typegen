@@ -74,11 +74,20 @@ function wildSvg(l) {
 
 /* ---------------- making and changing one ---------------- */
 // A new piece 640 px wide on screen, in the middle of the view, its height from the piece's own shape.
+// a typed word as the letters there are: A–Z and 0–9, an accented letter without its accent. null (said): none of them
+function wildWord(t) {
+  const up = String(t || '').trim().toUpperCase().normalize('NFD').replace(/\p{M}/gu, ''), has = c => c === ' ' || !!TGWild.GLYPHS[c];
+  const word = [...up].filter(has).join('').replace(/ +/g, ' ').trim(), out = [...new Set([...up].filter(c => !has(c)))].join(' ');
+  if (!word) { if (up) toast('Wildstyle has the letters A to Z and the numbers: none of them in that word'); return null; }
+  if (out) toast(`Left out: ${out} (Wildstyle has the letters A to Z and the numbers)`);
+  return word;
+}
 function newWildLayer(text) {
   if (!designing()) return;
   if (text === undefined) text = prompt('Word for the wildstyle piece', 'WILD');
-  if (!text || !text.trim()) return;
-  const wild = wildClean({ text: text.trim().toUpperCase(), seed: 1 + Math.floor(Math.random() * 99999) });
+  text = wildWord(text);
+  if (!text) return;
+  const wild = wildClean({ text, seed: 1 + Math.floor(Math.random() * 99999) });
   const l = { id: layerId('W'), kind: 'wild', name: 'Wildstyle ' + wild.text, visible: true, locked: false, opacity: 1, x: 0, y: 0, w: 1, h: 1, wild };
   const b = wildPiece(l).piece.bounds, w = Math.min(640, cw * 0.6) / view.z, h = w * (b[3] - b[1]) / (b[2] - b[0]);
   const c = viewMid();
@@ -91,17 +100,18 @@ function newWildLayer(text) {
 }
 function wildSet(id, patch) {
   const l = layerById(id);
-  if (!l || l.kind !== 'wild') return;
+  if (!l || l.kind !== 'wild' || JSON.stringify(wildClean({ ...l.wild, ...patch })) === JSON.stringify(l.wild)) return;      // (the setting it has already: no step)
+  const own = l.name === 'Wildstyle ' + l.wild.text;      // (a name given by hand stays)
   checkpoint();
   l.wild = wildClean({ ...l.wild, ...patch });
-  if (patch.text) l.name = 'Wildstyle ' + l.wild.text;
+  if (patch.text && own) l.name = 'Wildstyle ' + l.wild.text;
   draw(); scheduleSave(); renderLayers();
 }
 // The right-click menu's rows for a wildstyle layer; sub(items) opens a list beside the menu.
 function wildMenu(l, sub) {
   const w = l.wild, id = l.id;
   return [
-    { label: 'Edit word…', run: () => { const t = prompt('Word', w.text); if (t && t.trim()) wildSet(id, { text: t.trim().toUpperCase() }); } },
+    { label: 'Edit word…', run: () => { const t = wildWord(prompt('Word', w.text)); if (t && t !== w.text) wildSet(id, { text: t }); } },
     { label: 'New variation', kbd: '', run: () => wildSet(id, { seed: 1 + Math.floor(Math.random() * 99999) }) },
     { label: 'Colours', more: true, run: sub(WILD_COLOURS.map(([k, name]) => ({ label: name, checked: w.palette === k, run: () => wildSet(id, { palette: k }) }))) },
     { label: 'Parts', more: true, run: sub(WILD_PARTS.map(([k, name]) => ({ label: name, checked: !w.off.includes(k), run: () => wildSet(id, { off: w.off.includes(k) ? w.off.filter(x => x !== k) : [...w.off, k] }) }))) },

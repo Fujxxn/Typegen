@@ -5545,6 +5545,9 @@
         ck(!localStorage.getItem('typegen.fxdlg'), 'a size nobody chose was kept'); fxDlg.style.width = '700px'; fxDlg.style.height = '500px'; for (let i = 0; i < 40 && !localStorage.getItem('typegen.fxdlg'); i++) { await new Promise(requestAnimationFrame); await wait(20); } T.closeFx(false);
         for (let i = 0; i < 2; i++) { T.openFx({ kind: 'typeface' }); await wait(250); T.closeFx(false); } T.openFx({ kind: 'typeface' }); await wait(60); ck(fxDlg.offsetWidth === 700 && fxDlg.offsetHeight === 500, 'the window came back at ' + fxDlg.offsetWidth + ' x ' + fxDlg.offsetHeight); T.closeFx(false);
         fxDlg.style.cssText = ''; if (kept) localStorage.setItem('typegen.fxdlg', kept); else localStorage.removeItem('typegen.fxdlg'); T.G().strokes = []; T.refresh(); }
+      // a preview deals no seed: the Seed library counts what was drawn
+      { const count = () => { const s = new Set([BR]); for (const k in font.locks) { const l = font.locks[k], e = l && Locks.engineFor(l.engine, l.data); if (e) s.add(e); } let n = 0; for (const e of s) if (e.seedUse) for (const v of Object.values(e.seedUse(true))) n += v.length; return n; };
+        const st = { w: 0.4, pts: [0, 0, 2, -3, 4, -4, 7, -4, 9, -1], s: 1, seed: 5, brush: 'cybersigil', sty: 'spire|auto|0.6' }; count(); const ink = previewInk([st], font.brushes); ck(ink.length && count() === 0, 'a preview counts as dealt'); stackInk(engineDraw({ strokes: [st], mine: [true], brushes: font.brushes, metrics: font.metrics, quick: false, brain: null, drag: null, ui: { ironParams, circuitParams }, plain: strokeContours }), []); ck(count() > 0, 'a drawn stroke is not counted'); }
       // Lettering: what was cut is what Ctrl V puts down
       { T.setMode('lettering'); await wait(100); const ls = T.piece.letters; letterClip = { strokes: [{ w: 9, pts: [1, -1, 2, -2] }], paths: [] }; ls[0].strokes = [{ w: 1, pts: [1, -1, 3, -9] }]; ls[1].strokes = []; T.pieceChanged();
         const press = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, ctrlKey: true, bubbles: true, cancelable: true }));
@@ -7022,6 +7025,9 @@
         need(!T.font.brushes.some(b => b.id === 'wildstyle'), 'a deleted Wildstyle brush came back');
         await T.openProject(JSON.stringify(proj)); await wait(100); }
       const h0 = T.hist.length;
+      // letters there are no shapes for: an accent comes off, others are left out and named, a word of none makes no piece
+      need(wildWord(' café ') === 'CAFE' && wildWord('A?B') === 'AB' && /Left out: \?/.test($('#toast').textContent), 'accented or unknown letters: ' + wildWord('café') + ' / ' + $('#toast').textContent);
+      { const n = font.design.layers.length; newWildLayer('مرحبا'); need(font.design.layers.length === n && /A to Z/.test($('#toast').textContent), 'a word it has no letters for made a piece of ground strokes'); }
       newWildLayer('NOSAK'); await wait(60);
       const wl = () => T.font.design.layers.find(l => l.kind === 'wild');
       need(wl() && wl().wild.text === 'NOSAK' && T.hist.length === h0 + 1, 'no wildstyle layer, or not one undo step');

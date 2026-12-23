@@ -604,6 +604,7 @@ cv.addEventListener('pointerdown', e => {
       const hp = hitPath(p);
       if (hp) { checkpoint(); sel = { path: hp, node: null }; drag = { k: 'pathmove', path: hp, x: p.x, y: p.y }; break; }
       sel = null;
+      if (hitStroke(p)) toast('A brush stroke has no points: Thickness (W) reshapes it. Edit points works on pen outlines');      // (a press on one did nothing, without a word)
       break;
     }
     case 'line': { const a = designing() ? designSnapPt(p, e, snapHalf) : snapHalf(p); drag = { k: 'line', a, b: { ...a } }; break; }

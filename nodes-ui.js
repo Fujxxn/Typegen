@@ -189,6 +189,7 @@ function thumbRender(type, params, eng, strict) {
     const nodes = [N('s', 'stroke'), ...steps.map((t, i) => N('n' + i, t)), N('o', 'output')];
     return { id: '~thumb', name: '', nodes, links: nodes.slice(1).map((n, i) => ({ from: nodes[i].id, to: n.id })) };
   };
+  const quiet = f => (eng.seedQuiet ? eng.seedQuiet(f) : f());      // (a picture deals no seed: the Seed library's count is of what was drawn)
   let ghosted = false;
   const ghost = alpha => {
     ghosted = true;
@@ -199,7 +200,7 @@ function thumbRender(type, params, eng, strict) {
     ctx.stroke();
   };
   const ink = steps => {
-    const r = eng.run(graph(steps), [thumbSample()], TH.pen, 7, null, THUMB_CTX[type]), contours = [...r.contours];
+    const r = quiet(() => eng.run(graph(steps), [thumbSample()], TH.pen, 7, null, THUMB_CTX[type])), contours = [...r.contours];
     eng.meltContours(r.caps, contours);
     eng.metaContours(r.blobs, contours);
     eng.rimContours(r.rims || [], contours, 4e5);
@@ -212,7 +213,7 @@ function thumbRender(type, params, eng, strict) {
     else if (d.in === 'shape') ink(d.fn ? ['round', type] : ['round']);
     else if (d.out === 'shape') { if (STAMPS.has(type)) { ghost(0.3); ink(['scatter', type]); } else ink([type]); }
     else {                                             // line in, line out: a changed line, or loose points
-      const v = eng.run(graph([type]), [thumbSample()], TH.pen, 7, 'n0', THUMB_CTX[type]), paths = v ? v.paths : [];
+      const v = quiet(() => eng.run(graph([type]), [thumbSample()], TH.pen, 7, 'n0', THUMB_CTX[type])), paths = v ? v.paths : [];
       ghost(0.3);
       if (paths.some(q => q.pts.length > 1)) ink([type, 'round']);
       else {

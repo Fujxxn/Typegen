@@ -498,7 +498,8 @@ window.TGLocks = function () {
         if (!views.has(eng)) views.set(eng, Object.create(drag, { ironKeep: { value: undefined, writable: true, enumerable: true, configurable: true } }));
         drag = views.get(eng);
       }
-      return eng.drawGlyph({ ...input, strokes, mine, brushes: bs, brain, drag, ui: uiFor(eng, input.ui) });
+      const go = () => eng.drawGlyph({ ...input, strokes, mine, brushes: bs, brain, drag, ui: uiFor(eng, input.ui) });
+      return input.sample && eng.seedQuiet ? eng.seedQuiet(go) : go();      // (a preview deals nothing: the Seed library counts what was drawn)
     };
     const res = [], by = [];       // by[i]: the engine that made res[i]
     for (const g of [...groups.values()]) {
