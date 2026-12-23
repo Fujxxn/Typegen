@@ -717,13 +717,29 @@ function TGEngineFastFactory() {
     const b = id && Array.isArray(brushes) && brushes.find(x => x && x.id === id);
     return b && Array.isArray(b.nodes) ? nodeWidth(b) : 1.2;
   }
-  // the factor a group is drawn at: 1 while its broadest stroke is inside its band
-  function factorOf(group, brushes) {
+  // A line far longer than it is wide (one drawn right across the page at a size left over from a deep zoom: a thousandth of a
+  // pixel wide) would be scaled up to a line of a million steps, and the page stood still for a minute or ran out of memory:
+  // scaled to LONG at most, and then drawn as wide as the band's edge there (still a hairline: over a thousand times as long)
+  const LONG = 2400, LONG_OUTLINE = 500, LONG_RIBS = 400;      // (the last two fill a field over the whole line's box: slow far sooner)
+  function longCap(group, f, brushes) {
+    let g = f;
+    for (const st of group) {
+      const p = st.pts || [], b = Array.isArray(brushes) && brushes.find(x => x && x.id === st.brush), has = t => !!b && Array.isArray(b.nodes) && b.nodes.some(n => n && n.type === t);
+      const most = has('outline') ? LONG_OUTLINE : has('ribs') ? LONG_RIBS : LONG;
+      let d = 0; for (let k = 3; k < p.length; k += 2) d += Math.hypot(p[k - 1] - p[k - 3], p[k] - p[k - 2]);
+      if (d * g > most) g = Math.max(1, most / d);
+    }
+    return g;
+  }
+  // the factor a group is drawn at: 1 while its broadest stroke is inside its band; and how much wider its strokes are then drawn
+  const factorOf = (group, brushes) => fitOf(group, brushes).s;
+  function fitOf(group, brushes) {
     let top = null;
     for (const st of group) if (st.w > 0 && (!top || st.w > top.w)) top = st;
-    if (!top) return 1;
+    if (!top) return { s: 1, wide: 1 };
     const w0 = widthOf(top, brushes), lo = w0 / BAND, hi = w0 * BAND;
-    return top.w < lo ? lo / top.w : top.w > hi ? hi / top.w : 1;
+    if (top.w < lo) { const f = lo / top.w, s = longCap(group, f, brushes); return { s, wide: s < f ? f / s : 1 }; }
+    return { s: top.w > hi ? hi / top.w : 1, wide: 1 };
   }
   // strokes that can reach each other (boxes within REACH_W widths of the broader one), as lists of indices
   function strokeGroups(strokes) {
@@ -753,22 +769,22 @@ function TGEngineFastFactory() {
     return out;
   }
   const UNIT_KEYS = ['cr'];      // stroke fields in drawing units besides w and pts
-  const scaleStroke = (st, s) => { const o = { ...st, w: st.w * s, pts: st.pts.map(v => v * s) }; for (const k of UNIT_KEYS) if (typeof o[k] === 'number') o[k] *= s; return o; };
+  const scaleStroke = (st, s, wide) => { const o = { ...st, w: st.w * s * wide, pts: st.pts.map(v => v * s) }; for (const k of UNIT_KEYS) if (typeof o[k] === 'number') o[k] *= s; return o; };
   const scaleBack = (cs, s) => cs.map(c => { const o = c.map(g => { const t = [g[0]]; for (let i = 1; i < g.length; i++) t.push(g[i] / s); return t; }); const f = (c.fine || 1) * s; if (f > 1) o.fine = f; return o; });
   const DRAG_VIEWS = new WeakMap();      // the drag -> per group, a view of it (what an engine keeps on the drag stays with it)
   function anySize(orig, self, input) {
     const strokes = input && input.strokes;
     if (!Array.isArray(strokes) || !strokes.length || input.links) return orig.call(self, input);
-    const groups = strokeGroups(strokes), fs = groups.map(g => factorOf(g.map(i => strokes[i]), input.brushes));
-    if (fs.every(f => f === 1)) return orig.call(self, input);
+    const groups = strokeGroups(strokes), fs = groups.map(g => fitOf(g.map(i => strokes[i]), input.brushes));
+    if (fs.every(f => f.s === 1 && f.wide === 1)) return orig.call(self, input);
     // one call for the groups drawn as they are, one for each group drawn at another size
     const calls = [], same = [];
-    groups.forEach((g, k) => { if (fs[k] === 1) same.push(...g); else calls.push({ idx: g, s: fs[k] }); });
-    if (same.length) calls.unshift({ idx: same.sort((a, b) => a - b), s: 1 });
+    groups.forEach((g, k) => { if (fs[k].s === 1 && fs[k].wide === 1) same.push(...g); else calls.push({ idx: g, ...fs[k] }); });
+    if (same.length) calls.unshift({ idx: same.sort((a, b) => a - b), s: 1, wide: 1 });
     const pieces = [], cuts = [];
     let drilled = false;
     for (const c of calls) {
-      const idx = c.idx, s = c.s, sub = idx.map(i => (s === 1 ? strokes[i] : scaleStroke(strokes[i], s)));
+      const idx = c.idx, s = c.s, sub = idx.map(i => (s === 1 && c.wide === 1 ? strokes[i] : scaleStroke(strokes[i], s, c.wide)));
       let drag = input.drag || null;
       if (drag) {
         let views = DRAG_VIEWS.get(drag); if (!views) DRAG_VIEWS.set(drag, views = new Map());

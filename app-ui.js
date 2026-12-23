@@ -911,7 +911,7 @@ $('#shapeSeg').addEventListener('click', e => {
   if (!b) return;
   checkpoint();
   font.style.shape = b.dataset.shape;
-  syncInputs(); fontChanged();
+  syncInputs(); styleChanged();
   // (it is how the squares of the grid are drawn: with none drawn a press seemed to do nothing)
   if (!Object.values(font.glyphs).some(g => g.cells && g.cells.size)) toast(`“${b.dataset.label}” shows on letters drawn in squares, with the ${TOOL_INFO.pencil[0].split(' — ')[0]} tool. Pen and brush letters keep their own shape`, 5000);
 });
@@ -922,7 +922,7 @@ $$('input[data-style]').forEach(el => {
     if (!styleDirty) { checkpoint(); styleDirty = true; }      // one undo step per slider drag
     const k = el.dataset.style;
     font.style[k] = el.type === 'checkbox' ? el.checked : +el.value;
-    syncInputs(); fontChanged();
+    syncInputs(); styleChanged();
   });
   el.addEventListener('change', () => { if (styleDirty && hist.length && hist[hist.length - 1] === serialize()) stepBack(); styleDirty = false; });      // (back where it was: no step)
 });
