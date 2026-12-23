@@ -167,7 +167,7 @@ function msDown(p, e) {
     return true;
   }
   if (!mod && ids.length) {
-    const hit = stack.find(l => MS.has(l.id));
+    const hit = stack.find(l => MS.has(l.id)) || inkHeld(p);      // (between the letters of a text of them too: app-pick.js)
     if (hit) return msMoveStart(p, e, hit);
     MS = new Set();                     // (a press on another layer, or on nothing: the selection is over)
   }
@@ -253,13 +253,13 @@ function msDragEnd(e) {
   const [dx, dy] = d.off;
   if (!dx && !dy && d.dupe) {           // an Alt-click that did not move: no copy after all (back to the step made before it)
     const keep = typeof designKeep === 'function' ? designKeep() : null;
-    font = keepState(deserialize(hist.pop()));
+    font = keepState(deserialize(hist.pop())); redoBack();
     afterLoad(false, keep);
     syncUndo();
     return;
   }
   if (!dx && !dy) {                     // a click: no history step; on one of them without moving: that layer alone
-    hist.pop(); syncUndo();
+    stepBack();
     if (still && !(typeof currentGroup === 'function' && currentGroup())) selectLayer(d.hit); else draw();      // (a group selected stays: a double-click goes in, app-groups.js)
     return;
   }

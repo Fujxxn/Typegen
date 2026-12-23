@@ -98,7 +98,7 @@ function newFrame3d(box, at) {
   checkpoint();
   const l = { id: layerId('F'), kind: 'frame3d', name: '3D frame', visible: true, locked: false, opacity: 1, x: box.x, y: box.y, w: box.w, h: box.h,
     scene: { objects: [f3dShape('cube')], camera: f3dCamDefault(), inCam: true, camLock: true, background: null } };
-  insertLayer(l);
+  insertLayer(l); placeInSight([l]);
   setTool('move');
   selectLayer(l.id);
   renderLayers(); scheduleSave(); draw();

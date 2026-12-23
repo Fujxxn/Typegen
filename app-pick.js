@@ -69,20 +69,22 @@ function pickStack(p) {
 }
 // Files just placed (made: a run of layers, above the layer that was current) go over what would hide them: where most of
 // their place is painted by layers further up, they move above the highest of those (above its whole group, if they are not in it).
-// g: the group they came in, when they have one of their own.
-function placeInSight(made, g) {
+// g: the group they came in, when they have one of their own. drawn: put where the pointer was (a shape, a text): a picture over
+// any part of them is enough.
+function placeInSight(made, g, drawn) {
   const ls = font.design.layers, bs = made.map(layerBox).filter(Boolean);
   if (!bs.length) return;
   const x0 = Math.min(...bs.map(b => b[0])), y0 = Math.min(...bs.map(b => b[1])), x1 = Math.max(...bs.map(b => b[2])), y1 = Math.max(...bs.map(b => b[3]));
   const at = Math.max(...made.map(l => ls.indexOf(l)));
-  let over = null, n = 0;
+  let over = null, n = 0, pic = false;
   for (const u of [0.15, 0.5, 0.85]) for (const v of [0.15, 0.5, 0.85]) {
     const top = pickStack({ x: x0 + (x1 - x0) * u, y: y0 + (y1 - y0) * v }).find(l => ls.indexOf(l) > at);
     if (!top) continue;
     n++;
+    if (['media', 'smart', 'frame3d'].includes(top.kind)) pic = true;
     if (!over || ls.indexOf(top) > ls.indexOf(over)) over = top;
   }
-  if (n < 5) return;
+  if (n < 5 && !(drawn && pic)) return;
   const own = groupChain(g || made[0]).map(q => q.id), out = groupChain(over).find(q => !own.includes(q.id)), into = out ? out.parent : over.group;
   if (out) over = groupLayers(out.id).pop();
   for (const o of g ? [g] : made) { const k = g ? 'parent' : 'group'; if (into) o[k] = into; else delete o[k]; }
@@ -117,11 +119,17 @@ function toolAutoSelect(e) {
 // The current drawing while the pointer is inside its outline, off its paint, over a layer below it (a photo behind it): a drag
 // there moves the whole drawing, as beside it on empty canvas (it took the photo, and on its paint one stroke). A click that does
 // not move takes what is under it (pickUp). null: anything else is there, or it is another group's.
+// The same for a selected text between its letters (its box), alone or one of several: over a photo, or its own copy a little
+// off, half of the places to take hold of a word took the thing behind it.
 function inkHeld(p) {
-  const l = pickCurrent(), top = moveStack(p)[0], ls = font.design.layers;
-  if (!top || !l || l.kind !== 'ink' || l.adjust || l.locked || !l.visible || isEmpty(l) || ls.indexOf(top) >= ls.indexOf(l) || (top.group && top.group !== l.group)) return null;
-  const b = layerBounds(l);
-  return b && p.x >= b[0] && p.x <= b[2] && p.y >= b[1] && p.y <= b[3] ? l : null;
+  const top = moveStack(p)[0], ls = font.design.layers;
+  return top && msLayers().find(l => {
+    if (!l || (l.kind !== 'text' && (l.kind !== 'ink' || msIds().length)) || l.adjust || l.locked || !l.visible || ls.indexOf(top) >= ls.indexOf(l)) return false;
+    if (l.kind === 'text') return inOutline(l, p.x, p.y);
+    if (isEmpty(l) || (top.group && top.group !== l.group)) return false;
+    const b = layerBounds(l);
+    return b && p.x >= b[0] && p.x <= b[2] && p.y >= b[1] && p.y <= b[3];
+  }) || null;
 }
 let pickPress = null;                   // the press being picked: { layer, stack, keep, at: [clientX, clientY] }
 // which layer a Move-tool press takes (null: none; the caller keeps its old behaviour)
@@ -141,7 +149,7 @@ function pickUp(d, ev) {
   if (!(d.k === 'media' || d.k === 'move')) return;
   if (!pk) { pickClose(); return; }
   if (ev && Math.hypot(ev.clientX - pk.at[0], ev.clientY - pk.at[1]) > 3) { pickClose(); return; }
-  const held = pk.layer.kind === 'ink' && !pk.stack.includes(pk.layer);      // (inkHeld: a click is for the layer under it)
+  const held = !!pk.stack.length && !pk.stack.includes(pk.layer);      // (inkHeld: a click is for the layer under it)
   if (pk.stack.length < 2) { pickClose(); if (held && pk.stack[0]) pickChoose(pk.stack[0]); return; }
   let l = pk.layer;
   if (pk.keep) { const i = pk.stack.indexOf(l); l = pk.stack[(i + 1) % pk.stack.length]; }

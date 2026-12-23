@@ -1749,8 +1749,9 @@
       // a stroke over a picture with nothing selected: not on the empty first layer underneath, where nothing would show
       { const first = D().layers[0], g = box(0, 0, 30, 30); inkMeant = null; D().layers.push(g); D().active = first.id; designSel = null; T.refresh(); renderLayers(); T.setTool('brush'); await wait(60);
         await stroke([[5, 5], [8, 9], [12, 14]]);
-        const on = designInk(); need(on.id !== first.id && !isEmpty(on) && layerIndex(on.id) > layerIndex(g.id), 'the stroke went under the picture: ' + D().layers.map(l => l.name));
-        undo(); undo(); T.selectLayer(first.id); await wait(40); await stroke([[5, 5], [8, 9], [12, 14]]);
+        const on = designInk(); need(!isEmpty(on) && layerIndex(on.id) > layerIndex(g.id), 'the stroke went under the picture: ' + D().layers.map(l => l.name));
+        need(D().layers.length === 2, 'an empty layer was left under the picture');
+        undo(); need(layerIndex(first.id) === 0 && isEmpty(L(first.id)) && D().layers.length === 2, 'one undo did not take the stroke and its layer back'); T.selectLayer(first.id); await wait(40); await stroke([[5, 5], [8, 9], [12, 14]]);
         need(!isEmpty(L(first.id)), 'a layer picked in Layers did not take the stroke under a picture'); undo(); await wait(40);
         // Shift + arrow: ten at a time for a drawing too
         T.setTool('move'); const l = L(first.id); l.strokes = [{ w: 1, pts: [2, 2, 6, 6] }]; T.selectLayer(l.id); key('ArrowRight', { shiftKey: true }); need(Math.abs((designInk().strokes[0].pts[0] - 2) * Z100 - 10) < 0.01, 'Shift + arrow moved a drawing by ' + (designInk().strokes[0].pts[0] - 2)); undo(); }
@@ -9608,6 +9609,22 @@
       const k0 = bx.size; dragBy(...cornerOf(bx, 2), 50, 20); await wait(60);
       need(Math.abs(bx.indentL - bx.size / k0) < 0.01, 'the indent did not scale with the text: ' + [bx.indentL, bx.size / k0]);
       res.ok = true; done();
+    } else if (scene === 'effectfinds') {
+      // what a sweep of every modifier at its ends, undo and reopening turned up
+      const bad = [], need = (ok, msg) => { if (!ok) bad.push(msg); };
+      const word = { id: 'W', kind: 'text', name: 'W', visible: true, locked: false, opacity: 1, text: 'TG', color: '#2a6fe0', family: 'sans-serif', size: 5, weight: 800, x: 0, y: 0 };
+      await T.openProject(JSON.stringify({ app: 'typegen', version: 1, name: 'effectfinds', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'W', bg: '#ffffff', layers: [word] } })); await wait(200);
+      const W = () => layerById('W'), ink = () => { const c = T.designPNG(1), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] < 740) n++; return n; };
+      const put = (...types) => { delete W().fx; for (const t of types) stkMake(W()).push(stkNew(t, W())); stkChanged(); return stkOf(W()); };
+      T.selectLayer('W');
+      // copies sent far off and brought back: the layer was gone for good
+      { const s = put('volume', 'array3d'), was = ink(); s[1].v.scale = 1000; stkChanged(); ink(); s[1].v.scale = 100; stkChanged(); const now = ink();
+        need(was > 500 && Math.abs(now - was) < was * 0.02, 'Array 3D put back after a huge scale: ' + now + ' px of ' + was); }
+      // the graphics card's context taken away: a Volume is still drawn
+      { const s = put('volume'), was = ink(), lose = TGVolume.glContext().getExtension('WEBGL_lose_context'); need(lose && was > 500, 'no Volume to lose: ' + was);
+        if (lose) { lose.loseContext(); s[0].v.turn += 5; stkChanged(); need(ink() > was * 0.7, 'a Volume after its context was lost: ' + ink() + ' px of ' + was); } }
+      if (bad.length) throw new Error('effectfinds: ' + bad.join(' | '));
+      res.ok = true;
     } else if (scene === 'soakfinds') {
       // what long random sessions and the last small list turned up. Every line is asked, then all that fail are named
       const bad = [], need = (ok, msg) => { if (!ok) bad.push(msg); }, errs = [];
@@ -10238,6 +10255,30 @@
       // again with that picture selected: the same layer above it is used, not another new one
       realClick(rowOf(photo.id).querySelector('.ly-name')); await wait(60); T.setTool('brush'); await stroke();
       need(ls().length === 4 && above.strokes.length === 2, 'a second stroke made another layer');
+      // the ways a stroke went under a picture: a layer with ink on it already, a picture that came after the layer was picked,
+      // a stroke that starts beside the picture, a picture with layers clipped to it, one in a group; each one undo step
+      { const at = (t, x, y) => { const r = cv.getBoundingClientRect(); cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, button: 0, buttons: t === 'pointerup' ? 0 : 1, clientX: r.left + view.x + x * view.z, clientY: r.top + view.y + y * view.z })); };
+        const go = async (tool, ...q) => { T.setTool(tool); at('pointerdown', ...q[0]); for (const p of q.slice(1)) { at('pointermove', ...p); await wait(16); } at('pointerup', ...q[q.length - 1]); await wait(60); };
+        const box = (id, o) => ({ id, kind: 'vec', name: id, visible: true, locked: false, opacity: 1, color: '#88aacc', x: 0, y: 0, w: 10, h: 10, vec: TGVec.clean({ t: 'rect', r: [0, 0, 0, 0] }), ...o });
+        const set = (...more) => { const l = { ...newInkLayer('Ink'), color: '#cc2200', strokes: [{ w: 1, pts: [-8, 2, -4, 3] }] }; designSel = null; T.design.boards = []; T.design.groups = []; T.design.layers = [l]; T.design.active = l.id; T.selectLayer(l.id); ls().push(...more); view.x = 300; view.y = 150; view.z = 20; T.refresh(); renderLayers(); return l; };
+        const over = (l, id, n, why) => { const on = designInk(); need(on !== l && l.strokes.length === 1 && layerIndex(on.id) > layerIndex(id) && on.strokes.length === 1 && on.color === l.color, why + ': ' + ls().map(q => q.name + (q.strokes ? q.strokes.length : '')).join(' < ')); need(hist.length === n + 1, why + ': ' + (hist.length - n) + ' undo steps'); };
+        let l = set(box('P')), n = hist.length;
+        await go('brush', [3, 3], [5, 5], [7, 6]); over(l, 'P', n, 'a layer picked before the picture came'); undo(); need(ls().length === 2, 'undo left a layer behind');
+        l = set(box('P')); n = hist.length; await go('brush', [-6, 5], [-3, 5], [1, 5], [6, 5]); over(l, 'P', n, 'a stroke that comes to the picture');
+        l = set(box('P')); n = hist.length; await go('line', [-6, 5], [6, 5]); over(l, 'P', n, 'a line that ends on the picture');
+        l = set(box('P'), box('C', { clip: true, w: 4 })); n = hist.length; await go('brush', [6, 3], [8, 5]); over(l, 'C', n, 'a picture with a layer clipped to it'); need(!designInk().clip, 'the new layer is clipped');
+        l = set(box('P', { group: 'G1' }), box('Q', { group: 'G1', x: 20 })); T.design.groups = [{ id: 'G1', name: 'G', visible: true, opacity: 1, open: true }]; for (const q of ls().slice(1)) q.group = 'G1'; n = hist.length; await go('brush', [3, 3], [5, 5]); over(l, 'P', n, 'a picture in a group'); need(designInk().group === 'G1', 'the new layer broke the group');
+        l = set(box('P', { blend: 'multiply' })); await go('brush', [3, 3], [5, 5]); need(l.strokes.length === 2, 'a picture that hides nothing sent the stroke away');
+        l = set(box('P')); T.selectLayer(l.id); await go('brush', [3, 3], [5, 5]); need(l.strokes.length === 2 && /Drawing under/.test($('#toast').textContent), 'a layer picked under the picture: drawn on, and said');
+        l = set(box('P')); T.selectLayer(l.id); newVecLayer('rect', { x: 6, y: 6, w: 8, h: 8 }); newShapeLayer({ x: 2, y: 2, w: 4, h: 4 }); need(ls().findIndex(q => q.kind === 'shape') > layerIndex('P'), 'a shape landed under the picture');
+        // a new layer goes over what is clipped to the layer in hand, and over its group when it is put on another artboard
+        const names = () => ls().map(q => q.name + (q.clip ? '^' : '') + (q.group ? '#' : '')).join(' ');
+        set(box('P'), box('C', { clip: true, w: 4 })); T.selectLayer('P'); newVecLayer('rect', { x: 20, y: 6, w: 8, h: 8 }); need(names() === 'Ink P C^ Rectangle', 'a new shape came between a layer and what is clipped to it: ' + names());
+        set(box('P')); T.design.groups = [{ id: 'G1', name: 'G', visible: true, opacity: 1, open: true }]; layerById('P').group = 'G1'; T.design.boards = [{ id: 'B1', name: 'B1', x: -12, y: -5, w: 30, h: 30, locked: false }, { id: 'B2', name: 'B2', x: 30, y: -5, w: 30, h: 30, locked: false }]; adoptLayers(); T.selectLayer('P');
+        newVecLayer('rect', { x: 40, y: 6, w: 8, h: 8 }); need(names() === 'Ink P# Rectangle' && layerById('P').board === 'B1' && ls()[2].board === 'B2', 'a shape on another artboard joined the group: ' + names());
+        // dragged off its artboard, a layer from the middle of the stack stays over it, and comes back over it
+        l = set(box('P'), box('Q', { w: 5 }), box('R', { w: 3 })); T.design.boards = [{ id: 'B1', name: 'B1', x: -12, y: -5, w: 30, h: 30, locked: false }]; adoptLayers();
+        layerById('Q').x = 60; adoptLayers(); need(names() === 'Ink P R Q', 'off the board: ' + names()); layerById('Q').x = 0; adoptLayers(); need(names() === 'Ink P R Q', 'back on the board: ' + names()); }
       res.stack = ls().map(l => l.kind + ':' + l.name); res.ok = true;
       done();
     } else if (/^look-/.test(scene)) {
@@ -10373,6 +10414,46 @@
       need(res.fill === 'rgb(12, 119, 216)', 'the tool in hand is not on the accent fill: ' + res.fill);
       res.ok = true;
       done();
+    } else if (scene === 'panels') {
+      // the windows as a newcomer finds them: names that say what a control does, ticks on switches, nothing piled up
+      T.setMode('design'); await wait(200);
+      const tick = e => getComputedStyle(e, '::before'), names = () => $$('#lyProps .vfield[data-name]').filter(f => !f.closest('.f3p-3')).map(f => f.dataset.name);
+      // the first-run message is the mode's own, and does not come back once it is gone
+      firstTip(); const said = $('#toast').textContent;
+      T.setMode('font'); need(firstTipOn() && $('#toast').textContent !== said && /letter/.test($('#toast').textContent), 'the first-run message kept the words of the other mode: ' + $('#toast').textContent);
+      $('#toast').hidden = true; T.setMode('lettering'); need(!firstTipOn(), 'the first-run message came back');
+      // a layout picked in one mode leaves the other modes' windows their docked places
+      T.applyPreset('Lettering'); T.setMode('design'); await wait(100);
+      const loose = $$('.panel.floating').filter(e => !e.hidden).map(e => e.id);
+      need(!loose.length, 'windows piled up on the canvas after a layout: ' + loose);
+      need(!$('#p-props').hidden && !$('#p-layers').hidden, 'Properties or Layers not shown');
+      // a text layer: every field its own name; a switch has a tick, an action none
+      T.insertLayer({ id: 'Tp', kind: 'text', name: 'Text', visible: true, locked: false, opacity: 1, text: 'Ab', color: '#111111', family: 'Arial, sans-serif', size: 2, weight: 400, italic: false, tracking: 0, leading: 1.2, align: 'left', x: -2, y: -2, bw: 6, bh: 4, echoN: 2, echoX: 0.1, echoY: 0.1 });
+      T.selectLayer('Tp'); lyFolded.delete('letters'); T.renderProps();
+      const all = names();
+      need(all.length > 9 && new Set(all).size === all.length, 'fields share a name: ' + all);
+      need(all.includes('Scatter turn') && all.includes('Indent first line') && $$('#lyProps .ly-pair .vfield').every(f => f.offsetWidth > 120), 'fields without room for their names: ' + all);
+      const tog = n => $$('#lyProps .ly-tog').find(b => b.dataset.label === n);
+      need(tog('Mask') && tick(tog('Mask')).width === '13px', 'a switch with no tick');
+      need(tick(tog('Convert to point text')).content === 'none', 'an action drawn as a switch');
+      need($$('#lyProps .ly-pbody').every(b => b.scrollWidth <= b.clientWidth + 1), 'Properties is wider than its window');
+      // a 3D frame's light: its colours are named rows
+      newFrame3d(); await wait(300); if (F3D) f3dLeave(); T.renderProps();
+      need($$('#lyProps [data-key="f3d-light"] .ly-prow .ly-ico').some(e => e.dataset.label === 'Sky colour'), 'the light colour has no name');
+      // an open modifier's window can be closed by its own cross
+      T.insertLayer({ id: 'Sp', kind: 'shape', name: 'Shape', visible: true, locked: false, opacity: 1, x: -2, y: -2, w: 4, h: 4, color: '#e86a4a', shape: TGLiveShape.clean({ n: 4 }) });
+      T.selectLayer('Sp');
+      const l = currentLayer(); stkMake(l).push(stkNew('dropShadow', l)); stkChanged(); stkShow(l, 0);
+      const cross = $('.stk-pop-head .stk-x');
+      need(cross && getComputedStyle(cross).opacity === '1', 'the cross of the modifier window is not seen');
+      cross.click(); need(!stkOpen, 'the modifier window stayed open');
+      // sliding along the menu bar opens a menu; the press right after leaves it open, a later one closes it
+      const edit = $('#menuBar [data-menu=edit]'), press = b => { b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); b.click(); };
+      $('#menuBar [data-menu=file]').click(); edit.dispatchEvent(new MouseEvent('mouseenter')); press(edit);
+      need(menuName === 'edit', 'a press right after sliding closed the menu');
+      await wait(450); press(edit); need(!menuName, 'the menu does not close on its title');
+      openPop(Array.from({ length: 60 }, (_, i) => ({ label: 'Row ' + i, run() {} })), 40, 30, false, 'menu'); need(pop.style.top === '30px' && pop.getBoundingClientRect().bottom <= innerHeight, 'a long menu lies over the menu bar'); closePop();
+      res.fields = all.length; res.ok = true;
     } else if (scene === 'menubar') {
       // the menu bar (Task 1 of menu-bar-preferences): replaces the two chips and the logo menu; behaves like Photoshop's
       const mk = e => { need(e, 'menubar: missing element'); return e; };

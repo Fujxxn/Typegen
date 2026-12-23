@@ -119,6 +119,7 @@ function renderColours() {
   const seg = mk3('div', { className: 'pf-seg col-targets', role: 'radiogroup' });
   for (const [k, name, icon] of COLOUR_TARGETS) {
     const b = mk3('button', { type: 'button', innerHTML: '<svg viewBox="0 0 16 16">' + icon + '</svg>', className: k === colourTarget ? 'on' : '', title: name });
+    if (k === colourTarget) b.append(mk3('span', { textContent: name }));      // (which colour is being picked, in words)
     b.onclick = () => { colourTarget = k; renderColours(); };
     seg.append(b);
   }
@@ -139,6 +140,7 @@ function renderColours() {
     const inp = field[k] = mk3('input', { type: 'number', min: 0, max, step: 1, disabled: !now.ok, title: name });
     inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); });
     inp.addEventListener('change', () => {
+      if (inp.value === '') return renderColours();      // (emptied, or not a number: as it was)
       const val = k2 => clamp(Math.round(+field[k2].value || 0), 0, +field[k2].max);
       let hx;
       if ('hsv'.includes(k)) { colHSV = { h: Math.min(359.99, val('h')), s: val('s') / 100, v: val('v') / 100 }; hx = hsvHex(); }

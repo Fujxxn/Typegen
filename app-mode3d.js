@@ -134,7 +134,7 @@ function m3dPlace() {
   const wpx = Math.min(480, cw * 0.5), w = wpx / view.z, h = w * sc.shot.h / sc.shot.w;
   const c = viewMid();
   const l = { id: layerId('F'), kind: 'frame3d', name: '3D frame', visible: true, locked: false, opacity: 1, x: c[0] - w / 2, y: c[1] - h / 2, w, h, scene: f3dClean(s) };
-  insertLayer(l);
+  insertLayer(l); placeInSight([l]);
   setTool('move'); selectLayer(l.id);
   renderLayers(); scheduleSave(); draw();
   toast('Placed the 3D scene in the design as a 3D frame');

@@ -394,7 +394,7 @@ function stkPlace() {
   let x = p.left - w - 8;
   if (x < 8) x = Math.min(p.right + 8, innerWidth - w - 8);
   stkPop.style.left = Math.max(8, x) + 'px';
-  stkPop.style.top = clamp(r.top - 6, 8, Math.max(8, innerHeight - h - 8)) + 'px';
+  stkPop.style.top = clamp(r.top - 6, 8, Math.max(8, innerHeight - STATUS_H - h - 4)) + 'px';      // (above the status bar)
 }
 function stkPopDrag(head) {
   head.onpointerdown = e => {

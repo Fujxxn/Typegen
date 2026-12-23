@@ -66,6 +66,7 @@ function paintThumb(c, l, row, W, H, d) {
   row._thumb = kindHook(l, 'thumb', g, k, d, row);
 }
 
+let lyInView = null;                    // the layer whose row was last brought into view
 function renderLayers() {
   clearTimeout(lyTimer);
   syncTfBar();
@@ -117,11 +118,19 @@ function renderLayers() {
     if (thumbIO) for (const r of now) if (!keep.has(r)) { const t = r.querySelector('.ly-thumb'); if (t && t._paint) thumbIO.unobserve(t); }      // (rows gone: stop watching their thumbnails)
     const was = new Set(now), diff = now.length === rows.length ? rows.map((r, k) => k).filter(k => now[k] !== rows[k]) : null;
     // (a few rows made anew in their places: only those are put in, or thousands are taken out and laid out again for one)
-    if (diff && diff.length <= LY_CHUNK && diff.every(k => !was.has(rows[k]))) for (const k of diff) now[k].replaceWith(rows[k]);
+    // (a name being typed: its row is left where it is and the others put round it, taking it out would end the typing, the
+    // letters after it then the tools' shortcuts; its row goes (an undo, another project): the name is given first)
+    const field = lyList.querySelector('.ly-rename'), held = field && field.closest('.ly-row, .ly-grp');
+    if (held && !keep.has(held)) { field.blur(); if (!field.isConnected) return; }
+    if (held && keep.has(held)) { const k = rows.indexOf(held); for (const r of [...now]) if (!keep.has(r)) r.remove(); held.before(...rows.slice(0, k)); held.after(...rows.slice(k + 1)); }
+    else if (diff && diff.length <= LY_CHUNK && diff.every(k => !was.has(rows[k]))) for (const k of diff) now[k].replaceWith(rows[k]);
     else lyList.replaceChildren(...rows);
     // (a kept row put back, a long list built in parts: its thumbnail, if not painted yet, is watched again)
     if (thumbIO) for (const r of rows) if (!was.has(r)) { const t = r.querySelector && r.querySelector('.ly-thumb'); if (t && t._paint) thumbIO.observe(t); }
   }
+  // the layer in hand changed (picked on the canvas, made, pasted): its row is brought into view, once
+  const curRow = rowOf.get(cur);
+  if (lyInView !== cur && curRow && curRow.isConnected) { lyInView = cur; if (!lyList.matches(':hover')) curRow.scrollIntoView({ block: 'nearest' }); }
   if (lyMore) return;      // (more rows of the same list: everything else was drawn with the first of them)
   renderLyTop();
   const i = layerIndex(cur.id);
@@ -497,9 +506,12 @@ let propGesture = false;
 let propStep = 0;                       // (histN of the step a gesture took; 0: none)
 const propStart = () => { if (!propGesture) { propGesture = true; const n = histN; checkpoint(); propStep = histN > n ? histN : 0; if (typeof cueProps === 'function') cueProps(); } };      // (cueProps: the layers it changes lit, app-cues-tools.js)
 const propEnd = () => {
-  if (propGesture && propStep && propStep === histN && hist.length && hist[hist.length - 1] === serialize()) { hist.pop(); syncUndo(); }      // (dragged away and back, or against its end: nothing to undo)
+  if (propGesture && propStep && propStep === histN && hist.length && hist[hist.length - 1] === serialize()) { stepBack(); }      // (dragged away and back, or against its end: nothing to undo)
   propGesture = false; propStep = 0; scheduleSave(); layersSoon();
 };
+// (a number typed as it already was, or typed and typed back: the browser reports no change, so the step was never closed, and
+// the next setting changed got none of its own)
+addEventListener('blur', e => { if (propGesture && e.target && e.target.type === 'number') propEnd(); }, true);
 const propDone = () => { draw(); scheduleSave(); renderLayers(); };
 function mk(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
 const pRow = (icon, title, ...controls) => mk('div', { className: 'ly-prow' }, pIcon(icon, title), ...controls);
@@ -570,12 +582,12 @@ function pColor(get, set, title) {
 // an icon switch. undoable: false for view settings (rulers, snapping), which are not part of the drawing
 function pToggle(icon, title, get, set, disabled, undoable = true) {
   const b = mk('button', { className: 'ly-tog' + (get() ? ' on' : ''), title, disabled: !!disabled, innerHTML: `<svg viewBox="0 0 16 16">${PI[icon]}</svg>` });
-  b.dataset.label = shortName(title);
+  b.dataset.label = shortName(title); b.dataset.ic = icon;
   b.setAttribute('aria-label', title); b.setAttribute('aria-pressed', get() ? 'true' : 'false');
   b.onclick = () => { if (undoable) checkpoint(); set(!get()); propDone(); };
   return b;
 }
-const pAction = (icon, title, run) => { const b = mk('button', { className: 'ly-tog', title, innerHTML: `<svg viewBox="0 0 16 16">${PI[icon]}</svg>`, onclick: run }); b.setAttribute('aria-label', title); b.dataset.label = shortName(title); return b; };
+const pAction = (icon, title, run) => { const b = mk('button', { className: 'ly-tog', title, innerHTML: `<svg viewBox="0 0 16 16">${PI[icon]}</svg>`, onclick: run }); b.setAttribute('aria-label', title); b.dataset.label = shortName(title); b.dataset.ic = icon; return b; };
 function pSelect(icon, title, opts, get, set) {
   const sel = mk('select', { title }, ...opts.map(o => (o ? mk('option', { value: o[0], textContent: o[1] }) : mk('hr', {}))));      // (null: a line)
   sel.value = get(); sel.setAttribute('aria-label', title);
@@ -585,13 +597,18 @@ function pSelect(icon, title, opts, get, set) {
 function pNum(label, title, get, set) {
   const input = mk('input', { type: 'number', step: 1, value: get(), title });
   input.setAttribute('aria-label', title);
-  input.addEventListener('change', () => { const v = +input.value; if (!Number.isFinite(v)) return renderLayers(); checkpoint(); set(v); propDone(); });
+  input.addEventListener('change', () => { const v = input.valueAsNumber; if (!Number.isFinite(v)) return renderLayers(); checkpoint(); set(v); propDone(); });
   input.addEventListener('keydown', ev => { if (ev.key === 'Enter') input.blur(); });
   return mk('label', { className: 'ly-num' }, mk('span', { textContent: label }), input);
 }
-const tools = (...b) => mk('div', { className: 'ly-tools' }, ...b.filter(Boolean));
+// Buttons that belong together. Pictures everyone knows (align, X Y Z, where a stroke sits) make one joined strip of icons;
+// any other keeps its name beside it (`named`, styles.css), a switch with a tick, so nobody has to guess
+const ICON_ONLY = /^(align|justify|v(top|middle|bottom)$|str(in|mid|out)$|cap|join|f3d[xyz]$)/;
+const tools = (...b) => { const list = b.filter(Boolean); return mk('div', { className: 'ly-tools' + (list.some(x => x.dataset.ic && !ICON_ONLY.test(x.dataset.ic)) ? ' named' : '') }, ...list); };
 // the layer's effect object, created from its defaults the first time it is set
 const fxOf = (l, key, def) => (l[key] = { ...def, ...l[key] });
+// a number's name on the options bar: its word (Tolerance, Feather, Opacity), or with Icons only the letter or sign alone
+const tbWord = (sign, title) => { const s = mk('span', { textContent: sign }); s.dataset.word = title.split(/[ :(]/)[0]; return s; };
 const pxOf = v => Math.round(v * Z100) + 'px';
 const pct = v => v + '%';
 
@@ -642,9 +659,9 @@ function sectionRows(key, l, ink) {
       body.push(pair(px('spaceb', 'Space before a paragraph', 'spaceBefore', 0, 200), px('spacea', 'Space after a paragraph', 'spaceAfter', 0, 200)));
     }
     const valign = (v, title) => pToggle('v' + v, title, () => (l.valign || 'top') === v, () => { if (v === 'top') delete l.valign; else l.valign = v; });
+    if (box && (!dyn || block)) body.push(tools(valign('top', 'Top of the box'), valign('middle', 'Middle of the box'), valign('bottom', 'Bottom of the box')));
     body.push(tools(
       ...(box && !curve && !block && !warp ? [flag('hyph', 'Hyphenate: long words may break at a syllable', 'hyphenate'), flag('hang', 'Hanging punctuation: quotes, commas and full stops at a line end sit outside the box', 'hang')] : []),
-      ...(box && (!dyn || block) ? [valign('top', 'Top of the box'), valign('middle', 'Middle of the box'), valign('bottom', 'Bottom of the box')] : []),
       pAction('convert', box ? 'Convert to point text: no box, one line per Enter' : 'Convert to paragraph text: a box the lines wrap in', () => { checkpoint(); textConvert(l); live(); propDone(); })));
     if (dyn && !(box && !curve && !block && !warp)) body.push(pair(wordGap));
     // Dynamic Text: the size is worked out from the box (Block) or from a curve inscribed in it

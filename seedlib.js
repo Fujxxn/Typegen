@@ -207,7 +207,7 @@
   .seedlib-top h2 { margin: 0 8px 0 0; font-size: 14px; font-weight: 600; }
   .seedlib-top .slchip { border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px; color: var(--muted); }
   .seedlib-top .slchip:hover { color: var(--text); border-color: var(--accent); }
-  .seedlib-top .slchip .n { margin-left: 5px; opacity: .7; }
+  .seedlib-top .slchip .n { margin-left: 5px; }
   .seedlib-main h2.grp { margin: 18px 0 0; font-size: 14px; font-weight: 600; padding-bottom: 4px; border-bottom: 1px solid var(--border); }
   .seedlib-sec h3 { margin: 14px 0 2px; font-size: 12px; font-weight: 600; }
   .seedlib-sec h3 .st { color: var(--muted); font-weight: 400; }

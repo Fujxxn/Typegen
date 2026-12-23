@@ -1504,7 +1504,7 @@ function textDown(p) {
     checkpoint();
     const l = box && box.w > 12 ? Object.assign(newTextLayer('', (box.x - r.left - view.x) / z, (box.y - r.top - view.y) / z), { bw: box.w / z, bh: Math.max(box.h / z, TEXT_DEF.size * TEXT_DEF.leading), pv: 1 })
       : newTextLayer('', p.x, p.y - TEXT_DEF.size * TEXT_DEF.leading / 2);
-    insertLayer(l);
+    insertLayer(l); placeInSight([l], null, true);      // (never under a picture: app-pick.js)
     designSel = l.id;
     renderLayers();
     editText(l, true);
@@ -1533,7 +1533,7 @@ function editText(l, isNew, at) {
   ta.setAttribute('autocomplete', 'off'); ta.wrap = 'off';
   document.body.append(ta);
   l._editing = true;
-  textEd = { l, ta, isNew, before: l.text, keep: false };
+  textEd = { l, ta, isNew, before: l.text, keep: false, step: hist[hist.length - 1] };
   ta.addEventListener('input', () => { const was = String(l.text); l.text = ta.value; textSpansEdit(l, was, l.text); caretBlinkRestart(); draw(); });
   ta.addEventListener('keydown', ev => {
     ev.stopPropagation();
@@ -1557,12 +1557,15 @@ function editText(l, isNew, at) {
   ta.addEventListener('blur', () => setTimeout(() => { if (textEd && textEd.ta === ta && !textEd.keep && !textEd.hold && document.activeElement !== ta && !(drag && drag.k === 'media' && drag.typing && drag.corner >= 0)) commitText(); }, 0));
   placeTextEditor();
   draw();
-  setTimeout(() => {
-    if (!textEd || textEd.ta !== ta) return;
+  // (at once, so keys pressed right after the click are typed, not taken as the tools' shortcuts; and again after the press
+  // that opened it, which takes the focus away)
+  const start = () => {
+    if (!textEd || textEd.ta !== ta || document.activeElement === ta) return;
     ta.focus();
     if (at) textCaretTo(textHitIndex(l, at)); else ta.select();
     caretBlinkRestart(); placeTextEditor();
-  });
+  };
+  start(); setTimeout(start);
 }
 document.addEventListener('selectionchange', () => { if (textEd && document.activeElement === textEd.ta) { caretBlinkRestart(); placeTextEditor(); textPartSeen(); } });
 // The options bar, Properties and the font menu may be used while letters are selected: the typing stays open (hold) and
@@ -1777,7 +1780,7 @@ function textCaretDown(p, e) {
 }
 function commitText() {
   if (!textEd) return;
-  const { l, ta, isNew, before } = textEd;
+  const { l, ta, isNew, before, step } = textEd, at = hist.lastIndexOf(step), last = at === hist.length - 1;      // (the step taken when the typing began)
   textEd = null;
   delete l._editing;
   ta.remove();
@@ -1786,9 +1789,11 @@ function commitText() {
     const i = layerIndex(l.id);
     if (i >= 0) font.design.layers.splice(i, 1);
     if (designSel === l.id) designSel = null;
-    hist.pop(); syncUndo();
+    // (a setting changed while typing has steps of its own on top of it: they are the gone layer's too)
+    // (a text that was there and is emptied goes too, and undo brings it back)
+    if (!isNew && String(before).trim()) { syncUndo(); toast(`Deleted “${l.name}” (Ctrl Z brings it back)`); } else if (last) stepBack(); else if (isNew && at >= 0) { hist.length = at; syncUndo(); }
   } else {
-    if (!isNew && l.text === before) { hist.pop(); syncUndo(); }
+    if (!isNew && l.text === before) { if (last) stepBack(); else if (at >= 0) { hist.splice(at, 1); syncUndo(); } }
     if (l.autoName) l.name = String(l.text).split('\n')[0].slice(0, 30) || 'Text';
   }
   renderLayers(); draw(); scheduleSave();
@@ -1822,7 +1827,7 @@ function syncTextBar() {
   for (const [v, n] of textStyleOpts(t)) wt.append(mk2('option', { value: v, textContent: n }));
   wt.value = textStyleValue(t); wt.onchange = () => setText(textStyleProps(textTarget() ? textPart(textTarget()) : TEXT_DEF, wt.value));
   const size = mk2('input', { type: 'number', min: 4, max: 2000, step: 1, value: Math.round(t.size * Z100), title: 'Size (px)', disabled: !!(l && textDyn(l)) });
-  size.onchange = () => { const v = +size.value; if (v > 0) setText({ size: v / Z100 }); };
+  size.onchange = () => { const v = +size.value; if (v > 0) setText({ size: v / Z100 }); else syncTextBar(); };
   const sizeBox = mk2('label', { className: 'tb-num', title: 'Size (px)' }); sizeBox.append(mk2('span', { textContent: 'Size' }), size);
   const it = mk2('button', { className: 'tb-tog' + (t.italic ? ' on' : ''), textContent: 'I', title: 'Italic' }); it.style.fontStyle = 'italic';
   it.onclick = () => setText({ italic: !t.italic, style: undefined });

@@ -97,7 +97,7 @@ function strokeDragMove(p, e) {
 function strokeDragEnd() {
   const d = drag;
   drag = null;
-  if (!d.off[0] && !d.off[1]) { hist.pop(); syncUndo(); draw(); return; }      // (a click: selected, nothing moved)
+  if (!d.off[0] && !d.off[1]) { stepBack(); draw(); return; }      // (a click: selected, nothing moved)
   const l = layerById(d.id);
   if (l) designCache.delete(l);
   glyphChanged(); scheduleSave(); layersSoon();

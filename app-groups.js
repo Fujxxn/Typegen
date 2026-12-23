@@ -136,6 +136,9 @@ function selectGroup(id) {
     const g = currentGroup(), ls = font.design.layers;
     if (g) { const top = groupLayers(g.id).pop(), p = groupById(g.parent); if (p) l.group = p.id; else delete l.group; ls.splice(ls.indexOf(top) + 1, 0, l); return; }
     const cur = currentLayer(), r = ins0.apply(this, arguments);
+    // (put on another artboard than that group's: over the whole group, not in it)
+    const b = cur && cur.group && isBox(l) && boardList().length ? layerBox(l) : null, on = b && boardAt({ x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2 });
+    if (b && (on ? on.id : undefined) !== cur.board) { delete l.group; ls.splice(ls.indexOf(l), 1); ls.splice(ls.indexOf(groupLayers(rootGroup(cur).id).pop()) + 1, 0, l); return r; }
     if (cur && cur.group) l.group = cur.group; else delete l.group;
     return r;
   };
@@ -322,7 +325,8 @@ function groupRowsFor(l, seen) {
   const out = [];
   if (!l.group) return out;
   for (const g of groupChain(l)) { if (!seen.has(g.id)) { seen.add(g.id); out.push(g); } if (!g.open) break; }
-  return out.map(g => groupRow(g));
+  const field = lyList.querySelector('.ly-grp .ly-rename'), held = field && field.closest('.ly-grp');      // (its name being typed: left alone, as a layer's row is)
+  return out.map(g => (held && held.dataset.group === g.id ? held : groupRow(g)));
 }
 const groupDepth = x => groupChain(x).length;
 function groupRow(g) {
@@ -687,8 +691,8 @@ function grpClickTarget(l) {
   if (cur && chain.includes(cur)) return null;      // (it, or a group round it, is what is selected: moved as it is)
   const inAt = grpIn ? chain.findIndex(g => g.id === grpIn) : -1;
   if (grpIn && inAt < 0) grpIn = null;
+  if (sel.includes(l.id) && sel.length === 1) return null;      // (gone in down to it, or picked in Layers: what is outlined is what moves)
   if (inAt < 0) return chain[0];
-  if (sel.includes(l.id) && sel.length === 1) return null;      // (gone in down to it)
   return chain[inAt + 1] || null;
 }
 {
@@ -853,7 +857,7 @@ function mtUp(e) {
   const d = drag;
   drag = null;
   if (typeof flushDeferred === 'function') flushDeferred();
-  if (d.M.every((v, i) => Math.abs(v - [1, 0, 0, 1, 0, 0][i]) < 1e-9)) { hist.pop(); syncUndo(); return draw(); }
+  if (d.M.every((v, i) => Math.abs(v - [1, 0, 0, 1, 0, 0][i]) < 1e-9)) { stepBack(); return draw(); }
   if (typeof adoptLayers === 'function') adoptLayers();
   draw(); layersSoon(); scheduleSave();
 }

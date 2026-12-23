@@ -10,6 +10,15 @@ if (/[?&]regress\b/.test(location.search)) document.documentElement.classList.ad
 picKeep = stepLate(picKeep); mergeLayers = stepLate(mergeLayers); stampVisible = stepLate(stampVisible); rasterizeLayers = stepLate(rasterizeLayers); rasterizeText = stepLate(rasterizeText); rasterToDesign = stepLate(rasterToDesign);
 pselVia = stepLate(pselVia); pselPaste = stepLate(pselPaste); pselFill = stepLate(pselFill); pmUpload = stepLate(pmUpload); tzStitchText = stepLate(tzStitchText); smartOpenUp = stepLate(smartOpenUp);
 layersToPath = stepLate(layersToPath); mediaReplace = stepLate(mediaReplace);
+// the first-run message: how to start in the mode on show. Another mode picked while it is up says its own (setMode)
+const FIRST_TIPS = {
+  design: 'B brush · T text · drop a picture on the canvas',
+  font: 'Pick a letter, then draw it: P pen · B brush · File › Import a font to start from a real one',
+  lettering: 'Type a word at the top left, then draw over its letters: B brush · P pen',
+  '3d': 'Shift A adds an object · click one, then G moves, R turns, S resizes it',
+};
+function firstTip() { toast(FIRST_TIPS[font.mode] + ' · Ctrl P finds any command · ? shows every shortcut', 10000, true); }
+const firstTipOn = () => !$('#toast').hidden && $('#toast').classList.contains('tip');
 (function boot() {
   modesCheck();                        // every mode has every required hook (app-modes.js): a half-made mode stops here, loudly
   kindsCheck();                        // and every kind of layer (app-kinds.js)
@@ -28,8 +37,10 @@ layersToPath = stepLate(layersToPath); mediaReplace = stepLate(mediaReplace);
   try {
     if (!localStorage.getItem('typegen.hint.v3')) {
       localStorage.setItem('typegen.hint.v3', '1');
-      toast((designing() ? 'B brush · T text · drop a picture on the canvas' : 'Pick a letter, then draw it: P pen · B brush · File › Import a font to start from a real one') + ' · Ctrl P finds any command · ? shows every shortcut', 10000, true);
-      cv.addEventListener('pointerdown', () => { if ($('#toast').classList.contains('tip')) $('#toast').hidden = true; }, { once: true });
+      firstTip();
+      // (gone with the first press on the work; a press in the menu bar may be on its way to another mode, which says its own)
+      const gone = e => { if (e.target.closest && e.target.closest('#menuBar')) return; removeEventListener('pointerdown', gone, true); if (firstTipOn()) $('#toast').hidden = true; };
+      addEventListener('pointerdown', gone, true);
     }
   } catch (e) { /* ignore */ }
 })();

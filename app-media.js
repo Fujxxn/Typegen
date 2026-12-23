@@ -482,7 +482,7 @@ function pasteLayerClip() {
   checkpoint();
   Object.assign(l, { id: layerId(kindHook(l, 'letter')), name: copyName(l.name), x: l.x + n, y: l.y + n, visible: true, locked: false });
   if (l.kind === 'text') l.autoName = false;
-  insertLayer(l);
+  insertLayer(l); placeInSight([l]);
   designSel = l.id;
   moveToolFor();
   renderLayers(); draw(); scheduleSave();

@@ -676,18 +676,21 @@ function histTrim() {
 }
 let fxHold = false;                      // the Layer Style window is open: its OK / Cancel make the one undo step (app-fx.js)
 let histN = 0;                           // steps taken so far (a drag knows by it which are its own: dragCancel, app-finish.js)
-let futWas = [];                         // what could be redone before the last step was taken
 function checkpoint() {
   fxRev++;
   if (fxHold) return;
+  if (inkStep !== null) { const same = hist[hist.length - 1] === inkStep; inkStep = null; if (same) return; }      // (a layer just made for this stroke: one step for both, app-design.js)
   hist.push(serialize());
   histN++; selNote();
-  futWas = fut.splice(0);
+  futGone = { n: histN, steps: fut.splice(0) };
   histTrim();
   syncUndo();
 }
-// the last step changed nothing after all (a click): it goes, and what could be redone still can
-function dropStep() { hist.pop(); if (!fut.length) fut.push(...futWas); futWas = []; syncUndo(); }
+// The step just taken turned out to change nothing (a click, a drag and back, Cancel): it goes again, and what could be redone
+// before it still can (after an undo or two, a click on a layer to look at it threw the way forward away)
+let futGone = null;
+function stepBack() { if (!fxHold) { hist.pop(); redoBack(); } syncUndo(); }
+function redoBack() { if (futGone && futGone.n === histN && !fut.length) fut.push(...futGone.steps); futGone = null; }
 // commands that each take a step of their own, run as part of the step just taken
 function inStep(fn) { const was = fxHold; fxHold = true; try { return fn(); } finally { fxHold = was; } }
 // What is selected after a step back or forward (a history step keeps the drawing layer in use, not a picked picture, text or
