@@ -329,6 +329,9 @@ kbd { font: inherit; color: var(--muted); border: 1px solid var(--border); borde
 #nodeArea.panning { cursor: grabbing; }
 #nodeLayer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 #nodeWires { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+#nodeNote { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; padding: 5px 12px; font-size: 11px; line-height: 1.4; color: var(--text); background: rgba(255, 255, 255, 0.06); border-bottom: 1px solid var(--line); }
+#nodeNote[hidden] { display: none; }
+#nodeNote button { padding: 3px 9px; font-size: 11px; border: 1px solid var(--line-2); background: rgba(255, 255, 255, 0.06); }
 #nodeHint {
   position: absolute; left: 10px; bottom: 8px; display: flex; align-items: center; gap: 5px;
   color: var(--muted); pointer-events: none;

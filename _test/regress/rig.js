@@ -12400,6 +12400,8 @@
       // a shape is called what it is until it is renamed; a renamed text keeps its name when its words change
       { newShapeLayer({ x: 20, y: 20, w: 4, h: 4 }); const s1 = currentLayer(), nm = [s1.name]; s1.shape = shpClean({ n: 5, v: 0.38 }); renderLayers(); nm.push(s1.name); setLayer(s1.id, { name: 'Logo' }); s1.shape = shpClean({ n: 3, v: 0 }); renderLayers(); nm.push(s1.name); need(nm.join() === 'Square,5-point star,Logo', 'the names of a shape: ' + nm);
         const tx = layerById(l.id); setLayer(tx.id, { name: 'Headline' }); need(!tx.autoName, 'a renamed text is still named by its words'); }
+      // the node editor with a basic brush in hand says that it has none, and whose these are
+      { ui.nib = 'ink'; setTool('brush'); togglePanel('brush', true); await wait(80); const n = $('#nodeNote'); need(!n.hidden && /^Ink brush has no nodes/.test(n.textContent), 'nothing said for a brush without nodes: ' + n.textContent); n.querySelector('button').click(); await wait(40); need(n.hidden && brushId() === $('#brushSel').value && $('#bbName').textContent === $('#brushSel').selectedOptions[0].textContent, 'its button did not take the brush'); ui.nib = 'ink'; togglePanel('brush', false); setTool('move'); }
       // the view of a mode is kept; the Export button opens a menu with the PDF in it
       Object.assign(view, { x: 123, y: 77, z: 44, user: true }); T.setMode('font'); need(!view.user, 'Font did not start with its own fit'); T.setMode('design'); need(view.x === 123 && view.y === 77 && view.z === 44, 'Design forgot where it was: ' + JSON.stringify(view));
       need($('#exportBtn').dataset.label === 'Export' && modeHook('exportItems').some(i => /PDF/.test(i.label || '')), 'the Export button: ' + $('#exportBtn').dataset.label);
