@@ -5470,6 +5470,10 @@
         gpath = c => (c === cp('Z') ? { cs } : own(c));
         try { const { otf } = buildOpenType(), buf = otf.toArrayBuffer(); await new FontFace('TGBig', buf).load(); ck(otf.unitsPerEm === 4000, 'hairlines written on the coarse grid'); }
         catch (e) { ck(false, 'a font with a very detailed letter is not one a browser opens: ' + e.message); } finally { gpath = own; T.G().strokes = []; } }
+      // Lettering: what was cut is what Ctrl V puts down
+      { T.setMode('lettering'); await wait(100); const ls = T.piece.letters; letterClip = { strokes: [{ w: 9, pts: [1, -1, 2, -2] }], paths: [] }; ls[0].strokes = [{ w: 1, pts: [1, -1, 3, -9] }]; ls[1].strokes = []; T.pieceChanged();
+        const press = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, ctrlKey: true, bubbles: true, cancelable: true }));
+        setTool('move'); selL = ls[0]; press('x'); selL = ls[1]; press('v'); ck(!ls[0].strokes.length && ls[1].strokes.length === 1 && ls[1].strokes[0].w === 1, 'Lettering: cut and paste gave ' + JSON.stringify(ls.map(l => l.strokes.map(s => s.w)))); }
       // a click that changes nothing is no undo step and keeps what can be redone; a construction line stays open through undo
       { T.setMode('font'); T.selectGlyph(cp('Q')); const g = T.G(); g.paths = [{ closed: true, nodes: [[1, -1], [4, -1], [4, -5]].map(q => mkNode(...q)) }, { closed: false, guide: true, ext: 0.3, nodes: [[1, -6], [4, -8], [7, -6]].map(q => mkNode(...q)) }]; glyphChanged();
         checkpoint(); T.G().strokes.push({ w: 1, pts: [5, -2, 6, -2] }); glyphChanged(); undo(); ck(!T.G().paths[1].closed, 'undo closed a construction line');

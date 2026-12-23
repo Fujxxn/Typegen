@@ -99,7 +99,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-scrub.js` | 163 | [app-scrub.md](app-scrub.md) | Typegen app: scrubbable values. Drag a setting's name (or icon) or its value left / right to change it, in every panel: Shift moves 10x fas… |
 | `app-panels.js` | 630 | [app-panels.md](app-panels.md) | Typegen app: brush element lists (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the othe… |
 | `app-prefs.js` | 350 | [app-prefs.md](app-prefs.md) | Typegen app: brush locks UI, Edit > Preferences, the node editor and processor panels. Shares one scope with the other app files: classic s… |
-| `app-lettering.js` | 708 | [app-lettering.md](app-lettering.md) | Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes. Shares one scope with the other app files: cla… |
+| `app-lettering.js` | 709 | [app-lettering.md](app-lettering.md) | Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes. Shares one scope with the other app files: cla… |
 | `app-hud.js` | 989 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
 | `app-switchskin.js` | 371 | [app-switchskin.md](app-switchskin.md) | Typegen app: Arcade, the skin of the Switcher (hold Tab) and the Variant Switcher (Shift + Tab): a game select screen after references/misc… |
 | `app-pvwork.js` | 229 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
@@ -729,15 +729,15 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-lettering.js
 
-- 6–708  lettering mode  _(703 lines)_
+- 6–709  lettering mode  _(704 lines)_
   - 84–164  material image: rendered when the ink settles, never while a stroke is being drawn  _(81 lines)_
   - 165–307  drawing the piece  _(143 lines)_
   - 308–377  pointer: choosing the letter, and the Move tool  _(70 lines)_
-  - 378–430  keys and menus  _(53 lines)_
-  - 431–478  the word field  _(48 lines)_
-  - 479–584  material panel  _(106 lines)_
-  - 585–648  PNG export  _(64 lines)_
-  - 649–708  switching modes, loading  _(60 lines)_
+  - 378–431  keys and menus  _(54 lines)_
+  - 432–479  the word field  _(48 lines)_
+  - 480–585  material panel  _(106 lines)_
+  - 586–649  PNG export  _(64 lines)_
+  - 650–709  switching modes, loading  _(60 lines)_
 
 ### app-hud.js
 

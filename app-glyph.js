@@ -65,7 +65,7 @@ function traceAll(onlyEmpty) {
 
 const glyphActions = {
   fit() {
-    const g = G(), b = glyphInkBounds(g);
+    const g = G(), ink = glyphInkBox(), b = ink ? { x0: ink[0], x1: ink[2] } : glyphInkBounds(g);      // (as drawn: a brush's thorns and blocks reach past its stroke)
     if (!b) return;
     checkpoint();
     shiftGlyph(g, -Math.floor(b.x0), 0);

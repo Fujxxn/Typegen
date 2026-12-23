@@ -385,6 +385,7 @@ function letteringKey(e, k) {
   const mod = e.ctrlKey || e.metaKey, L = selL && piece().letters.includes(selL) ? selL : null;
   if (k === 'tab') { e.preventDefault(); return true; }
   if (mod && k === 'c') { e.preventDefault(); if (L) { letterClip = cloneInk(L); toast('Drawing copied'); } return true; }
+  if (mod && k === 'x' && !e.shiftKey && !e.altKey) { e.preventDefault(); if (L && (L.strokes.length || L.paths.length)) { letterClip = cloneInk(L); clearLetter(L); toast('Drawing cut'); } return true; }      // (the font's cut went to its own clipboard: Ctrl V put an older drawing down)
   if (mod && k === 'v') { e.preventDefault(); if (L && letterClip) { checkpoint(); copyDrawing(letterClip, L); pieceChanged(L); } return true; }
   if (mod) return false;
   const arrows = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
