@@ -629,7 +629,8 @@ function renderProps() {
   const out = [], bd = selBoard();      // (an artboard selected: its settings are on the options bar, and the drawing layer's here were not its)
   // several selected: the settings below are one layer's, so whose is said
   const many = bd ? 0 : msIds().length, grp = many && typeof currentGroup === 'function' && currentGroup();
-  if (many) out.push(mk('div', { className: 'ly-many', textContent: `${grp ? `“${grp.name}”, ${many}` : many} layers selected. These settings are for “${l.name}” only.` }));
+  const shapes = many && ['vec', 'shape'].includes(l.kind) ? vecAll(l).length : 0;
+  if (many) out.push(mk('div', { className: 'ly-many', textContent: `${grp ? `“${grp.name}”, ${many}` : many} layers selected. ${shapes > 1 ? `Fill and stroke are for the ${shapes} shapes, the rest` : 'These settings are'} for “${l.name}” only.` }));
   if (l.adjust && !bd) out.push(adjProps(l));      // an adjustment layer: its settings only (app-adjust.js)
   for (const [k, title] of l.adjust || bd ? [] : LY_SECTIONS) {
     if ((k === 'vec' && !['vec', 'shape'].includes(l.kind)) || (k === 'tf' && l.kind !== 'media') || ((k === 'type' || k === 'letters') && l.kind !== 'text') || (k === 'stack' && !stkKind(l)) || (k === 'tatreez' && !(typeof tzOn === 'function' && tzOn(l)))) continue;

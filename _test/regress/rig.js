@@ -12384,6 +12384,12 @@
       const labels = [...$('#pop').querySelectorAll('button')].map(k => k.textContent); need(labels.some(k => /^Combine shapes/.test(k)) && labels.some(k => /^Group layers/.test(k)), 'the canvas menu on two shapes: ' + labels.join('|')); closePop();
       // a layer's name being typed has the row to itself
       msSet([]); selectLayer(l.id); await wait(60); renameSel(); await wait(60); { const f = $('#p-layers .ly-rename'); need(f && f.getBoundingClientRect().width > 90, 'the name being typed has ' + (f && f.getBoundingClientRect().width) + ' px'); f.blur(); }
+      // Properties' fill and stroke on several shapes: all of them, one undo step, and the note says so
+      { setTool('move'); selectLayer(a.id); msSet([a.id, b.id]); renderProps(); await wait(60); const h = hist.length, note = $('#lyProps .ly-many'); need(note && /Fill and stroke are for the 2 shapes/.test(note.textContent), 'the note on two shapes: ' + (note && note.textContent));
+        const st = [...$$('#lyProps button')].find(x => x.dataset.label === 'Stroke' || /^Stroke/.test(x.title)); need(st, 'no Stroke switch'); st.click(); await wait(60);
+        need([a, b].every(o => layerById(o.id).stroke && layerById(o.id).stroke.on) && hist.length === h + 1, 'Stroke went to one shape, or took ' + (hist.length - h) + ' steps');
+        const c = $('#lyProps input[type="color"]'); c.value = '#00aa66'; for (const t of ['input', 'change']) c.dispatchEvent(new Event(t, { bubbles: true })); await wait(60);
+        need([a, b].every(o => layerById(o.id).color === '#00aa66') && hist.length === h + 2, 'the fill colour: ' + [a, b].map(o => layerById(o.id).color) + ', ' + (hist.length - h) + ' steps'); undo(); undo(); need(!layerById(b.id).stroke && layerById(b.id).color !== '#00aa66', 'undo left the other shape changed'); }
       // the view of a mode is kept; the Export button opens a menu with the PDF in it
       Object.assign(view, { x: 123, y: 77, z: 44, user: true }); T.setMode('font'); need(!view.user, 'Font did not start with its own fit'); T.setMode('design'); need(view.x === 123 && view.y === 77 && view.z === 44, 'Design forgot where it was: ' + JSON.stringify(view));
       need($('#exportBtn').dataset.label === 'Export' && modeHook('exportItems').some(i => /PDF/.test(i.label || '')), 'the Export button: ' + $('#exportBtn').dataset.label);
