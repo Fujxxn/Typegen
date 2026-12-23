@@ -296,7 +296,7 @@ function layerRow(l) {
   eye.addEventListener('pointerdown', ev => { if (ev.button) return; ev.preventDefault(); ev.stopPropagation(); if (ev.ctrlKey || ev.metaKey) return zoomToLayer(layerById(l.id)); lySweep('visible', row); });
   eye.onclick = ev => { ev.stopPropagation(); if (ev.detail) return; if (ev.ctrlKey || ev.metaKey) return zoomToLayer(layerById(l.id)); setLayer(l.id, { visible: !l.visible }); };      // (from the keyboard; a mouse press is the sweep's)
   const name = document.createElement('span');
-  name.className = 'ly-name'; name.textContent = l.name;
+  name.className = 'ly-name'; name.dir = 'auto'; name.textContent = l.name;      // (an Arabic or Hebrew name was cut at its start, not at its end)
   name.title = kindHook(l, 'title') + ' (double-click to rename; Shift or Ctrl + click selects several)';
   name.ondblclick = ev => { ev.stopPropagation(); renameLayer(l, name); };
   // from the keyboard: the name is the row's button. Enter / Space selects, F2 renames, Up / Down step between layers, the menu key opens the layer menu
@@ -405,7 +405,7 @@ function boardRowBuild(b) {
   const has = boardKids(b.id).length > 0, fold = mk('button', { className: 'ly-btn ly-fold' + (b.folded ? '' : ' open'), type: 'button', title: (b.folded ? 'Unfold' : 'Fold') + ' the artboard (Alt: all of them)', innerHTML: `<svg viewBox="0 0 16 16">${GR_CARET}</svg>` });
   fold.style.visibility = has ? '' : 'hidden';
   fold.onclick = ev => { ev.stopPropagation(); boardFold(b, !b.folded, ev.altKey); };
-  const name = mk('span', { className: 'ly-frame-name', textContent: b.name });
+  const name = mk('span', { className: 'ly-frame-name', dir: 'auto', textContent: b.name });
   row.append(fold, mk('span', { className: 'ly-frame-ico', innerHTML: '<svg viewBox="0 0 16 16"><path d="M4.5 1.5v13M11.5 1.5v13M1.5 4.5h13M1.5 11.5h13"/></svg>' }),
     name, mk('span', { className: 'ly-frame-size', textContent: pw + ' × ' + ph }));
   const pick = () => { if (tool !== 'board' && tool !== 'move') setTool('move'); selectBoard(b.id); renderLayers(); };
@@ -441,7 +441,7 @@ function boardRename(b) {
   const row = lyList.querySelector(`.ly-frame[data-board="${b.id}"]`), el = row && row.querySelector('.ly-frame-name');
   if (!el) return;
   row.scrollIntoView({ block: 'nearest' });
-  const input = mk('input', { className: 'ly-rename', value: b.name, maxLength: 40 });
+  const input = mk('input', { className: 'ly-rename', dir: 'auto', value: b.name, maxLength: 40 });
   input.setAttribute('aria-label', 'Artboard name');
   el.replaceWith(input); input.focus(); input.select();
   let done = false;
@@ -512,7 +512,7 @@ function lySweep(key, row0) {
 function lySweepOn(b, key, row) { b.addEventListener('pointerdown', ev => { if (ev.button) return; ev.preventDefault(); ev.stopPropagation(); lySweep(key, row); }); }
 function renameLayer(l, el) {
   const input = document.createElement('input');
-  input.className = 'ly-rename'; input.value = l.name; input.maxLength = 40; input.setAttribute('aria-label', 'Layer name');
+  input.className = 'ly-rename'; input.dir = 'auto'; input.value = l.name; input.maxLength = 40; input.setAttribute('aria-label', 'Layer name');
   const row = el.closest('.ly-row'), canDrag = row && row.draggable;
   if (row) row.draggable = false;                            // (a drag in the box selects text, not the row)
   el.replaceWith(input);

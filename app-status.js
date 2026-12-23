@@ -68,6 +68,7 @@ defineMode('design', { status() {
   let sel = kindHook(l, 'status');
   sel += `  (${i} of ${ls.length})`;
   if (typeof selBoard === 'function' && selBoard()) sel = selBoard().name + ' · artboard';
+  sel = nameApart(sel, typeof selBoard === 'function' && selBoard() ? selBoard().name : l.name);
   const k = {};
   for (const x of ls) { const w = x.kind === 'media' ? { image: 'picture', gif: 'GIF', video: 'video' }[x.media && x.media.type] || 'media' : kindHook(x, 'count'); k[w] = (k[w] || 0) + 1; }
   const count = [...new Set(['drawing', 'text', 'picture', ...Object.keys(k)])].filter(w => k[w]).map(w => k[w] + ' ' + w + (k[w] === 1 || /^(media|unknown|wildstyle)$/.test(w) ? '' : 's')).join(' · ');

@@ -8,12 +8,14 @@
 // and panels that stay closed until asked for. Settings live behind interactions:
 // hold a tool, right-click the glyph, hold Tab, drag the frame's edges and guides.
 
+// a name in a sentence keeps to itself: an Arabic or Hebrew one turned round the figures and words after it (“שלום” · 72 px)
+const nameApart = (s, name) => (/[\u0590-\u08ff\ufb1d-\ufefc]/.test(s) ? (name && s.includes(name) && !s.includes('“') ? s.replace(name, () => '\u2068' + name + '\u2069') : s.replace(/“[^”]*”?/g, m => '\u2068' + m + '\u2069')) : s);
 let toastTimer = 0;
 // tip: said at the foot of the canvas, clear of the bars and windows, and gone with the first press on the canvas
 function toast(msg, ms = 2600, tip = false) {
   const t = $('#toast');
   t.classList.toggle('tip', tip);
-  t.textContent = msg; t.hidden = false;
+  t.textContent = nameApart(String(msg)); t.hidden = false;
   toastAway();
   announce(msg);                        // (read out by screen readers: a11y.js)
   clearTimeout(toastTimer);

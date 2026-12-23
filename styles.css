@@ -637,11 +637,11 @@ dialog.ask p { margin: 0 0 6px; font-size: var(--fs-main); line-height: 1.45; }
 .ly-frame.tagged.on { background: rgba(13, 153, 255, 0.12); }
 .ly-frame.tagged .ly-frame-ico { color: var(--bc); }
 .ly-frame-ico svg { width: 14px; height: 14px; display: block; fill: none; stroke: currentColor; stroke-width: 1.2; }
-.ly-frame-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.ly-frame-name { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .ly-frame-size { font-size: var(--fs-body); opacity: 0.7; white-space: nowrap; }
 .ly-row.ly-in { margin-left: 12px; }
 .ly-thumb { width: 34px; height: 24px; flex: none; border-radius: 3px; background: #fff; }
-.ly-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-main); }
+.ly-name { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-main); }
 .ly-rename { flex: 1; min-width: 0; height: 22px; padding: 0 5px; font: inherit; font-size: var(--fs-main); color: var(--text); background: var(--canvas); border: 1px solid var(--accent); border-radius: 4px; outline: none; user-select: text; }
 .ly-btn { width: 22px; height: 22px; padding: 0; display: grid; place-items: center; flex: none; color: var(--muted); border-radius: 4px; }
 .ly-btn:hover { color: var(--text); }

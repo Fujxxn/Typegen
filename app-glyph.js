@@ -300,7 +300,7 @@ function download(data, filename, type) {
   return told;
 }
 // a name as a file's: letters and digits of any script (an Arabic or accented name keeps its letters), spaces as dashes
-const fileWords = (s, or) => String(s || '').normalize('NFC').replace(/[^\p{L}\p{M}\p{N}_\- ]+/gu, '').trim().replace(/\s+/g, '-') || or;
+const fileWords = (s, or) => String(s || '').normalize('NFC').replace(/[\ufe00-\ufe0f\u20d0-\u20ff]/g, '').replace(/(?<=[\p{L}\p{N}])\.(?=[\p{L}\p{N}])/gu, '-').replace(/[^\p{L}\p{M}\p{N}_\- ]+/gu, '').trim().replace(/\s+/g, '-') || or;
 const fileBase = () => fileWords(font.name.trim() || 'Untitled', 'font');
 
 function exportFont() {
