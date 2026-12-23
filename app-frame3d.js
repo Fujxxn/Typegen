@@ -582,6 +582,11 @@ function f3dHistory(fn) {
   if (!F3D.sel.has(F3D.active)) F3D.active = [...F3D.sel].pop() || null;
   f3dChanged(false);
 }
+// Undo and Redo from anywhere else (the Edit menu, Ctrl P, the History window) while working in a scene go the same way: the
+// view did not hear of them, and Edit Mode went on, its keys dead, over an object that was no mesh any more
+{ let on = false;
+  const wrap = fn => function () { if (!F3D || on) return fn(); on = true; try { return f3dHistory(fn); } finally { on = false; } };
+  undo = wrap(undo); redo = wrap(redo); }
 
 /* ----- adding, duplicating, deleting ----- */
 // a name nothing in the scene has, numbered as Blender does: Cube, Cube.001, Cube.002 (used: the names taken, added to)

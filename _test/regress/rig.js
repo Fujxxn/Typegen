@@ -9823,6 +9823,13 @@
         // its settings are the selected layer's as it is now, also after an undo
         put('volume', 'render'); csOpen('look'); const rough = v => { const f = [...$('#csStudio').querySelectorAll('.ly-prow input')].find(i => /^Roughness/.test(i.title)); f.value = v; for (const t of ['input', 'change']) f.dispatchEvent(new Event(t, { bubbles: true })); return stkOf(W())[1].v.rough; };
         rough('0.5'); T.undo(); await wait(30); need(rough('0.7') === 0.7, 'the 3D Render panel sets nothing after an undo'); csClose(); }
+      // the lettering word keeps every material and all its settings in a file
+      { const was = font.piece.material, lost = [];
+        for (const k of MATERIALS) { if (k === 'none') continue; const m = { ...LT.newMaterial(), ...TGMaterial.PRESETS[k], type: k }; for (const q in m) if (typeof m[q] === 'number' && !/seed/i.test(q)) m[q] = +(m[q] * 0.9 + 0.01).toFixed(4); font.piece.material = m;
+          const b = deserialize(serialize()).piece.material; for (const q in m) if (m[q] !== false && JSON.stringify(m[q]) !== JSON.stringify(b[q])) lost.push(k + '.' + q); }
+        font.piece.material = was; need(!lost.length, 'a word loses ' + lost); }
+      // Edit > Undo past the start of Edit Mode leaves Edit Mode
+      { setMode('3d'); await wait(120); const o = font.scene3d.objects[0]; F3D.sel = new Set([o.id]); F3D.active = o.id; f3dMeEnter(); need(f3dMeOn(), 'Edit Mode did not start'); undo(); await wait(30); need(!f3dMeOn(), 'Edit > Undo leaves Edit Mode on over a plain cube'); setMode('design'); await wait(60); }
       if (bad.length) throw new Error('effectfinds: ' + bad.join(' | '));
       res.ok = true;
     } else if (scene === 'soakfinds') {
