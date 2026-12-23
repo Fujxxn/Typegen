@@ -9830,6 +9830,10 @@
         font.piece.material = was; need(!lost.length, 'a word loses ' + lost); }
       // Edit > Undo past the start of Edit Mode leaves Edit Mode
       { setMode('3d'); await wait(120); const o = font.scene3d.objects[0]; F3D.sel = new Set([o.id]); F3D.active = o.id; f3dMeEnter(); need(f3dMeOn(), 'Edit Mode did not start'); undo(); await wait(30); need(!f3dMeOn(), 'Edit > Undo leaves Edit Mode on over a plain cube'); setMode('design'); await wait(60); }
+      // the lettering word's Layer Style is as big in its PNG as on screen: an outline 0.5 units wide widens the file by 30 px at 1x
+      { setMode('lettering'); await wait(80); const P = piece(), was = [JSON.stringify(font.fx || null)]; LT.retext(P, 'I', () => 6); for (const L of P.letters) L.strokes.push({ w: 1.4, pts: [2, -1, 2, -6] }); pieceChanged(); font.fx = null; fxRev++;
+        const w0 = letteringPNG(1).width; font.fx = [{ ...TGLayerFx.make('stroke'), size: 0.5, position: 'outside' }]; fxRev++; const w1 = letteringPNG(1).width, w2 = letteringPNG(2).width; font.fx = JSON.parse(was[0]); fxRev++;
+        need(Math.abs(w1 - w0 - 30) < 4 && Math.abs(w2 - 2 * w1) < 5, 'a 0.5 unit outline round the word: ' + w0 + ' px without, ' + w1 + ' with, ' + w2 + ' at 2x'); setMode('design'); await wait(60); }
       if (bad.length) throw new Error('effectfinds: ' + bad.join(' | '));
       res.ok = true;
     } else if (scene === 'soakfinds') {
