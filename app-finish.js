@@ -312,11 +312,13 @@ addEventListener('blur', () => { altDown = false; });
 // the hand turned hard; an open line is a blade, rooted (full width, sunk in) at an end that starts or stops on ink.
 // Mirror copies across the glyph's middle, Turns repeats round the glyph's centre; tips near either snap onto it.
 // The result is ordinary paths: Edit points (A) reshapes them.
+// the ink of what is drawn on (it was the font's glyph in every mode: in Design and Lettering the A lying behind took the clicks)
+const drawnInk = () => (designing() ? layerPath(G()) : lettering() ? lpath(G()) : gpath(curCp)).p;
 const shapeCentre = g => [g.adv / 2, -font.metrics.cap / 2];
 function shapeMake(d) {
   const g = G();
   if (d.pts.length < 3) return [];
-  const ink = gpath(curCp).p, onInk = q => meas.isPointInPath(ink, q[0], q[1], 'nonzero');
+  const ink = drawnInk(), onInk = q => meas.isPointInPath(ink, q[0], q[1], 'nonzero');
   return ShapeTool.gesture(d.pts, {
     cut: d.cut, mirror: ui.mirror, axis: g.adv / 2, turns: ui.turns, centre: shapeCentre(g), snap: 10 / view.z,
     fat: ui.shapeFat, smooth: ui.shapeSmooth, rootA: !d.cut && onInk(d.pts[0]), rootB: !d.cut && onInk(d.pts[d.pts.length - 1]),
@@ -388,7 +390,7 @@ function sweepHover(p) {
   if (sweepHint && now - sweepHint.t < 60) return;
   const g = G(), sweeps = wallSweeps(g);
   sweepHint = { t: now, at: [p.x, p.y] };
-  if (!sweeps.length || meas.isPointInPath(gpath(curCp).p, p.x, p.y, 'nonzero')) return;      // over ink: no gap to show
+  if (!sweeps.length || meas.isPointInPath(drawnInk(), p.x, p.y, 'nonzero')) return;      // over ink: no gap to show
   try { const r = SweepFill.fillAt(sweeps, [p.x, p.y], { px: 1 / view.z }); if (r.path) sweepHint.path = r.path; else sweepHint.error = r.error; } catch (err) { /* nothing to show */ }
 }
 // A click with the Shape tool:
@@ -405,13 +407,13 @@ function shapeClick({ at, cut, ws }) {
     g.paths = g.paths.filter(pt => !gone.has(pt)); sweepHint = null; return;
   }
   if (hit) { checkpoint(); g.paths = g.paths.filter(pt => pt !== hit); sweepHint = null; return; }
-  const onInk = meas.isPointInPath(gpath(curCp).p, at[0], at[1], 'nonzero');
+  const onInk = meas.isPointInPath(drawnInk(), at[0], at[1], 'nonzero');
   const dot = () => paintFinish({ pts: [at], ws: [ws || ui.brushW], neg: !!cut, gid: 'g' + Math.floor(Math.random() * 1e9).toString(36) });
   if (onInk) { if (cut) dot(); return; }
   const walls = wallSweeps(g), made = [];
   if (walls.length) for (const seed of sweepCopies(f => f(at))) {
     if (made.some(pt => inPoly(flattenPath(pt.nodes), seed[0], seed[1]))) continue;
-    if (meas.isPointInPath(gpath(curCp).p, seed[0], seed[1], 'nonzero')) continue;
+    if (meas.isPointInPath(drawnInk(), seed[0], seed[1], 'nonzero')) continue;
     const r = SweepFill.fillAt(walls, seed, { px });
     if (r.path) { r.path.fill = true; r.path.seed = seed; if (cut) r.path.cut = true; made.push(r.path); }
   }

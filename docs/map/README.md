@@ -90,8 +90,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app.js` | 1288 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 381 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-cursors.js` | 149 | [app-cursors.md](app-cursors.md) | Typegen app: the pointer's look over the canvas, one per tool. `cur(name)` names a cursor of CURSORS, `toolCursor` is the tool's own, `canv… |
-| `app-pointer.js` | 786 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
-| `app-finish.js` | 868 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
+| `app-pointer.js` | 807 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
+| `app-finish.js` | 870 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-export.js` | 218 | [app-export.md](app-export.md) | Typegen app: a file being written (PNG, JPEG, WebP, SVG, PDF, Copy picture / Copy as SVG, Print). A file's materials are shaded at its own … |
 | `app-glyph.js` | 310 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
 | `app-ui.js` | 1277 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
@@ -166,7 +166,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-chromestudio.js` | 115 | [app-chromestudio.md](app-chromestudio.md) | The 3D Render panel (design mode): a wide panel docked on the right with the rendered (PBR) settings of the selected layer, the canvas besi… |
 | `app-mode3d.js` | 190 | [app-mode3d.md](app-mode3d.md) | Typegen app: the 3D mode (font.mode '3d'): a full-window 3D view of the project's own scene, font.scene3d, worked with every tool a 3D fram… |
 | `app-shapes.js` | 396 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
-| `app-wild.js` | 213 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
+| `app-wild.js` | 219 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
 | `app-tatreez.js` | 1253 | [app-tatreez.md](app-tatreez.md) | Typegen app: the Tatreez (Palestinian cross-stitch) brush on a layer. The brush engine only ever draws one stroke's own cells (tatreez.js's… |
 | `app-tatreez-chart.js` | 367 | [app-tatreez-chart.md](app-tatreez-chart.md) | Typegen app: the stitch chart of a Tatreez piece (the deliverable a stitcher works from), as a PDF and a PNG. The chart is made from the sa… |
 | `app-tatreez-stitch.js` | 757 | [app-tatreez-stitch.md](app-tatreez-stitch.md) | app-tatreez-stitch.js: the Stitched look of a Tatreez layer (l.tzLook.look === 'stitched'): every stitch as floss on cloth. tzLookOf / tzLo… |
@@ -638,7 +638,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-pointer.js
 
-- 6–786  pointer tools  _(781 lines)_
+- 6–807  pointer tools  _(802 lines)_
   - 8–96  pen and node editing  _(89 lines)_
   - 97–143  thickness tool: drag up or down on a stroke to fatten or thin it right there  _(47 lines)_
   - 144–170  magnetic tracing  _(27 lines)_
@@ -647,21 +647,22 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 207–241  Snap finish gesture: how a stroke was let go picks its ends (snapFinish)  _(35 lines)_
   - 242–351  finishing a stroke: smooth, thin out, split at corners  _(110 lines)_
   - 352–455  pointer helpers: glyph position, frame edges and guides, paint / erase / fill, shift  _(104 lines)_
-  - 456–624  canvas pointer down: what a press starts, per tool  _(169 lines)_
-  - 625–786  canvas pointer move: dragging, per tool  _(162 lines)_
+  - 456–476  one press at a time  _(21 lines)_
+  - 477–645  canvas pointer down: what a press starts, per tool  _(169 lines)_
+  - 646–807  canvas pointer move: dragging, per tool  _(162 lines)_
 
 ### app-finish.js
 
-- 6–868  stroke finishing and the shape tools  _(863 lines)_
+- 6–870  stroke finishing and the shape tools  _(865 lines)_
   - 8–133  circuit: tidy a stroke onto the board grid  _(126 lines)_
   - 134–202  ironwork: fit a stroke to the ironwork already there, Mirror  _(69 lines)_
   - 203–309  wing blade: what a stroke turns into when let go, the ghost while drawing  _(107 lines)_
-  - 310–338  Shape tool (shapetool.js)  _(29 lines)_
-  - 339–436  Sweep & fill tool (sweepfill.js)  _(98 lines)_
-  - 437–487  Paint & sharpen tool (paintshape.js)  _(51 lines)_
-  - 488–572  tool guides drawn on the canvas (paint, sweep, shape)  _(85 lines)_
-  - 573–735  end of a drag: pointer up commits the stroke; canvas extras; zoom  _(163 lines)_
-  - 736–868  zoom: wheel, pinch, keys, levels, the zoom menu, Z + drag  _(133 lines)_
+  - 310–340  Shape tool (shapetool.js)  _(31 lines)_
+  - 341–438  Sweep & fill tool (sweepfill.js)  _(98 lines)_
+  - 439–489  Paint & sharpen tool (paintshape.js)  _(51 lines)_
+  - 490–574  tool guides drawn on the canvas (paint, sweep, shape)  _(85 lines)_
+  - 575–737  end of a drag: pointer up commits the stroke; canvas extras; zoom  _(163 lines)_
+  - 738–870  zoom: wheel, pinch, keys, levels, the zoom menu, Z + drag  _(133 lines)_
 
 ### app-export.js
 
@@ -1242,7 +1243,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 7–74  the layer  _(68 lines)_
 - 75–112  making and changing one  _(38 lines)_
-- 113–213  the Wildstyle look: a drawing layer painted like a real piece  _(101 lines)_
+- 113–219  the Wildstyle look: a drawing layer painted like a real piece  _(107 lines)_
 
 ### app-tatreez.js
 

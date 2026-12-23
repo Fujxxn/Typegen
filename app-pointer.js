@@ -453,6 +453,27 @@ function shiftGlyph(g, dc, dr, base) {
 
 const snapHalf = p => ({ x: Math.round(p.x * 2) / 2, y: Math.round(p.y * 2) / 2 });
 
+/* ----- one press at a time ----- */
+// A palm or a second finger that touches down while the pen (or a finger) draws: the stroke in hand was cut off there and
+// went on from the palm. Until a press on the canvas is over, no other pointer is heard. A pen takes over from a palm that
+// lay down first, and the palm's stroke goes.
+let pressOwn = null;                    // { id, type } of the pointer that is down on the canvas
+for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) addEventListener(type, e => {
+  if (pressOwn && e.pointerId === pressOwn.id) { if (type === 'pointerup' || type === 'pointercancel' || (type === 'pointermove' && !e.buttons)) pressOwn = null; return; }
+  if (type === 'pointerdown' && e.target === cv && pressOwn && e.pointerType === 'pen' && pressOwn.type === 'touch') {
+    if (drag && drag.k === 'brush') {
+      if (drag.snapLive) clearInterval(drag.snapLive);
+      const g = G(), i = g.strokes.indexOf(drag.st);
+      if (i >= 0) g.strokes.splice(i, 1);
+      drag = null; stepBack(); flushDeferred(); glyphChanged();
+    } else if (drag) endDrag(e);
+    pressOwn = null;
+  }
+  if (pressOwn && (type !== 'pointerdown' || e.target === cv)) { e.stopImmediatePropagation(); if (e.target === cv) e.preventDefault(); return; }
+  if (type === 'pointerdown' && e.target === cv) pressOwn = { id: e.pointerId, type: e.pointerType };
+}, true);
+addEventListener('blur', () => { pressOwn = null; });
+
 /* ----- canvas pointer down: what a press starts, per tool ----- */
 cv.addEventListener('pointerdown', e => {
   if (in3d()) return;                  // (the 3D mode: the canvas under its view draws nothing and takes no tool)
@@ -468,7 +489,7 @@ cv.addEventListener('pointerdown', e => {
     cv.style.cursor = 'grabbing';
     return;
   }
-  if (e.altKey && (e.button === 0 || e.button === 2) && (tool === 'brush' || tool === 'line') && !(e.button === 0 && tool === 'brush' && wingBrush()) && !(e.button === 0 && tzBrush(brushId()))) {   // with a wing blade brush, Alt + draw is a Cut instead; with Tatreez, an erase (app-tatreez.js)
+  if (e.altKey && (e.button === 0 || e.button === 2) && (tool === 'brush' || tool === 'line') && !(e.button === 0 && tool === 'brush' && wingBrush()) && !(e.button === 0 && (tzBrush(brushId()) || wildCarves()))) {   // with a wing blade brush, Alt + draw is a Cut instead; with Tatreez, an erase (app-tatreez.js); on the Wildstyle look, a carve (app-wild.js)
     drag = { k: 'size', sx: e.clientX, w0: ui.brushW, at: p };     // Alt + drag left / right: brush size, no ink
     hover = p; draw();
     return;
@@ -539,7 +560,7 @@ cv.addEventListener('pointerdown', e => {
       if (bid && ribOf(bid)) st.sty = ribSty();   // (and, after a bar, how it meets other strokes when that is not left to the brush)
       // Ribcage: the style in hand (claws / spines / bands) stays with the stroke
       if (bid && wingOf(bid) && (ui.neg || e.altKey || st.kind === 'vents') && st.kind !== 'carve' && st.kind !== 'web') st.neg = 1;   // (vents are always cut out)         // Cut is on, or Alt is held: this piece is taken away instead of added
-      if (bid === 'wildstyle' && (ui.neg || e.altKey)) st.neg = 1;      // Wildstyle: Alt (or Cut) carves, a white blade cut into the shards drawn before it (the Wildstyle look, app-wild.js)
+      if (e.altKey && wildCarves()) st.neg = 1;      // Wildstyle: Alt carves (not the Wing blade's Cut left on: nothing here shows it), a white blade cut into the shards drawn before it (the Wildstyle look, app-wild.js)
       st.id = freshStrokeId();      // (its own id: its 3D piece and placement, app-pieces.js)
       g.strokes.push(st);
       brushUsed(ui.nib);                                   // the catalogue puts the brushes used most at the top
