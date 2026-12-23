@@ -412,7 +412,7 @@ function fxMovePaint(c, l, forExport, scopes, paint) {
 }
 // A layer painted in several parts, one over the other (its outline and its fill, a text's echo or background),
 // fades and blends as one thing, as a group in an SVG does: painted whole first, else the outline showed through the fill
-const inParts = l => ((l.kind === 'ink' || l.kind === 'text' || l.kind === 'shape' || l.kind === 'vec') && layerOutline(l).on) || (l.kind === 'text' ? !!(l.echoN || (l.bg && l.bg.on)) : l.kind === 'ink' ? wildLookOn(l) : (l.kind === 'shape' || l.kind === 'vec') && strokeOn(l));
+const inParts = l => l.kind === 'wild' || ((l.kind === 'ink' || l.kind === 'text' || l.kind === 'shape' || l.kind === 'vec') && layerOutline(l).on) || (l.kind === 'text' ? !!(l.echoN || (l.bg && l.bg.on)) : l.kind === 'ink' ? wildLookOn(l) : (l.kind === 'shape' || l.kind === 'vec') && strokeOn(l));
 let wholeOf = null;                     // (the layer being painted whole: its opacity comes after)
 function paintLayer(c, l, forExport, plain) {
   if (l.plane && !l.depthOff && typeof planeSync === 'function') planeSync(l);      // (laid on a photo's surface: its corners follow the surface, app-depthfx.js)
