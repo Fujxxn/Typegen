@@ -473,10 +473,10 @@ function closeFx(keep) {
     if (typeof fxBrushRestore === 'function' && fxWin.snap.brush !== undefined) fxBrushRestore(fxWin.snap.brush);
     fxWin = null;
     if (fxDlg.open) fxDlg.close();
-    undoNow(); fut.pop(); syncUndo();
+    undoNow(); fut.pop(); redoBack(); syncUndo();
     return;
   }
-  if (!keep || !changed) { hist.pop(); syncUndo(); }             // (nothing kept: the undo step taken at open goes again)
+  if (!keep || !changed) { stepBack(); }             // (nothing kept: the undo step taken at open goes again)
   const t = fxWin.target;
   if (t.layer && t.layer.fx && !t.layer.fx.element.length && !t.layer.fx.layer.length && !(t.layer.fx.stack || []).length) delete t.layer.fx;
   if (font.fx && !font.fx.length) delete font.fx;

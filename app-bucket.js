@@ -37,7 +37,7 @@ function syncBucketBar() {
   const num = (label, title, get, set, min, max) => {
     const input = mk('input', { type: 'number', step: 1, min, max, value: get(), title });
     input.setAttribute('aria-label', title);
-    input.addEventListener('change', () => { const v = Math.round(+input.value); if (Number.isFinite(v)) set(clamp(v, min, max)); input.value = get(); });
+    input.addEventListener('change', () => { const v = Math.round(input.valueAsNumber); if (Number.isFinite(v)) set(clamp(v, min, max)); input.value = get(); });
     input.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') input.blur(); });
     return mk('label', { className: 'tb-num', title }, mk('span', { textContent: label }), input);
   };

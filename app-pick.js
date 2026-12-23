@@ -119,11 +119,17 @@ function toolAutoSelect(e) {
 // The current drawing while the pointer is inside its outline, off its paint, over a layer below it (a photo behind it): a drag
 // there moves the whole drawing, as beside it on empty canvas (it took the photo, and on its paint one stroke). A click that does
 // not move takes what is under it (pickUp). null: anything else is there, or it is another group's.
+// The same for a selected text between its letters (its box), alone or one of several: over a photo, or its own copy a little
+// off, half of the places to take hold of a word took the thing behind it.
 function inkHeld(p) {
-  const l = pickCurrent(), top = moveStack(p)[0], ls = font.design.layers;
-  if (!top || !l || l.kind !== 'ink' || l.adjust || l.locked || !l.visible || isEmpty(l) || ls.indexOf(top) >= ls.indexOf(l) || (top.group && top.group !== l.group)) return null;
-  const b = layerBounds(l);
-  return b && p.x >= b[0] && p.x <= b[2] && p.y >= b[1] && p.y <= b[3] ? l : null;
+  const top = moveStack(p)[0], ls = font.design.layers;
+  return top && msLayers().find(l => {
+    if (!l || (l.kind !== 'text' && (l.kind !== 'ink' || msIds().length)) || l.adjust || l.locked || !l.visible || ls.indexOf(top) >= ls.indexOf(l)) return false;
+    if (l.kind === 'text') return inOutline(l, p.x, p.y);
+    if (isEmpty(l) || (top.group && top.group !== l.group)) return false;
+    const b = layerBounds(l);
+    return b && p.x >= b[0] && p.x <= b[2] && p.y >= b[1] && p.y <= b[3];
+  }) || null;
 }
 let pickPress = null;                   // the press being picked: { layer, stack, keep, at: [clientX, clientY] }
 // which layer a Move-tool press takes (null: none; the caller keeps its old behaviour)
@@ -143,7 +149,7 @@ function pickUp(d, ev) {
   if (!(d.k === 'media' || d.k === 'move')) return;
   if (!pk) { pickClose(); return; }
   if (ev && Math.hypot(ev.clientX - pk.at[0], ev.clientY - pk.at[1]) > 3) { pickClose(); return; }
-  const held = pk.layer.kind === 'ink' && !pk.stack.includes(pk.layer);      // (inkHeld: a click is for the layer under it)
+  const held = !!pk.stack.length && !pk.stack.includes(pk.layer);      // (inkHeld: a click is for the layer under it)
   if (pk.stack.length < 2) { pickClose(); if (held && pk.stack[0]) pickChoose(pk.stack[0]); return; }
   let l = pk.layer;
   if (pk.keep) { const i = pk.stack.indexOf(l); l = pk.stack[(i + 1) % pk.stack.length]; }

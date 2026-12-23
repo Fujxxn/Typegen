@@ -117,7 +117,12 @@ function renderLayers() {
     if (thumbIO) for (const r of now) if (!keep.has(r)) { const t = r.querySelector('.ly-thumb'); if (t && t._paint) thumbIO.unobserve(t); }      // (rows gone: stop watching their thumbnails)
     const was = new Set(now), diff = now.length === rows.length ? rows.map((r, k) => k).filter(k => now[k] !== rows[k]) : null;
     // (a few rows made anew in their places: only those are put in, or thousands are taken out and laid out again for one)
-    if (diff && diff.length <= LY_CHUNK && diff.every(k => !was.has(rows[k]))) for (const k of diff) now[k].replaceWith(rows[k]);
+    // (a name being typed: its row is left where it is and the others put round it, taking it out would end the typing, the
+    // letters after it then the tools' shortcuts; its row goes (an undo, another project): the name is given first)
+    const field = lyList.querySelector('.ly-rename'), held = field && field.closest('.ly-row, .ly-grp');
+    if (held && !keep.has(held)) { field.blur(); if (!field.isConnected) return; }
+    if (held && keep.has(held)) { const k = rows.indexOf(held); for (const r of [...now]) if (!keep.has(r)) r.remove(); held.before(...rows.slice(0, k)); held.after(...rows.slice(k + 1)); }
+    else if (diff && diff.length <= LY_CHUNK && diff.every(k => !was.has(rows[k]))) for (const k of diff) now[k].replaceWith(rows[k]);
     else lyList.replaceChildren(...rows);
     // (a kept row put back, a long list built in parts: its thumbnail, if not painted yet, is watched again)
     if (thumbIO) for (const r of rows) if (!was.has(r)) { const t = r.querySelector && r.querySelector('.ly-thumb'); if (t && t._paint) thumbIO.observe(t); }
@@ -497,9 +502,12 @@ let propGesture = false;
 let propStep = 0;                       // (histN of the step a gesture took; 0: none)
 const propStart = () => { if (!propGesture) { propGesture = true; const n = histN; checkpoint(); propStep = histN > n ? histN : 0; if (typeof cueProps === 'function') cueProps(); } };      // (cueProps: the layers it changes lit, app-cues-tools.js)
 const propEnd = () => {
-  if (propGesture && propStep && propStep === histN && hist.length && hist[hist.length - 1] === serialize()) { hist.pop(); syncUndo(); }      // (dragged away and back, or against its end: nothing to undo)
+  if (propGesture && propStep && propStep === histN && hist.length && hist[hist.length - 1] === serialize()) { stepBack(); }      // (dragged away and back, or against its end: nothing to undo)
   propGesture = false; propStep = 0; scheduleSave(); layersSoon();
 };
+// (a number typed as it already was, or typed and typed back: the browser reports no change, so the step was never closed, and
+// the next setting changed got none of its own)
+addEventListener('blur', e => { if (propGesture && e.target && e.target.type === 'number') propEnd(); }, true);
 const propDone = () => { draw(); scheduleSave(); renderLayers(); };
 function mk(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
 const pRow = (icon, title, ...controls) => mk('div', { className: 'ly-prow' }, pIcon(icon, title), ...controls);
@@ -585,7 +593,7 @@ function pSelect(icon, title, opts, get, set) {
 function pNum(label, title, get, set) {
   const input = mk('input', { type: 'number', step: 1, value: get(), title });
   input.setAttribute('aria-label', title);
-  input.addEventListener('change', () => { const v = +input.value; if (!Number.isFinite(v)) return renderLayers(); checkpoint(); set(v); propDone(); });
+  input.addEventListener('change', () => { const v = input.valueAsNumber; if (!Number.isFinite(v)) return renderLayers(); checkpoint(); set(v); propDone(); });
   input.addEventListener('keydown', ev => { if (ev.key === 'Enter') input.blur(); });
   return mk('label', { className: 'ly-num' }, mk('span', { textContent: label }), input);
 }

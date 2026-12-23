@@ -594,7 +594,7 @@ function dragCancel() {
   drag = null; snapShow = [];
   if (n > 0) {
     let step; for (let i = 0; i < n; i++) step = hist.pop();
-    font = keepState(deserialize(step)); histPick(was); afterLoad(false, keep);
+    font = keepState(deserialize(step)); histPick(was); afterLoad(false, keep); redoBack();
   }
   flushDeferred(); syncUndo(); syncCursor(); draw();
   return true;
@@ -673,7 +673,7 @@ function endDrag(ev) {
     syncCursor();
     return;
   } else if (d.k === 'move' && designing()) {      // a drawing layer slid while dragged: its strokes shifted now (app-pointer.js)
-    if (!d.off || (!d.off[0] && !d.off[1])) { hist.pop(); syncUndo(); draw(); return; }      // (a click: nothing moved, no history step)
+    if (!d.off || (!d.off[0] && !d.off[1])) { stepBack(); draw(); return; }      // (a click: nothing moved, no history step)
     const e = designCache.get(g);
     shiftGlyph(g, d.off[0], d.off[1], d.base);
     const moved = inkShifted(d.base, e, d.off[0], d.off[1]);      // (its contours shifted, if its brushes allow: app-design.js)

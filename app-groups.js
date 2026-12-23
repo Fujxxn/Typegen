@@ -325,7 +325,8 @@ function groupRowsFor(l, seen) {
   const out = [];
   if (!l.group) return out;
   for (const g of groupChain(l)) { if (!seen.has(g.id)) { seen.add(g.id); out.push(g); } if (!g.open) break; }
-  return out.map(g => groupRow(g));
+  const field = lyList.querySelector('.ly-grp .ly-rename'), held = field && field.closest('.ly-grp');      // (its name being typed: left alone, as a layer's row is)
+  return out.map(g => (held && held.dataset.group === g.id ? held : groupRow(g)));
 }
 const groupDepth = x => groupChain(x).length;
 function groupRow(g) {
@@ -690,8 +691,8 @@ function grpClickTarget(l) {
   if (cur && chain.includes(cur)) return null;      // (it, or a group round it, is what is selected: moved as it is)
   const inAt = grpIn ? chain.findIndex(g => g.id === grpIn) : -1;
   if (grpIn && inAt < 0) grpIn = null;
+  if (sel.includes(l.id) && sel.length === 1) return null;      // (gone in down to it, or picked in Layers: what is outlined is what moves)
   if (inAt < 0) return chain[0];
-  if (sel.includes(l.id) && sel.length === 1) return null;      // (gone in down to it)
   return chain[inAt + 1] || null;
 }
 {
@@ -856,7 +857,7 @@ function mtUp(e) {
   const d = drag;
   drag = null;
   if (typeof flushDeferred === 'function') flushDeferred();
-  if (d.M.every((v, i) => Math.abs(v - [1, 0, 0, 1, 0, 0][i]) < 1e-9)) { hist.pop(); syncUndo(); return draw(); }
+  if (d.M.every((v, i) => Math.abs(v - [1, 0, 0, 1, 0, 0][i]) < 1e-9)) { stepBack(); return draw(); }
   if (typeof adoptLayers === 'function') adoptLayers();
   draw(); layersSoon(); scheduleSave();
 }
