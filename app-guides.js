@@ -218,6 +218,8 @@ function boardsByView() {
   return bs.map(at).sort((p, q) => (q.far === 0) - (p.far === 0) || q.seen - p.seen || p.far - q.far).map(p => p.b);
 }
 let layoutDlg = null;
+// Enter in a field is OK (the browser takes the first button of the form: a gutter typed and Enter took the whole grid away)
+const enterIsOk = dlg => dlg.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); dlg.close('ok'); } });
 function openLayoutDlg(b) {
   b = b || layoutBoard();
   if (!b) return toast('Make an artboard first (F), then give it a layout grid');
@@ -242,6 +244,7 @@ function openLayoutDlg(b) {
       </div>
       <div class="dlg-actions"><button value="remove" id="lgRemove">Remove</button><span style="flex:1"></span><button value="cancel">Cancel</button><button value="ok" class="primary">OK</button></div>
     </form>`;
+    enterIsOk(layoutDlg);
     document.body.append(layoutDlg);
   }
   const $l = id => layoutDlg.querySelector('#' + id), P = v => Math.round(v / px * 10) / 10;
@@ -353,6 +356,7 @@ function openExtractDlg(l, g) {
       <label class="ex-chk"><input type="checkbox" id="exText" checked> Text boxes</label>
       <div class="dlg-actions"><button value="cancel">Cancel</button><button value="ok" class="primary">Apply</button></div>
     </form>`;
+    enterIsOk(extractDlg);
     document.body.append(extractDlg);
   }
   const $x = id => extractDlg.querySelector('#' + id), px = v => Math.round(v * g.scale);      // (sizes in the picture's own pixels)
