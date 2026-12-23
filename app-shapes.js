@@ -310,7 +310,7 @@ function shpPanelBuild() {
   P.id = 'shpPanel';
   const row = (id, title, ctl, more) => `<div class="sp-row" data-c="${id}"><div class="sp-t"><span class="sp-ic">${shpSvgIcon(id)}</span><b>${title}</b><i data-r="${id}Name"></i>${ctl.inline || ''}</div>${ctl.below || ''}${more ? `<div class="sp-more">${more}</div>` : ''}</div>`;
   const stepper = (m, v, p) => `<span class="sp-step"><button data-r="${m}" title="Fewer">−</button><span data-r="${v}"></span><button data-r="${p}" title="More">+</button></span>`;
-  P.innerHTML = `<div class="sp-hd"><b data-r="name"></b><button data-r="close" title="Close (Esc)">×</button></div><div class="sp-presets" data-r="presets"></div>` +
+  P.innerHTML = `<div class="sp-hd"><b data-r="name"></b><button data-r="close" class="sp-x" title="Close (Esc)">×</button></div><div class="sp-presets" data-r="presets"></div>` +
     row('corners', 'Corners', { below: `<input type="range" data-r="v" min="-1.3" max="1" step="0.01">` }, `<div class="sp-chips" data-r="cV"></div>`) +
     row('sides', 'Sides', { inline: stepper('nM', 'n', 'nP') }) +
     row('edge', 'Edge', { below: `<input type="range" data-r="ea" min="0" max="1" step="0.01">` }, `<div class="sp-chips" data-r="cE"></div><div class="sp-sub"><span>Waves</span>${stepper('eM', 'ec', 'eP')}</div>`) +

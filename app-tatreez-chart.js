@@ -341,7 +341,7 @@ function tzChartDialog(t) {
     <label title="A sign for each thread, to follow in black and white"><input type="checkbox" class="tzc-sym"${TZC.symbols ? ' checked' : ''}> Symbols</label>
     <label><input type="checkbox" class="tzc-col"${TZC.colour ? ' checked' : ''}> Colour</label>
     <span class="tzc-page">Page: ${tzcEsc(pg.label)}</span>
-    <span class="tzc-btns"><button class="tzc-pdf">PDF</button><button class="tzc-png">PNG</button><button class="tzc-x">Cancel</button></span>`;
+    <span class="tzc-btns"><button class="tzc-x">Cancel</button><button class="tzc-png">PNG</button><button class="tzc-pdf primary">PDF</button></span>`;
   document.body.append(d);
   const read = () => ({ fabric: +d.querySelector('.tzc-fab').value, overTwo: d.querySelector('.tzc-two').checked, symbols: d.querySelector('.tzc-sym').checked, colour: d.querySelector('.tzc-col').checked });
   const close = () => { d.remove(); removeEventListener('keydown', esc, true); };

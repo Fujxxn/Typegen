@@ -631,7 +631,7 @@ function fxRender() {
   const ok = fxEl('button', { type: 'button', className: 'primary', textContent: 'OK', title: 'Keep the changes (Enter)' }); ok.onclick = () => closeFx(true);
   const cancel = fxEl('button', { type: 'button', textContent: 'Cancel', title: 'Put everything back as it was (Esc)' }); cancel.onclick = () => closeFx(false);
   const pv = fxEl('input', { type: 'checkbox', checked: fxWin.preview }); pv.onchange = e => { e.stopPropagation(); fxPreview(pv.checked); };
-  const foot = fxEl('div', { className: 'fxdlg-foot' }, ok, cancel, fxEl('label', { className: 'fxdlg-pv' }, pv, ' Preview'));
+  const foot = fxEl('div', { className: 'fxdlg-foot' }, fxEl('label', { className: 'fxdlg-pv' }, pv, ' Preview'), cancel, ok);
   const old = fxDlg.querySelector('.fxdlg-nav'), navTop = old ? old.scrollTop : 0;
   fxDlg.replaceChildren(head, fxEl('div', { className: 'fxdlg-body' + (fxWin.preview ? '' : ' pvoff') }, side, fxEl('div', { className: 'fxdlg-right' }, pane, foot)));
   fxFilter(nav); nav.scrollTop = navTop;
