@@ -311,6 +311,7 @@ kbd { font: inherit; color: var(--muted); border: 1px solid var(--border); borde
   border-radius: var(--radius); padding: 5px 8px; user-select: text;
 }
 #pvText:focus { border-color: var(--accent); outline: none; }
+.pv-none { padding: 8px 14px 0; font-size: var(--fs-small); line-height: 15px; color: var(--muted); }
 .pv-scroll { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; }
 #pvCanvas { display: block; }
 
@@ -594,6 +595,7 @@ dialog#prefsDlg[open] { display: block; }
 #prefsDlg .lock-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #prefsDlg .pf-foot { display: flex; align-items: center; gap: 14px; padding: 10px 18px; border-top: 1px solid var(--border); color: var(--muted); font-size: var(--fs-body); }
 #prefsDlg .pf-foot #pfDisk { flex: 1; }
+#prefsDlg .pf-head h4.pf-ico { width: max-content; }
 
 /* the question box (askDialog) */
 dialog.ask { width: 380px; }
@@ -741,7 +743,6 @@ body.dropping::after { content: 'Drop to place on the canvas'; position: fixed; 
 #procClear { width: 26px; height: 26px; }
 #prefsDlg .pf-nav { align-items: center; padding: 12px 6px; }
 #prefsDlg .pf-nav button { width: 40px; height: 34px; padding: 0; }
-#pfDisk { color: #f5a623; }
 #pfDisk.ok { color: #1abc9c; }
 #pfDisk svg { display: block !important; }
 body.lbl-icons #p-material .row input[type="color"] { flex: none; width: 34px; height: 22px; padding: 0 2px; border: 1px solid var(--border); border-radius: 4px; background: var(--canvas); }
@@ -1024,6 +1025,7 @@ body.win-dragging, body.win-dragging * { cursor: grabbing !important; user-selec
   .panel-head > .p-count { display: none; }
 }
 @container (max-width: 200px) { .panel-head > .p-fold { display: none; } }  /* (a double-click on the header folds too) */
+@container (max-width: 184px) { #p-layers .panel-head { gap: 1px; } #p-layers .panel-head > .icon-btn { width: 20px; } #p-layers .panel-head > .spacer { display: none; } #p-layers .panel-head > .p-title { flex: 1 0 auto; } }      /* (the narrowest column: "Layers" whole) */
 .seg { --seg-min: 56px; }
 body.lbl-icons .seg { --seg-min: 30px; }
 .panel .seg, .panel #matSeg, .panel #shapeSeg { grid-template-columns: repeat(auto-fit, minmax(min(var(--seg-min), 100%), 1fr)); }
@@ -1073,7 +1075,7 @@ body:not(.lbl-icons) #shapeSeg { --seg-min: 80px; }      /* (four names: two and
 
 /* ---------- a calmer dock: fewer things asking to be looked at ---------- */
 /* a docked window's fold and close buttons stay faint until its header is pointed at or has focus; a switched-on one stays lit */
-.panel.dock-left > .panel-head > .icon-btn, .panel.dock-right > .panel-head > .icon-btn { opacity: 0.45; }
+.panel.dock-left > .panel-head > .icon-btn, .panel.dock-right > .panel-head > .icon-btn { opacity: 0.72; }      /* (dimmer looked switched off) */
 .panel.dock-left > .panel-head:hover > .icon-btn, .panel.dock-right > .panel-head:hover > .icon-btn,
 .panel > .panel-head:focus-within > .icon-btn, .panel > .panel-head > .icon-btn.on { opacity: 1; }
 /* named switches in Properties sit in even columns (they wrapped at ragged widths); a section's own space is a little larger */
@@ -1503,6 +1505,7 @@ body .ly-top > .ly-tog[data-label] > svg { width: 13px; height: 13px; }
 #procAdd.head-add { height: 22px; }
 .pc-btn { width: 22px; height: 22px; }
 
+.ly-many { padding: 6px 0 2px; font-size: var(--fs-small); line-height: 15px; color: var(--muted); }
 /* ---------- names in Properties ----------
    With names on (Preferences › Interface), a field says its name, one to a row, and a button that is not a picture everyone
    knows (tools() in app-layers.js) keeps its word. A switch has a tick at its right end, like every other tick row, so it is
@@ -1544,7 +1547,7 @@ body:not(.lbl-icons) #lyProps .ly-pbody > .ly-prow:has(.vfield) { min-width: 104
 .ly-top { container-type: inline-size; }
 .ly-top > .ly-prow:has(select) { min-width: 84px; }
 @container (max-width: 270px) { .ly-top .vfield[data-name]::before { content: none; } }
-@container (max-width: 199px) { .ly-top > .ly-prow:has(select) { min-width: 60px; } }      /* (the narrowest column: its four controls fit, none past the edge) */
+@container (max-width: 199px) { .ly-top > .ly-prow:has(select) { min-width: 60px; } .ly-top > .ly-prow select { padding: 0 12px 0 5px; font-size: var(--fs-small); background-position-x: calc(100% - 2px); } .ly-top .vfield > output { min-width: 40px; padding: 0 3px; } }      /* (the narrowest column: its four controls fit, none past the edge) */
 
 /* a text box being dragged out with the Text tool */
 .text-drag { position: fixed; z-index: 29; border: 1px dashed var(--accent); background: rgba(13, 153, 255, 0.06); pointer-events: none; }
@@ -1731,6 +1734,8 @@ body:has(#visBar:not([hidden])) #toast { top: calc(var(--top-h) + 64px); }      
 .vis-bar .vis-msg { color: var(--muted); margin-right: 6px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }      /* (in a narrow window the hint gives way, never the buttons) */
 .vis-bar > :not(.vis-msg) { flex: none; }
 .vis-bar button:disabled { opacity: .35; }
+body:not(.lbl-icons) .vis-bar .ly-btn[data-label] { width: auto; display: inline-flex; align-items: center; gap: 5px; padding: 0 9px; font-size: var(--fs-body); }
+body:not(.lbl-icons) .vis-bar [data-label="Done"], body:not(.lbl-icons) .vis-bar [data-label="Crop"], body:not(.lbl-icons) .vis-bar [data-label="Apply"], body:not(.lbl-icons) .vis-bar [data-label="Erase"] { background: var(--accent-fill); color: #fff; }
 #tfBar .pic-p { font-size: var(--fs-body); font-variant-numeric: tabular-nums; color: var(--muted); }
 #tfBar .pic-l { font-size: var(--fs-body); }
 
@@ -1925,6 +1930,8 @@ body.dens-comfy .panel > :not(.panel-head) { zoom: 1.12; }
 .stk-fixed .stk-eye { margin-left: 10px; }
 .stk-card button { height: 22px; padding: 0 3px; border-radius: 4px; background: none; }
 .stk-card button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08); }
+.stk-card.open button:hover:not(:disabled) { background: rgba(0, 0, 0, 0.16); }      /* (darker on the blue, not lighter: its white name stays readable) */
+.stk-card .stk-eye, .stk-card .stk-x { width: 20px; }
 .stk-eye, .stk-x { flex: none; width: 22px; color: var(--muted); }
 .stk-eye:disabled { opacity: 0.35; }
 .stk-x { opacity: 0; }
@@ -1935,8 +1942,8 @@ body.dens-comfy .panel > :not(.panel-head) { zoom: 1.12; }
 .stk-note { color: var(--muted); font-size: var(--fs-small); }
 .stk-sw { flex: none; width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(255, 255, 255, 0.25); }
 .stk-sep { height: 1px; margin: 2px 4px; background: var(--border); }
-.stk-add { display: flex; align-items: center; justify-content: center; gap: 6px; height: 26px; margin-top: 2px; border: 1px dashed var(--border); border-radius: 6px; background: none; color: var(--muted); font-size: var(--fs-body); }
-.stk-add:hover { color: var(--text); border-color: var(--muted); background: rgba(255, 255, 255, 0.04); }
+.stk-add { display: flex; align-items: center; justify-content: center; gap: 6px; height: 26px; margin-top: 2px; border: 1px solid var(--line-2); border-radius: 6px; background: rgba(255, 255, 255, 0.06); color: var(--text); font-size: var(--fs-body); }
+.stk-add:hover { border-color: var(--muted); background: rgba(255, 255, 255, 0.12); }
 .stk-add svg { width: 12px; height: 12px; }
 .stk-pop { position: fixed; z-index: 60; width: 248px; max-height: calc(100vh - 16px); display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow); }
 .stk-pop[hidden] { display: none; }

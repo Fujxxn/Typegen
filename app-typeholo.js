@@ -467,6 +467,7 @@ function holoSync(force) {
   hxName.textContent = t === TEXT_DEF ? 'Next text' : n > 1 ? n + ' texts' : t.name || 'Text';
   hxScanPush(t);
   if (!textEd) hxLetterOf(t, null);
+  if (HOLO.x == null && !drag) holoPlace();      // (clear of the text, which may just have grown or moved)
   hxDirty = true; hxWake();
 }
 // what the window shows of a text, as one string
@@ -493,12 +494,22 @@ function holoClear(x, w, y) {
   for (const b of document.querySelectorAll('.vis-bar:not([hidden])')) { const q = b.getBoundingClientRect(); if (q.width && q.left < x + w && q.right > x && y < q.bottom + 8 && y + 60 > q.top) y = q.bottom + 8; }
   return y;
 }
+let holoLeftOf = null;                  // the text the window stands left of the canvas for
 function holoPlace() {
   if (holo.hidden) return;
   hxScale = Math.min(HOLO.k, Math.max(0.6, (innerHeight - 70) / Math.max(hxSpine.el.offsetHeight, 100)));
   const ins = insets(), r = cv.getBoundingClientRect(), w = hxW() * hxScale;
   const con = HOLO.x == null && typeof conEl !== 'undefined' && conEl && !conEl.hidden ? conEl.getBoundingClientRect() : null, x0 = r.right - ins.r - w - 14;      // (beside the Modifier console, not under it)
-  const x = HOLO.x == null ? (con && con.left < x0 + w && con.right > x0 ? con.left - w - 8 : x0) : HOLO.x, y = holoClear(x, w, HOLO.y == null ? r.top + ins.t + 18 : HOLO.y);
+  let x = HOLO.x == null ? (con && con.left < x0 + w && con.right > x0 ? con.left - w - 8 : x0) : HOLO.x;
+  const y = holoClear(x, w, HOLO.y == null ? r.top + ins.t + 18 : HOLO.y);
+  // where it stands by itself it would lie over the very text it sets (a long title): then at the left of the canvas, beside
+  // the tools, if that is clear. For that text it stays there, not to hop from side to side with every letter
+  const l = HOLO.x == null && textTarget(), h = hxSpine.el.offsetHeight * hxScale;
+  if (l) {
+    const q = worldOutline(l).map(p => [r.left + view.x + p[0] * view.z, r.top + view.y + p[1] * view.z]), xs = q.map(p => p[0]), ys = q.map(p => p[1]);
+    const over = at => Math.min(...xs) < at + w && Math.max(...xs) > at && Math.min(...ys) < y + h && Math.max(...ys) > y, left = r.left + ins.l + 66;
+    if ((holoLeftOf === l.id || over(x)) && !over(left)) { x = left; holoLeftOf = l.id; } else holoLeftOf = null;
+  }
   Object.assign(holo.style, { left: clamp(x, 24 - w, innerWidth - 24) + 'px', top: clamp(y, 34, Math.max(34, innerHeight - 60)) + 'px' });
   hxRig.style.setProperty('--k', hxScale.toFixed(3));
   holo.classList.toggle('flip', holo.offsetLeft < 230 * hxScale);

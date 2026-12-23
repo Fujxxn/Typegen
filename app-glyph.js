@@ -168,6 +168,10 @@ function drawPreview() {
       x += adv;
     }
   }
+  // boxes only (a drawn B under "The quick brown fox"): why, and what to do, instead of a preview that seems not to work
+  const none = $('#pvNone'), hint = !items.length || items.some(it => it.has) ? '' : Object.values(font.glyphs).some(g => !isEmpty(g)) ? 'None of these letters is drawn yet: type ones you have drawn' : 'The letters you draw show here';
+  if (none.textContent !== hint) none.textContent = hint;
+  none.hidden = !hint;
   const lh = size * 1.12, H = Math.max((line + 1) * lh + pad * 2, 10);
   pv.width = Math.round(W * dpr); pv.height = Math.round(H * dpr);
   pv.style.width = W + 'px'; pv.style.height = H + 'px';

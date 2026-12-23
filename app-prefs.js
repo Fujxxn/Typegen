@@ -212,8 +212,10 @@ function prefsRender() {
   cnt.dataset.short = (pf.shown.length === pf.total ? '' : pf.shown.length + '/') + pf.total + ' · ' + pf.locked;      // shown: counts and a lock icon
   cnt.innerHTML = `<svg viewBox="0 0 16 16">${PF_ICONS.Locked}</svg><span class="sr"></span>`; cnt.lastChild.textContent = words; cnt.title = words;
   const dk = $('#pfDisk');
-  dk.removeAttribute('data-short'); dk.title = 'Disk: ' + Locks.diskStatus; dk.classList.toggle('ok', Locks.diskStatus === 'synced');
-  dk.innerHTML = `<svg viewBox="0 0 16 16">${PF_ICONS.disk}</svg><span class="sr"></span>`; dk.lastChild.textContent = 'Disk: ' + Locks.diskStatus;
+  // (kept in this browser is the ordinary case where the watcher is not running: said plainly, not as a fault)
+  const saved = Locks.diskStatus === 'synced', said = saved ? 'Also saved to disk' : 'Kept in this browser';
+  dk.removeAttribute('data-short'); dk.title = said + (saved ? ': the brush code your locks use is copied to the engines folder' : ': started with Typegen.bat, the brush code your locks use is also copied to the engines folder'); dk.classList.toggle('ok', Locks.diskStatus === 'synced');
+  dk.innerHTML = `<svg viewBox="0 0 16 16">${PF_ICONS.disk}</svg><span class="sr"></span>`; dk.lastChild.textContent = said;
   $('#pfRows').classList.toggle('empty', !pf.items.length);
 }
 function prefsLockAll() {

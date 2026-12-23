@@ -69,7 +69,7 @@ const CON_CSS = `
 .con-held canvas{width:100%;height:100%}
 .stk-add-row{display:flex;gap:4px;margin-top:2px}
 .stk-add-row .stk-add{flex:1;margin-top:0}
-.stk-console{width:30px;height:26px;padding:0;border:1px dashed var(--border);border-radius:6px;background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer}
+.stk-console{width:30px;height:26px;padding:0;border:1px solid var(--line-2);border-radius:6px;background:rgba(255,255,255,.06);color:var(--text);display:grid;place-items:center;cursor:pointer}
 .stk-console:hover,.stk-console.on{color:var(--text);border-color:var(--muted)}
 .stk-console svg{width:14px;height:14px}
 .no-motion .con *{transition:none}`;

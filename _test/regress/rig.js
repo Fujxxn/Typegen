@@ -430,7 +430,7 @@
       T.font.brushes.splice(T.font.brushes.length - 3000, 3000); for (const b of many) delete T.font.locks[b.id];
       dlg.close(); fireOn(document.body, 'keydown', { key: 'k', code: 'KeyK', ctrlKey: true }); await wait(40);
       // the footer shows the disk status
-      need($('#prefsDlg .pf-foot').textContent.includes(L.diskStatus), 'prefs: footer does not show ' + L.diskStatus);
+      need($('#prefsDlg .pf-foot').textContent.includes(L.diskStatus === 'synced' ? 'Also saved to disk' : 'Kept in this browser'), 'prefs: footer does not say where the locks are kept: ' + L.diskStatus);
       res.footer = $('#prefsDlg .pf-foot').textContent;
       // a lock changed from outside while the window is open
       L.unlock('liquid'); await wait(80);
@@ -3203,7 +3203,8 @@
         need(!$('#p-layers').hidden && !$('#p-props').hidden, 'Design lost its windows after a trip to Font');
         // a folded floating window is just its header; Glyphs closes like every window
         for (const side of ['left', 'right']) T.docks[side].slots = T.docks[side].slots.map(x => ({ ...x, ids: x.ids.filter(i => i !== 'preview') })).filter(x => x.ids.length);      // (Preview floating, not in a column)
-        T.togglePanel('preview', true); T.layout.preview.folded = true; T.applyPanels();
+        Object.assign(T.layout.preview, { x: 300, y: 200 }); T.togglePanel('preview', true);      // (put there by hand: one never moved docks)
+        T.layout.preview.folded = true; T.applyPanels();
         need($('#p-preview').getBoundingClientRect().height < 48, 'a folded floating window is taller than its header: ' + Math.round($('#p-preview').getBoundingClientRect().height));
         T.layout.preview.folded = false; T.togglePanel('preview', false);
         need($('#p-glyphs .p-close'), 'Glyphs has no close button');
@@ -10491,6 +10492,18 @@
       need(menuName === 'edit', 'a press right after sliding closed the menu');
       await wait(450); press(edit); need(!menuName, 'the menu does not close on its title');
       openPop(Array.from({ length: 60 }, (_, i) => ({ label: 'Row ' + i, run() {} })), 40, 30, false, 'menu'); need(pop.style.top === '30px' && pop.getBoundingClientRect().bottom <= innerHeight, 'a long menu lies over the menu bar'); closePop();
+      // several layers selected: Properties says whose settings it shows
+      T.selectLayer('Sp'); msSet(['Tp', 'Sp']); T.renderProps();
+      need(/^2 layers selected.*“/.test($('#lyProps .ly-many')?.textContent || ''), 'Properties does not say that several layers are selected');
+      T.selectLayer('Sp'); T.renderProps(); need(!$('#lyProps .ly-many'), 'the note about several layers stays');
+      // a step's bar says in words how to end it
+      $('#lyMask').click(); await wait(60);
+      const done = $$('#lmBar button').find(b => /^Done/.test(b.getAttribute('aria-label') || b.title));
+      need(done && done.dataset.label === 'Done' && done.offsetWidth > 36, 'the mask bar has no Done in words'); done.click(); need(!LM, 'Done did not leave the mask');
+      // Preview opened in Design docks, and says why it is empty
+      T.togglePanel('preview', true); await wait(60);
+      need(!$('#p-preview').hidden && !$('#p-preview').classList.contains('floating'), 'Preview floats over the other windows');
+      need(!$('#pvNone').hidden && $('#pvNone').textContent, 'an empty preview says nothing');
       res.fields = all.length; res.ok = true;
     } else if (scene === 'menubar') {
       // the menu bar (Task 1 of menu-bar-preferences): replaces the two chips and the logo menu; behaves like Photoshop's

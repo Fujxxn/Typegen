@@ -362,7 +362,7 @@ function lmBar() {
   lmBarEl.hidden = false;
   const r = cv.getBoundingClientRect();
   barPlace(lmBarEl);
-  const btn = (svg, title, on, run) => { const b = mk('button', { className: 'ly-btn' + (on ? ' on' : ''), type: 'button', title, innerHTML: lmSvg(svg) }); b.setAttribute('aria-label', title); b.onclick = () => { run(); lmBar(); draw(); }; return b; };
+  const btn = (svg, title, on, run) => { const b = mk('button', { className: 'ly-btn' + (on ? ' on' : ''), type: 'button', title, innerHTML: lmSvg(svg) }); b.setAttribute('aria-label', title); barWord(b, title); b.onclick = () => { run(); lmBar(); draw(); }; return b; };
   const chip = (word, title, on, run) => { const b = mk('button', { className: 'ly-btn rt-chip' + (on ? ' on' : ''), type: 'button', title, textContent: word }); b.onclick = () => { run(); lmBar(); draw(); }; return b; };
   const sl = (name, title, min, max, get, set, fmt) => {
     const out = mk('span', { textContent: fmt(get()) }), inp = mk('input', { type: 'range', min, max, value: get(), title });

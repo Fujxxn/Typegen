@@ -606,6 +606,7 @@ function fxRender() {
   else if ((sh.kind === 'depth' || sh.kind === 'dpane') && l && typeof fxDepthPane === 'function') fxDepthPane(pane, l, sh);
   else if (sh.kind === 'volume') withModifierFields(() => volFxPane(pane));
   else if (sh.kind === 'brush' && typeof fxBrushPane === 'function') fxBrushPane(pane);
+  if (!pane.childNodes.length) pane.append(fxEl('div', { className: 'fxdlg-none', textContent: 'Tick an effect on the left to add it. Its settings show here.' }));
   const ok = fxEl('button', { type: 'button', className: 'primary', textContent: 'OK', title: 'Keep the changes (Enter)' }); ok.onclick = () => closeFx(true);
   const cancel = fxEl('button', { type: 'button', textContent: 'Cancel', title: 'Put everything back as it was (Esc)' }); cancel.onclick = () => closeFx(false);
   const pv = fxEl('input', { type: 'checkbox', checked: fxWin.preview }); pv.onchange = e => { e.stopPropagation(); fxPreview(pv.checked); };
