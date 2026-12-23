@@ -35,14 +35,15 @@ window.addEventListener('beforeunload', e => {
 
 /* ----- downloads: project saves clear the dot; a picture can be caught instead of saved ----- */
 let essGrab = null;                    // { resolve, reject } while a picture is being caught for copy / print / JPEG
+let essCaught = false;                 // one was: the export's own message, which comes after it, names a file nobody gets
 {
   const dl0 = download, toast0 = toast;
   download = function (data, filename, type) {
-    if (essGrab && expEnding && type === 'image/png' && data instanceof Blob) { const g = essGrab; essGrab = null; g.resolve(data); return; }
+    if (essGrab && expEnding && type === 'image/png' && data instanceof Blob) { const g = essGrab; essGrab = null; essCaught = true; g.resolve(data); return; }
     return dl0.call(this, data, filename, type);
   };
   toast = function (msg) {
-    if (essGrab && expEnding && /^Exported/.test(msg)) return;
+    if (essCaught && expEnding && /^Exported/.test(msg)) { essCaught = false; return; }
     if (essGrab && expEnding && /before exporting|^(Not|Could not) export/.test(msg)) { const g = essGrab; essGrab = null; g.reject(new Error(msg)); return; }      // (no file is coming: said once, and the next real export is not caught)
     return toast0.apply(this, arguments);
   };
@@ -52,7 +53,7 @@ let essGrab = null;                    // { resolve, reject } while a picture is
 const essCanvasBlob = (c, empty) => c ? new Promise(r => c.toBlob(r, 'image/png')) : Promise.reject(new Error(empty));
 function essGrabPNG(scale) {      // exportPNG's download caught as a blob
   return new Promise((resolve, reject) => {
-    const mine = essGrab = { resolve, reject };
+    const mine = essGrab = { resolve, reject }; essCaught = false;
     const none = err => { if (essGrab === mine) { essGrab = null; reject(err || new Error('Nothing to export')); } };
     expInside = !!EXP;                  // (the PNG is a step of this file: app-export.js)
     Promise.resolve(exportPNG(scale)).then(() => none(), none);

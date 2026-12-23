@@ -9995,6 +9995,8 @@
         fresh(); await addMediaFiles([await pic(g => { g.fillStyle = '#000'; g.font = '16px sans-serif'; for (let i = 0; i < 10; i++) for (const x of [20, 160]) g.fillText('Lorem ipsum', x, 60 + i * 24); })], [0, 0]); await extractLayout(font.design.layers.at(-1)); const d = document.querySelector('#extractDlg[open]'); need(d && document.activeElement.classList.contains('primary'), 'the layout found: Enter does not apply it'); if (d) d.close();
       }
       need(/2024/.test(cartDay(Date.UTC(2024, 5, 5))), 'a snapshot of another year does not say which: ' + cartDay(Date.UTC(2024, 5, 5)));
+      // Print and Copy picture catch the PNG: no message of a file that was never saved
+      { fresh(); insertLayer({ id: layerId('S'), kind: 'shape', name: 'Rectangle', visible: true, locked: false, opacity: 1, x: -2, y: -2, w: 4, h: 4, color: '#ff0000', shape: TGLiveShape.clean({}) }); $('#toast').textContent = ''; await modeHook('picture', 2); await wait(30); need(!/Exported/.test($('#toast').textContent), 'a caught picture says: ' + $('#toast').textContent); }
       need(!errs.length, 'errors: ' + errs.slice(0, 3).join(' | '));
       if (bad.length) throw new Error('corners: ' + bad.join(' || '));
     } else if (scene === 'soakfinds') {
