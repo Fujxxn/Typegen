@@ -37,7 +37,7 @@ function newShapeLayer(box, at) {
   }
   checkpoint();
   const l = { id: layerId('S'), kind: 'shape', name: 'Shape', visible: true, locked: false, opacity: 1, x: box.x, y: box.y, w: box.w, h: box.h, color: SHP_COLOR, shape: shpClean({}) };
-  insertLayer(l);
+  insertLayer(l); placeInSight([l], null, true);      // (never under a picture: app-pick.js)
   selectLayer(l.id);
   renderLayers(); scheduleSave(); draw();
 }

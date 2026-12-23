@@ -604,6 +604,7 @@ function endDrag(ev) {
   if (drag.k === 'strokes') return strokeDragEnd();      // strokes of a drawing layer moved by the Move tool (app-strokes.js)
   snapShow = [];                         // (what the drag snapped to: app-guides.js)
   if (drag.snapLive) clearInterval(drag.snapLive);
+  if (designing()) for (const q of drag.k === 'line' ? [drag.b] : ['paint2', 'shape', 'sweep'].includes(drag.k) && drag.pts ? drag.pts.filter((q, i, a) => i === a.length - 1 || i % 8 === 0).map(q => ({ x: q[0], y: q[1] })) : []) inkHop(q);      // (what ends on a picture over its layer goes above it)
   const g = G(), d = drag;
   drag = null;
   flushDeferred();                       // tiles, preview strip and save held back during the drag (app.js, redraw pacing)

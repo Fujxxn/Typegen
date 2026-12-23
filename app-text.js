@@ -1504,7 +1504,7 @@ function textDown(p) {
     checkpoint();
     const l = box && box.w > 12 ? Object.assign(newTextLayer('', (box.x - r.left - view.x) / z, (box.y - r.top - view.y) / z), { bw: box.w / z, bh: Math.max(box.h / z, TEXT_DEF.size * TEXT_DEF.leading), pv: 1 })
       : newTextLayer('', p.x, p.y - TEXT_DEF.size * TEXT_DEF.leading / 2);
-    insertLayer(l);
+    insertLayer(l); placeInSight([l], null, true);      // (never under a picture: app-pick.js)
     designSel = l.id;
     renderLayers();
     editText(l, true);

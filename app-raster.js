@@ -166,7 +166,7 @@ async function rasterToDesign() {
     const t = { ...newInkLayer('Glyph ' + String.fromCodePoint(curCp)), adv: g.adv, cells: new Set(g.cells), strokes: JSON.parse(JSON.stringify(g.strokes)), paths: JSON.parse(JSON.stringify(g.paths)) };
     setMode('design');
     checkpoint();
-    insertLayer(t); selectLayer(t.id);
+    insertLayer(t); placeInSight([t]); selectLayer(t.id);
     return rasterizeLayers([t], { step: false });
   }
   try {
@@ -180,7 +180,7 @@ async function rasterToDesign() {
   const w = img.width / (Z100 * 2), h = img.height / (Z100 * 2), at = viewMid();
   const put = await pictureLayer({ canvas: c, x: at[0] - w / 2, y: at[1] - h / 2, w, h }, name);
   checkpoint();
-  insertLayer(put); moveToolFor(); selectLayer(put.id);
+  insertLayer(put); placeInSight([put]); moveToolFor(); selectLayer(put.id);
   renderLayers(); draw(); scheduleSave();
   toast(`“${name}” is a picture in the design`);
   return put;

@@ -396,8 +396,9 @@ function inkForBoard(p) {
   let to = null;
   for (let i = ls.length - 1; i >= 0 && !to; i--) if (isInk(ls[i]) && ls[i].board === id && ls[i].visible && !ls[i].locked) to = ls[i];
   if (!to) {
-    checkpoint();
+    inkCheckpoint();
     to = newInkLayer(layerName('ink'));
+    if (cur.color) to.color = cur.color;      // (the colour in hand)
     if (id) to.board = id;
     let at = ls.length;
     if (id) for (let i = ls.length - 1; i >= 0; i--) if (ls[i].board === id) { at = i + 1; break; }

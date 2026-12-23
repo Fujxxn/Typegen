@@ -223,7 +223,7 @@ function newVecLayer(t, box, more = {}) {
   checkpoint();
   const line = t === 'line', l = { id: layerId('V'), kind: 'vec', name: { rect: 'Rectangle', ellipse: 'Ellipse', line: 'Line' }[t] || 'Shape', visible: true, locked: false, opacity: 1, x: box.x, y: box.y, w: Math.max(1e-3, box.w), h: Math.max(1e-3, box.h), vec: TGVec.clean({ t, a: box.a, r: 0 }), color: vecLast, ...more };
   if (line) l.stroke = strokeClean({ ...STROKE_DEF, w: 4 / Z100, color: vecLast });
-  insertLayer(l);
+  insertLayer(l); placeInSight([l], null, true);
   selectLayer(l.id);
   if (typeof adoptLayers === 'function') adoptLayers();
   renderLayers(); scheduleSave(); draw();

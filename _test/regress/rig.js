@@ -1749,8 +1749,9 @@
       // a stroke over a picture with nothing selected: not on the empty first layer underneath, where nothing would show
       { const first = D().layers[0], g = box(0, 0, 30, 30); inkMeant = null; D().layers.push(g); D().active = first.id; designSel = null; T.refresh(); renderLayers(); T.setTool('brush'); await wait(60);
         await stroke([[5, 5], [8, 9], [12, 14]]);
-        const on = designInk(); need(on.id !== first.id && !isEmpty(on) && layerIndex(on.id) > layerIndex(g.id), 'the stroke went under the picture: ' + D().layers.map(l => l.name));
-        undo(); undo(); T.selectLayer(first.id); await wait(40); await stroke([[5, 5], [8, 9], [12, 14]]);
+        const on = designInk(); need(!isEmpty(on) && layerIndex(on.id) > layerIndex(g.id), 'the stroke went under the picture: ' + D().layers.map(l => l.name));
+        need(D().layers.length === 2, 'an empty layer was left under the picture');
+        undo(); need(layerIndex(first.id) === 0 && isEmpty(L(first.id)) && D().layers.length === 2, 'one undo did not take the stroke and its layer back'); T.selectLayer(first.id); await wait(40); await stroke([[5, 5], [8, 9], [12, 14]]);
         need(!isEmpty(L(first.id)), 'a layer picked in Layers did not take the stroke under a picture'); undo(); await wait(40);
         // Shift + arrow: ten at a time for a drawing too
         T.setTool('move'); const l = L(first.id); l.strokes = [{ w: 1, pts: [2, 2, 6, 6] }]; T.selectLayer(l.id); key('ArrowRight', { shiftKey: true }); need(Math.abs((designInk().strokes[0].pts[0] - 2) * Z100 - 10) < 0.01, 'Shift + arrow moved a drawing by ' + (designInk().strokes[0].pts[0] - 2)); undo(); }
@@ -10213,6 +10214,22 @@
       // again with that picture selected: the same layer above it is used, not another new one
       realClick(rowOf(photo.id).querySelector('.ly-name')); await wait(60); T.setTool('brush'); await stroke();
       need(ls().length === 4 && above.strokes.length === 2, 'a second stroke made another layer');
+      // the ways a stroke went under a picture: a layer with ink on it already, a picture that came after the layer was picked,
+      // a stroke that starts beside the picture, a picture with layers clipped to it, one in a group; each one undo step
+      { const at = (t, x, y) => { const r = cv.getBoundingClientRect(); cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, button: 0, buttons: t === 'pointerup' ? 0 : 1, clientX: r.left + view.x + x * view.z, clientY: r.top + view.y + y * view.z })); };
+        const go = async (tool, ...q) => { T.setTool(tool); at('pointerdown', ...q[0]); for (const p of q.slice(1)) { at('pointermove', ...p); await wait(16); } at('pointerup', ...q[q.length - 1]); await wait(60); };
+        const box = (id, o) => ({ id, kind: 'vec', name: id, visible: true, locked: false, opacity: 1, color: '#88aacc', x: 0, y: 0, w: 10, h: 10, vec: TGVec.clean({ t: 'rect', r: [0, 0, 0, 0] }), ...o });
+        const set = (...more) => { const l = { ...newInkLayer('Ink'), color: '#cc2200', strokes: [{ w: 1, pts: [-8, 2, -4, 3] }] }; designSel = null; T.design.boards = []; T.design.groups = []; T.design.layers = [l]; T.design.active = l.id; T.selectLayer(l.id); ls().push(...more); view.x = 300; view.y = 150; view.z = 20; T.refresh(); renderLayers(); return l; };
+        const over = (l, id, n, why) => { const on = designInk(); need(on !== l && l.strokes.length === 1 && layerIndex(on.id) > layerIndex(id) && on.strokes.length === 1 && on.color === l.color, why + ': ' + ls().map(q => q.name + (q.strokes ? q.strokes.length : '')).join(' < ')); need(hist.length === n + 1, why + ': ' + (hist.length - n) + ' undo steps'); };
+        let l = set(box('P')), n = hist.length;
+        await go('brush', [3, 3], [5, 5], [7, 6]); over(l, 'P', n, 'a layer picked before the picture came'); undo(); need(ls().length === 2, 'undo left a layer behind');
+        l = set(box('P')); n = hist.length; await go('brush', [-6, 5], [-3, 5], [1, 5], [6, 5]); over(l, 'P', n, 'a stroke that comes to the picture');
+        l = set(box('P')); n = hist.length; await go('line', [-6, 5], [6, 5]); over(l, 'P', n, 'a line that ends on the picture');
+        l = set(box('P'), box('C', { clip: true, w: 4 })); n = hist.length; await go('brush', [6, 3], [8, 5]); over(l, 'C', n, 'a picture with a layer clipped to it'); need(!designInk().clip, 'the new layer is clipped');
+        l = set(box('P', { group: 'G1' }), box('Q', { group: 'G1', x: 20 })); T.design.groups = [{ id: 'G1', name: 'G', visible: true, opacity: 1, open: true }]; for (const q of ls().slice(1)) q.group = 'G1'; n = hist.length; await go('brush', [3, 3], [5, 5]); over(l, 'P', n, 'a picture in a group'); need(designInk().group === 'G1', 'the new layer broke the group');
+        l = set(box('P', { blend: 'multiply' })); await go('brush', [3, 3], [5, 5]); need(l.strokes.length === 2, 'a picture that hides nothing sent the stroke away');
+        l = set(box('P')); T.selectLayer(l.id); await go('brush', [3, 3], [5, 5]); need(l.strokes.length === 2 && /Drawing under/.test($('#toast').textContent), 'a layer picked under the picture: drawn on, and said');
+        l = set(box('P')); T.selectLayer(l.id); newVecLayer('rect', { x: 6, y: 6, w: 8, h: 8 }); newShapeLayer({ x: 2, y: 2, w: 4, h: 4 }); need(ls().findIndex(q => q.kind === 'shape') > layerIndex('P'), 'a shape landed under the picture'); }
       res.stack = ls().map(l => l.kind + ':' + l.name); res.ok = true;
       done();
     } else if (/^look-/.test(scene)) {

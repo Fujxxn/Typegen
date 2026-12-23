@@ -678,6 +678,7 @@ let histN = 0;                           // steps taken so far (a drag knows by 
 function checkpoint() {
   fxRev++;
   if (fxHold) return;
+  if (inkStep !== null) { const same = hist[hist.length - 1] === inkStep; inkStep = null; if (same) return; }      // (a layer just made for this stroke: one step for both, app-design.js)
   hist.push(serialize());
   histN++; selNote();
   fut.length = 0;

@@ -69,20 +69,22 @@ function pickStack(p) {
 }
 // Files just placed (made: a run of layers, above the layer that was current) go over what would hide them: where most of
 // their place is painted by layers further up, they move above the highest of those (above its whole group, if they are not in it).
-// g: the group they came in, when they have one of their own.
-function placeInSight(made, g) {
+// g: the group they came in, when they have one of their own. drawn: put where the pointer was (a shape, a text): a picture over
+// any part of them is enough.
+function placeInSight(made, g, drawn) {
   const ls = font.design.layers, bs = made.map(layerBox).filter(Boolean);
   if (!bs.length) return;
   const x0 = Math.min(...bs.map(b => b[0])), y0 = Math.min(...bs.map(b => b[1])), x1 = Math.max(...bs.map(b => b[2])), y1 = Math.max(...bs.map(b => b[3]));
   const at = Math.max(...made.map(l => ls.indexOf(l)));
-  let over = null, n = 0;
+  let over = null, n = 0, pic = false;
   for (const u of [0.15, 0.5, 0.85]) for (const v of [0.15, 0.5, 0.85]) {
     const top = pickStack({ x: x0 + (x1 - x0) * u, y: y0 + (y1 - y0) * v }).find(l => ls.indexOf(l) > at);
     if (!top) continue;
     n++;
+    if (['media', 'smart', 'frame3d'].includes(top.kind)) pic = true;
     if (!over || ls.indexOf(top) > ls.indexOf(over)) over = top;
   }
-  if (n < 5) return;
+  if (n < 5 && !(drawn && pic)) return;
   const own = groupChain(g || made[0]).map(q => q.id), out = groupChain(over).find(q => !own.includes(q.id)), into = out ? out.parent : over.group;
   if (out) over = groupLayers(out.id).pop();
   for (const o of g ? [g] : made) { const k = g ? 'parent' : 'group'; if (into) o[k] = into; else delete o[k]; }
