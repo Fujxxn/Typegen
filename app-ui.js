@@ -1142,7 +1142,9 @@ document.addEventListener('keydown', e => {
   if (modeHook('ownsPlainKeys') && !mod && e.key !== 'F11') { if (k === 'escape') { closePop(); toggleHelp(false); } return; }      // (a mode whose own view owns plain keys, the 3D mode: font / design shortcuts never run there)
   if (mod && k === 'k') { e.preventDefault(); return openPrefs(); }
   if (k === 'escape') { const popOpen = !pop.hidden; closePop(); setPeek(false); toggleHelp(false); finishPen(); if (designing() && !popOpen && !textEd && !e.target.matches?.('input, select, textarea') && !document.querySelector('dialog[open]')) tfEnd(true); return; }      // (Esc: a transform is cancelled, app-transform.js)
-  if (e.target.matches?.('input, select, textarea') || document.querySelector('dialog[open]')) return;      // (a window or question box is up: it owns the keys)
+  // (a slider, a list or a switch just used keeps the focus: arrows are its own, but Ctrl Z and the like are still the app's)
+  const noText = mod && e.target.matches?.('select, input:is([type=range], [type=checkbox], [type=color])');
+  if ((e.target.matches?.('input, select, textarea') && !noText) || document.querySelector('dialog[open]')) return;      // (a window or question box is up: it owns the keys)
   if (kbdNav(e)) return;                // a control has focus: Tab, arrows, Enter and Space are its own (a11y.js)
   if (modeHook('keys', e, k)) return;      // the mode's own keys first (Lettering: letteringKey)
   if (k === 'tab') {                   // hold to peek at the glyphs, tap to keep the picker open

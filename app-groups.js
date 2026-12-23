@@ -644,9 +644,10 @@ function alignSel(how) {
   checkpoint();
   for (const u of us) {
     const b = u.b, dx = how === 'left' ? box[0] - b[0] : how === 'right' ? box[2] - b[2] : how === 'centre' ? (box[0] + box[2] - b[0] - b[2]) / 2 : 0, dy = how === 'top' ? box[1] - b[1] : how === 'bottom' ? box[3] - b[3] : how === 'middle' ? (box[1] + box[3] - b[1] - b[3]) / 2 : 0;
-    if (dx || dy) shiftLayers(u.ls, dx, dy);
+    if (Math.abs(dx) > 1e-9 || Math.abs(dy) > 1e-9) shiftLayers(u.ls, dx, dy);
   }
   if (typeof adoptLayers === 'function') adoptLayers();
+  stepIdle();                           // (aligned already: no step)
   draw(); layersSoon(); scheduleSave();
 }
 // axis 'x' | 'y', space: equal gaps between them, else equal steps between their middles
@@ -662,6 +663,7 @@ function distributeSel(axis, space) {
     for (const u of us) { move(u, at - u.b[i]); at += u.b[i + 2] - u.b[i] + gap; }
   } else { const a = mid(us[0]), z = mid(us[n - 1]); us.forEach((u, k) => move(u, a + (z - a) * k / (n - 1) - mid(u))); }
   if (typeof adoptLayers === 'function') adoptLayers();
+  stepIdle();
   draw(); layersSoon(); scheduleSave();
 }
 const AL_ICONS = { left: '<path d="M2.5 2v12M5 4.5h8v2.5H5zM5 9.5h5V12H5z"/>', centre: '<path d="M8 2v2.5M8 7v2.5M8 12v2M3.5 4.5h9V7h-9zM5 9.5h6V12H5z"/>', right: '<path d="M13.5 2v12M3 4.5h8v2.5H3zM6 9.5h5V12H6z"/>',
@@ -711,7 +713,7 @@ function grpClickTarget(l) {
 }
 cv.addEventListener('dblclick', e => {
   if (!designing() || tool !== 'move' || textEd) return;
-  const p = gpos(e), top = moveStack(p)[0], chain = top ? groupChain(top) : [];
+  const p = gpos(e), top = inkHeld(p) || moveStack(p)[0], chain = top ? groupChain(top) : [];
   if (!chain.length) return;
   const cur = currentGroup(), at = cur ? chain.indexOf(cur) : -1;
   if (at < 0) return;

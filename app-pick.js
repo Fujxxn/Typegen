@@ -119,13 +119,13 @@ function toolAutoSelect(e) {
 // The current drawing while the pointer is inside its outline, off its paint, over a layer below it (a photo behind it): a drag
 // there moves the whole drawing, as beside it on empty canvas (it took the photo, and on its paint one stroke). A click that does
 // not move takes what is under it (pickUp). null: anything else is there, or it is another group's.
-// The same for a selected text between its letters (its box), alone or one of several: over a photo, or its own copy a little
+// The same for a selected text (or smart object) between its letters (its box), alone or one of several: over a photo, or its own copy a little
 // off, half of the places to take hold of a word took the thing behind it.
 function inkHeld(p) {
   const top = moveStack(p)[0], ls = font.design.layers;
   return top && msLayers().find(l => {
-    if (!l || (l.kind !== 'text' && (l.kind !== 'ink' || msIds().length)) || l.adjust || l.locked || !l.visible || ls.indexOf(top) >= ls.indexOf(l)) return false;
-    if (l.kind === 'text') return inOutline(l, p.x, p.y);
+    if (!l || (!['text', 'smart'].includes(l.kind) && (l.kind !== 'ink' || msIds().length)) || l.adjust || l.locked || !l.visible || ls.indexOf(top) >= ls.indexOf(l)) return false;
+    if (l.kind !== 'ink') return inOutline(l, p.x, p.y);
     if (isEmpty(l) || (top.group && top.group !== l.group)) return false;
     const b = layerBounds(l);
     return b && p.x >= b[0] && p.x <= b[2] && p.y >= b[1] && p.y <= b[3];

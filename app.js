@@ -694,6 +694,7 @@ function checkpoint() {
 // before it still can (after an undo or two, a click on a layer to look at it threw the way forward away)
 let futGone = null;
 function stepBack() { if (!fxHold) { hist.pop(); redoBack(); } syncUndo(); }
+function stepIdle() { if (!fxHold && hist.length && hist[hist.length - 1] === serialize()) stepBack(); }      // (a handle dragged against its stop, or away and back)
 function redoBack() { if (futGone && futGone.n === histN && !fut.length) fut.push(...futGone.steps); futGone = null; }
 // commands that each take a step of their own, run as part of the step just taken
 function inStep(fn) { const was = fxHold; fxHold = true; try { return fn(); } finally { fxHold = was; } }

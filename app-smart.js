@@ -595,8 +595,9 @@ window.addEventListener('keydown', e => {
 }, true);
 // a double-click on one (app-finish.js). true: taken
 function smartDouble(p) {
-  const l = pickStack(p)[0];
-  if (!smartCan(l) || l.locked) return false;
+  // (between what is drawn in it too, its letters say, over whatever is below: as a text is)
+  const top = pickStack(p)[0], ls = font.design.layers, l = ls.slice(top ? ls.indexOf(top) : 0).reverse().find(x => x === top || (x.kind === 'smart' && x.visible && inOutline(x, p.x, p.y)));
+  if (!l || !smartCan(l) || l.locked) return false;
   smartEdit(l);
   return true;
 }

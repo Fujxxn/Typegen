@@ -9729,6 +9729,56 @@
       need(!errs.length, 'errors: ' + errs.join(' ; '));
       if (bad.length) throw new Error('soakfinds: ' + bad.join(' || '));
       res.ok = true;
+    } else if (scene === 'posterwork') {
+      // working on a poster by hand: typing, names, a copy dragged, steps that change nothing, Esc in a drag. Every line is
+      // asked, then all that fail are named
+      const bad = [], need = (ok, msg) => { if (!ok) bad.push(msg); }, errs = [];
+      addEventListener('error', e => errs.push(e.message));
+      setMode('design'); await wait(60); view.user = true; if (!layout.layers.open) togglePanel('layers', true); if (!layout.props.open) togglePanel('props', true);
+      const cr = cv.getBoundingClientRect(); Object.assign(view, { z: 20, x: 300, y: 200 });
+      const press = (k, o = {}, el) => (el || document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, code: /^[a-z]$/.test(k) ? 'Key' + k.toUpperCase() : k, bubbles: true, cancelable: true, ...o }));
+      const pe = (t, x, y) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: cr.left + view.x + x * view.z, clientY: cr.top + view.y + y * view.z, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 7, isPrimary: true, pointerType: 'mouse' }));
+      const pull = async (a, b, esc) => { pe('pointerdown', ...a); for (const k of [0.3, 0.7, 1]) pe('pointermove', a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k); if (esc) press('Escape', {}, document.body); pe('pointerup', ...b); await wait(40); };
+      const click = async (x, y) => { await wait(470); pe('pointerdown', x, y); pe('pointerup', x, y); };
+      const L = id => font.design.layers.find(l => l.id === id), field = () => document.querySelector('textarea.text-edit');
+      // a click with the Text tool: the next key is typed
+      setTool('text'); await click(0, 0); need(document.activeElement === field(), 'after a click with the Text tool the first key is not typed, but a shortcut');
+      field().value = 'NIGHT poster'; field().dispatchEvent(new Event('input', { bubbles: true })); press('Escape', {}, field()); await wait(30);
+      const a = designSel; need(!!L(a) && !textEd, 'no text was made');
+      // emptied while typing: gone, and undo brings it back; a setting changed while typing keeps its step
+      { const n = hist.length; editText(L(a)); await wait(20); field().value = ''; field().dispatchEvent(new Event('input', { bubbles: true })); press('Escape', {}, field()); await wait(30);
+        need(!L(a) && hist.length === n + 1, 'a text emptied while typing took ' + (hist.length - n) + ' undo steps'); if (hist.length > n) undo(); await wait(30); need(L(a) && L(a).text === 'NIGHT poster', 'an emptied text does not come back with undo'); }
+      if (L(a)) { selectLayer(a); const n = hist.length; editText(L(a)); await wait(20); press('b', { ctrlKey: true }, field()); press('i', { ctrlKey: true }, field()); press('Escape', {}, field()); await wait(30);
+        need(hist.length === n + 2, 'bold and italic while typing: ' + (hist.length - n) + ' undo steps'); undo(); need(L(a).weight === 700 && !L(a).italic, 'the first undo did not take back the italic alone'); undo(); await wait(30); }
+      // a click after an undo leaves redo where it was
+      setTool('move'); const pic = newVecLayer('rect', { x: 0, y: -6, w: 14, h: 4 }); selectLayer(a); checkpoint(); L(a).x += 1; undo(); const f = fut.length; await click(7, -4); await wait(30);
+      need(designSel === pic.id && fut.length === f && f > 0, 'a click on a layer took what could be redone: ' + f + ' → ' + fut.length);
+      // a group duplicated, the copy dragged from between the letters: the copy moves; a layer of it picked in Layers moves alone
+      { const other = newVecLayer('rect', { x: 2, y: 6, w: 4, h: 3 }); msSet([a, other.id]); groupSelected(); await wait(30); const g0 = font.design.groups[0].id; duplicateLayer(currentLayer().id); await wait(60);
+        const g1 = currentGroup(), copy = font.design.layers.find(l => l.kind === 'text' && l.group === (g1 && g1.id)); need(g1 && g1.id !== g0 && copy, 'Duplicate did not select the group\'s copy');
+        if (copy) { const q = quadBounds(copy), x0 = L(a).x, c0 = copy.x; let gap = null; for (let x = q[0] + 0.3; x < q[2] - 0.3 && !gap; x += 0.1) for (let y = q[1] + 0.5; y < q[3]; y += 0.2) if (!pickHits(copy, { x, y }) && pickHits(L(a), { x, y })) { gap = [x, y]; break; }
+          need(!!gap, 'no place between the letters found'); if (gap) await pull(gap, [gap[0] + 3, gap[1]]);
+          need(L(a).x === x0 && L(copy.id).x > c0 + 2, 'the copy dragged from between its letters: the original went instead'); }
+        selectLayer(a); const x1 = L(a).x, o1 = L(other.id).x, q = quadBounds(L(a)); let on = null; for (let x = q[0] + 0.2; x < q[2] && !on; x += 0.1) if (pickHits(L(a), { x, y: (q[1] + q[3]) / 2 }) && moveStack({ x, y: (q[1] + q[3]) / 2 }).includes(L(a))) on = [x, (q[1] + q[3]) / 2];
+        await wait(130); await pull(on, [on[0], on[1] + 2]); need(L(a).x === x1 && L(other.id).x === o1 && L(other.id).y === 6, 'a layer of a group picked in Layers took its group along'); }
+      // a group's name being typed while the list is drawn again
+      { selectGroup(font.design.groups[0].id); renameSel(); const i = lyList.querySelector('.ly-rename'); need(!!i, 'no field for the group\'s name');
+        if (i) { i.value = 'Ti'; insertLayer(newTextLayer('late', 0, 12)); renderLayers(); need(document.activeElement === i && i.isConnected, 'a layer arriving ended the name being typed'); press('Escape', {}, i); } }
+      // numbers: emptied goes back, typed as it was closes its step
+      selectLayer(pic.id); setTool('move'); await wait(60); const num = $('#tfBar input[type=number]'); { const n = hist.length; num.focus(); num.dispatchEvent(new Event('input', { bubbles: true })); num.blur(); await wait(30); need(!propGesture && hist.length === n, 'a number typed as it was left its step open'); }
+      { setTool('bucket'); await wait(60); const i = $('#bucketBar input[type=number]'); if (i) { const v = i.value; i.value = ''; i.dispatchEvent(new Event('change', { bubbles: true })); need(i.value === v, 'an emptied number of the Paint bucket became ' + i.value); } }
+      // the pen let go after two points, on a drawing and on a rectangle: nothing left
+      for (const id of [font.design.layers.find(l => isInk(l)).id, pic.id]) { setTool('move'); selectLayer(id); setTool('pen'); font.design.layers.forEach(l => l.strokes && l.strokes.forEach(s => delete s.dk)); const s0 = serialize(), n = hist.length; await click(-8, 4); await click(-6, 5); press('Escape', {}, document.body); await wait(30); need(!penPath && hist.length === n && serialize() === s0, 'an outline of two points let go left ' + (hist.length - n) + ' steps, or changed ' + id); }
+      // Esc in a gradient's drag; a double-click with the Rectangle tool: one shape
+      setTool('move'); selectLayer(pic.id); setTool('gradient'); { const n = hist.length; await pull([2, -5], [10, -3], true); need(hist.length === n && !L(pic.id).paint, 'Esc in a gradient\'s drag left the gradient'); }
+      setTool('vrect'); { const n = font.design.layers.length; await click(-9, 8); pe('pointerdown', -9, 8); pe('pointerup', -9, 8); await wait(30); need(font.design.layers.length === n + 1, 'a double-click with the Rectangle tool made ' + (font.design.layers.length - n) + ' shapes'); }
+      // a value typed with its unit; Ctrl Z with a slider in focus; aligned twice: one step
+      setTool('move'); selectLayer(pic.id); renderLayers(); await wait(60); { const inp = $('#p-layers .vfield > input[type=range]'); inp.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true })); const ed = $('.scrub-edit'); need(!!ed, 'a double-click on the opacity opens no field');
+        if (ed) { ed.value = '50%'; press('Enter', {}, ed); await wait(40); need(L(pic.id).opacity === 0.5, '50% typed gave ' + L(pic.id).opacity); const i2 = $('#p-layers .vfield > input[type=range]'); i2.focus(); press('z', { ctrlKey: true }, i2); await wait(40); need(L(pic.id).opacity === 1, 'Ctrl Z does nothing with a slider in focus'); } }
+      { const ls = font.design.layers.filter(l => l.kind === 'vec').slice(-2).map(l => l.id); msSet(ls); alignSel('left'); const n = hist.length; alignSel('left'); need(hist.length === n, 'aligned again, already aligned: a step that undoes nothing'); }
+      need(!errs.length, 'errors: ' + errs.join(' ; '));
+      if (bad.length) throw new Error('posterwork: ' + bad.join(' || '));
+      res.ok = true;
     } else if (scene === 'find') {
       // can someone new find things and do them: ordinary words in the palette, greyed rows that say why, Cut / Flip in
       // Edit, Esc on a menu, windows behind a tab, keys from a field, Preferences inside its frame, damaged files

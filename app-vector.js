@@ -543,7 +543,7 @@ function vecDragMove(p, e) {
   return true;
 }
 function vecDragEnd(d) {
-  if (d.k === 'vecnew') vecNewEnd(d); else if (d.k === 'vecr') { if (d.moved) { scheduleSave(); renderLayers(); } draw(); } else if (d.k === 'grad') gradEnd(d); else return false;
+  if (d.k === 'vecnew') vecNewEnd(d); else if (d.k === 'vecr') { if (d.moved) { stepIdle(); scheduleSave(); renderLayers(); } draw(); } else if (d.k === 'grad') gradEnd(d); else return false;
   return true;
 }
 

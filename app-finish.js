@@ -583,7 +583,7 @@ function snapLiveFin(d, now, quiet) {
 }
 // Esc while the button is down: what is being dragged goes back to where it was, with no undo step left (Photoshop's,
 // Illustrator's). Only drags that change nothing but the drawing; a transform's own Esc is Ctrl T's.
-const DRAG_BACK = new Set(['media', 'multi', 'board', 'strokes', 'node', 'handle', 'pathmove', 'guide', 'band', 'line', 'shpnew', 'vecnew']);
+const DRAG_BACK = new Set(['media', 'multi', 'board', 'strokes', 'node', 'handle', 'pathmove', 'guide', 'band', 'line', 'shpnew', 'vecnew', 'grad', 'vecr', 'shpdot', 'width', 'f3dnew']);
 let dragN = 0;
 cv.addEventListener('pointerdown', () => { dragN = histN; }, true);
 addEventListener('keydown', e => { if (e.key === 'Escape' && dragCancel()) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
