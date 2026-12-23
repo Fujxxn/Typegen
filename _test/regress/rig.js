@@ -4864,6 +4864,16 @@
         need(slotHeights(C(true, [1, 1.5]), 1000, 232).hs.join() === slotHeights(C(false, [1, 1.5]), 1000, 232).hs.join(), 'the share on a tall screen changed');
         need(presetDocks('Design').right.slots.every(s => s.auto) && cleanDocks(JSON.parse(JSON.stringify(presetDocks('Design')))).right.slots.every(s => s.auto), 'the default share is not known again after a restart');
       }
+      {   // a built-in pattern in colours of its own; one saved without them keeps its greys
+        const vec = (id, paint) => ({ ...base, id, kind: 'vec', name: id, color: '#3355ff', x: 0, y: 0, w: 4, h: 4, vec: { t: 'rect', r: [0, 0, 0, 0] }, paint });
+        await open([vec('Op', { kind: 'pattern', pattern: 'checker', scale: 1 })]);
+        const l = () => layerById('Op'), px = (x, y) => { const c = document.createElement('canvas'); c.width = c.height = 120; const g = c.getContext('2d'); g.scale(30, 30); paintLayer(g, l()); return [...g.getImageData(x, y, 1, 1).data].join(); };
+        need(px(4, 4) === '210,210,210,255' && px(20, 4) === '70,70,70,255' && !('color' in deserialize(serialize()).design.layers[0].paint), 'an old pattern does not look or save as it did: ' + px(4, 4) + ' ' + px(20, 4));
+        T.selectLayer('Op'); colourTarget = 'fill'; applyColour('#c02040');
+        need(l().paint && px(20, 4) === '192,32,64,255' && px(4, 4) === '210,210,210,255', 'a colour picked does not go to the pattern: ' + JSON.stringify(l().paint) + px(20, 4));
+        l().paint = TGPaint.clean({ ...l().paint, back: 'none' }); need(px(4, 4) === '0,0,0,0', 'no background is not see-through: ' + px(4, 4));
+        l().paint = TGPaint.clean({ ...l().paint, back: '#00FF80' }); need(px(4, 4) === '0,255,128,255' && deserialize(serialize()).design.layers[0].paint.back === '#00ff80', 'the background: ' + px(4, 4));
+      }
       {   // a line of text asked for in the app's own window
         let got = null, d;
         const ask = o => { got = null; askText({ text: 'Size', value: 12, note: 'Above 0', check: v => (+v > 0 ? '' : 'Too small'), ...o }, v => { got = v; }); d = document.querySelector('dialog.ask-text'); };

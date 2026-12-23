@@ -86,6 +86,7 @@ async function addColourImages(files) {
 // a shape's own gradient and stroke are what Fill and Outline mean for it: a colour picked goes to the gradient's stop in hand
 // (it took the whole gradient away) and to the stroke that shows (it put a second line round it, a Layer Style stroke)
 const colStop = l => (['vec', 'shape'].includes(l.kind) && l.paint && l.paint.kind === 'gradient' ? clamp(gradStop, 0, l.paint.stops.length - 1) : -1);
+const colPat = l => ['vec', 'shape'].includes(l.kind) && !!l.paint && l.paint.kind === 'pattern' && patOwn(l.paint.pattern);      // (a pattern of the app's: the colour of its marks)
 const colStroke = l => ['vec', 'shape'].includes(l.kind) && !!(l.stroke && l.stroke.on && !l.stroke.paint);
 // what the current target is now, and whether it can be coloured
 function colourNow() {
@@ -93,6 +94,7 @@ function colourNow() {
   if (colourTarget === 'bg') { const b = font.design.bg || '#ffffff'; return { ok: true, hex: b === 'transparent' ? '#ffffff' : b }; }
   if (colourTarget === 'fill' && tool === 'bucket') return { ok: true, hex: BUCKET.color };      // (with the Paint bucket in hand: its colour, app-bucket.js)
   if (colourTarget === 'fill' && colStop(l) >= 0) return { ok: true, hex: l.paint.stops[colStop(l)][1], note: 'Colour of the gradient’s stop in hand' };
+  if (colourTarget === 'fill' && colPat(l)) return { ok: true, hex: patColors(l.paint)[0], note: 'Colour of the pattern (its background: Properties)' };
   if (colourTarget === 'outline' && colStroke(l)) return { ok: true, hex: l.stroke.color, note: 'The shape’s own stroke' };
   if (colourTarget === 'fill') return kindHook(l, 'fill') ? { ok: true, hex: l.color || '#111111' } : { ok: false, why: l.kind === 'media' ? 'Pictures have no fill colour' : `${kindHook(l, 'noun')}: it has no single fill colour` };
   if (colourTarget === 'outline') return l.kind === 'media' ? { ok: false, why: 'Pictures have no outline' } : { ok: true, hex: layerOutline(l).color };
@@ -107,6 +109,7 @@ function applyColour(hex, live) {
   const l = currentLayer();
   if (colourTarget === 'bg') font.design.bg = hex;
   else if (colourTarget === 'fill' && colStop(l) >= 0) { const at = colStop(l), v = { ...l.paint, stops: l.paint.stops.map((s, i) => (i === at ? Object.assign([...s], { 1: hex }) : s)) }; for (const o of vecAll(l)) o.paint = TGPaint.clean(v); }
+  else if (colourTarget === 'fill' && colPat(l)) { for (const o of vecAll(l)) if (colPat(o)) o.paint = TGPaint.clean({ ...o.paint, color: hex }); else { o.color = hex; delete o.paint; } }
   else if (colourTarget === 'outline' && colStroke(l)) { for (const o of vecAll(l)) if (o === l || colStroke(o)) o.stroke = { ...o.stroke, color: hex }; }
   else if (colourTarget === 'fill') { for (const o of ['vec', 'shape'].includes(l.kind) ? vecAll(l) : [l]) { o.color = hex; if (o.paint) delete o.paint; } if (l.kind === 'vec') vecLast = hex; }
   else if (colourTarget === 'outline') { const s = fxFirst(l, 'stroke', 'layer', { color: OUTLINE_DEF.color, size: OUTLINE_DEF.width, position: 'outside' }); s.color = hex; s.on = true; }
