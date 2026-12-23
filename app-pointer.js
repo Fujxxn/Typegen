@@ -571,6 +571,7 @@ cv.addEventListener('pointerdown', e => {
     }
     case 'pen': {
       const q = e.shiftKey ? snapHalf(p) : p, vec = !penPath && vecInkLayer();
+      if (penPath && penPath.nodes.length && designing()) { inkHopAlong(penPath.nodes[penPath.nodes.length - 1], q); g = G(); }      // (a side that crosses a picture: the outline goes above it)
       checkpoint();
       if (!penPath) penFrom = { steps: [], vec, was: vec && { ...vec } };
       if (penFrom) penFrom.steps.push(histN);
@@ -707,7 +708,7 @@ cv.addEventListener('pointermove', e => {
       q.push(sm.x, sm.y);
       drag.raw.push({ x: sm.x, y: sm.y, t: e.timeStamp, p: e.pressure, pen: e.pointerType === 'pen' });
       if (drag.snapLive) snapLiveFin(drag, e.timeStamp, true);
-      inkHop(p, drag.st);              // (it comes to a picture over its layer: app-design.js)
+      inkHopAlong({ x: q[n - 2], y: q[n - 1] }, p, drag.st);              // (it comes to a picture over its layer: app-design.js)
       break;
     }
     case 'sweepBend': {        // the line bends through the pointer; its fills follow at once

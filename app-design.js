@@ -1174,8 +1174,10 @@ function inkForDrawing(p) {
   if (!sel || sel.kind === 'ink') return;
   const from = designInk(), picked = designSel, up = inkAbove(sel);
   if (picked) inkMeant = { id: up.id, under: new Set(inkOver(up).map(b => b.id)) };      // (that picture was picked: right above it is where it was meant to go)
-  if (penPath && from !== up && from.paths.includes(penPath)) { from.paths = from.paths.filter(q => q !== penPath); up.paths.push(penPath); }      // (an outline half drawn goes along)
+  penAlong(from, up);
 }
+// (an outline half drawn goes along)
+function penAlong(from, up) { if (penPath && from !== up && from.paths.includes(penPath)) { from.paths = from.paths.filter(q => q !== penPath); up.paths.push(penPath); } }
 // a stroke in hand that comes to a picture over its layer: from there on, and from its start, it is on the layer above it
 function inkHop(p, st) {
   if (!designing() || (typeof vecInk === 'function' && vecInk())) return;
@@ -1185,6 +1187,12 @@ function inkHop(p, st) {
   if (st) from.strokes = from.strokes.filter(q => q !== st);
   const up = inkAbove(top, !!st);
   if (st) up.strokes.push(st);
+  penAlong(from, up);
+}
+// the same all the way from a to b (a straight line, a quick stroke whose points lie far apart): a picture crossed between them counts too
+function inkHopAlong(a, b, st) {
+  const n = clamp(Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) * view.z / 12), 1, 300);
+  for (let i = 1; i <= n; i++) inkHop({ x: a.x + (b.x - a.x) * i / n, y: a.y + (b.y - a.y) * i / n }, st);
 }
 function addInkLayer() {
   checkpoint();
