@@ -95,15 +95,15 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-export.js` | 218 | [app-export.md](app-export.md) | Typegen app: a file being written (PNG, JPEG, WebP, SVG, PDF, Copy picture / Copy as SVG, Print). A file's materials are shaded at its own … |
 | `app-glyph.js` | 319 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
 | `app-ui.js` | 1296 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
-| `app-dock.js` | 703 | [app-dock.md](app-dock.md) | Typegen app: windows (the panels): float anywhere, dock in a column on the left or right edge, stack several in a column and group them as … |
-| `app-scrub.js` | 168 | [app-scrub.md](app-scrub.md) | Typegen app: scrubbable values. Drag a setting's name (or icon) or its value left / right to change it, in every panel: Shift moves 10x fas… |
+| `app-dock.js` | 705 | [app-dock.md](app-dock.md) | Typegen app: windows (the panels): float anywhere, dock in a column on the left or right edge, stack several in a column and group them as … |
+| `app-scrub.js` | 190 | [app-scrub.md](app-scrub.md) | Typegen app: scrubbable values. Drag a setting's name (or icon) or its value left / right to change it, in every panel: Shift moves 10x fas… |
 | `app-panels.js` | 630 | [app-panels.md](app-panels.md) | Typegen app: brush element lists (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the othe… |
 | `app-prefs.js` | 352 | [app-prefs.md](app-prefs.md) | Typegen app: brush locks UI, Edit > Preferences, the node editor and processor panels. Shares one scope with the other app files: classic s… |
 | `app-lettering.js` | 717 | [app-lettering.md](app-lettering.md) | Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes. Shares one scope with the other app files: cla… |
 | `app-hud.js` | 989 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
 | `app-switchskin.js` | 371 | [app-switchskin.md](app-switchskin.md) | Typegen app: Arcade, the skin of the Switcher (hold Tab) and the Variant Switcher (Shift + Tab): a game select screen after references/misc… |
 | `app-pvwork.js` | 229 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
-| `app-design.js` | 1554 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
+| `app-design.js` | 1555 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
 | `app-transform.js` | 422 | [app-transform.md](app-transform.md) | Typegen app: transform modes for pictures and text boxes (design mode, Move tool). Shares one scope with the other app files (classic scrip… |
 | `app-layers.js` | 993 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-layermask.js` | 508 | [app-layermask.md](app-layermask.md) | Typegen app: layer masks (Photoshop's userMask) on every kind of layer, on adjustment layers and on groups, in design mode. A mask hides pa… |
@@ -175,7 +175,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-console-gl.js` | 378 | [app-console-gl.md](app-console-gl.md) | Typegen app: the pictures of the Modifier console (app-console.js), drawn in WebGL2: a modifier's card, after references/misc/modifier-card… |
 | `app-console.js` | 580 | [app-console.md](app-console.md) | Typegen app: the Modifier console (design mode; Window › Modifier console, Ctrl Alt M, the button beside Add modifier). The current layer's… |
 | `app-multisel.js` | 318 | [app-multisel.md](app-multisel.md) | Typegen app: several layers selected at once, in design mode. In the Layers window: Ctrl + click a row adds it or takes it away, Shift + cl… |
-| `app-groups.js` | 981 | [app-groups.md](app-groups.md) | Typegen app: layer groups and the layer commands that work on whole layers, in design mode (Photoshop's Layer menu). Groups (layerSection):… |
+| `app-groups.js` | 982 | [app-groups.md](app-groups.md) | Typegen app: layer groups and the layer commands that work on whole layers, in design mode (Photoshop's Layer menu). Groups (layerSection):… |
 | `app-strokegroups.js` | 421 | [app-strokegroups.md](app-strokegroups.md) | Typegen app: groups of strokes, the box that selects strokes, and their order in the stack, as Illustrator's, in design mode with the Move … |
 | `app-raster.js` | 187 | [app-raster.md](app-raster.md) | Typegen app: Rasterize, as Photoshop's Layer › Rasterize, for everything in design mode (and a glyph, the lettering word or the 3D scene in… |
 | `app-bucket.js` | 284 | [app-bucket.md](app-bucket.md) | Typegen app: the Paint bucket (G, design mode), as Photoshop's. What a press fills: - a picture's pixels: every pixel like the one pressed,… |
@@ -698,20 +698,20 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-dock.js
 
-- 7–703  windows  _(697 lines)_
+- 7–705  windows  _(699 lines)_
   - 190–323  placing every window  _(134 lines)_
   - 324–438  moving windows: drag a header (or a tab) to float it, to a screen edge to dock it, onto a docked window to stack or tab  _(115 lines)_
   - 439–537  splitters: a column's width, the share of height between two places in a column  _(99 lines)_
   - 538–591  layouts: Window > Layout  _(54 lines)_
-  - 592–622  the options bar (Photoshop): what the tool in hand can do, under the menu bar  _(31 lines)_
-  - 623–658  which window is being worked in (highlighted, in front), folding, resetting  _(36 lines)_
-  - 659–661  dock zones: shown at both edges while a window is dragged, so it is clear where it can go  _(3 lines)_
-  - 662–703  each mode remembers its own open windows  _(42 lines)_
+  - 592–624  the options bar (Photoshop): what the tool in hand can do, under the menu bar  _(33 lines)_
+  - 625–660  which window is being worked in (highlighted, in front), folding, resetting  _(36 lines)_
+  - 661–663  dock zones: shown at both edges while a window is dragged, so it is clear where it can go  _(3 lines)_
+  - 664–705  each mode remembers its own open windows  _(42 lines)_
 
 ### app-scrub.js
 
-- 9–124  scrubbing values  _(116 lines)_
-- 125–168  value fields: every slider row in a window  _(44 lines)_
+- 9–146  scrubbing values  _(138 lines)_
+- 147–190  value fields: every slider row in a window  _(44 lines)_
 
 ### app-panels.js
 
@@ -763,7 +763,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-design.js
 
-- 7–1554  design mode  _(1548 lines)_
+- 7–1555  design mode  _(1549 lines)_
   - 152–215  many layers: only what is on screen is painted  _(64 lines)_
   - 216–303  a drawing layer moved whole: its traced contours shifted, not traced again  _(88 lines)_
   - 304–362  the endless background: paper, a grid that keeps its spacing on screen at any zoom, the origin  _(59 lines)_
@@ -775,7 +775,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 924–993  smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin  _(70 lines)_
   - 994–1161  the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect)  _(168 lines)_
   - 1162–1336  layer operations (the Layers panel, menus and keys call these)  _(175 lines)_
-  - 1337–1554  File > New design canvas, right-click menu, PNG export  _(218 lines)_
+  - 1337–1555  File > New design canvas, right-click menu, PNG export  _(219 lines)_
 
 ### app-transform.js
 
@@ -1339,7 +1339,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 624–741  move, align, distribute  _(118 lines)_
   - 701–741  a click on a grouped layer takes its group (Illustrator's Selection tool)  _(41 lines)_
 - 742–899  Free Transform of several layers (Ctrl T)  _(158 lines)_
-- 900–981  the Layer menu, and its keys  _(82 lines)_
+- 900–982  the Layer menu, and its keys  _(83 lines)_
 
 ### app-strokegroups.js
 

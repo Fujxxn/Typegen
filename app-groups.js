@@ -931,7 +931,8 @@ function layerMenuItems(short) {
     { label: mp.label, inline: 'Merge', short: mp.short, kbd: many ? 'Ctrl E' : undefined, disabled: !mp.ls.length, preview: () => mp.ls.map(x => x.id), run: () => mergeSelected() },
     !short && { label: 'Merge visible', inline: 'Merge', short: 'Visible', kbd: 'Ctrl Shift E', preview: () => visibleHere().map(x => x.id), run: () => mergeVisible() },
     !short && { label: 'Stamp visible (a merged copy on top)', inline: 'Merge', short: 'Stamp', kbd: 'Ctrl Alt Shift E', preview: () => visibleHere().map(x => x.id), run: () => stampVisible() },
-    ...styleRows(ls),                   // (Copy / Paste Layer Style: app-fx.js)
+    { label: 'Layer Style…', inline: 'Style', short: 'Edit…', kbd: 'Shift F', disabled: ls.length !== 1, why: 'Select one layer', run: () => openFx({ kind: 'layer', layer: ls[0] }) },
+    ...styleRows(ls).map(it => ({ ...it, inline: 'Style', short: it.label.split(' ')[0] })),      // (Copy / Paste Layer Style: app-fx.js; one row, so that the menu fits a small screen)
     ...(!short ? inkVecRow(currentLayer()) : []),      // (Convert to vector shape: app-vector.js)
     rasterRow(),                        // (Photoshop's Rasterize submenu: app-raster.js)
     many && short && { label: 'Copy', kbd: 'Ctrl C', run: copyAny },

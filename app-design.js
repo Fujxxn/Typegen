@@ -1411,6 +1411,7 @@ function designMenu(e) {
     ...(!l && typeof tzMenuRows === 'function' ? tzMenuRows(e) : []),      // (Tatreez brush in hand: Build motif…, app-tatreez.js)
     ...(!l && typeof tzChartRows === 'function' ? tzChartRows(ink, 'Export ') : []),      // (its stitch chart: app-tatreez-chart.js)
     depthIsPic(l) && !l.locked && { svg: picSvg('cutout'), label: 'Picture tools', more: true, run: sub(PIC_ROWS.map(p => p.row(l, x, y)).filter(Boolean).map(it => ({ ...it, run: () => { pick(); it.run(x, y); } }))) },      // (Remove background, Select object, Erase, Crop…: the Layer Style window's Picture list)
+    (l || !empty) && !msIds().length && { label: 'Layer Style…', kbd: 'Shift F', run: () => { if (l) pick(); openFx({ kind: 'layer', layer: l || currentLayer() }); } },      // (shadow, stroke, glow…: it was only in the row's menu in Layers)
     (depthIsPic(l) || fxPicBelow(l)) && { svg: picSvg('pic'), label: 'Depth Map & picture…', run: () => { pick(); openFx({ kind: 'layer', layer: l }, 'depth'); } },
     seeThruPic(l) && { svg: `<svg viewBox="0 0 16 16">${SEETHRU_ICON}</svg>`, label: seeThruLabel(l), run: () => { pick(); seeThru(l, x, y); } },
     pmPicItem(l),      // (app-frame3d-match.js)
