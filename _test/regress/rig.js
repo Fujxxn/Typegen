@@ -12458,6 +12458,10 @@
       { newShapeLayer({ x: 1, y: 1, w: 4, h: 4 }); const l = currentLayer(); setLayer(l.id, { x: 9 }); setLayer(l.id, { name: 'Logo' }); setLayer(l.id, { visible: false }); deleteLayer(l.id); undo();
         essHistoryMenu(200, 100); const t = [...$('#pop').querySelectorAll('button')].map(b => b.querySelector('.ml').textContent); closePop();
         need(t[0] === 'Deleted “Logo”' && t[2] === 'Hid “Logo”' && t[3] === 'Renamed “Logo”' && t[4] === 'Moved “Square”' && t[5] === 'New “Square”', 'the history: ' + t.slice(0, 7).join(' | ')); }
+      // a file that is no project, or half of one, is named and told apart
+      { const say = async f => { try { await openProjectFile(f); return 'opened'; } catch (err) { return projectSays(err, f); } };
+        need(/^“a\.typegen\.json” is damaged/.test(await say(new File(['{"app":"typegen","ve'], 'a.typegen.json'))), 'half a project: ' + await say(new File(['{"app":"typegen","ve'], 'a.typegen.json')));
+        need(/^“p\.png” is a picture/.test(await say(new File(['x'], 'p.png', { type: 'image/png' }))) && /^“o\.json” is not/.test(await say(new File(['{"a":1}'], 'o.json'))), 'a picture, or other JSON, opened as a project'); }
       // (next)
       res.ok = true;
     } else throw new Error('unknown ui scene ' + scene);

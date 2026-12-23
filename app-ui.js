@@ -974,7 +974,7 @@ $('#fileIn').addEventListener('change', async e => {
     await openProjectFile(file);
     toast('Opened ' + file.name);
   } catch (err) {
-    toast(projectSays(err));
+    toast(projectSays(err, file), 6000);
   }
 });
 

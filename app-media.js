@@ -333,7 +333,7 @@ window.addEventListener('drop', async e => {
   if (files.some(f3dIsModel)) return f3dDropModels(files, at);      // (3D models, with their .mtl and picture files: app-frame3d-edit.js)
   const proj = files.find(f => /\.(json|typegen)$/i.test(f.name)), fnt = files.find(f => /\.(otf|ttf|woff)$/i.test(f.name));
   if (proj) {
-    try { await openProjectFile(proj); toast('Opened ' + proj.name); } catch (err) { toast(projectSays(err)); }
+    try { await openProjectFile(proj); toast('Opened ' + proj.name); } catch (err) { toast(projectSays(err, proj), 6000); }
     return;
   }
   if (fnt) {
@@ -422,7 +422,14 @@ async function mediaGather() {
 const MEDIA_LOST = new Set();           // (pictures that were missing before: said once)
 let mediaIds = (design = font.design) => [...new Set([...design.layers.filter(l => l.kind === 'media').map(l => l.media.id), ...(typeof f3dPlaneIds === 'function' ? f3dPlaneIds(design) : [])])];
 // (a JSON error, or any other that is not about the file, says only that it is not a project)
-const projectSays = err => (/^(That file|The file)/.test(err && err.message || '') ? err.message : 'That file is not a Typegen project');
+// file: which it was, so that a project cut short is not told it is none, and a picture is told where pictures go
+const projectSays = (err, file) => {
+  const m = err && err.message || '', n = file && file.name ? `“${file.name}”` : '';
+  if (/^The file/.test(m)) return n ? m.replace(/^The file/, n) : m;
+  if (n && /\.typegen(\.json)?$/i.test(file.name)) return `${n} is damaged or only part of it was saved, so it can’t be opened. File › Snapshots › Restore snapshot may have an earlier copy`;
+  if (n && mediaKindOf(file)) return `${n} is a picture or video, not a project: File › Import › Place image puts it in this one`;
+  return n ? `${n} is not a Typegen project` : 'That file is not a Typegen project';
+};
 // A project file opened: either form. Throws, with a message to show, when it is neither; what is open is not touched then
 async function openProjectFile(file) {
   const h = new Uint8Array(await file.slice(0, 4).arrayBuffer());
