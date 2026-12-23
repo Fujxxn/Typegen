@@ -103,7 +103,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-hud.js` | 989 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
 | `app-switchskin.js` | 371 | [app-switchskin.md](app-switchskin.md) | Typegen app: Arcade, the skin of the Switcher (hold Tab) and the Variant Switcher (Shift + Tab): a game select screen after references/misc… |
 | `app-pvwork.js` | 229 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
-| `app-design.js` | 1619 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
+| `app-design.js` | 1614 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
 | `app-transform.js` | 424 | [app-transform.md](app-transform.md) | Typegen app: transform modes for pictures and text boxes (design mode, Move tool). Shares one scope with the other app files (classic scrip… |
 | `app-layers.js` | 1134 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-layermask.js` | 508 | [app-layermask.md](app-layermask.md) | Typegen app: layer masks (Photoshop's userMask) on every kind of layer, on adjustment layers and on groups, in design mode. A mask hides pa… |
@@ -120,7 +120,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-depth.js` | 136 | [app-depth.md](app-depth.md) | Typegen app: depth for pictures. Each still picture file (media id) can get one depth map (TGDepth in depth.js: how near each pixel is, 1 =… |
 | `app-vision.js` | 1156 | [app-vision.md](app-vision.md) | Typegen app: picture vision. What the picture models (vision.js) and their maths (vision-math.js) do for picture layers: - one layer mask p… |
 | `app-depthfx.js` | 350 | [app-depthfx.md](app-depthfx.md) | Typegen app: what the Layer Style window's Depth Map does to layers (spec docs/superpowers/specs/2026-11-23-layer-style-depth-design.md). S… |
-| `app-guides.js` | 467 | [app-guides.md](app-guides.md) | Typegen app: guides, snapping and layout grids in design mode. Shares one scope with the other app files (classic scripts, loaded in order … |
+| `app-guides.js` | 536 | [app-guides.md](app-guides.md) | Typegen app: guides, snapping and layout grids in design mode. Shares one scope with the other app files (classic scripts, loaded in order … |
 | `app-boards.js` | 872 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
 | `app-svg.js` | 288 | [app-svg.md](app-svg.md) | Typegen app: SVG export, in every mode. Ink is written as vector paths: the same outlines the canvas fills (layerPath / gpath / lpath, thro… |
 | `app-pdf.js` | 235 | [app-pdf.md](app-pdf.md) | Typegen app: PDF export for print (design mode, an artboard at a time, or the whole canvas). The board is exported as SVG first (app-svg.js… |
@@ -776,19 +776,19 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-design.js
 
-- 7–1619  design mode  _(1613 lines)_
+- 7–1614  design mode  _(1608 lines)_
   - 152–215  many layers: only what is on screen is painted  _(64 lines)_
   - 216–303  a drawing layer moved whole: its traced contours shifted, not traced again  _(88 lines)_
   - 304–362  the endless background: paper, a grid that keeps its spacing on screen at any zoom, the origin  _(59 lines)_
   - 363–407  a layer's look: colour, blend, clipping, shadow, outline, adjustments, flip  _(45 lines)_
   - 408–587  a layer carried by the Move tool: its styles and modifiers are not worked out again on every step  _(180 lines)_
   - 588–710  materials on ink and text layers (the Processor's Material, the Material window): material.js shading  _(123 lines)_
-  - 711–916  drawing the layers  _(206 lines)_
-  - 917–969  rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked  _(53 lines)_
-  - 970–1039  smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin  _(70 lines)_
-  - 1040–1208  the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect)  _(169 lines)_
-  - 1209–1384  layer operations (the Layers panel, menus and keys call these)  _(176 lines)_
-  - 1385–1619  File > New design canvas, right-click menu, PNG export  _(235 lines)_
+  - 711–911  drawing the layers  _(201 lines)_
+  - 912–964  rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked  _(53 lines)_
+  - 965–1036  smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin  _(72 lines)_
+  - 1037–1203  the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect)  _(167 lines)_
+  - 1204–1379  layer operations (the Layers panel, menus and keys call these)  _(176 lines)_
+  - 1380–1614  File > New design canvas, right-click menu, PNG export  _(235 lines)_
 
 ### app-transform.js
 
@@ -923,11 +923,11 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-guides.js
 
 - 17–98  guides  _(82 lines)_
-- 99–152  snapping  _(54 lines)_
-- 153–201  drawing: layouts, guides, what was snapped to  _(49 lines)_
-- 202–282  layout grid on an artboard  _(81 lines)_
-- 283–444  extract a layout grid from a picture  _(162 lines)_
-- 445–467  menus  _(23 lines)_
+- 99–223  snapping  _(125 lines)_
+- 224–270  drawing: layouts, guides, what was snapped to  _(47 lines)_
+- 271–351  layout grid on an artboard  _(81 lines)_
+- 352–513  extract a layout grid from a picture  _(162 lines)_
+- 514–536  menus  _(23 lines)_
 
 ### app-boards.js
 

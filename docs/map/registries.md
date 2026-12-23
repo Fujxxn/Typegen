@@ -402,7 +402,7 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `]` | app-vision.js:1071 | `else if (k === ']') { st.size = Math.min(300, st.size * 1.25); draw(); }` |
 | `[` | app-vision.js:1072 | `else if (k === '[') { st.size = Math.max(3, st.size / 1.25); draw(); }` |
 | `grow` | app-depthfx.js:309 | `const sl = (title, k) => pSlider('', title, k === 'grow' ? -50 : 0, 50, 1, () => l.mask[k], v => { l.mask[k] …` |
-| `Enter` | app-guides.js:224 | `const enterIsOk = dlg => dlg.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('in…` |
+| `Enter` | app-guides.js:293 | `const enterIsOk = dlg => dlg.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('in…` |
 | `x` `y` | app-boards.js:550 | `bd[k] += d; cargoShift(cg, k === 'x' ? d : 0, k === 'y' ? d : 0, true); syncBoardBar();` |
 | `d` `j` | app-boards.js:648 | `if ((k === 'd' \|\| k === 'j') && b) { e.preventDefault(); e.stopImmediatePropagation(); duplicateBoard(b); }` |
 | `c` | app-boards.js:649 | `else if (k === 'c' && b) { e.preventDefault(); e.stopImmediatePropagation(); copyBoard(b); }` |

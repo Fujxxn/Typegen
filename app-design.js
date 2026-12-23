@@ -830,13 +830,8 @@ const rotHandle = l => { const b = boxOf(l), q = tfPoint(l, b.x + b.w / 2, b.y -
 const rotAt = (p, l) => { if (!l || l.locked || !l.visible || !tfActive(l)) return false; const h = rotHandle(l).at; return Math.hypot(p.sx - h[0], p.sy - h[1]) <= HANDLE + 5; };
 function drawDesignOverlay() {
   if (drag && ['media', 'multi', 'move'].includes(drag.k) && drag.guides) {         // smart guides: what the picture snapped to
-    ctx.strokeStyle = '#ff3d9a'; ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (const g of drag.guides) {
-      if (g.x !== undefined) { const x = Math.round(view.x + g.x * view.z) + 0.5; ctx.moveTo(x, 0); ctx.lineTo(x, chh); }
-      else { const y = Math.round(view.y + g.y * view.z) + 0.5; ctx.moveTo(0, y); ctx.lineTo(cw, y); }
-    }
-    ctx.stroke();
+    const m = drag.k === 'media' && layerById(drag.id);
+    drawSnapLines(drag.guides, m ? layerBox(m) : null);      // (from the thing in hand to what it lines up with, the gaps in px: app-guides.js)
     drawSnapLabels(drag.guides);        // (what each line is, beside the pointer: app-guides.js)
   }
   drawGuides();                         // layout grids, guides, what a drag snapped to (app-guides.js)
@@ -978,7 +973,8 @@ function layerBox(l) {
 }
 // Every target says what it is (xs.why / ys.why, the same places: 'Word · left edge'), and pts are points that snap both
 // ways at once (a drawing's anchors and stroke ends, a layer's centre), each with its why
-const snapAdd = (a, v, why) => { if (!Number.isFinite(v)) return; a.push(v); (a.why || (a.why = []))[a.length - 1] = why; };
+// (span: from where to where the thing reaches along its line, [low, high]; none: a guide or the grid, which has no ends)
+const snapAdd = (a, v, why, span) => { if (!Number.isFinite(v)) return; a.push(v); (a.why || (a.why = []))[a.length - 1] = why; (a.span || (a.span = []))[a.length - 1] = span; };
 // The Move tool. A hand that shakes a pixel or two in a click moves nothing (the layer went a hair, and the layer under it was
 // taken as well): true while a press has not gone anywhere yet
 let pressAt = null;
@@ -992,29 +988,29 @@ function moveSnap(d, ls, dx, dy, e) {
   if (ui.snap === false || e.altKey || d.whole) return [dx, dy];
   if (d.sn === undefined) { const b = boundsOf(ls); d.sn = b && { b, T: snapTargets(new Set(ls.map(l => l.id))) }; }
   if (!d.sn) return [dx, dy];
-  const { b, T } = d.sn, tol = 6 / view.z, mid = (i, v) => [b[i] + v, (b[i] + b[i + 2]) / 2 + v, b[i + 2] + v];
-  const sx = down ? null : snapOne(mid(0, dx), T.xs, tol), sy = across ? null : snapOne(mid(1, dy), T.ys, tol);
-  if (sx) { dx += sx.d; d.guides.push({ x: sx.t, why: ['left edge', 'centre', 'right edge'][sx.edge] + ' → ' + sx.why }); }
-  if (sy) { dy += sy.d; d.guides.push({ y: sy.t, why: ['top edge', 'centre', 'bottom edge'][sy.edge] + ' → ' + sy.why }); }
-  return [dx, dy];
+  const { b, T } = d.sn, s = snapMoved([b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy], T, down, across);
+  d.guides = s.guides;
+  return [dx + s.d[0], dy + s.d[1]];
 }
 function snapTargets(skipId) {
-  const xs = [], ys = [], pts = [], to = ui.snapTo || snapToClean(null);
-  snapAdd(xs, 0, 'origin'); snapAdd(ys, 0, 'origin');
+  const xs = [], ys = [], pts = [], boxes = [], to = ui.snapTo || snapToClean(null);
+  snapAdd(xs, 0, 'origin', [0, 0]); snapAdd(ys, 0, 'origin', [0, 0]);
   for (const l of font.design.layers) {
     if (l.id === skipId || !l.visible || (skipId && skipId.has && skipId.has(l.id))) continue;
     const name = l.name || (l.kind === 'text' ? 'Text' : 'Layer');
     if (to.layers) {
       const b = layerBox(l);
       if (b) {
-        snapAdd(xs, b[0], name + ' · left edge'); snapAdd(xs, (b[0] + b[2]) / 2, name + ' · centre'); snapAdd(xs, b[2], name + ' · right edge');
-        snapAdd(ys, b[1], name + ' · top edge'); snapAdd(ys, (b[1] + b[3]) / 2, name + ' · centre'); snapAdd(ys, b[3], name + ' · bottom edge');
+        const X = [b[0], b[2]], Y = [b[1], b[3]];
+        boxes.push(b);
+        snapAdd(xs, b[0], name + ' · left edge', Y); snapAdd(xs, (b[0] + b[2]) / 2, name + ' · centre', Y); snapAdd(xs, b[2], name + ' · right edge', Y);
+        snapAdd(ys, b[1], name + ' · top edge', X); snapAdd(ys, (b[1] + b[3]) / 2, name + ' · centre', X); snapAdd(ys, b[3], name + ' · bottom edge', X);
         pts.push({ x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2, why: name + ' · centre point' });
       }
     }
     if (to.baselines && l.kind === 'text' && !tfOn(l) && !warpOf(l)) {      // (a level text's baselines, line by line)
       const lay = textLayout(l);
-      if (!lay.glyphs) for (const ln of lay.lines.slice(0, 40)) { const size = ln.size || l.size, lh = ln.lh || lay.lh; snapAdd(ys, l.y + lay.top + ln.y + (lh - size) / 2 + size * 0.8, name + ' · baseline'); }
+      if (!lay.glyphs) for (const ln of lay.lines.slice(0, 40)) { const size = ln.size || l.size, lh = ln.lh || lay.lh; snapAdd(ys, l.y + lay.top + ln.y + (lh - size) / 2 + size * 0.8, name + ' · baseline', [l.x, l.x + lay.w]); }
     }
     if (to.points && l.kind === 'ink') {      // (a drawing's strokes' ends and its pen paths' anchor points; at most a few hundred a layer)
       let n = 0;
@@ -1023,7 +1019,7 @@ function snapTargets(skipId) {
     }
   }
   guideTargets(xs, ys, null);           // guides, layout grids, artboards, the grid (app-guides.js)
-  return { xs, ys, pts };
+  return { xs, ys, pts, boxes };
 }
 // the shift that brings one of `edges` onto a target within tol, and the target, or null
 // (why: what the target is, its label; edge: which of the edges met it, 0 first)
@@ -1034,6 +1030,7 @@ function snapOne(edges, targets, tol) {
     const t = Math.round(e / targets.step) * targets.step, d = t - e;
     if (Math.abs(d) <= tol && (!best || Math.abs(d) < Math.abs(best.d) - 1e-9)) best = { d, t, why: 'grid', edge: ei };
   });
+  if (best && targets.span) best.spans = targets.span.filter((s, i) => s && Math.abs(targets[i] - best.t) < 1e-5);      // (everything on that line, for its ends: drawSnapLines)
   return best;
 }
 
@@ -1122,10 +1119,8 @@ function mediaDragMove(p, e) {
     if (snapping) {
       // (snapped by its outline on the canvas: a turned or distorted layer's own edges and centre, not its upright box's)
       const ddx = l.x - r.x, ddy = l.y - r.y, B = r.bb || [r.x, r.y, r.x + r.w, r.y + r.h];
-      const sx = down ? null : snapOne([B[0] + ddx, (B[0] + B[2]) / 2 + ddx, B[2] + ddx], T.xs, tol), sy = across ? null : snapOne([B[1] + ddy, (B[1] + B[3]) / 2 + ddy, B[3] + ddy], T.ys, tol);
-      const own = ['left edge', 'centre', 'right edge'], ownY = ['top edge', 'centre', 'bottom edge'];
-      if (sx) { l.x += sx.d; drag.guides.push({ x: sx.t, why: own[sx.edge] + ' → ' + sx.why }); }
-      if (sy) { l.y += sy.d; drag.guides.push({ y: sy.t, why: ownY[sy.edge] + ' → ' + sy.why }); }
+      const s = snapMoved([B[0] + ddx, B[1] + ddy, B[2] + ddx, B[3] + ddy], T, down, across);
+      l.x += s.d[0]; l.y += s.d[1]; drag.guides = s.guides;
     }
   } else {                              // the opposite corner stays put; the dragged one snaps
     let [px, py] = tfBack(l, p.x, p.y, r.c).map((v, i) => v + drag.grab[i]);      // (a turned box is resized in its own upright frame)
@@ -1134,8 +1129,8 @@ function mediaDragMove(p, e) {
     const side = drag.corner >= 4 ? drag.corner : 0;      // (a side handle: 4 top, 5 right, 6 bottom, 7 left)
     if (snapping) {                     // (a side snaps along its own way only)
       const sx = side === 4 || side === 6 ? null : snapOne([px], T.xs, tol), sy = side === 5 || side === 7 ? null : snapOne([py], T.ys, tol);
-      if (sx) { px += sx.d; drag.guides.push({ x: sx.t, why: sx.why }); }
-      if (sy) { py += sy.d; drag.guides.push({ y: sy.t, why: sy.why }); }
+      if (sx) { px += sx.d; drag.guides.push({ x: sx.t, why: sx.why, spans: sx.spans }); }
+      if (sy) { py += sy.d; drag.guides.push({ y: sy.t, why: sy.why, spans: sy.spans }); }
     }
     const fromC = e.altKey, cx = r.x + r.w / 2, cy = r.y + r.h / 2;      // Alt: from the centre (and no snapping)
     const left = side ? side === 7 : drag.corner === 0 || drag.corner === 3, top = side ? side === 4 : drag.corner < 2;

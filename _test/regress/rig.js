@@ -4887,6 +4887,17 @@
         need(!a.workOnly && at(5.5, 5.5) === '0,0,0' && at(2, 2) === '0,255,255', 'told to change the paper too: ' + at(5.5, 5.5));
         ui.showGrid = true;
       }
+      {   // moving: gaps made equal to those beside it, and lines that end at what lines up, with how far apart in px
+        const at = 1 / view.z, B = [[-15, -8, -11, -4], [-8, -7, -4, -4]], one = i => { const a = []; for (const b of B) for (const v of [b[i], (b[i] + b[i + 2]) / 2, b[i + 2]]) snapAdd(a, v, 'edge', [b[1 - i], b[3 - i]]); return a; }, T0 = { xs: one(0), ys: one(1), boxes: B };
+        let s = snapMoved([-1 + 3 * at, -6.4, 3 + 3 * at, -2.4], T0, false, true);
+        need(Math.abs(s.d[0] + 3 * at) < 1e-9 && s.guides.some(g => Math.abs(g.gap - 3) < 1e-9 && g.bars.length === 2), 'the gap was not made equal: ' + JSON.stringify(s));
+        s = snapMoved([-15 + 2 * at, 1.1, -12 + 2 * at, 5], T0, false, true);
+        need(Math.abs(s.d[0] + 2 * at) < 1e-9 && s.guides.length === 1 && JSON.stringify(s.guides[0].spans) === '[[-8,-4]]' && s.guides[0].own[0] === 1.1, 'an edge met does not say from where to where: ' + JSON.stringify(s));
+        const said = [], ft = ctx.fillText, mv = ctx.lineTo; let low = 0; ctx.fillText = function (t) { said.push(t); return ft.apply(this, arguments); }; ctx.lineTo = function (x, y) { low = Math.max(low, y); return mv.apply(this, arguments); };
+        drawSnapLines(s.guides); ctx.fillText = ft; ctx.lineTo = mv;
+        need(said.join() === String(Math.round(5.1 * Z100 * 10) / 10) && low < view.y + 5 * view.z + 4, 'the line or its distance: ' + said + ' down to ' + low);
+        need(snapMoved([-1 + 3 * at, 20, 3 + 3 * at, 24], T0, false, true).guides.length === 0, 'a gap to things in another row');
+      }
       {   // a line of text asked for in the app's own window
         let got = null, d;
         const ask = o => { got = null; askText({ text: 'Size', value: 12, note: 'Above 0', check: v => (+v > 0 ? '' : 'Too small'), ...o }, v => { got = v; }); d = document.querySelector('dialog.ask-text'); };
