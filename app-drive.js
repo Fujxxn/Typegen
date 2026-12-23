@@ -144,7 +144,7 @@ function dvSub(kind, scale) {
   if ((kind === 'PDF' || kind === 'SVG') && bd && boardPhys(bd)) return boardPhys(bd).replace(/ · .*/, '');
   if (px) return `${rough}${px[0]} × ${px[1]} px`;
   if (lettering()) return '“' + (font.piece.text || '').slice(0, 14) + '”';
-  return kind === 'SVG' ? 'lines, any size' : in3d() ? 'as the view is' : '';
+  return kind === 'SVG' ? 'lines, any size' : in3d() ? m3dPx(scale).slice(0, 2).join(' × ') + ' px' : '';
 }
 // the mode's export rows sorted into one stick per kind of file, and the rest
 function dvSorted() {

@@ -1219,8 +1219,14 @@ dlg.addEventListener('close', () => {
     checkpoint();
     font.glyphs[cp] = newGlyph(cp);
     if (label) font.glyphs[cp].label = label;
+    // an accented letter starts as the letter it is made of, when that one is drawn: only the accent is left to draw
+    const base = label ? 0 : String.fromCodePoint(cp).normalize('NFD').codePointAt(0), from = base !== cp && font.glyphs[base];
+    if (from && !isEmpty(from)) {
+      font.glyphs[cp] = { ...font.glyphs[cp], adv: from.adv, cells: new Set(from.cells), strokes: JSON.parse(JSON.stringify(from.strokes)), paths: JSON.parse(JSON.stringify(from.paths)) };
+      toast(`“${String.fromCodePoint(cp)}” starts as your “${String.fromCodePoint(base)}”: draw its accent (Del for an empty one)`);
+    }
     buildGlyphPanel();
-    scheduleSave();
+    if (from) fontChanged(); else scheduleSave();
   }
   setPeek(false);
   selectGlyph(cp);

@@ -33,7 +33,7 @@ defineMode('3d', {
   picture: scale => essCanvasBlob(m3dPicture(scale), 'Nothing to show: the 3D scene is empty'),      // (Print, Copy picture)
   quickExport: () => m3dExportPNG(),
   exportButton: () => ({ label: 'Export', title: 'Export' }),      // (PNG or .glb: its menu)
-  exportItems: () => m3dExportItems(),
+  exportItems: () => [...[1, 2, 4].map(k => ({ label: `PNG at ${k}×`, kbd: k === 2 ? 'Ctrl E' : '', run: () => m3dExportPNG(k) })), m3dExportItems()[1]],      // (the sizes, as Design and Lettering have them)
   fileExports: () => m3dExportItems(),
   svg: () => toast('The 3D mode exports PNG or a .glb model'),      // (no flat vector of a scene)
   menus: (name, items) => m3dMenus(name, items),
@@ -76,27 +76,31 @@ function m3dProps() {
 
 /* ---------------- app-wide controls in the mode ---------------- */
 // the 3D picture: through the camera at its shot size, or the view as it is on screen; 2x, at most 4096 px a side
+// [width, height, scale]: how large that picture is
+const m3dShot = () => { const sc = font.scene3d; return sc && sc.shot || { w: (F3D && F3D.el.clientWidth) || 1200, h: (F3D && F3D.el.clientHeight) || 800 }; };
+function m3dPx(k) {
+  const sc = font.scene3d, s = sc && sc.inCam ? m3dShot() : { w: (F3D && F3D.el.clientWidth) || 1200, h: (F3D && F3D.el.clientHeight) || 800 }, fit = Math.min(1, 4096 / (Math.max(s.w, s.h) * k));
+  return [Math.max(1, Math.round(s.w * k * fit)), Math.max(1, Math.round(s.h * k * fit)), k * fit];
+}
 function m3dPicture(k = 2) {
   const sc = font.scene3d;
   if (!sc || !sc.objects.some(o => !o.hidden)) return null;
-  const W = (F3D && F3D.el.clientWidth) || 1200, H = (F3D && F3D.el.clientHeight) || 800;
   const cam = sc.inCam ? sc.camera : (m3dOn() ? f3dState(F3D.cam) : sc.view || sc.camera);
-  const s = sc.inCam && sc.shot ? sc.shot : { w: W, h: H }, fit = Math.min(1, 4096 / (Math.max(s.w, s.h) * k));
-  const pw = Math.max(1, Math.round(s.w * k * fit)), ph = Math.max(1, Math.round(s.h * k * fit));
-  const gcv = TGGL3D.render(sc, cam, pw, ph, { scale: k * fit });
+  const [pw, ph, scale] = m3dPx(k);
+  const gcv = TGGL3D.render(sc, cam, pw, ph, { scale });
   if (!gcv) return null;
   const c = document.createElement('canvas'); c.width = pw; c.height = ph;
   c.getContext('2d').drawImage(gcv, 0, 0);
   return c;
 }
 // Export: the picture as PNG, or the model as .glb (f3dExportGLB)
-function m3dExportPNG() {
-  const c = m3dPicture();
+function m3dExportPNG(k = 2) {
+  const c = m3dPicture(k);
   if (!c) return toast(font.scene3d && font.scene3d.objects.some(o => !o.hidden) ? '3D export needs WebGL 2' : 'Nothing to export');
   const name = fileBase() + '-3d.png';
   c.toBlob(b => { if (b) { download(b, name, 'image/png'); toast(`Exported ${c.width} × ${c.height} px to ${name}`); } }, 'image/png');
 }
-const m3dExportItems = () => [{ label: 'Export PNG', kbd: 'Ctrl E', run: m3dExportPNG }, { label: 'Export model (.glb)', run: f3dExportGLB }];
+const m3dExportItems = () => [{ label: 'Export PNG', kbd: 'Ctrl E', run: () => m3dExportPNG() }, { label: 'Export model (.glb)', run: f3dExportGLB }];
 // menus: only what means something with no design or glyphs in view (File: projects, snapshots, print, the mode's
 // exports; Edit: undo, history, preferences; View: full screen); Window and Help as they are
 const M3D_MENU_KEEP = { file: /^(Open project|Save project|Take snapshot|Restore snapshot|Export PNG|Export model|Print)/, edit: /^(Undo|Redo|History|Preferences)/, view: /^Full screen/ };

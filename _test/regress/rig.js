@@ -8554,13 +8554,15 @@
       need(sph, 'Shift A did not open the add menu'); sph.click(); await wait(40);
       need(objs().length === 2 && objs()[1].type === 'sphere' && F3D.sel.has(objs()[1].id), 'the sphere was not added and selected');
       need(T.hist.length === h0 + 2, 'adding made more than one undo step');
+      const beside = objs()[1].pos[0];
+      need(beside >= 2, 'a sphere added where the cube stands is hidden inside it: x ' + beside);
       el.focus();
       k('g'); k('x'); k('2'); k('Enter'); await wait(20);
       const sp = () => objs().find(o => o.type === 'sphere');
-      need(Math.abs(sp().pos[0] - 2) < 1e-9 && Math.abs(sp().pos[1]) < 1e-9 && Math.abs(sp().pos[2]) < 1e-9, 'G X 2 put the sphere at ' + sp().pos);
+      need(Math.abs(sp().pos[0] - beside - 2) < 1e-9 && Math.abs(sp().pos[1]) < 1e-9 && Math.abs(sp().pos[2]) < 1e-9, 'G X 2 put the sphere at ' + sp().pos);
       need(T.hist.length === h0 + 3, 'the move made ' + (T.hist.length - h0 - 2) + ' undo steps');
       k('z', { ctrlKey: true }); await wait(40);
-      need(F3D && Math.abs(sp().pos[0]) < 1e-9, 'Ctrl Z inside the frame did not undo the move');
+      need(F3D && Math.abs(sp().pos[0] - beside) < 1e-9, 'Ctrl Z inside the frame did not undo the move');
       k('r'); k('z'); k('9'); k('0'); k('Enter'); await wait(20);
       const q = sp().rot, ang = 2 * Math.acos(Math.min(1, Math.abs(q[3]))) * 180 / Math.PI;
       need(Math.abs(ang - 90) < 1e-6 && Math.abs(q[0]) < 1e-9 && Math.abs(q[1]) < 1e-9, 'R Z 90 gave ' + q);

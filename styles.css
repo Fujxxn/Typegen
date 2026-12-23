@@ -1550,11 +1550,11 @@ body:not(.lbl-icons) #lyProps .ly-tools.named > .ly-tog { flex: 1 1 auto; height
 body:not(.lbl-icons) #lyProps .ly-tools.named > .ly-tog::after { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 body:not(.lbl-icons) #lyProps .ly-tools.named > .ly-tog[aria-pressed] { flex: 1 0 100%; justify-content: flex-start; border-color: transparent; }
 body:not(.lbl-icons) #lyProps .ly-tools > .ly-tog:hover:not(:disabled) { color: var(--text); }
-body:not(.lbl-icons) #lyProps .ly-tools.named > .ly-tog[aria-pressed]::before, body:not(.lbl-icons) #lyProps .ly-tools:not(:has(> :nth-child(2))) > .ly-tog[aria-pressed]::before, body:not(.lbl-icons) :is(.fxdlg-pane, .stk-pop-body, .stk-pop-body .ly-prow, .fxdlg-pane .ly-prow, .ly-pbody, #csStudio .cs-body, #csStudio .ly-prow, .r3-group, .r3-group .ly-prow) > .ly-tog[aria-pressed]::before {
+body:not(.lbl-icons) #lyProps .ly-tools.named > .ly-tog[aria-pressed]::before, body:not(.lbl-icons) #lyProps .ly-tools:not(:has(> :nth-child(2))) > .ly-tog[aria-pressed]::before, body:not(.lbl-icons) :is(.fxdlg-pane, .stk-pop-body, .stk-pop-body .ly-prow, .fxdlg-pane .ly-prow, .ly-pbody, #csStudio .cs-body, #csStudio .ly-prow, .r3-group, .r3-group .ly-prow, .ly-prow.solo) > .ly-tog[aria-pressed]::before {
   content: ''; order: 2; flex: none; box-sizing: border-box; width: 13px; height: 13px; margin-left: auto; border-radius: 3.5px; background: var(--field) center / 13px 13px no-repeat; border: 1px solid var(--line-2); }
-body:not(.lbl-icons) #lyProps .ly-tools.named > .ly-tog.on::before, body:not(.lbl-icons) #lyProps .ly-tools:not(:has(> :nth-child(2))) > .ly-tog[aria-pressed].on::before, body:not(.lbl-icons) :is(.fxdlg-pane, .stk-pop-body, .stk-pop-body .ly-prow, .fxdlg-pane .ly-prow, .ly-pbody, #csStudio .cs-body, #csStudio .ly-prow, .r3-group, .r3-group .ly-prow) > .ly-tog.on::before { border-color: transparent; background-color: var(--accent-fill);
+body:not(.lbl-icons) #lyProps .ly-tools.named > .ly-tog.on::before, body:not(.lbl-icons) #lyProps .ly-tools:not(:has(> :nth-child(2))) > .ly-tog[aria-pressed].on::before, body:not(.lbl-icons) :is(.fxdlg-pane, .stk-pop-body, .stk-pop-body .ly-prow, .fxdlg-pane .ly-prow, .ly-pbody, #csStudio .cs-body, #csStudio .ly-prow, .r3-group, .r3-group .ly-prow, .ly-prow.solo) > .ly-tog.on::before { border-color: transparent; background-color: var(--accent-fill);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3.2 7.3l2.5 2.5 5.1-5.4' fill='none' stroke='%23fff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
-body:not(.lbl-icons) #lyProps .ly-tools.named > .ly-tog.on[aria-pressed], body:not(.lbl-icons) :is(.fxdlg-pane, .stk-pop-body, .stk-pop-body .ly-prow, .fxdlg-pane .ly-prow, .ly-pbody, #csStudio .cs-body, #csStudio .ly-prow, .r3-group, .r3-group .ly-prow) > .ly-tog.on[aria-pressed] { background: var(--field); color: var(--text); }
+body:not(.lbl-icons) #lyProps .ly-tools.named > .ly-tog.on[aria-pressed], body:not(.lbl-icons) :is(.fxdlg-pane, .stk-pop-body, .stk-pop-body .ly-prow, .fxdlg-pane .ly-prow, .ly-pbody, #csStudio .cs-body, #csStudio .ly-prow, .r3-group, .r3-group .ly-prow, .ly-prow.solo) > .ly-tog.on[aria-pressed] { background: var(--field); color: var(--text); }
 
 /* one column of names, one of controls: a dropdown, a colour and a tick are laid out as a number's row is, the name plain at
    the left edge, only the control in a box at the right (they were filled bars with the name inside, 9 px further in and in
@@ -1567,7 +1567,7 @@ body:not(.lbl-icons) #lyProps .ly-prow > input[type="color"], body:not(.lbl-icon
 body:not(.lbl-icons) #lyProps .ly-prow > input[type="color"]::-webkit-color-swatch-wrapper, body:not(.lbl-icons) .panel .row:not(.check) > input[type="color"]::-webkit-color-swatch-wrapper { padding: 1px 0 1px calc(100% - 45px); }
 body:not(.lbl-icons) .panel .row.check, body:not(.lbl-icons) #lyProps .adj-flag { padding: 0; background: none; }
 body:not(.lbl-icons) .panel .row.check > .sr, body:not(.lbl-icons) .panel .row.check > span, body:not(.lbl-icons) #lyProps .adj-flag { font-size: var(--fs-small); color: var(--muted); }
-body:not(.lbl-icons) #lyProps :is(.ly-tools.named, .ly-tools:not(:has(> :nth-child(2))), .ly-pbody, .ly-prow, .r3-group) > .ly-tog.ly-tog[aria-pressed] { padding: 0; border: 0; border-radius: 0; background: none; font-size: var(--fs-small); color: var(--muted); }
+body:not(.lbl-icons) #lyProps :is(.ly-tools.named, .ly-tools:not(:has(> :nth-child(2))), .ly-pbody, .ly-prow, .r3-group) > .ly-tog.ly-tog[aria-pressed], body:not(.lbl-icons) #matGrowth .ly-prow.solo > .ly-tog.ly-tog[aria-pressed] { padding: 0; border: 0; border-radius: 0; background: none; font-size: var(--fs-small); color: var(--muted); }
 body:not(.lbl-icons) .panel .row.check:hover { filter: none; }
 body:not(.lbl-icons) .panel .row.check:hover > :is(.sr, span), body:not(.lbl-icons) #lyProps .adj-flag:hover, body:not(.lbl-icons) #lyProps :is(.ly-tools.named, .ly-tools:not(:has(> :nth-child(2))), .ly-pbody, .ly-prow, .r3-group) > .ly-tog.ly-tog[aria-pressed]:hover:not(:disabled) { color: var(--text); }
 
@@ -1730,7 +1730,7 @@ body.lbl-icons #colourBody .col-targets span { display: none; }
 .col-recent { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
 /* the app's own tooltip (a11y.js): one small dark label, under the control it names */
 #tip { position: fixed; inset: auto; margin: 0; z-index: 1000; max-width: 260px; padding: 3px 7px; background: #1b1b1b; border: 1px solid var(--line-2); border-radius: 4px; color: var(--text);
-  font: var(--fs-small)/1.35 Inter, "Segoe UI", system-ui, sans-serif; white-space: normal; pointer-events: none; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); overflow: visible; }
+  font: var(--fs-small)/1.35 Inter, "Segoe UI", system-ui, sans-serif; white-space: pre-line; pointer-events: none; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); overflow: visible; }
 #tip[hidden] { display: none; }
 
 /* Colours: swatches small and close together (one tight row that wraps), a thin ring on the one in use, a bare + */
@@ -2059,7 +2059,7 @@ body:not(.lbl-icons) :is(.stk-pop-body > .ly-prow, .mat-growth > .ly-prow, .grai
 body:not(.lbl-icons) :is(.stk-pop-body > .ly-prow, .mat-growth > .ly-prow, .stk-group > .ly-prow):has(> .vfield) { grid-template-columns: minmax(0, 1fr) 76px; }
 /* a switch named like its row: one row, the name once, its tick at the end */
 body:not(.lbl-icons) .ly-prow.solo > .ly-ico { display: none !important; }
-body:not(.lbl-icons) .ly-prow.solo > .ly-tog { grid-column: 1 / -1; width: 100%; }
+body:not(.lbl-icons) :is(.ly-prow, #lyProps .ly-prow, #matGrowth .ly-prow, #csStudio .ly-prow).solo > .ly-tog { grid-column: 1 / -1; width: 100%; }
 /* a plain action looks like a button, not like an empty field */
 body:not(.lbl-icons) .stk-pop-body .ly-prow > .ly-tog[data-label]:not([aria-pressed]) { justify-content: center; border-color: var(--line-2); background: rgba(255, 255, 255, 0.06); color: var(--text); }
 .stk-glass-looks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-bottom: 4px; }

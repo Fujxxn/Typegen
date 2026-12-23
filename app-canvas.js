@@ -257,7 +257,13 @@ function drawEditor(still) {
   if (!des) drawStyleGhost(g, z);
   if (des) { fxFrameStart(); drawDesignLayers(ctx); }      // (fxFrameStart: this paint's time for new effect passes, app-fx.js)
   else if (ui.fxEdit !== false && fontFxOn()) typefaceFxPaint(ctx, g => { g.fillStyle = '#111'; g.fill(gpath(curCp).p, 'nonzero'); }, false, 'ed|' + curCp + '|' + tokenOf(gpath(curCp)));      // (the typeface's styles, app-fx.js; View › Show effects while editing)
-  else ctx.fill(gpath(curCp).p, 'nonzero');
+  else {
+    const ink = gpath(curCp).p;
+    ctx.fill(ink, 'nonzero');
+    // where it leaves the letter's frame it is light on the dark ground: an accent above the frame, a tail beside it were black on near black
+    ctx.beginPath(); ctx.rect(-1e5, -1e5, 2e5, 2e5); ctx.rect((fx - view.x) / z, (fy - view.y) / z, fw / z, fh / z); ctx.clip('evenodd');
+    ctx.fillStyle = '#c4c4c4'; ctx.fill(ink, 'nonzero');
+  }
   if (drag?.k === 'line') {
     const tmp = [];
     strokeContours({ w: ui.brushW, pts: [drag.a.x, drag.a.y, drag.b.x, drag.b.y] }, tmp);
