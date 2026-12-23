@@ -520,8 +520,12 @@ function lmodReach(s, l) {
   return v.thickness / Z100 * (1 + v.offset) / 2 + 0.2;
 }
 
-// the part of a layer's reach that is its Array / Mirror / Solidify modifiers (fxBoundsOf leaves it out)
-const lmodStackReach = l => (l && l.fx && Array.isArray(l.fx.stack) ? l.fx.stack.reduce((r, s) => r + (s && s.on !== false && lmodOf(s.type) ? lmodReach(s, l) : 0), 0) : 0);
+// how far a pass makes its own room past what it is given: an Array, Mirror or Solidify all of its reach, a Volume where
+// its 3D modifiers take the pieces past the solid's own (counted as padding, copies sent far off left the layer itself
+// smaller than a pixel of its work box: nothing to make pieces of, and it stayed gone after the value was put back)
+const lmodRoom = (s, l) => (lmodOf(s.type) ? lmodReach(s, l) : s.type === 'volume' && typeof pcReach === 'function' ? Math.max(0, pcReach(l) - volReach(s, l)) : 0);
+// the part of a layer's reach that is such room (fxBoundsOf leaves it out)
+const lmodStackReach = l => (l && l.fx && Array.isArray(l.fx.stack) ? l.fx.stack.reduce((r, s) => r + (s && s.on !== false ? lmodRoom(s, l) : 0), 0) : 0);
 
 /* ----- where an Array's copies are, for selecting: the outline round them all and clicks on any copy (app-pick.js) ----- */
 // the step between copies in design units, as the Array last drew it (by layer and settings); until it has drawn, a guess

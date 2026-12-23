@@ -303,7 +303,11 @@ void main() {
   float lit = vf > 0.5 ? mix(1.0, amb + 0.62 * d, 0.35) : amb + 0.62 * d;
   o = vec4(base * lit + sp, 1.0);
 }`;
+let made = false;      // (a context worked before: one that cannot be made just now is asked for again)
 function setup() {
+  // (the browser took the graphics card's context away - a driver reset, sleep, too much asked of it: a new canvas, and
+  // what was kept on the old card forgotten, or every Volume draws nothing until the page is loaded again)
+  if (gl && gl.isContextLost()) { gl = null; prog = null; GPU.meshes = []; GPU.faces = []; GPU.U = null; GPU.maxT = GPU.maxRB = 0; }
   if (gl || failed) return gl;
   try {
     cv = document.createElement('canvas');
@@ -314,7 +318,8 @@ function setup() {
     gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-  } catch (e) { gl = null; failed = true; }
+    made = true;
+  } catch (e) { gl = null; failed = !made; }
   return gl;
 }
 const hexRGB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
@@ -399,7 +404,7 @@ function gpuFace(face, w, h, key) {
 // moved apart), as long as its bevel is still the one it was made with.
 // normals: also draw the turned surface's normals (geo: a canvas the size of the picture, rgb = n * 0.5 + 0.5 with y down,
 // alpha = cover), for a Material after the Volume to shade the real faces, bevel and sides
-function render(m, face, w, h, opts, most = 8192, size = 0, normals = false, faceKey = '') {
+function render(m, face, w, h, opts, most = 8192, size = 0, normals = false, faceKey = '', again = false) {
   if (!m || !setup()) return null;
   const o = clean(opts), S = size > 0 ? Math.max(size, Math.max(w, h) * 0.5) : Math.max(w, h), cx = w / 2, cy = -h / 2;
   const dist = S * (0.6 + 12 * Math.pow(1 - o.persp / 100, 2.2)), N = m.pos.length / 3, P = m.pos, ZS = m.zs;
@@ -462,9 +467,10 @@ function render(m, face, w, h, opts, most = 8192, size = 0, normals = false, fac
     geo = copy();
   }
   gl.bindVertexArray(null);
+  if (!again && gl.isContextLost()) return render(m, face, w, h, opts, most, size, normals, faceKey, true);      // (lost while drawing: once more on a new one)
   return { canvas: out, ox: ox * k, oy: oy * k, k, geo };
 }
 
-const TGVolume = { DEF, SURFACES, clean, mesh, trace, solid, dims, render, orient, keep, available: () => !!setup() };
+const TGVolume = { DEF, SURFACES, clean, mesh, trace, solid, dims, render, orient, keep, glContext: () => setup(), available: () => !!setup() };
 if (typeof module !== 'undefined') module.exports = TGVolume; else window.TGVolume = TGVolume;
 })();

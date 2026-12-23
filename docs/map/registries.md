@@ -434,7 +434,7 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Delete` `Backspace` | app-grain.js:408 | `if (e.key === 'Delete' \|\| e.key === 'Backspace') {` |
 | `ArrowRight` | app-grain.js:413 | `commit('at', stop.at + (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 0.1 : 0.01));` |
 | `Enter` | app-layermods.js:156 | `input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };` |
-| `Escape` | app-layermods.js:860 | `addEventListener('keydown', e => { if (LM_LINE && e.key === 'Escape') { e.preventDefault(); e.stopPropagation…` |
+| `Escape` | app-layermods.js:864 | `addEventListener('keydown', e => { if (LM_LINE && e.key === 'Escape') { e.preventDefault(); e.stopPropagation…` |
 | `Enter` | app-asciimarks.js:288 | `input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };` |
 | `F11` | app-essentials.js:406 | `if (e.key === 'F11') { e.preventDefault(); return essFullscreen(); }` |
 | `s` | app-essentials.js:411 | `if (k === 's' && e.shiftKey && !e.altKey) return run(essSaveAs);` |
