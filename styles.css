@@ -671,8 +671,8 @@ body.dropping::after { content: ''; position: fixed; top: var(--top-h); bottom: 
 .ly-num input { flex: 1; min-width: 0; width: 0; height: 24px; padding: 0 6px; background: var(--canvas); border: 1px solid transparent; border-radius: 4px; color: var(--text); font: inherit; font-size: var(--fs-main); user-select: text; }
 .ly-num input:focus { border-color: var(--accent); outline: none; }
 .ly-pbtns { display: flex; gap: 4px; padding: 4px 0; }
-.ly-pbtn { padding: 3px 8px; font-size: var(--fs-body); border-radius: 4px; background: var(--canvas); color: var(--text); }
-.ly-pbtn:hover { background: var(--panel-2); }
+.ly-pbtn { height: 22px; padding: 0 9px; font-size: var(--fs-body); border: 1px solid var(--line); border-radius: 5px; background: var(--field); color: var(--text); }
+.ly-pbtn:hover { background: #2a2a2a; border-color: var(--line-2); }
 
 /* ---------- compact, icon-first chrome: every word that can be an icon is one (its word is the tooltip) ---------- */
 #menuBar .mb-ico { width: 28px; padding: 0; display: grid; place-items: center; }
