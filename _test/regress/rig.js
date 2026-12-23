@@ -10246,6 +10246,128 @@
         (res.moves = res.moves || {})[name] = [+(d1 / p0[2]).toFixed(2), +(d2 / p0[2]).toFixed(2)];
       }
       res.ok = true;
+    } else if (scene === 'skins') {
+      // the skins of the windows and Preferences › Skins (app-skins.js, skins.css): one click, readable, no control moved
+      const need = (ok, msg) => { if (!ok) throw new Error('skins: ' + msg); };
+      T.setMode('design'); await wait(200); addInkLayer(); addInkLayer(); renderLayers();
+      need(SK.panels === 'plain' && !SK.drive && !SK.play && !/sk-/.test(document.body.className) && !DECK.menu, 'something is on under ?regress without being asked for');
+      const parts = () => [...document.querySelectorAll('#toolbar button, .panel:not([hidden]) .panel-head, .panel:not([hidden]) button, #layerList .ly-row, #layerList .ly-name, #layerList .ly-thumb')].filter(e => e.offsetWidth);
+      const boxes = () => parts().map(e => { const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(v => Math.round(v * 10) / 10).join(); }), looks = () => parts().map(e => { const s = getComputedStyle(e); return s.backgroundColor + s.backgroundImage + s.color; }).join('|');
+      const was = boxes(), look = looks();
+      openPrefs('skins'); need($$('.sk-page [data-skin]').length === 3 && $$('.sk-page .sk-pic svg').length >= 6, 'a skin has no picture');
+      const lum = c => { const q = c.map(v => (v /= 255) <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)); return 0.2126 * q[0] + 0.7152 * q[1] + 0.0722 * q[2]; }, ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      const rgb = s => { const c = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d'); c.fillStyle = s; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+      const least = {};
+      for (const [skin, plastics] of [['drive', Object.keys(SK_PLASTICS)], ['deck', ['']]]) {
+        click($(`.sk-page [data-skin="${skin}"]`)); need(SK.panels === skin && document.body.classList.contains('sk-' + skin), skin + ' was not put on by a click');
+        for (const p of plastics) {
+          if (p) click($(`.sk-page [data-plastic-set="${p}"]`));
+          const now = boxes(); need(now.length === was.length && now.every((b, i) => b === was[i]), skin + ' ' + p + ' moved ' + (parts()[now.findIndex((b, i) => b !== was[i])] || {}).outerHTML?.slice(0, 120));
+          need(looks() !== look, skin + ' changes nothing');
+          // words on every colour of their stripe (its first and last pixels are the edges of the plastic)
+          const head = $('#p-layers .panel-head'), ink = rgb(getComputedStyle(head.querySelector('.p-title') || head).color), cs = getComputedStyle(document.body), backs = skin === 'drive' ? ['--pl', '--pl-low'].map(v => rgb(cs.getPropertyValue(v).trim())) : [rgb('#2a2d34')];
+          const k = Math.min(...backs.slice(0, 1).map(b => ratio(ink, b)), ...backs.slice(1).map(b => ratio(ink, b))); least[skin + (p && '-' + p)] = +k.toFixed(1);
+          need(k >= 4.5, `${skin} ${p}: the window's name has ${k.toFixed(2)}:1`);
+        }
+      }
+      need($('.sk-plastics').hidden, 'the plastics are offered for the deck');
+      click($('.sk-page [data-skin="plain"]')); need(looks() === look && boxes().join() === was.join() && !document.body.dataset.plastic, 'Plain is not what it was');
+      // the picture of a row is its switch
+      click($('.sk-pic[data-for="pfDrive"]')); need(SK.drive && $('#pfDrive').getAttribute('aria-checked') === 'true', 'the picture does not switch Drive on'); click($('#pfDrive'));
+      need($('#pfT_peel').disabled, 'a touch can be set while all of them are off'); click($('#pfPlay')); need(SK.play && !$('#pfT_peel').disabled && skOn('peel'), 'Playful touches does not turn them on'); click($('#pfT_peel')); need(!skOn('peel') && skOn('slot'), 'one touch is not off by itself');
+      need($('#pfSound').getAttribute('aria-checked') === 'false', 'sounds are on'); $('#prefsDlg').close();
+      res.skins = { least, looked: was.length };
+    } else if (scene === 'drive') {
+      // exporting as drives (app-drive.js): the rack is the mode's own export rows, the card of a file being written counts what is
+      // done, the finished drive carries the file's size, and the file is the same to the last byte
+      const need = (ok, msg) => { if (!ok) throw new Error('drive: ' + msg); };
+      const same = async (a, b) => { const [x, y] = await Promise.all([a, b].map(async d => new Uint8Array(await new Blob([d]).arrayBuffer()))); return x.length === y.length && x.every((v, i) => v === y[i]); };
+      T.setMode('design'); await wait(150);
+      const S = o => ({ id: layerId('S'), kind: 'vec', name: 'v', visible: true, locked: false, opacity: 1, x: 0, y: 0, w: 10, h: 8, color: '#e3132a', vec: TGVec.clean({ t: 'ellipse' }), ...o });
+      font.design.layers.push(S()); font.name = 'Racked'; T.refresh();
+      // (the browser's own saving is stood in for, under every wrapper)
+      const got = [], A = HTMLAnchorElement.prototype.click; let kept = null; const made = URL.createObjectURL; URL.createObjectURL = b => { kept = b; return made.call(URL, b); }; HTMLAnchorElement.prototype.click = function () { if (this.download) got.push({ n: this.download, d: kept }); else A.call(this); };
+      const file = async run => { const n = got.length; run(); await until(() => got.length > n, 15000, 'no file came'); await wait(60); return got[got.length - 1]; };
+      try {
+        exportMenu($('#exportBtn')); need(!pop.hidden && !dvRack, 'the plain menu did not open with the skin off'); closePop();
+        const plain = await file(() => exportPNG(1)); need(!dvEl, 'a drive shows with the skin off');
+        skSet('drive', true);
+        click($('#exportBtn')); need(dvRack && dvRack.open && pop.hidden, 'the Export button did not open the rack');
+        await wait(80);
+        const kinds = $$('#driveRack .dv').map(e => e.querySelector('.dv-go').getAttribute('aria-label')); need(['PNG', 'SVG', 'PDF', 'JPEG', 'WEBP'].every((k, i) => kinds[i].startsWith(k)), 'the sticks are ' + kinds);
+        need($$('#driveRack .dv-sticker').length === 5 && /300 × 240 px/.test($$('#driveRack .dv-key')[0].getAttribute('aria-label')), 'the stick does not say how large the file is: ' + $$('#driveRack .dv-key')[0].getAttribute('aria-label'));
+        const have = [...$$('#driveRack .dv-key')].map(b => b.textContent).join(); need(have === '1×,2×,4×', 'the sizes are ' + have);
+        // every row of the plain menu is in it
+        const rows = popFlat(modeHook('exportItems')).filter(i => i.run).length, there = $$('#driveRack .dv-key').length + $$('#driveRack .dv').filter(e => !e.querySelector('.dv-key')).length + $$('#driveRack [data-rest]').length; need(there >= rows, `${rows} rows, ${there} in the rack`);
+        const r = dvRack.getBoundingClientRect(); need(r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, 'the rack is off the window');
+        const at = document.activeElement; at.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })); need(document.activeElement !== at && dvRack.contains(document.activeElement), 'an arrow does not move in the rack');
+        const f = await file(() => click($$('#driveRack .dv-key')[0]));
+        need(!dvRack.open && await same(plain.d, f.d), 'the file is not the same as without the skin');
+        need(dvEl && !dvEl.hidden && dvEl.querySelector('.dv-tag') && getComputedStyle(dvEl).pointerEvents === 'none' && expEl.hidden, 'the finished drive does not show, or takes the pointer');
+        need(Math.abs(dvPx(1)[0] - 300) < 2 && skSize(new Blob([f.d]).size) === skSize(f.d.size), 'its size is wrong');
+        // the card: the share that is done, stopped by a press
+        const job = EXP = { need: [], px: new Map(), of: 8, done: 2, t0: performance.now(), halt() { this.stop = true; } };
+        expCard(job); need(!expEl.hidden && expEl.classList.contains('dv-on') && DV.card.querySelector('.dv-head')._t === '25%' && /3 of 8/.test(expEl.textContent), 'the card does not count: ' + DV.card.querySelector('.dv-head')._t);
+        job.done = 6; expCard(job); need(DV.card.querySelector('.dv-head')._t === '75%', 'the card stands still'); need(dvEl.hidden, 'the last drive is still there');
+        click(expEl); need(job.stop, 'a press does not stop it'); expCard(null); EXP = null; need(expEl.hidden && !DV.card && !DV.tick && expEl.children.length === 2, 'the card was not put back');
+        // an artboard: its own size, in the unit it has
+        font.design.boards = [{ id: 'B1', name: 'Card', x: 0, y: 0, w: 10, h: 10, locked: false, print: { unit: 'mm', dpi: 300, bleed: 0, safe: 0 } }]; T.refresh();
+        dvRackOpen(); await wait(60); const pdf = $$('#driveRack .dv').find(e => /^PDF/.test(e.querySelector('.dv-go').getAttribute('aria-label'))); need(/mm$/.test(pdf.querySelector('.dv-sub').textContent), 'the PDF is not in mm: ' + pdf.querySelector('.dv-sub').textContent);
+        need(/300 × 300 px$/.test($$('#driveRack .dv-sub')[0].textContent) && !/≈/.test($$('#driveRack .dv-sub')[0].textContent), 'an artboard is not its own size'); dvRack.close(); font.design.boards = [];
+        for (const m of ['font', 'lettering', '3d']) { if (m === '3d' && !TGGL3D.available()) continue; T.setMode(m); await wait(120); dvRackOpen(); await wait(60); need($$('#driveRack .dv').length > 0, m + ' has no stick'); dvRack.close(); }
+        T.setMode('design'); await wait(100); skSet('drive', false); await wait(500); click($('#exportBtn')); need(!dvRack.open && !pop.hidden, 'off, the plain menu did not come back'); closePop(); dvGone();
+        res.drive = { kinds, bytes: f.d.size };
+      } finally { HTMLAnchorElement.prototype.click = A; URL.createObjectURL = made; }
+    } else if (scene === 'deck') {
+      // the Command deck (app-deck.js): F4, every place reached by a click and from the keyboard, live figures, what wants attention
+      const need = (ok, msg) => { if (!ok) throw new Error('deck: ' + msg); };
+      const k = (key, el) => (el || document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })), open = () => !!(DECK.el && DECK.el.open), tile = id => $(`#deck [data-tile="${id}"]`);
+      T.setMode('design'); await wait(150);
+      k('F4', document.body); need(!open() && !popFlat(menuItems('window')).some(i => i.label === 'Command deck'), 'it is there under ?regress without being asked for');
+      DECK.menu = true; need(popFlat(menuItems('window')).some(i => i.label === 'Command deck' && i.kbd === 'F4'), 'Window has no row for it');
+      addInkLayer(); font.design.layers.push({ id: layerId('T'), kind: 'text', name: 'lost', text: 'lost', visible: true, locked: false, opacity: 1, x: 0, y: 0, size: 2, family: 'sys:No Such Face', color: '#111111' });
+      const seen = [sysFonts.seen, sysFonts.fams]; sysFonts.seen = true; sysFonts.fams = new Map(); T.checkpoint();
+      const n = font.design.layers.length, st0 = JSON.stringify(font.design), t0 = performance.now(); k('F4', document.body); const ms = performance.now() - t0; need(open(), 'F4 does not open it');
+      need(tile('layers').querySelector('.dk-num').textContent === String(n) && tile('design').classList.contains('here'), 'the figures are wrong: ' + tile('layers').querySelector('.dk-num').textContent);
+      need(!tile('text').querySelector('.dk-alert').hidden && /not installed/.test(tile('text').getAttribute('aria-label')) && !tile('project').querySelector('.dk-alert').hidden, 'no diamond for a missing font or unsaved work');
+      need(tile('export').querySelector('.dk-alert').hidden, 'a diamond with nothing behind it');
+      await wait(150);
+      // every tile inside the window and pressed where it is seen; arrows reach each of them
+      const all = $$('#deck .dk'), W = innerWidth, H = innerHeight;
+      for (const b of all) { const r = b.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width * 0.45, r.top + r.height * 0.5); need(r.left > -4 && r.right < W + 4 && r.top > 0 && r.bottom < H, b.dataset.tile + ' is off the window'); need(hit && hit.closest('.dk') === b, b.dataset.tile + ' cannot be pressed'); }
+      const got = new Set([document.activeElement]), todo = [document.activeElement]; while (todo.length) { const from = todo.pop(); for (const a of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) { from.focus(); k(a, from); const to = document.activeElement; if (!got.has(to)) { got.add(to); todo.push(to); } } }
+      need(all.every(b => got.has(b)), 'arrows never reach ' + all.filter(b => !got.has(b)).map(b => b.dataset.tile));
+      const tool0 = tool; k('b', all[1]); need(tool === tool0 && open(), 'a tool key works behind it');
+      k('Escape'); need(!open() && JSON.stringify(font.design) === st0, 'Esc does not leave it, or it changed the design');
+      const go = async id => { if (!open()) deckShow(); click(tile(id)); await wait(80); need(!open(), id + ': it stays'); };
+      await go('layers'); need(layout.layers.open, 'Layers did not open'); await go('font'); need(font.mode === 'font', 'Font: not gone there'); await go('lettering'); need(font.mode === 'lettering', 'Lettering: not gone there');
+      await go('design'); await go('boards'); need(tool === 'board', 'no artboard: its tool is not taken'); await go('text'); need(currentLayer().name === 'lost', 'Text does not go to the one with the missing font');
+      await go('prefs'); need($('#prefsDlg').open, 'Preferences did not open'); k('F4', document.body); need(!open(), 'it opens over a dialog'); $('#prefsDlg').close();
+      await go('export'); need(!pop.hidden, 'Export did not open its menu'); closePop();
+      await go('brushes'); need(tool === 'brush' && brushHud, 'Brushes did not open the picker'); k('Escape', document.body);
+      if (TGGL3D.available()) { await go('3d'); need(in3d(), '3D: not gone there'); k('F4', document.body); need(open(), 'F4 does not open it from the 3D view'); await go('design'); }
+      T.setMode('design'); [sysFonts.seen, sysFonts.fams] = seen; DECK.menu = false;
+      res.deck = { ms: Math.round(ms), tiles: all.length };
+    } else if (scene === 'touches') {
+      // the small touches (app-touches.js): each comes once, takes no pointer, goes by itself, and none is there when off
+      const need = (ok, msg) => { if (!ok) throw new Error('touches: ' + msg); }, tp = c => $$('.tp' + (c || ''));
+      T.setMode('design'); await wait(150);
+      const png = async () => { const c = Object.assign(document.createElement('canvas'), { width: 90, height: 60 }); const g = c.getContext('2d'); g.fillStyle = '#19a'; g.fillRect(0, 0, 90, 60); return new File([await new Promise(r => c.toBlob(r))], 'dot.png', { type: 'image/png' }); };
+      const all = async () => { await addMediaFiles([await png()]); const l = font.design.layers.find(x => x.kind === 'media'); setLayer(l.id, { locked: true }); setLayer(l.id, { locked: false }); for (let i = 1; i < 5; i++) setLayer(l.id, { opacity: i / 10 }); await essSnapshot('manual'); touchTag(1234567, 'x.typegen.json'); await wait(250); for (let i = 0; i < 3; i++) undo(); };
+      await all(); need(!tp().length, 'something shows under ?regress without being asked for');
+      skSet('play', true); need(skStill(), 'the page is not still here');
+      await all(); need(!tp('.tp-peel').length && !tp('.tp-stamp').length && tp('.tp-slot').length === 1 && tp('.tp-combo').length === 1 && tp('.tp-tag').length === 1, 'with motion off: ' + tp().map(e => e.className));
+      need(tp().every(e => getComputedStyle(e).pointerEvents === 'none' && e.getAttribute('aria-hidden') === 'true'), 'one of them takes the pointer');
+      const ids = () => font.design.layers.map(l => l.id).join(), was = ids();
+      document.documentElement.classList.remove('no-motion');
+      try {
+        await until(() => !tp().length, 5000, 'they stay'); const moving = !skStill();
+        const p = addMediaFiles([await png()]); await p; if (moving) { need(tp('.tp-peel').length === 1, 'no sticker'); const l = font.design.layers.find(x => x.kind === 'media'), a = tp('.tp-peel')[0].getBoundingClientRect(), b = layerBox(l), v = cv.getBoundingClientRect(); need(a.width > (b[2] - b[0]) * view.z, 'the sticker is not over its picture'); togglePanel('layers', true); renderLayers(); await wait(60); setLayer(l.id, { locked: true }); need(tp('.tp-stamp').length === 1, 'no stamp'); setLayer(l.id, { locked: false }); }
+        await until(() => !tp().length, 5000, 'they stay'); need(ids() !== was, 'the picture was not placed');
+        for (const [k] of SK_TOUCHES) skSet(k, false); await all(); need(!tp().length, 'one shows with its switch off: ' + tp().map(e => e.className));
+      } finally { document.documentElement.classList.add('no-motion'); }
+      need(!skAudio, 'a sound was made');
+      res.touches = 'ok';
     } else if (scene === 'switchskin') {
       // the Arcade skin of the Switcher and the Variant Switcher (app-switchskin.js): the same card, keys, wheel and clicks
       const need = (ok, msg) => { if (!ok) throw new Error('switchskin: ' + msg); };

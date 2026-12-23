@@ -107,9 +107,9 @@ function m3dMenus(name, items) {      // its menus hook: the rows kept, File's o
   return out.filter((i, k, a) => i !== 'sep' || (k > 0 && k < a.length - 1 && a[k - 1] !== 'sep'));
 }
 // keys the 3D view lets through to the app in the mode (cam3d attach passKey): open, export, palette, preferences,
-// save as, snapshot, full screen; everything else stays the view's
+// save as, snapshot, full screen, the Command deck (F4); everything else stays the view's
 const m3dPassKey = e => {
-  if (e.key === 'F11' || (e.key === 'Escape' && !$('#help').hidden)) return true;
+  if (e.key === 'F11' || e.key === 'F4' || (e.key === 'Escape' && !$('#help').hidden)) return true;
   if (!(e.ctrlKey || e.metaKey)) return false;
   const k = e.key.toLowerCase();
   return ['o', 'e', 'p', 'k'].includes(k) && !e.shiftKey && !e.altKey || k === 's' && (e.shiftKey || e.altKey);
