@@ -91,7 +91,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-canvas.js` | 396 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-cursors.js` | 149 | [app-cursors.md](app-cursors.md) | Typegen app: the pointer's look over the canvas, one per tool. `cur(name)` names a cursor of CURSORS, `toolCursor` is the tool's own, `canv… |
 | `app-pointer.js` | 811 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
-| `app-finish.js` | 929 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
+| `app-finish.js` | 947 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-export.js` | 218 | [app-export.md](app-export.md) | Typegen app: a file being written (PNG, JPEG, WebP, SVG, PDF, Copy picture / Copy as SVG, Print). A file's materials are shaded at its own … |
 | `app-glyph.js` | 319 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
 | `app-ui.js` | 1393 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
@@ -103,9 +103,9 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-hud.js` | 989 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
 | `app-switchskin.js` | 371 | [app-switchskin.md](app-switchskin.md) | Typegen app: Arcade, the skin of the Switcher (hold Tab) and the Variant Switcher (Shift + Tab): a game select screen after references/misc… |
 | `app-pvwork.js` | 229 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
-| `app-design.js` | 1598 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
-| `app-transform.js` | 423 | [app-transform.md](app-transform.md) | Typegen app: transform modes for pictures and text boxes (design mode, Move tool). Shares one scope with the other app files (classic scrip… |
-| `app-layers.js` | 1066 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
+| `app-design.js` | 1601 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
+| `app-transform.js` | 424 | [app-transform.md](app-transform.md) | Typegen app: transform modes for pictures and text boxes (design mode, Move tool). Shares one scope with the other app files (classic scrip… |
+| `app-layers.js` | 1075 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-layermask.js` | 508 | [app-layermask.md](app-layermask.md) | Typegen app: layer masks (Photoshop's userMask) on every kind of layer, on adjustment layers and on groups, in design mode. A mask hides pa… |
 | `app-blend.js` | 64 | [app-blend.md](app-blend.md) | Typegen app: blend modes past a canvas's own (blend.js, blend-gpu.js) where layers are drawn: a layer, a clip group, a group, a clipped lay… |
 | `app-adjust.js` | 159 | [app-adjust.md](app-adjust.md) | Typegen app: adjustment layers (design mode): a layer that changes the colours of everything below it, and nothing on the layers themselves… |
@@ -657,7 +657,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-finish.js
 
-- 6–929  stroke finishing and the shape tools  _(924 lines)_
+- 6–947  stroke finishing and the shape tools  _(942 lines)_
   - 8–133  circuit: tidy a stroke onto the board grid  _(126 lines)_
   - 134–204  ironwork: fit a stroke to the ironwork already there, Mirror  _(71 lines)_
   - 205–311  wing blade: what a stroke turns into when let go, the ghost while drawing  _(107 lines)_
@@ -666,8 +666,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 441–493  Paint & sharpen tool (paintshape.js)  _(53 lines)_
   - 494–578  tool guides drawn on the canvas (paint, sweep, shape)  _(85 lines)_
   - 579–750  end of a drag: pointer up commits the stroke; canvas extras; zoom  _(172 lines)_
-  - 751–796  the canvas scrolls while something is dragged to its edge  _(46 lines)_
-  - 797–929  zoom: wheel, pinch, keys, levels, the zoom menu, Z + drag  _(133 lines)_
+  - 751–806  the canvas scrolls while something is dragged to its edge  _(56 lines)_
+  - 807–947  zoom: wheel, pinch, keys, levels, the zoom menu, Z + drag  _(141 lines)_
 
 ### app-export.js
 
@@ -768,39 +768,39 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-design.js
 
-- 7–1598  design mode  _(1592 lines)_
+- 7–1601  design mode  _(1595 lines)_
   - 152–215  many layers: only what is on screen is painted  _(64 lines)_
   - 216–303  a drawing layer moved whole: its traced contours shifted, not traced again  _(88 lines)_
   - 304–362  the endless background: paper, a grid that keeps its spacing on screen at any zoom, the origin  _(59 lines)_
   - 363–407  a layer's look: colour, blend, clipping, shadow, outline, adjustments, flip  _(45 lines)_
   - 408–587  a layer carried by the Move tool: its styles and modifiers are not worked out again on every step  _(180 lines)_
   - 588–710  materials on ink and text layers (the Processor's Material, the Material window): material.js shading  _(123 lines)_
-  - 711–897  drawing the layers  _(187 lines)_
-  - 898–950  rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked  _(53 lines)_
-  - 951–1020  smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin  _(70 lines)_
-  - 1021–1187  the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect)  _(167 lines)_
-  - 1188–1363  layer operations (the Layers panel, menus and keys call these)  _(176 lines)_
-  - 1364–1598  File > New design canvas, right-click menu, PNG export  _(235 lines)_
+  - 711–898  drawing the layers  _(188 lines)_
+  - 899–951  rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked  _(53 lines)_
+  - 952–1021  smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin  _(70 lines)_
+  - 1022–1190  the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect)  _(169 lines)_
+  - 1191–1366  layer operations (the Layers panel, menus and keys call these)  _(176 lines)_
+  - 1367–1601  File > New design canvas, right-click menu, PNG export  _(235 lines)_
 
 ### app-transform.js
 
-- 16–423  transform modes  _(408 lines)_
-  - 146–153  text resized in proportion: its size and every setting measured in units scale together  _(8 lines)_
-  - 154–254  the warp grid: a bicubic Bézier patch of 16 points over the box  _(101 lines)_
-  - 255–291  Warp mode on the Move tool: press, drag  _(37 lines)_
-  - 292–311  skew: a side (or a corner, by the way it is dragged) slants the box along that edge  _(20 lines)_
-  - 312–356  turning from just outside a corner: a small round turn icon sits out from the top-right one, along its diagonal  _(45 lines)_
-  - 357–423  the shortcut card: hover a handle a moment and it lists what each key does there  _(67 lines)_
+- 16–424  transform modes  _(409 lines)_
+  - 147–154  text resized in proportion: its size and every setting measured in units scale together  _(8 lines)_
+  - 155–255  the warp grid: a bicubic Bézier patch of 16 points over the box  _(101 lines)_
+  - 256–292  Warp mode on the Move tool: press, drag  _(37 lines)_
+  - 293–312  skew: a side (or a corner, by the way it is dragged) slants the box along that edge  _(20 lines)_
+  - 313–357  turning from just outside a corner: a small round turn icon sits out from the top-right one, along its diagonal  _(45 lines)_
+  - 358–424  the shortcut card: hover a handle a moment and it lists what each key does there  _(67 lines)_
 
 ### app-layers.js
 
-- 7–1066  layers panel  _(1060 lines)_
-  - 29–154  many layers: rows kept, thumbnails painted only when they scroll into view  _(126 lines)_
-  - 155–515  clipping masks in the list  _(361 lines)_
-  - 516–812  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(297 lines)_
-  - 813–823  blend, opacity, clipping: one row at the top of the Layers window (where Photoshop keeps them)  _(11 lines)_
-  - 824–893  position, size, flip: in the options bar while a picture is selected with the Move tool  _(70 lines)_
-  - 894–1066  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(173 lines)_
+- 7–1075  layers panel  _(1069 lines)_
+  - 29–163  many layers: rows kept, thumbnails painted only when they scroll into view  _(135 lines)_
+  - 164–524  clipping masks in the list  _(361 lines)_
+  - 525–821  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(297 lines)_
+  - 822–832  blend, opacity, clipping: one row at the top of the Layers window (where Photoshop keeps them)  _(11 lines)_
+  - 833–902  position, size, flip: in the options bar while a picture is selected with the Move tool  _(70 lines)_
+  - 903–1075  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(173 lines)_
 
 ### app-layermask.js
 

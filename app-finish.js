@@ -794,6 +794,16 @@ addEventListener('pointermove', e => {
 // the wheel turned while something is dragged (the view moves or zooms under a pointer that stands still): the same
 cv.addEventListener('wheel', () => { const d = edgeDragNow(); if (d && d === edge.d && edge.e) dragAgain(edge.e); }, { passive: true });
 
+// Ctrl + scroll beside the canvas: over the bars that float on it or edge it, the canvas zooms and scrolls as under them;
+// over a window or a dialog nothing (the browser zoomed the whole page, its bars out of sight)
+addEventListener('wheel', e => {
+  if (e.defaultPrevented || e.target === cv) return;
+  const zoom = e.ctrlKey || e.metaKey, bar = e.target.closest && e.target.closest('#toolbar, #statusBar');
+  if (!zoom && !bar) return;
+  e.preventDefault();
+  if (bar && !in3d()) cv.dispatchEvent(new WheelEvent('wheel', e));
+}, { passive: false });
+
 /* ----- zoom: wheel, pinch, keys, levels, the zoom menu, Z + drag ----- */
 // view.z is screen pixels per unit; 30 = 100%. Ctrl + wheel zooms about the pointer: a wheel notch moves one level on the
 // fine WHEEL_LEVELS ladder (Shift: 3% at a time), a trackpad pinch follows the fingers. + / - step through ZOOM_LEVELS
@@ -865,8 +875,16 @@ function glyphInkBox() {
   }
   return x0 <= x1 ? [x0, y0, x1, y1] : null;
 }
+// Shift 2: what is selected (layers, a group, an artboard) fills the view; nothing selected: the whole drawing (Shift 1 is
+// always all of it, and in Design the two did the same)
+function zoomSelBox() {
+  if (!designing()) return null;
+  const b = selBoard();
+  return b ? [b.x, b.y, b.x + b.w, b.y + b.h] : designSel || msIds().length || currentGroup() ? boundsOf(selLayers()) : null;
+}
+const zoomInkName = () => (zoomSelBox() ? 'Zoom to selection' : 'Zoom to drawing');
 function zoomToInk() {
-  const b = inkBox();
+  const b = zoomSelBox() || inkBox();
   if (!b) { fitView(); return draw(); }
   zoomToBox(b);
 }
@@ -921,7 +939,7 @@ function zoomMenu(anchor, above = false) {         // above: opened from the bot
     { label: 'Zoom out', kbd: '−', run: () => zoomStep(-1, viewMidPx()) },
     'sep',
     { label: 'Zoom to fit', kbd: 'Shift 1', run: () => { fitView(); draw(); } },
-    { label: 'Zoom to drawing', kbd: 'Shift 2', run: zoomToInk },
+    { label: zoomInkName(), kbd: 'Shift 2', run: zoomToInk },
     { label: 'Zoom to 100%', kbd: 'Shift 0', run: () => zoomToPct(100, viewMidPx()) },
     'sep',
     ...[25, 50, 200, 400, 800].map(l => ({ label: l + '%', checked: Math.abs(zoomPct() - l) < 0.5, run: () => zoomToPct(l, viewMidPx()) })),

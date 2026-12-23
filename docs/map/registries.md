@@ -130,7 +130,6 @@ app.js and the other files reach the engine only through these (as `BR.name`).
 | view | Zoom out | − | 893 |
 | view | Zoom in | + | 894 |
 | view | Zoom to fit | Shift 1 | 895 |
-| view | Zoom to drawing | Shift 2 | 896 |
 | view | Zoom to 100% | Shift 0 | 897 |
 | view | Hide interface | \\ | 899 |
 | window | Maximize the window in use | Shift \\ | 905 |
@@ -218,9 +217,9 @@ What each mode (`font.mode`) shows and handles. `modeHook(name, …)` calls the 
 
 | mode | hooks (where each is given) |
 |---|---|
-| `design` | `ink` `changed` app.js:1280 · `fit` app-canvas.js:120 · `draw` app-canvas.js:235 · `zoomRange` app-finish.js:808 · `inkBox` app-finish.js:855 · `toolOk` app-ui.js:97 · `canvasMenu` app-ui.js:731 · `windows` `preset` app-dock.js:163 · `exportButton` `exportItems` `fileExports` app-lettering.js:647 · `status` app-status.js:66 · `svg` app-svg.js:286 · `pieTools` `paletteTools` app-commands.js:299 · `picture` `quickExport` app-essentials.js:62 · `ink` app-vector.js:713 |
-| `lettering` | `ink` `changed` app.js:1281 · `fit` app-canvas.js:121 · `draw` app-canvas.js:236 · `inkBox` app-finish.js:856 · `toolOk` app-ui.js:98 · `canvasMenu` app-ui.js:730 · `windows` `preset` app-dock.js:165 · `keys` app-lettering.js:383 · `exportButton` `exportItems` `fileExports` app-lettering.js:648 · `status` app-status.js:77 · `svg` app-svg.js:287 · `pieTools` `paletteTools` app-commands.js:300 · `picture` `quickExport` app-essentials.js:63 |
-| `font` | `ink` `changed` app.js:1282 · `fit` app-canvas.js:119 · `draw` app-canvas.js:234 · `inkBox` app-finish.js:857 · `toolOk` app-ui.js:99 · `canvasMenu` app-ui.js:729 · `windows` `preset` app-dock.js:164 · `exportButton` `exportItems` `fileExports` app-lettering.js:649 · `status` app-status.js:81 · `svg` app-svg.js:288 · `pieTools` `paletteTools` app-commands.js:301 · `picture` `quickExport` app-essentials.js:61 |
+| `design` | `ink` `changed` app.js:1280 · `fit` app-canvas.js:120 · `draw` app-canvas.js:235 · `zoomRange` app-finish.js:818 · `inkBox` app-finish.js:865 · `toolOk` app-ui.js:97 · `canvasMenu` app-ui.js:731 · `windows` `preset` app-dock.js:163 · `exportButton` `exportItems` `fileExports` app-lettering.js:647 · `status` app-status.js:66 · `svg` app-svg.js:286 · `pieTools` `paletteTools` app-commands.js:299 · `picture` `quickExport` app-essentials.js:62 · `ink` app-vector.js:713 |
+| `lettering` | `ink` `changed` app.js:1281 · `fit` app-canvas.js:121 · `draw` app-canvas.js:236 · `inkBox` app-finish.js:866 · `toolOk` app-ui.js:98 · `canvasMenu` app-ui.js:730 · `windows` `preset` app-dock.js:165 · `keys` app-lettering.js:383 · `exportButton` `exportItems` `fileExports` app-lettering.js:648 · `status` app-status.js:77 · `svg` app-svg.js:287 · `pieTools` `paletteTools` app-commands.js:300 · `picture` `quickExport` app-essentials.js:63 |
+| `font` | `ink` `changed` app.js:1282 · `fit` app-canvas.js:119 · `draw` app-canvas.js:234 · `inkBox` app-finish.js:867 · `toolOk` app-ui.js:99 · `canvasMenu` app-ui.js:729 · `windows` `preset` app-dock.js:164 · `exportButton` `exportItems` `fileExports` app-lettering.js:649 · `status` app-status.js:81 · `svg` app-svg.js:288 · `pieTools` `paletteTools` app-commands.js:301 · `picture` `quickExport` app-essentials.js:61 |
 | `3d` | `windows` `preset` `status` `picture` `quickExport` `exportButton` `exportItems` `fileExports` `svg` `menus` `canvasMenu` `ink` `changed` `draw` `fit` `inkBox` `toolOk` `pieTools` `paletteTools` `ownsPlainKeys` app-mode3d.js:25 |
 
 ## Keyboard — every key test in the app files (304 lines)
@@ -335,11 +334,11 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Tab` | app-hud.js:968 | `if (e.key.toLowerCase() === 'b' \|\| e.key === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); }` |
 | `KeyB` | app-hud.js:981 | `addEventListener('keyup', e => { if (e.code === 'KeyB') { bHeld = false; if (!brushHud && e.timeStamp - bDown…` |
 | `sg` | app-design.js:190 | `const inkKey = l => JSON.stringify([[...l.cells].sort(), cleanStrokes(l.strokes), cleanPaths(l.paths)], (k, v…` |
-| `F2` | app-layers.js:362 | `if (k === 'F2') boardRename(b);` |
-| `ArrowUp` `ArrowDown` | app-layers.js:363 | `else if (k === 'ArrowUp' \|\| k === 'ArrowDown') lyStep(row, k === 'ArrowDown');` |
-| `ArrowLeft` `ArrowRight` | app-layers.js:364 | `else if (k === 'ArrowLeft' \|\| k === 'ArrowRight') { boardFold(b, k === 'ArrowLeft'); lyList.querySelector('.l…` |
-| `vec` `wild` `tf` `type` `letters` `stack` `tatreez` | app-layers.js:710 | `if ((k === 'vec' && !['vec', 'shape'].includes(l.kind)) \|\| (k === 'wild' && (l.kind !== 'wild' \|\| l.locked)) …` |
-| `stack` | app-layers.js:712 | `out.push(mk('section', { className: 'ly-sec2' }, head, ...(folded ? [] : [mk('div', { className: 'ly-pbody' +…` |
+| `F2` | app-layers.js:371 | `if (k === 'F2') boardRename(b);` |
+| `ArrowUp` `ArrowDown` | app-layers.js:372 | `else if (k === 'ArrowUp' \|\| k === 'ArrowDown') lyStep(row, k === 'ArrowDown');` |
+| `ArrowLeft` `ArrowRight` | app-layers.js:373 | `else if (k === 'ArrowLeft' \|\| k === 'ArrowRight') { boardFold(b, k === 'ArrowLeft'); lyList.querySelector('.l…` |
+| `vec` `wild` `tf` `type` `letters` `stack` `tatreez` | app-layers.js:719 | `if ((k === 'vec' && !['vec', 'shape'].includes(l.kind)) \|\| (k === 'wild' && (l.kind !== 'wild' \|\| l.locked)) …` |
+| `stack` | app-layers.js:721 | `out.push(mk('section', { className: 'ly-sec2' }, head, ...(folded ? [] : [mk('div', { className: 'ly-pbody' +…` |
 | `i` | app-layermask.js:467 | `if (mod && k === 'i' && !e.shiftKey && !e.altKey) { take(); return lmInvert(o); }` |
 | `escape` `enter` | app-layermask.js:470 | `if (k === 'escape' \|\| k === 'enter') { take(); if (!pop.hidden) closePop(); if (LM.live) { LM.live = null; re…` |
 | `x` | app-layermask.js:472 | `else if (k === 'x') { take(); LM.v = LM.v ? 0 : 1; LM.only = false; }` |

@@ -16,7 +16,7 @@
 /* ---------------- transform modes ---------------- */
 const TF_MODES = [['free', 'Free transform'], ['rotate', 'Rotate'], ['skew', 'Skew'], ['distort', 'Distort'], ['persp', 'Perspective'], ['warp', 'Warp']];
 const TF_TIPS = {
-  free: 'drag a corner or a side, or just outside a corner to turn · Enter applies, Esc puts it back',      // (the keys are on the card beside a handle)
+  free: 'drag a corner or a side · Enter applies, Esc puts it back',      // (the keys are on the card beside a handle)
   rotate: 'Drag anywhere on it to turn (Shift: 15° steps) · Enter to apply',
   skew: 'Drag a side or corner to slant (Alt: about the centre) · Enter to apply',
   distort: 'Drag a corner anywhere · Enter to apply',
@@ -44,6 +44,7 @@ function setTfMode(m, l = selMedia()) {
 function tfEnd(cancel) {
   if (tfModeId == null) return false;
   const n = Math.max(0, hist.length - tfStart);
+  { const t = $('#toast'), said = `${tfModeName(tfMode)}: `; if (!t.hidden && t.textContent.startsWith(said)) t.hidden = true; }      // (what it says to do is done)
   tfModeId = null; tfMode = 'free';
   if (cancel) undoNow(n);
   tfHintHide();

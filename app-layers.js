@@ -76,11 +76,20 @@ function lyScrollTo(cur) {
   const bd = selBoard(), id = bd ? bd.id : cur.id, row = lyInView === id ? null : bd ? lyList.querySelector(`.ly-frame[data-board="${id}"]`) : lyHid(cur) ? lyRowFor(cur) : rowOf.get(cur);      // (out of sight in a folded group or artboard: that row)
   if (row && row.isConnected) { lyInView = id; if (!lyList.matches(':hover')) row.scrollIntoView({ block: 'nearest' }); }
 }
+// while something is dragged the panel waits, all but this: the row of the layer in hand is the lit one from the press on
+function lyLight() {
+  const l = layout.layers.open && currentLayer(), on = lyList.querySelector('.ly-row.on');
+  if (!l || (on && on.dataset.id === l.id)) return;
+  const row = [...lyList.querySelectorAll('.ly-row')].find(r => r.dataset.id === l.id);
+  if (on) on.classList.remove('on');
+  if (row) row.classList.add('on');
+}
 function renderLayers() {
   clearTimeout(lyTimer);
   syncTfBar();
   if (in3d() && !drag && layout.props.open) return renderProps();      // (the 3D mode: Properties only, its scene's sections)
-  if (!designing() || drag) return;
+  if (!designing()) return;
+  if (drag) return lyLight();
   shpNames();
   if (typeof adoptLayers === 'function') adoptLayers();      // (a layer placed, pasted or moved: on which artboard it now is)
   if (!layout.layers.open) { if (layout.props.open) renderProps(); return; }

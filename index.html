@@ -67,7 +67,7 @@
   <button id="dZoom" class="design-only" title="Zoom — click to type an exact value or pick a level">100%</button>
   <button id="dZoomIn" class="design-only" title="Zoom in (+)"><svg viewBox="0 0 16 16"><path d="M3.5 8h9M8 3.5v9"/></svg></button>
   <button id="dLayers" class="design-only" title="Layers (Y)"><svg viewBox="0 0 16 16"><path d="M8 2l6 3.2-6 3.2-6-3.2z"/><path d="M2 8.2l6 3.2 6-3.2M2 11l6 3.2 6-3.2"/></svg></button>
-  <button id="dFit" class="design-only" title="Zoom to drawing (Shift 2)"><svg viewBox="0 0 16 16"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/><circle cx="8" cy="8" r="2"/></svg></button>
+  <button id="dFit" class="design-only" title="Zoom to selection, or the drawing (Shift 2)"><svg viewBox="0 0 16 16"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/><circle cx="8" cy="8" r="2"/></svg></button>
   <span class="sep design-only"></span>
   <button id="styleBtn" title="Typeface style (S)"><svg viewBox="0 0 16 16"><path d="M2 4.5h6M12 4.5h2M2 11.5h2M8 11.5h6"/><circle cx="10" cy="4.5" r="1.8"/><circle cx="6" cy="11.5" r="1.8"/></svg></button>
   <button id="previewBtn" title="Preview text (T)"><span class="aa">Aa</span></button>
@@ -303,7 +303,7 @@
       <div>Drag a setting</div><div>Changes it (<kbd>Shift</kbd> 10 times faster, <kbd>Alt</kbd> finer); click its value to type, double-click its name to put it back to what it starts as</div>
       <div>Drag a panel title</div><div>Float it, or drop on a screen edge to dock</div>
       <div><kbd>Space</kbd> drag · scroll</div><div>Pan</div>
-      <div><kbd>Ctrl</kbd> + scroll · <kbd>+</kbd> <kbd>-</kbd> · <kbd>Shift</kbd> <kbd>0</kbd> <kbd>1</kbd> <kbd>2</kbd></div><div>Zoom about the pointer (Shift: finer) · step through levels · 100%, fit, zoom to drawing. Click the % in the bar to type an exact zoom</div>
+      <div><kbd>Ctrl</kbd> + scroll · <kbd>+</kbd> <kbd>-</kbd> · <kbd>Shift</kbd> <kbd>0</kbd> <kbd>1</kbd> <kbd>2</kbd></div><div>Zoom about the pointer (Shift: finer) · step through levels · 100%, fit, zoom to what is selected (nothing: the drawing). Click the % in the bar to type an exact zoom</div>
       <div><kbd>F</kbd> Layer Style</div><div>Tap over a text, picture or drawing: its own styles (drop shadow, stroke, bevel, glows, overlays…). <kbd>Shift</kbd> <kbd>F</kbd>: the styles of the selected layer, wherever the pointer is. Over a glyph: the typeface's styles. <kbd>Shift</kbd> <kbd>N</kbd>: the Brush group (the brush's temporary nodes).</div>
       <div><kbd>Shift</kbd> <kbd>V</kbd> Artboard</div><div>Design mode: drag on the canvas to draw a white artboard, click to place one at the size in the options bar (pick a resolution there). Drag an artboard or its name to move it, a handle to resize it (<kbd>Shift</kbd>: keep its shape). The lock in the options bar keeps its size. Right-click it to export it as a PNG at its own size</div>
       <div>Move tool on a picture or text</div><div>Drag to move (<kbd>Esc</kbd> before letting go: back where it was). <kbd>Ctrl</kbd> <kbd>T</kbd> shows the transform handles (<kbd>Enter</kbd> applies, <kbd>Esc</kbd> cancels): a corner to resize, the round handle above it to turn (<kbd>Shift</kbd>: steps of 15°). Corner: proportional (<kbd>Shift</kbd>: free, <kbd>Alt</kbd>: from the centre); side: one way; just outside a corner: turn. <kbd>Ctrl</kbd> + drag a corner pulls that corner alone (free distort); <kbd>Ctrl</kbd> <kbd>Alt</kbd> + drag a corner is perspective; <kbd>Ctrl</kbd> + drag a side skews. <kbd>Ctrl</kbd> <kbd>T</kbd> (or right-click › Transform) steps through Rotate, Skew, Distort, Perspective and Warp (a grid to bend it); <kbd>Enter</kbd> goes back. Turn and slant are also numbers in the options bar, where Reset shape puts it back. A drawing layer has Turn and Slant there too. With the Text tool, drag to make a text box; Fit to box (Properties › Type) makes the text fill it</div>
@@ -496,11 +496,11 @@
 <script src="app-canvas.js?v=20261223-0eqon5"></script>
 <script src="app-cursors.js?v=20261222-z9qaq9"></script>
 <script src="app-pointer.js?v=20261223-09fdi9"></script>
-<script src="app-finish.js?v=20261223-0fxu7i"></script>
+<script src="app-finish.js?v=20261223-0gcjrr"></script>
 
 <script src="app-export.js?v=20261222-exp1"></script>
 <script src="app-glyph.js?v=20261223-0aclw6"></script>
-<script src="app-ui.js?v=20261223-0gb3li"></script>
+<script src="app-ui.js?v=20261223-0gcjrt"></script>
 <script src="app-dock.js?v=20261223-0cs5mb"></script>
 <script src="app-scrub.js?v=20261223-0fxnl9"></script>
 
@@ -510,9 +510,9 @@
 <script src="app-hud.js?v=20261223-0do5yi"></script>
 <script src="app-switchskin.js?v=20261125-arc4"></script>
 <script src="app-pvwork.js?v=20261223-07h31o"></script>
-<script src="app-design.js?v=20261223-0gb3li"></script>
-<script src="app-transform.js?v=20261223-0fxu7p"></script>
-<script src="app-layers.js?v=20261223-0fxnl8"></script>
+<script src="app-design.js?v=20261223-0gcjrq"></script>
+<script src="app-transform.js?v=20261223-0gcjrs"></script>
+<script src="app-layers.js?v=20261223-0gcjrr"></script>
 
 <script src="app-layermask.js?v=20261223-07btrv"></script>
 <script src="app-blend.js?v=20261125-b1"></script>
@@ -529,7 +529,7 @@
 <script src="app-depth.js?v=20261124-uc7kod"></script>
 <script src="app-vision.js?v=20261223-0do5yl"></script>
 <script src="app-depthfx.js?v=20261223-0do5yg"></script>
-<script src="app-guides.js?v=20261223-0fwxi7"></script>
+<script src="app-guides.js?v=20261223-0gcjrr"></script>
 <script src="app-boards.js?v=20261223-0fxu7i"></script>
 <script src="app-svg.js?v=20261223-0c9y36"></script>
 <script src="app-pdf.js?v=20261223-06o6lq"></script>
@@ -537,7 +537,7 @@
 <script src="app-import.js?v=20261223-06o6lq"></script>
 <script src="app-retouch.js?v=20261223-0a213r"></script>
 <script src="app-seethru.js?v=20261123-seh33m"></script>
-<script src="app-commands.js?v=20261223-0gb3lh"></script>
+<script src="app-commands.js?v=20261223-0gcjrq"></script>
 <script src="app-growth.js?v=20261222-zc82a1"></script>
 <script src="app-fx.js?v=20261223-0fxsmk"></script>
 <script src="app-stack.js?v=20261223-0fxnl9"></script>
@@ -574,7 +574,7 @@
 <script src="app-vortex.js?v=20261202-62vaaf"></script>
 <script src="app-chromestudio.js?v=20261223-0b3zj8"></script>
 <script src="app-mode3d.js?v=20261223-0g2ncg"></script>
-<script src="app-shapes.js?v=20261223-0fxu7o"></script>
+<script src="app-shapes.js?v=20261223-0gcjrr"></script>
 <script src="app-wild.js?v=20261223-0fwxif"></script>
 <script src="app-tatreez.js?v=20261223-0fwxib"></script>
 <script src="app-tatreez-chart.js?v=20261223-0fx75y"></script>
