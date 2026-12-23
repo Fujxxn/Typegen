@@ -71,3 +71,18 @@ test('a clip that cuts nothing is none, as Figma and artboard exports have; one 
   assert.deepStrictEqual(doc('<rect x="11" y="21" width="8" height="8"/>', 17).unsupported, ['clip paths']);
   assert.deepStrictEqual(doc('<circle cx="14" cy="24" r="9"/>', 12).unsupported, ['clip paths']);
 });
+test('icons as minifiers write them, lengths with units and in %, CSS inside CSS, a symbol fitted, a group faded as one', () => {
+  const box = (body, i = 0, at = 'viewBox="0 0 100 100"') => { const r = S.read(`<svg ${at}>${body}</svg>`), p = r.shapes[i].subs.flatMap(s => s.pts), X = p.map(q => q[2]), Y = p.map(q => q[3]); return [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)].map(v => Math.round(v * 100) / 100); };
+  assert.deepStrictEqual(box('<path d="M10 50a40 40 0 0180 0a40 40 0 01-80 0z"/>'), [10, 10, 90, 90]);      // (arc flags against what follows)
+  assert.deepStrictEqual(box('<rect x="25%" y="10%" width="50%" height="20%"/>'), [25, 10, 75, 30]);
+  assert.deepStrictEqual(box('<rect x="1cm" width="1in" height="72pt"/>', 0, 'width="50mm" height="50mm"'), [37.8, 0, 133.8, 96]);
+  assert.deepStrictEqual(S.read('<svg width="100%" viewBox="0 0 24 12"><path d="M0 0h1v1"/></svg>').view, [0, 0, 24, 12]);
+  assert.deepStrictEqual(S.read('<svg width="48" viewBox="0 0 24 12"><path d="M0 0h1v1"/></svg>').view, [0, 0, 48, 24]);
+  assert.deepStrictEqual(box('<symbol id="s" viewBox="0 0 10 10"><rect width="10" height="10"/></symbol><use href="#s" x="40" y="40" width="50" height="30"/>'), [50, 40, 80, 70]);
+  const css = S.read('<svg viewBox="0 0 9 9"><style>svg .a{fill:#222}g > .a{fill:#111}.b{fill:#333!important}@media (prefers-color-scheme:dark){.a{fill:#fff}}</style><g><path class="a" d="M0 0h1v1"/></g><path class="a" d="M0 0h1v1"/><path class="b" style="fill:#444" d="M0 0h1v1"/></svg>');
+  assert.deepStrictEqual([css.unsupported, css.shapes.map(s => s.fill)], [[], ['#111', '#222', '#333']]);
+  const fade = x => S.read(`<svg viewBox="0 0 99 99"><g opacity=".5"><rect width="20" height="20"/><rect x="${x}" width="20" height="20"/></g></svg>`).shapes.map(s => [s.opacity, (s.fade || []).map(g => g.opacity)]);
+  assert.deepStrictEqual(fade(50), [[0.5, []], [0.5, []]]);
+  assert.deepStrictEqual(fade(10), [[1, [0.5]], [1, [0.5]]]);
+  assert.deepStrictEqual(S.read('<svg viewBox="0 0 9 9"><path d="M0 0h5" stroke="red" marker-end="url(#a)"/></svg>').unsupported, ['arrowheads (markers)']);
+});

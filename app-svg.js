@@ -26,7 +26,7 @@ function svgDoc(x0, y0, w, h, body, defs, bg, paper) {
 }
 function svgSave(text, name, what) {
   download(text, name, 'image/svg+xml');
-  toast(`Exported ${what} to ${name}`);
+  toast(`Exported ${what} to ${name}`, /\)$/.test(what) ? 6000 : undefined);
 }
 
 /* ----- design mode ----- */
@@ -105,11 +105,16 @@ function svgLayers(area, only, defs, o) {
   const svgFlat = (s, l) => (o.flat && /url\(#/.test(s) ? raster(g => paintLayer(g, l, true), l) : s);
   adoptLayers();
   const inOnly = l => !only || only(l);
-  // an adjustment layer changes the colours under it, which vector shapes cannot say: all of it as one picture
-  if (ls.some(l => l.adjust && l.visible && l.opacity > 0 && inOnly(l))) {
-    const keep = new Set(ls.filter(inOnly).map(l => l.id)), img = svgRaster(area, g => { const bg = o.board ? (o.flat ? '#ffffff' : boardSheet(o.board)) : only ? '' : font.design.bg; if (bg && bg !== 'transparent') { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = bg; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); } if (!only) boardSheets(g); drawItems(g, layerTree(), { forExport: true, keep, opaque: !!o.board && !!(o.flat || boardSheet(o.board)) }); }, ppu);
+  // An adjustment layer changes the colours under it, which vector shapes cannot say, and a PDF has no word for a blend mode of
+  // our own (app-blend.js; an SVG takes the nearest): that layer and all below it as one picture, what lies above as ever
+  const tree = layerTree(), own = it => (it.adjust || o.flat && blendOwn(it)), whole = it => (it.items ? it.g.visible && (o.flat && blendOwn(it.g) || it.items.some(whole)) : it.visible && it.opacity > 0 && inOnly(it) && own(it));
+  let top = tree.length;
+  while (top && !whole(tree[top - 1])) top--;
+  while (top && top < tree.length && tree[top].clip) top++;
+  if (top) {
+    const under = tree.slice(0, top), keep = new Set(under.flatMap(treeLayers).filter(inOnly).map(l => l.id)), img = svgRaster(area, g => { const bg = o.board ? (o.flat ? '#ffffff' : boardSheet(o.board)) : only ? '' : font.design.bg; if (bg && bg !== 'transparent') { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = bg; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); } if (!only) boardSheets(g); drawItems(g, under, { forExport: true, keep, opaque: !!o.board && !!(o.flat || boardSheet(o.board)) }); }, ppu);
     if (img === null) lost++;
-    return { body: img ? [img] : [], lost };
+    if (img) body.push(img);
   }
   const walk = items => {
   for (let i = 0; i < items.length;) {
@@ -133,7 +138,10 @@ function svgLayers(area, only, defs, o) {
       // clipped layers show only on the base's ink: a clipPath of that ink (each clipped layer keeps its own look)
       const cid = `clip${++n}`;
       defs.push(`<clipPath id="${cid}"><path d="${svgD(base)}" clip-rule="${svgRule(base)}"/></clipPath>`);
-      out = [svgFlat(svgInk(base, defs, ++n), base), `<g clip-path="url(#${cid})">`, ...clips.map(one), '</g>'].join('\n');
+      // (a clip-path makes a group its own page, where a blend mode inside finds nothing below it: the mode goes on the clipped
+      // group itself, and the base's on the whole)
+      out = [svgFlat(svgInk(base, defs, ++n), base), ...clips.map(l => `<g clip-path="url(#${cid})"${svgBlend(l)}>\n${one(l)}\n</g>`)].join('\n');
+      if ([base, ...clips].some(svgBlend)) out = `<g${svgBlend(base) || ' style="isolation:isolate"'}>\n${out}\n</g>`;
     } else {                            // a picture or text base: the group as one picture, as the canvas draws it
       out = raster(g => {
         paintLayer(g, base, true);
@@ -146,35 +154,36 @@ function svgLayers(area, only, defs, o) {
       const cid = `board${++n}`;
       const r = boardCut(bd);      // (at its bleed's edge)
       defs.push(`<clipPath id="${cid}"><rect x="${svgN(r[0])}" y="${svgN(r[1])}" width="${svgN(r[2])}" height="${svgN(r[3])}"/></clipPath>`);
-      out = `<g clip-path="url(#${cid})">\n${out}\n</g>`;
+      out = `<g clip-path="url(#${cid})"${svgBlend(base)}>\n${out}\n</g>`;
     }
     body.push(out);
   }
   };
-  walk(layerTree());
-  return { body, lost };
+  const over = tree.slice(top), near = o.flat ? 0 : over.flatMap(treeLayers).filter(l => l.visible && inOnly(l) && TGBlend.isOwn(l.blend)).length;
+  walk(over);
+  return { body, lost, near };
 }
-const svgLostNote = lost => (lost ? ` (${lost} layer${lost > 1 ? 's' : ''} left out: a picture there blocks reading it)` : '');
+const svgLostNote = ({ lost, near }) => (lost ? ` (${lost} layer${lost > 1 ? 's' : ''} left out: a picture there blocks reading it)` : '') + (near ? ` (${near} layer${near > 1 ? 's' : ''} in the nearest blend mode an SVG has: PNG and PDF are exact)` : '');
 
 function exportDesignSVG() { return expRun(function* () {
   const name = fileBase() + '.svg', pic = yield* designPNGSteps(1);
   if (!pic) return expSay('Draw something before exporting');
   const area = [pic.x0, pic.y0, pic.x0 + pic.width / pic.ppu, pic.y0 + pic.height / pic.ppu];      // (the same box as the PNG: no frame of background round it)
-  const { svg, lost } = yield () => {
-    const defs = [], { body, lost } = svgDesignBody(area, null, defs), bg = font.design.bg && font.design.bg !== 'transparent' ? font.design.bg : null;
+  const { svg, ...note } = yield () => {
+    const defs = [], { body, ...note } = svgDesignBody(area, null, defs), bg = font.design.bg && font.design.bg !== 'transparent' ? font.design.bg : null;
     body.unshift(...boardSheets().map(r => `<rect x="${svgN(r[0])}" y="${svgN(r[1])}" width="${svgN(r[2])}" height="${svgN(r[3])}" fill="#ffffff"/>`));
-    return { svg: svgDoc(area[0], area[1], area[2] - area[0], area[3] - area[1], body, defs, bg), lost };
+    return { svg: svgDoc(area[0], area[1], area[2] - area[0], area[3] - area[1], body, defs, bg), ...note };
   };
-  svgSave(svg, name, 'the canvas' + svgLostNote(lost));
+  svgSave(svg, name, 'the canvas' + svgLostNote(note));
 }); }
 // With a print size: the bleed round it (trim: cut at the board's edge) and width / height in its unit, so Illustrator
 // opens it at its size on paper (pt, mm, cm, in as they are; px as points at its dpi).
 const svgOnBoard = bd => { adoptLayers(); const on = boardShown(bd); return l => on.has(l.id); };
 function exportBoardSVG(bd, trim = false) { return expRun(function* () {
   const r = boardCut(bd, trim), area = [r[0], r[1], r[0] + r[2], r[1] + r[3]], pr = boardPrint(bd), name = boardFileName(bd, trim) + '.svg', of = `“${bd.name}”`, sheet = boardSheet(bd);
-  const { body, lost, defs } = yield () => { const defs = [], b = expBoard(bd); return { ...svgDesignBody(area, svgOnBoard(b), defs, { board: b }), defs }; };
+  const { body, defs, ...note } = yield () => { const defs = [], b = expBoard(bd); return { ...svgDesignBody(area, svgOnBoard(b), defs, { board: b }), defs }; };
   const u = pr && (pr.unit === 'px' ? 'pt' : pr.unit), paper = pr && [r[2], r[3]].map(v => TGPrintMeta.fmt(TGPrintMeta.fromPx(v * Z100, u, pr.dpi), 4) + u);
-  svgSave(svgDoc(r[0], r[1], r[2], r[3], body, defs, sheet, paper), name, of + svgLostNote(lost));
+  svgSave(svgDoc(r[0], r[1], r[2], r[3], body, defs, sheet, paper), name, of + svgLostNote(note));
 }); }
 
 /* ----- Copy as SVG: one layer (with the layers clipped to it), or the whole drawing, onto the clipboard ----- */
@@ -206,7 +215,7 @@ function copySVG(l) { return expRun(function* () {
     what = 'the drawing';
   }
   const pad = 0.5 + strokeReachAll(), area = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad];
-  const { body, lost, defs } = yield () => { const defs = []; return { ...svgDesignBody(area, pick, defs), defs }; };
+  const { body, defs, ...note } = yield () => { const defs = []; return { ...svgDesignBody(area, pick, defs), defs }; };
   if (!body.length) return toast('Nothing to copy there');
   const svg = svgDoc(area[0], area[1], area[2] - area[0], area[3] - area[1], body, defs, null);
   try {
@@ -214,7 +223,7 @@ function copySVG(l) { return expRun(function* () {
       yield navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob([svg], { type: 'text/plain' }), 'image/svg+xml': new Blob([svg], { type: 'image/svg+xml' }) })]);
     else yield navigator.clipboard.writeText(svg);
   } catch (err) { return toast('The clipboard is not available here: use Export SVG'); }
-  toast(`Copied ${what} as SVG: paste it into Illustrator, Figma or Inkscape` + svgLostNote(lost), 3500);
+  toast(`Copied ${what} as SVG: paste it into Illustrator, Figma or Inkscape` + svgLostNote(note), 3500);
 }); }
 
 /* ----- lettering mode: the word ----- */
