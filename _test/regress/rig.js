@@ -9971,7 +9971,7 @@
       selectLayer(ink.id); await wait(80); const had = lyProps.children.length;
       font.design.boards = font.design.boards || []; if (!font.design.boards.length) font.design.boards.push({ id: 'Btest', name: 'Artboard 1', x: -12, y: -10, w: 24, h: 20 });
       selectBoard(font.design.boards[0].id); renderProps();
-      need(had > 0 && !lyProps.children.length, 'with an artboard selected Properties still shows ' + lyProps.textContent.slice(0, 40)); clearBoardSel(); font.design.boards = [];
+      need(had > 0 && [...lyProps.querySelectorAll('.ly-sechead')].every(h => h.title.startsWith('Artboard')), 'with an artboard selected Properties still shows ' + lyProps.textContent.slice(0, 40));      // (its own place only: boardProps) clearBoardSel(); font.design.boards = [];
       // a line has no fill
       const line = newVecLayer('line', { x: 0, y: 0, w: 5, h: 5 }), rect = newVecLayer('rect', { x: 0, y: 0, w: 5, h: 5 });
       const names = l => vecProps(l).map(r => r.dataset.label || r.textContent + ' ' + (r.title || '') + ' ' + (r.querySelector('[data-name]') || { dataset: {} }).dataset.name).join('|');
