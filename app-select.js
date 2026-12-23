@@ -1166,6 +1166,8 @@ addEventListener('keydown', e => {
   if (PSM && (k === 'enter' || k === 'escape')) return run(() => psmEnd(k === 'enter'));
   if (PCR && (k === 'enter' || k === 'escape')) return run(() => pcrEnd(k === 'enter'));
   if (PST && (k === 'enter' || k === 'escape')) return run(() => pstEnd(k === 'enter'));
+  // (undo in an open step ends the step: it took the change before it, and the step went without a word)
+  if ((PSM || PCR || PST) && mod && !al && (k === 'z' || k === 'y')) return run(() => { if (k === 'z' && !sh) (PSM ? psmEnd : PCR ? pcrEnd : pstEnd)(false); });
   if (mod && k === 'd' && !sh && !al && pselDeselectKey(e, run)) return;
   if (pselBusy()) return;
   if (PLY) {

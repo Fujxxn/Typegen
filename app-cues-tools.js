@@ -108,7 +108,7 @@ const CUE_HOVER = {
 };
 for (const t of ['stamp', 'heal', 'spot']) CUE_HOVER[t] = p => {
   const l = pickStack(p)[0];
-  if (RT) return RT.mode !== 'spot' && !RT.src ? { svg: 'warn', text: 'Alt + click where to copy from' } : null;
+  if (RT) return ['stamp', 'heal'].includes(RT.mode) && !RT.src ? { svg: 'warn', text: 'Alt + click where to copy from' } : null;
   return !l ? null : pselPicOk(l) ? { svg: 'layer', text: 'Work on ' + l.name, over: l.id } : { svg: 'warn', text: 'Rasterize first', over: l.id };
 };
 let cueTool = null, cueToolNext = 0;    // what the tool in hand says about the point under the pointer

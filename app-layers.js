@@ -19,7 +19,12 @@ const lyIcon = n => `<svg viewBox="0 0 16 16">${LY_ICONS[n]}</svg>`;
 const lyList = $('#layerList');
 let lyTimer = 0;
 
-function layersSoon() { clearTimeout(lyTimer); lyTimer = setTimeout(renderLayers, 120); }
+// (never under a press on one of its own controls: a second drag on a slider or a curve, begun right after the first, was
+// left holding a control that was no longer there)
+let lyHeld = false;
+addEventListener('pointerdown', e => { lyHeld = !!(e.target.closest && e.target.closest('#lyProps, #tfBar, .ly-top')); }, true);
+for (const type of ['pointerup', 'pointercancel', 'blur']) addEventListener(type, e => { if (type !== 'blur' || e.target === window) lyHeld = false; }, true);
+function layersSoon() { clearTimeout(lyTimer); lyTimer = setTimeout(() => (lyHeld ? layersSoon() : renderLayers()), 120); }
 
 /* ----- many layers: rows kept, thumbnails painted only when they scroll into view ----- */
 // Photoshop slows down with many layers partly because it draws and updates a thumbnail for every one. Here a row is

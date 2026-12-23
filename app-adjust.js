@@ -128,7 +128,7 @@ function adjCurve(l) {
     if (e.button) return;
     e.preventDefault(); c.focus(); c.setPointerCapture(e.pointerId);
     const r = c.getBoundingClientRect(), at = ev => [Math.round(clamp((ev.clientX - r.left) / r.width * 255, 0, 255)), Math.round(clamp(255 - (ev.clientY - r.top) / r.height * 255, 0, 255))];
-    const a = at(e), P0 = pts().map(p => p.slice());
+    const a = at(e), P0 = pts().map(p => p.slice()), was = pts();
     let i = P0.findIndex(p => Math.hypot(p[0] - a[0], p[1] - a[1]) < 12);
     propStart();
     if (i < 0) { if (P0.length >= 14) return; P0.push(a); P0.sort((p, q) => p[0] - q[0]); i = P0.indexOf(a); put(P0.filter((p, k) => !k || p[0] > P0[k - 1][0])); i = pts().findIndex(p => p[0] === a[0]); }
@@ -139,7 +139,10 @@ function adjCurve(l) {
       if (out) { P.splice(i, 1); adjUi.pt = -1; } else { adjUi.pt = i; P[i] = [clamp(q[0], i ? P[i - 1][0] + 1 : 0, i < P.length - 1 ? P[i + 1][0] - 1 : 255), q[1]]; }
       put(P);
     };
-    const up = () => { c.removeEventListener('pointermove', move); c.removeEventListener('pointerup', up); c.removeEventListener('pointercancel', up); propEnd(); };
+    // (Esc in the middle of a drag: the curve as it was before the press)
+    const esc = ev => { if (ev.key !== 'Escape') return; ev.preventDefault(); ev.stopImmediatePropagation(); adjUi.pt = -1; put(was); up(); };
+    const up = () => { removeEventListener('keydown', esc, true); c.removeEventListener('pointermove', move); c.removeEventListener('pointerup', up); c.removeEventListener('pointercancel', up); propEnd(); };
+    addEventListener('keydown', esc, true);
     c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
   });
   c.addEventListener('keydown', e => {

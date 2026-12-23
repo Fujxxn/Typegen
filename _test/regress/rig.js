@@ -1433,7 +1433,7 @@
       // saved, exported, SVG, copied apart
       I().adjust = TGAdjust.create('invert'); font = keepState(deserialize(serialize())); afterLoad(false); await wait(40); need(I().adjust.type === 'invert', 'not saved');
       const c = designPNG(1), k = c.ppu, d = c.getContext('2d').getImageData(Math.round((10 - c.x0) * k), Math.round((2 - c.y0) * k), 1, 1).data; need(is([...d], [204, 153, 102]), 'the export: ' + d);
-      const sv = svgDesignBody([0, 0, 20, 10], null, []); need(sv.body.length === 1 && /<image/.test(sv.body[0]), 'SVG with an adjustment is not one picture');
+      const sv = svgDesignBody([0, 0, 20, 10], null, []); need(/<image/.test(sv.body[0]) && !sv.body.slice(1).some(s => /<image/.test(s)), 'SVG with an adjustment: what is under it is not one picture');
       duplicateLayer(inv.id); const cp = currentLayer(); cp.adjust.type = 'posterization'; need(I().adjust.type === 'invert', 'a copy shares its settings'); deleteLayer(cp.id);
       // drawing with it in hand goes on a layer above
       selectLayer(inv.id); inkForDrawing(); need(!currentLayer().adjust, 'drawing goes on the adjustment layer');
