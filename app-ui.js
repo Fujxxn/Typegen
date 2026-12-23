@@ -435,6 +435,20 @@ function popKeys(e) {
   else if (k.startsWith('Arrow')) e.stopPropagation();        // (a slider in the menu: the arrows change it, the glyph is not nudged)
 }
 pop.addEventListener('keydown', popKeys);
+// A menu opened with the mouse has no focus yet: the arrows go into it all the same (they moved the layer under it instead)
+addEventListener('keydown', e => {
+  const k = e.key;
+  if (pop.hidden || !/^(Arrow|Home$|End$)/.test(k) || e.ctrlKey || e.metaKey || e.altKey || inPop(document.activeElement) || inPop(e.target)) return;
+  if (e.target.matches?.('input, textarea, select, [contenteditable="true"]')) return;
+  const title = e.target.closest?.('[data-menu]');
+  if (title && title.dataset.menu !== menuName) return;      // (on another menu's title: Down opens that one)
+  const top = popStack[popStack.length - 1], el = top && top.el && !top.el.hidden ? top.el : pop, list = popItems(el);
+  e.preventDefault(); e.stopImmediatePropagation();
+  if ((k === 'ArrowLeft' || k === 'ArrowRight') && menuName) {
+    const names = $$('#menuBar [data-menu]').filter(b => b.offsetParent).map(b => b.dataset.menu);
+    openMenu(names[(names.indexOf(menuName) + (k === 'ArrowRight' ? 1 : -1) + names.length) % names.length]);
+  } else list[k === 'ArrowUp' || k === 'End' ? list.length - 1 : 0]?.focus();
+}, true);
 const justClosed = owner => lastClosed.owner === owner && performance.now() - lastClosed.t < 400;
 
 // Esc with a menu open closes the menu and nothing else: seen before what else takes Esc (strokes and layers selected would
@@ -909,9 +923,11 @@ $('#fontName').addEventListener('keydown', e => { if (e.key === 'Enter') e.targe
 $('#shapeSeg').addEventListener('click', e => {
   const b = e.target.closest('[data-shape]');
   if (!b) return;
-  checkpoint();
-  font.style.shape = b.dataset.shape;
-  syncInputs(); styleChanged();
+  if (font.style.shape !== b.dataset.shape) {      // (the one it has already: no step)
+    checkpoint();
+    font.style.shape = b.dataset.shape;
+    syncInputs(); styleChanged();
+  }
   // (it is how the squares of the grid are drawn: with none drawn a press seemed to do nothing)
   if (!Object.values(font.glyphs).some(g => g.cells && g.cells.size)) toast(`“${b.dataset.label}” shows on letters drawn in squares, with the ${TOOL_INFO.pencil[0].split(' — ')[0]} tool. Pen and brush letters keep their own shape`, 5000);
 });

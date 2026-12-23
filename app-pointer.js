@@ -634,7 +634,7 @@ cv.addEventListener('pointerdown', e => {
       break;
     }
     case 'rect': drag = { k: 'rect', c0: p.c, r0: p.r, c1: p.c, r1: p.r, erase: e.altKey }; break;
-    case 'fill': checkpoint(); floodFill(p.c, p.r); break;
+    case 'fill': if (!inFrame(p.c, p.r)) return; checkpoint(); floodFill(p.c, p.r); break;      // (outside the glyph's frame: nothing to fill, and no step)
     case 'move':
       if (designing() && designInk().locked) return;      // (a locked drawing stays where it is)
       checkpoint();
