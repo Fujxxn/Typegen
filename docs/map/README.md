@@ -175,7 +175,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-console-gl.js` | 378 | [app-console-gl.md](app-console-gl.md) | Typegen app: the pictures of the Modifier console (app-console.js), drawn in WebGL2: a modifier's card, after references/misc/modifier-card… |
 | `app-console.js` | 580 | [app-console.md](app-console.md) | Typegen app: the Modifier console (design mode; Window › Modifier console, Ctrl Alt M, the button beside Add modifier). The current layer's… |
 | `app-multisel.js` | 318 | [app-multisel.md](app-multisel.md) | Typegen app: several layers selected at once, in design mode. In the Layers window: Ctrl + click a row adds it or takes it away, Shift + cl… |
-| `app-groups.js` | 964 | [app-groups.md](app-groups.md) | Typegen app: layer groups and the layer commands that work on whole layers, in design mode (Photoshop's Layer menu). Groups (layerSection):… |
+| `app-groups.js` | 981 | [app-groups.md](app-groups.md) | Typegen app: layer groups and the layer commands that work on whole layers, in design mode (Photoshop's Layer menu). Groups (layerSection):… |
 | `app-strokegroups.js` | 421 | [app-strokegroups.md](app-strokegroups.md) | Typegen app: groups of strokes, the box that selects strokes, and their order in the stack, as Illustrator's, in design mode with the Move … |
 | `app-raster.js` | 187 | [app-raster.md](app-raster.md) | Typegen app: Rasterize, as Photoshop's Layer › Rasterize, for everything in design mode (and a glyph, the lettering word or the 3D scene in… |
 | `app-bucket.js` | 284 | [app-bucket.md](app-bucket.md) | Typegen app: the Paint bucket (G, design mode), as Photoshop's. What a press fills: - a picture's pixels: every pixel like the one pressed,… |
@@ -1325,21 +1325,21 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-groups.js
 
-- 15–106  groups as data  _(92 lines)_
-  - 53–106  the layers as a tree: [layer | { g, items }], bottom first, runs of a group's layers together  _(54 lines)_
-- 107–167  the current group  _(61 lines)_
-- 168–258  group, ungroup, show, duplicate  _(91 lines)_
-  - 225–258  several layers copied and pasted, with their groups  _(34 lines)_
-- 259–318  drawing the tree  _(60 lines)_
-- 319–433  the Layers window: group rows, indents, drops  _(115 lines)_
-  - 410–417  the head of the Layers window: mask, adjustment, group  _(8 lines)_
-  - 418–433  blend, opacity, clipping at the top of Layers: for all that is selected, or the group  _(16 lines)_
-- 434–582  merge, stamp, rasterize  _(149 lines)_
-- 583–606  arrange  _(24 lines)_
-- 607–724  move, align, distribute  _(118 lines)_
-  - 684–724  a click on a grouped layer takes its group (Illustrator's Selection tool)  _(41 lines)_
-- 725–882  Free Transform of several layers (Ctrl T)  _(158 lines)_
-- 883–964  the Layer menu, and its keys  _(82 lines)_
+- 15–109  groups as data  _(95 lines)_
+  - 53–109  the layers as a tree: [layer | { g, items }], bottom first, runs of a group's layers together  _(57 lines)_
+- 110–170  the current group  _(61 lines)_
+- 171–275  group, ungroup, show, duplicate  _(105 lines)_
+  - 242–275  several layers copied and pasted, with their groups  _(34 lines)_
+- 276–335  drawing the tree  _(60 lines)_
+- 336–450  the Layers window: group rows, indents, drops  _(115 lines)_
+  - 427–434  the head of the Layers window: mask, adjustment, group  _(8 lines)_
+  - 435–450  blend, opacity, clipping at the top of Layers: for all that is selected, or the group  _(16 lines)_
+- 451–599  merge, stamp, rasterize  _(149 lines)_
+- 600–623  arrange  _(24 lines)_
+- 624–741  move, align, distribute  _(118 lines)_
+  - 701–741  a click on a grouped layer takes its group (Illustrator's Selection tool)  _(41 lines)_
+- 742–899  Free Transform of several layers (Ctrl T)  _(158 lines)_
+- 900–981  the Layer menu, and its keys  _(82 lines)_
 
 ### app-strokegroups.js
 
