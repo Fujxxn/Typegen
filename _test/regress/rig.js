@@ -10456,7 +10456,7 @@
       put(90); await wait(60); need($('.set-title').classList.contains('fn-full') && $$('.fn-rosette').length === 1 && getComputedStyle($('.fn-rosette')).pointerEvents === 'none' && drawn() === real(), 'A-Z is not celebrated');
       T.undo(); await wait(60); need(!$('.set-title').classList.contains('fn-full') && drawn() === real(), 'an undo keeps the set complete'); redo(); await wait(60); need($$('.fn-rosette').length === 1, 'a redo celebrates again');
       // Preview: counts, and a press on a letter goes to it
-      $('#pvText').value = 'AB xy'; drawPreview(); need($('#fnPv').textContent === '2 of 4 letters drawn', $('#fnPv').textContent);
+      $('#pvText').value = 'AB xy'; $('#pvText').dispatchEvent(new Event('input')); need($('#fnPv').textContent === '2 of 4 letters drawn', $('#fnPv').textContent);
       const it = pvAt.items[2], r = pv.getBoundingClientRect(); pv.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.left + it.x + 3, clientY: r.top + pvAt.pad + 8 })); need(T.curCp === 120, 'a press on a slot goes to ' + T.curCp);
       need([...tiles.values()].every(el => el.offsetWidth && el.title), 'a tile lost its name or its place');
       for (let cp = 66; cp < 91; cp++) T.undo(); selectGlyph(65); skSet('play', false); await wait(120);

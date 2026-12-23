@@ -84,10 +84,10 @@ function tapeOpen(x, y) {
   const here = serialize(), at = hist.length, on = essStepNames([here, ...fut.slice().reverse()], false), off = essStepNames([here, ...hist.slice().reverse()], true);
   TAPE.n = hist.length + fut.length;
   const name = i => (i > at ? on[i - at - 1] : i ? off[at - i] : 'The oldest step kept'), title = skType('HISTORY', { h: 14, k: 1.25, r: 3.5, gap: 6, x: 14, y: 12 });
-  const el = TAPE.el = skEl('div', { id: 'histTape' }, `<div class="ht-deck" title="Drag or scroll to wind">
+  const el = TAPE.el = skEl('div', { id: 'histTape' }, `<div class="ht-deck">
       <svg viewBox="0 0 300 112" aria-hidden="true"><path d="${title.d}" fill="none" stroke="currentColor" stroke-width="2"/><rect x="66" y="49" width="168" height="34" rx="17" fill="#0b0a0d"/>${tapeReel(92, 'a')}${tapeReel(208, 'b')}<path d="M92 98H208" stroke="#4a2c1d" stroke-width="3"/><rect x="128" y="53" width="44" height="26" rx="2" fill="#0b0a0d" stroke="#fff" stroke-opacity=".3"/><circle cx="12" cy="101" r="3.500" class="ht-screw"/><circle cx="288" cy="101" r="3.500" class="ht-screw"/></svg><b class="ht-num"></b></div>
     <div class="ht-list" role="listbox" tabindex="0" aria-label="History, newest first">${Array.from({ length: TAPE.n + 1 }, (_, k) => { const i = TAPE.n - k; return `<div role="option" id="ht${i}" data-i="${i}"><small>${i}</small><span>${skEsc(name(i))}</span></div>`; }).join('')}</div>
-    <p><kbd>↑</kbd><kbd>↓</kbd> wind <kbd>Enter</kbd> stay here</p>`);
+    <p><kbd>↑</kbd><kbd>↓</kbd> or drag the reels <kbd>Enter</kbd> stay here</p>`);
   el.append(skEl('button', { type: 'button', className: 'icon-btn ht-x', title: 'Close' }, '<svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg>'));
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'History');
   if (SK.panels !== 'drive') el.dataset.plastic = SK.panels === 'deck' ? 'smoke' : 'blue';

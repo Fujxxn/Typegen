@@ -202,6 +202,7 @@ function drawPreview() {
     }
     pctx.restore();
   } }, false, 'pv|' + W + '|' + size + '|' + $('#pvText').value + '|' + items.map(it => it.has ? tokenOf(gpath(it.cp)) : 0).join(','));
+  if (typeof albumPreview === 'function') albumPreview();      // (its empty slots: app-fun-font.js)
 }
 
 /* ---------------- export ---------------- */
