@@ -60,7 +60,9 @@ function contentH(id, w) {
   return PANEL_MIN[id] || MIN_SLOT;      // (not measured at this width yet: the guess; it opens, is measured, and the next frame is exact)
 }
 const contentKnown = (id, w) => !!fitH[id] && fitW[id] === Math.round(w);
-const slotMin = (c, w) => { const id = c.vis.includes(c.slot.active) ? c.slot.active : c.vis[0]; return Math.max(MIN_SLOT, fitsAlone(c) ? contentH(id, w) : Math.max(0, ...c.slot.ids.filter(shownIn).map(i => PANEL_MIN[i] || 0))); };
+// tight: a place shared as tabs asks for the tab in front alone (a short column: at 200 % browser zoom Layers was folded away for
+// Colours, a tab behind Properties)
+const slotMin = (c, w, tight) => { const id = c.vis.includes(c.slot.active) ? c.slot.active : c.vis[0]; return Math.max(MIN_SLOT, fitsAlone(c) ? contentH(id, w) : Math.max(0, ...(tight ? [id] : c.slot.ids.filter(shownIn)).map(i => PANEL_MIN[i] || 0))); };
 // a place takes its window's fixed size only when that window is alone in it: a place shared as tabs keeps one height whichever tab is in front (or lifted)
 const fitsAlone = c => c.slot.ids.length === 1 && PANEL_FIT.has(c.slot.ids[0]);
 // Every open place gets its minimum first; only the room left over is shared by the places' weights (f), so no window
@@ -71,8 +73,10 @@ const emptyPanels = new Set();
 const slotEmpty = c => emptyPanels.has(c.vis.includes(c.slot.active) ? c.slot.active : c.vis[0]);
 function slotHeights(cols, total, w = 0) {
   const open = cols.map(c => !c.slot.folded && !slotEmpty(c));
-  const mins = () => cols.map((c, k) => open[k] ? slotMin(c, w) : SLOT_HEAD);
+  let tight = false;
+  const mins = () => cols.map((c, k) => open[k] ? slotMin(c, w, tight) : SLOT_HEAD);
   const sum = a => a.reduce((x, y) => x + y, 0);
+  tight = sum(mins()) > total;
   // when they do not all fit, the least needed fold first (Colours before Layers and Properties), lowest first among
   // equals; never the one opened last, never the last one open
   const rank = cols.map((c, k) => ({ k, p: PANEL_RANK[placedIds(c)[0] || c.vis[0]] || 2 })).sort((a, b) => a.p - b.p || b.k - a.k);
