@@ -284,7 +284,7 @@ function drawLettering() {
     const L = drag ? active : pickLetter(hover.px, hover.py, true);
     const rad = Math.max((tool === 'eraser' ? 0.5 : ui.brushW / 2) * z * meanScale(L), 2);
     ctx.strokeStyle = '#0d99ff'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(hover.sx, hover.sy, rad, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(hover.sx, hover.sy, rad, 0, Math.PI * 2); strokeSel();
     if (drag && drag.k === 'size') { ctx.font = '11px Inter, system-ui, sans-serif'; ctx.fillStyle = '#0d99ff'; ctx.fillText(fmtSize(ui.brushW), hover.sx + rad + 8, hover.sy + 4); }
   }
   syncBar();

@@ -506,8 +506,7 @@ function drawPaintGuides(g) {
     }
   } else if (hover) {
     // the brush under the pointer
-    ctx.strokeStyle = altDown || ui.shapeCut ? 'rgba(242,72,34,0.8)' : 'rgba(13,153,255,0.8)'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.arc(X(hover.x), Y(hover.y), ui.brushW * z / 2, 0, 7); ctx.stroke();
+    ctx.beginPath(); ctx.arc(X(hover.x), Y(hover.y), ui.brushW * z / 2, 0, 7); strokeSel(1, altDown || ui.shapeCut ? '#f24822' : '#0d99ff');
   }
   ctx.restore();
 }
@@ -699,6 +698,8 @@ function endDrag(ev) {
   ironNone = '';
   glyphChanged();
 }
+// (a drag leaves the pointer somewhere else than it was: what lies under it now is what shows as under it, not what did when it was pressed)
+addEventListener('pointerup', e => { if (drag && e.target === cv && drag.k !== 'size') hover = gpos(e); }, true);
 cv.addEventListener('pointerup', endDrag);
 cv.addEventListener('pointercancel', endDrag);
 cv.addEventListener('pointerleave', () => { hover = null; if (!drag) draw(); });
