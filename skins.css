@@ -34,7 +34,7 @@
   background: radial-gradient(ellipse 80% 46% at 50% 20%, rgba(255, 255, 255, 0.5), transparent), linear-gradient(color-mix(in srgb, var(--ki) 60%, #000), var(--ki) 48%, color-mix(in srgb, var(--ki) 70%, #000)); box-shadow: inset 0 -0.5cqw 1cqw rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
 
 /* ----- the rack ----- */
-#driveRack { width: min(936px, calc(100vw - 24px)); max-width: none; max-height: calc(100vh - 24px); padding: 14px 18px 14px; overflow: auto; color: #fff; border: 1px solid #2d2a31; border-radius: 14px; background: radial-gradient(ellipse at 50% 0, #17151a, #060507 62%); box-shadow: 0 24px 80px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.1); }
+#driveRack { width: min(936px, calc(100vw - 24px)); max-width: none; max-height: calc(100vh - 24px); padding: 14px 18px 14px; overflow: auto; }
 #driveRack header { display: flex; align-items: center; gap: 6px; margin-bottom: 14px; }
 #driveRack h3 { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; margin: 0; }
 #driveRack h3 svg { flex: none; }
@@ -253,3 +253,24 @@
 .sk-deck #toolbar button:not(.on) { background: linear-gradient(0deg, var(--dk-hue) 0 2px, transparent 2px), #26282d; }
 .sk-deck #toolbar button:not(.on):hover { background: linear-gradient(0deg, var(--dk-hue) 0 3px, transparent 3px), #3b404a; }
 .sk-deck #toolbar button.on, .sk-deck #toolbar button.on:hover { border-color: #fff; background: linear-gradient(0deg, var(--dk-hue) 0 4px, transparent 4px), #4a5160; }
+
+/* ---------------- Restore snapshot: the rack of cartridges (app-cartridges.js) ---------------- */
+#driveRack, #cartRack { border: 1px solid #2d2a31; border-radius: 14px; color: #fff; background: radial-gradient(ellipse at 50% 0, #17151a, #060507 62%); box-shadow: 0 24px 80px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.1); }
+#cartRack { width: min(984px, calc(100vw - 24px)); max-width: none; max-height: min(720px, calc(100vh - 24px)); padding: 0; overflow: hidden; }
+#cartRack[open] { display: flex; flex-direction: column; }
+#cartRack header { display: flex; align-items: center; gap: 16px; padding: 14px 18px 10px; } #cartRack header svg { flex: none; }
+#cartRack header p { flex: 1; margin: 0; color: rgba(255, 255, 255, 0.72); }
+#cartRack .dv-x { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; color: rgba(255, 255, 255, 0.72); } #cartRack .dv-x:hover { color: #fff; background: rgba(255, 255, 255, 0.12); }
+.ct-shelf { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px 14px; padding: 16px 18px 14px; }
+.ct { position: relative; min-width: 0; }
+.ct-out { position: relative; width: 140px; margin: 0 auto; transition: translate 0.16s var(--ease-pop); }
+.ct:is(:hover, :has(.ct-go:focus-visible)) .ct-out { translate: 0 -9px; }
+.ct-pic { position: absolute; left: 13%; top: 20.300%; width: 74%; aspect-ratio: 288 / 208; overflow: hidden; border-radius: 2px; background: #1b181f; } .ct-pic > * { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* (the slot it stands in hides its contacts: over the cartridge, under the button) */
+.ct-bay { position: relative; height: 24px; margin-top: -20px; border-radius: 5px; background: linear-gradient(#6b6875, #302e37 12%, #1a191e); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35); } .ct-bay::before { content: ''; position: absolute; left: 50%; top: 0; width: 100px; height: 4px; translate: -50% 0; border-radius: 0 0 3px 3px; background: #000; }
+.ct-go { position: absolute; z-index: 1; left: 0; right: 0; top: -8px; height: 176px; padding: 0; border: 0; border-radius: 10px; background: none !important; }
+.ct-go:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.ct p { margin: 8px 2px 0; text-align: center; line-height: 16px; } .ct p b, .ct p span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ct p b { font-weight: 600; } .ct p span { font-size: var(--fs-small); color: rgba(255, 255, 255, 0.7); }
+.ct-x { position: absolute; z-index: 2; right: 0; top: -8px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 50%; color: #fff; background: #3a3741; opacity: 0; } .ct:hover .ct-x, .ct-x:focus-visible { opacity: 1; } .ct-x:hover { background: #c00f24; }
+#cartRack footer { display: flex; justify-content: space-between; padding: 10px 18px 14px; border-top: 1px solid rgba(255, 255, 255, 0.12); } #cartRack footer button { height: 26px; padding: 0 12px; line-height: 24px; color: #e9e7ec; background: #1d1b21; border-color: #37343d; } #cartRack footer button:hover { background: #2e2b34; color: #fff; }
+@media (prefers-reduced-motion: reduce) { .ct-out { transition: none; } }

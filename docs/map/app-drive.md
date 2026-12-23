@@ -22,7 +22,7 @@ Line numbers are as of the last map run; confirm with `grep -n "name" app-drive.
 - `dvSlow` :73 — slow to draw even small (materials, styles, 3D, thousands of layers): what is on the canvas now is taken instead
 - `dvBox` :74
 - `dvCrop` :75 — cut out of the canvas as it stands: no drawing at all
-- `dvPicture` :84
+- `dvPicture` :84 — (only: of the design set for now, or nothing: never a piece of the screen)
 - `dvLetters` :101 — a few letters of the font being drawn
 - `dvWhat` :115 — what that picture was of: another artboard, mode or step since, and it is made again
 - `dvStuck` :116

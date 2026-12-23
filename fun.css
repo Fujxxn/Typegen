@@ -39,3 +39,34 @@ body.sk-drive { --fn-tape: var(--pl); --fn-tape-ink: var(--pl-ink); }
 .fun-chips .fn-stickers .col-sw:is(:hover, :focus-visible)::after { translate: -7px -7px; }
 .fun-chips .fn-stickers .col-sw.on { outline: 2px solid #0a63b8; outline-offset: 0; z-index: 1; }
 @media (prefers-reduced-motion: reduce) { .fn-chips *, .fn-stickers * { animation: none !important; transition: none !important; } }
+
+/* ---------------- Glyphs: a sticker album (app-fun-font.js) ---------------- */
+.fun-album #p-glyphs .set-title { display: flex; align-items: center; gap: 6px; padding: 8px 8px 4px; }
+.fn-count { display: flex; align-items: baseline; margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 600; color: rgba(255, 255, 255, 0.66); }
+.fn-count b { color: #fff; } .fn-count small { font-size: inherit; font-weight: 500; }
+.fn-count i, #fnPv i { align-self: center; position: relative; width: 48px; height: 7px; margin-right: 7px; border-radius: 2px; background: #0b0b0d; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16); overflow: hidden; }
+.fn-count i::before, #fnPv i::before { content: ''; position: absolute; inset: 1.5px; right: auto; width: calc((100% - 3px) * var(--k)); background: repeating-linear-gradient(90deg, var(--fn-lamp, #2f97ff) 0 4px, transparent 4px 5px); }
+.sk-drive { --fn-lamp: var(--pl-mark); } .sk-deck { --fn-lamp: #9bd61a; }
+.fun-album #p-glyphs .set-title.fn-full { color: #ffd34d; } .fn-full .fn-count b, .fn-full .fn-count small { color: #ffd34d; } .fn-full { --fn-lamp: #ffc21a; }
+.fun-album #p-glyphs:not(.peek) .tiles { grid-template-columns: repeat(auto-fill, minmax(32px, 1fr)); gap: 3px; }
+.fun-album #p-glyphs .tiles { padding: 4px; margin: 0 5px; border-radius: 6px; background: #1a1a1d; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05); }
+.fun-album #p-glyphs .set-title.fn-full + .tiles { box-shadow: inset 0 0 0 1px #c9961a, 0 0 9px rgba(255, 194, 26, 0.24); }
+.fun-album #p-glyphs .tile { padding: 0; border-radius: 5px; overflow: visible; background: none; }
+.fun-album #p-glyphs .tile.fn-slot { background: #111113; border: 1px dashed rgba(255, 255, 255, 0.2); box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.6); }
+.fun-album #p-glyphs .tile.fn-slot .ph { font-weight: 400; color: rgba(255, 255, 255, 0.6); }
+.fun-album #p-glyphs .tile.fn-in { background: radial-gradient(ellipse at 50% 60%, rgba(255, 255, 255, 0.1), transparent 70%); }
+.fun-album #p-glyphs .tile.fn-in svg { overflow: visible; rotate: var(--r, 0deg); stroke-linejoin: round; transition: scale 0.12s var(--ease); }
+.fn-edge { fill: #fff; stroke: #fff; } .fn-shade { fill: #000; stroke: #000; opacity: 0.55; } .fn-print { fill: var(--ink); }
+.fun-album #p-glyphs .tile.fn-in .tag { display: none; }
+.fun-album #p-glyphs .tile:hover { border: 1px solid rgba(255, 255, 255, 0.55); background-color: #26262b; } .fun-album #p-glyphs .tile.fn-in:hover svg { scale: 1.12; }
+.fun-album #p-glyphs .tile.on { border: 1px solid var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.fun-album #p-glyphs .tile.fn-slap svg { animation: fn-slap 0.18s cubic-bezier(0.4, 0, 0.7, 1); }
+@keyframes fn-slap { from { scale: 1.9; opacity: 0; } 75% { scale: 0.94; opacity: 1; } }
+.fn-rosette { width: 0; height: 0; animation: tp-gone 0.2s 1.95s forwards; }
+.fn-rosette > svg { position: absolute; left: -75px; top: -75px; rotate: -9deg; filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.6)); animation: fn-rose 0.2s cubic-bezier(0.4, 0, 0.7, 1); }
+@keyframes fn-rose { from { scale: 2.2; opacity: 0; rotate: 14deg; } 78% { scale: 0.93; } }
+.fn-bit { position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; translate: var(--x) var(--y); rotate: var(--r); animation: fn-bit 0.22s 0.14s cubic-bezier(0.1, 0.7, 0.3, 1) backwards; }
+.fn-bit svg { width: 100%; height: 100%; overflow: visible; stroke-linejoin: round; stroke: none; }
+@keyframes fn-bit { from { translate: 0 0; scale: 0.3; opacity: 0; } }
+#fnPv { display: flex; align-items: center; padding: 0 14px 8px; font-size: var(--fs-small); line-height: 15px; color: rgba(255, 255, 255, 0.66); } #fnPv i { flex: none; } #fnPv.fn-full { color: #ffd34d; }
+@media (prefers-reduced-motion: reduce) { .fn-rosette, .fn-rosette *, .fun-album .tile svg { animation: none !important; transition: none !important; } }

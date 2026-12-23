@@ -3,6 +3,7 @@
      here             the kit: the parts the skins are made of, for any window (see "the kit")
      app-drive.js     Drive: exporting as a stick of drives
      app-deck.js      Command deck: the app's places on a board of tiles (F4)
+     app-cartridges.js  Restore snapshot as a rack of cartridges
      app-touches.js   the small things that answer an ordinary action
      skins.css        how all of it looks, the skins of the windows too (a class on body, only colours and light: no control moves)
    Kept in this browser. All of it is off under ?regress (?skins=on, or skSet in a scene). Check: node _test/regress/ui.js skins */
@@ -12,9 +13,9 @@
 const SK_KEY = 'typegen.skins.v1', skRegress = /[?&]regress\b/.test(location.search), skAsked = /[?&]skins=on\b/.test(location.search);
 const SK_PANELS = ['plain', 'drive', 'deck'], SK_PLASTICS = { red: ['Red', '#e0182c'], blue: ['Blue', '#1557e6'], green: ['Green', '#17b42c'], yellow: ['Yellow', '#e2ba08'], violet: ['Violet', '#7a35e0'], smoke: ['Smoke', '#6a6f7c'] };
 // play: Playful touches, over all of the touches; drive: the export card and rack; the rest one touch each
-const SK_START = { panels: 'plain', plastic: 'red', drive: true, play: true, sound: false, peel: true, slot: true, stamp: true, combo: true, tag: true };
+const SK_START = { panels: 'plain', plastic: 'red', drive: true, rack: true, play: true, sound: false, peel: true, slot: true, stamp: true, combo: true, tag: true };
 const SK = { ...SK_START };
-if (skRegress && !skAsked) SK.drive = SK.play = false;
+if (skRegress && !skAsked) SK.drive = SK.rack = SK.play = false;
 else if (!skRegress) try {
   const o = JSON.parse(localStorage.getItem(SK_KEY) || '{}');
   for (const k in SK_START) if (typeof o[k] === typeof SK_START[k]) SK[k] = o[k];
@@ -211,7 +212,7 @@ skDress();
 function skArrows(root, e) {
   const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
   if (!d || e.ctrlKey || e.metaKey || e.altKey) return false;
-  const all = [...root.querySelectorAll('button')].filter(b => b.offsetWidth && !b.disabled), at = document.activeElement;
+  const all = [...root.querySelectorAll('button:not([data-noarrow])')].filter(b => b.offsetWidth && !b.disabled), at = document.activeElement;
   e.preventDefault();
   if (!all.includes(at)) { all[0]?.focus(); return true; }
   // (from edge to edge: how far on in that direction, and how far beside it)
@@ -240,6 +241,7 @@ function skPic(kind) {
     case 'drive': return svg('#0c0b0e', `<rect x="62" width="70" height="76" fill="#17151a"/><rect x="62" width="70" height="15" fill="${P[2]}"/><path d="M62 2.500h70" stroke="${P[0]}" stroke-width="1.600"/><path d="M62 14h70" stroke="${P[4]}" stroke-width="2"/><rect x="69" y="6" width="26" height="4" rx="2" fill="${P[5]}"/><rect x="65" y="33" width="64" height="13" rx="2" fill="#050406" stroke="${P[1]}"/>${rows(70, 22, (x, y) => `<rect x="${x - 1}" y="${y - 1}" width="12" height="9" rx="1.500" fill="#fff"/><rect x="${x + 1}" y="${y + 1}" width="8" height="5" fill="${P[1]}"/><rect x="${x + 15}" y="${y + 2}" width="28" height="3" rx="1.500" fill="#e5e2e8"/>`)}${[0, 1, 2].map(i => `<rect x="8" y="${8 + i * 13}" width="12" height="12" rx="3" fill="${i ? '#29262e' : P[2]}" stroke="#000"/><path d="M9.500 ${10 + i * 13}h9" stroke="#fff" stroke-opacity="${i ? 0.3 : 0.7}"/>`).join('')}`);
     case 'deck': return svg('#c9cdd6', `<path d="M0 60h30l10-10h22M0 64h32l10-10h20" fill="none" stroke="#7b8292" stroke-width=".8"/><rect x="62" width="70" height="76" fill="#1b1e24"/><path d="M62 0v76" stroke="#fff" stroke-width="2"/><rect x="69" y="5" width="26" height="4" rx="2" fill="#fff"/><path d="M63 13h69" stroke="#9bd61a" stroke-width="3"/>${rows(69, 20, (x, y, i) => `<rect x="${x - 3}" y="${y - 3}" width="62" height="12.500" fill="#2a2d34" stroke="${i === 1 ? '#fff' : 'none'}"/><path d="M${x - 3} ${y + 8.500}h62" stroke="${i === 1 ? '#2f97ff' : '#4b505b'}" stroke-width="2"/><rect x="${x}" y="${y - 1}" width="9" height="7" fill="#e9ebf0"/><rect x="${x + 14}" y="${y + 1}" width="26" height="3" fill="#dfe2e8"/>`)}${['#2f97ff', '#ffb20f', '#9bd61a'].map((c, i) => `<rect x="8" y="${8 + i * 15}" width="13" height="13" fill="#26282d" stroke="#fff" stroke-width="1.200"/><path d="M8.600 ${19.400 + i * 15}h11.800" stroke="${c}" stroke-width="2.600"/>`).join('')}`);
     case 'export': return svg('#08070a', drive(-6, 5, 112, 'blue') + drive(26, 40, 112, 'yellow'));
+    case 'rack': return svg('#0b0a0d', ['orange', 'blue', 'violet'].map((p, i) => `<g transform="translate(${8 + i * 40} ${i === 1 ? 4 : 12}) scale(.18)">${skCart({ plastic: p, seed: p, label: ['09:30', '12:10', '17:42'][i] }).replace(/<svg[^>]*>/, '').replace('</svg>', '')}<rect x="26" y="48" width="148" height="118" fill="#f4f3f5"/><circle cx="${80 + i * 20}" cy="106" r="34" fill="${['#ee7a12', '#1355e4', '#7a30e6'][i]}"/></g>`).join('') + '<path d="M4 52h124v20H4z" fill="#26242b"/><path d="M4 52h124" stroke="#7b7783"/>');
     case 'cyber': return svg('#0a0308', `<g transform="skewY(-7) translate(0 9)"><rect x="32" y="6" width="42" height="56" fill="#ff2a4a" fill-opacity=".13" stroke="#ff2a4a" stroke-width="1.400"/>${[0, 1, 2, 3, 4].map(i => `<path d="M38 ${15 + i * 10}h${14 + (i * 7) % 12}" stroke="${i === 2 ? '#24e6ff' : '#ff6b80'}" stroke-width="2.400"/><path d="M62 ${15 + i * 10}h7" stroke="#24e6ff" stroke-width="2.400"/>`).join('')}<path d="M76 34h10" stroke="#ff2a4a"/><path d="${skType('A', { h: 30, k: 0.7, r: 5, x: 92, y: 18 }).d}" fill="none" stroke="#24e6ff" stroke-width="3"/><path d="${skType('A', { h: 30, k: 0.7, r: 5, x: 95, y: 20 }).d}" fill="none" stroke="#ff2a4a" stroke-opacity=".5" stroke-width="3"/></g>`);
     case 'arcade': return svg('#359df7', `<circle cx="34" cy="38" r="34" fill="none" stroke="#86c8f9"/><circle cx="34" cy="38" r="26" fill="#86c8f9"/><circle cx="26" cy="38" r="14" fill="#0b6b50"/>${[[42, 12], [54, 24], [54, 54], [42, 66]].map(([x, y]) => `<path d="M26 38L${x} ${y}" stroke="#0b6b50" stroke-width="7"/><circle cx="${x}" cy="${y}" r="8" fill="#17a37c"/>`).join('')}<circle cx="62" cy="39" r="10" fill="#6a58e4" stroke="#fdf95c" stroke-width="4"/><path d="M58 35q3-4 7-2" stroke="#fff" stroke-width="1.600" fill="none"/><rect x="82" y="18" width="42" height="11" rx="5.500" fill="#dfe4ee"/><path d="M80 60h52v16H66z" fill="#020519"/>`);
   }
@@ -256,7 +258,7 @@ function skBuild() {
   for (const [id, pic] of [['pfCyber', 'cyber'], ['pfArcade', 'arcade']]) { const row = $('#' + id).closest('.pf-opt'), b = skEl('button', { type: 'button', className: 'sk-pic', tabIndex: -1 }, skPic(pic)); b.setAttribute('aria-hidden', 'true'); b.dataset.for = id; row.prepend(b); }
   const first = $('#pfCyber').closest('.pf-opt');
   first.insertAdjacentHTML('beforebegin', `<h5>Windows and tools</h5><div class="sk-cards" role="radiogroup" aria-label="Windows and tools">${[['plain', 'Plain'], ['drive', 'Drive'], ['deck', 'Command deck']].map(([k, n]) => `<button type="button" role="radio" data-skin="${k}"><span class="sk-pic"></span><b>${n}</b></button>`).join('')}</div>
-    <div class="sk-plastics" role="radiogroup" aria-label="Plastic"><span>Plastic</span>${Object.entries(SK_PLASTICS).map(([k, [n, c]]) => `<button type="button" role="radio" data-plastic-set="${k}" title="${n}" aria-label="${n}" style="--c:${c}"></button>`).join('')}</div><h5>Moments</h5>${skRow('pfDrive', 'export', 'Drive', 'Exporting as a rack of drives, one for each kind of file; the drive fills while a file is written')}`);
+    <div class="sk-plastics" role="radiogroup" aria-label="Plastic"><span>Plastic</span>${Object.entries(SK_PLASTICS).map(([k, [n, c]]) => `<button type="button" role="radio" data-plastic-set="${k}" title="${n}" aria-label="${n}" style="--c:${c}"></button>`).join('')}</div><h5>Moments</h5>${skRow('pfDrive', 'export', 'Drive', 'Exporting as a rack of drives, one for each kind of file; the drive fills while a file is written')}${skRow('pfRack', 'rack', 'Snapshot rack', 'Restore snapshot as cartridges, each with its own picture')}`);
   skPage.insertAdjacentHTML('beforeend', `<h5>Small touches</h5>${skRow('pfPlay', '', 'Playful touches', 'Short answers to everyday actions. They never take a click and never slow anything')}<div class="sk-touches">${SK_TOUCHES.map(([k, n, t]) => skRow('pfT_' + k, '', n, t)).join('')}${skRow('pfSound', '', 'Sounds', 'A soft click with the drive and the touches')}</div>`);
   skPage.addEventListener('click', e => {
     const b = e.target.closest('button');
@@ -264,7 +266,7 @@ function skBuild() {
     if (b.dataset.skin) return skSet('panels', b.dataset.skin);
     if (b.dataset.plasticSet) return skSet('plastic', b.dataset.plasticSet);
     if (b.dataset.for) return $('#' + b.dataset.for).click();
-    const k = { pfDrive: 'drive', pfPlay: 'play', pfSound: 'sound' }[b.id] || (/^pfT_/.test(b.id) && b.id.slice(4));
+    const k = { pfDrive: 'drive', pfRack: 'rack', pfPlay: 'play', pfSound: 'sound' }[b.id] || (/^pfT_/.test(b.id) && b.id.slice(4));
     if (!k) return;
     skSet(k, !SK[k]);
     if (k === 'sound' && SK.sound) skSound('try');
@@ -279,7 +281,7 @@ function skPrefs() {
   for (const b of skPage.querySelectorAll('[data-skin]')) { const v = b.dataset.skin === SK.panels, p = b.querySelector('.sk-pic'); on(b, v); b.tabIndex = v ? 0 : -1; if (p._of !== b.dataset.skin + SK.plastic) { p._of = b.dataset.skin + SK.plastic; p.innerHTML = skPic(b.dataset.skin); } }
   for (const b of skPage.querySelectorAll('[data-plastic-set]')) { const v = b.dataset.plasticSet === SK.plastic; on(b, v); b.tabIndex = v ? 0 : -1; }
   skPage.querySelector('.sk-plastics').hidden = SK.panels !== 'drive';
-  on($('#pfDrive'), SK.drive); on($('#pfPlay'), SK.play); on($('#pfSound'), SK.sound);
+  on($('#pfDrive'), SK.drive); on($('#pfRack'), SK.rack); on($('#pfPlay'), SK.play); on($('#pfSound'), SK.sound);
   for (const [k] of SK_TOUCHES) on($('#pfT_' + k), SK[k]);
   for (const b of skPage.querySelectorAll('.sk-touches .lock-switch')) b.disabled = !SK.play;
 }

@@ -4463,6 +4463,10 @@
       { const wide = () => { const s = insets(); return Math.min((cr.width - s.l - s.r - 120) / dot.w, (cr.height - s.t - s.b - 120) / dot.h); }; T.selectLayer(dot.id); zoomToInk(); need(Math.abs(T.view.z / wide() - 1) < 0.02 && zoomInkName() === 'Zoom to selection', 'Shift 2 with a layer selected: ' + [T.view.z, wide()]);
         designSel = null; zoomToInk(); need(T.view.z < wide() * 0.9 && zoomInkName() === 'Zoom to drawing', 'Shift 2 with nothing selected'); const wh = el => { const e = new WheelEvent('wheel', { deltaY: -100, ctrlKey: true, bubbles: true, cancelable: true }); el.dispatchEvent(e); return e.defaultPrevented; };
         const z = T.view.z; need(wh($('#p-layers')) && T.view.z === z, 'Ctrl + scroll over a window'); need(wh($('#toolbar')) && T.view.z > z, 'Ctrl + scroll over the tools does not zoom the canvas'); T.view.z = 30; T.view.x = O[0]; T.view.y = O[1]; T.refresh(); }
+      // Lettering: a press on the empty canvas goes to the word's field; a letter's corner does not hop; Esc in a drag puts it back
+      { T.setMode('lettering'); await wait(100); pe('pointerdown', P(0, 0)); pe('pointerup', P(0, 0)); await until(() => document.activeElement === $('#wordIn'), 2000, 'a press on the empty canvas does not go to the word'); $('#wordIn').value = 'Mo'; $('#wordIn').dispatchEvent(new Event('input', { bubbles: true })); await until(() => piece().letters.length === 2, 3000, 'no word'); $('#wordIn').blur(); await wait(60);
+        T.setTool('move'); selL = piece().letters[0]; draw(); const L = selL, h = hist.length, q = selHandles(L).c[2], at = [cr.left + q[0] + 5, cr.top + q[1] + 5], w0 = L.sx; pe('pointerdown', at); pe('pointermove', [at[0] + 1, at[1]]); need(Math.abs(L.sx - w0) < 0.02 && hist.length === h + 1, 'a letter hops when its corner is taken: ' + [w0, L.sx]); pe('pointermove', [at[0] + 40, at[1] + 40]); need(L.sx > w0 * 1.05, 'the corner does not size it');
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); need(hist.length === h && piece().letters[0].sx === w0, 'Esc does not put the letter back'); pe('pointerup', at); T.setMode('design'); await wait(100); }
       // a message: over the middle of the canvas, up long enough to be read, out of the way of the pointer
       { toast('x'.repeat(100), 100); const t = $('#toast'), b = t.getBoundingClientRect(), s = insets(), mid = cr.left + (s.l + cr.width - s.r) / 2; need(Math.abs((b.left + b.right) / 2 - mid) < 8, 'the message is not over the middle of the canvas');
         const go = (x, y) => dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y })); go(b.left + 9, b.top + 9); need(t.classList.contains('away'), 'the message stays under the pointer'); go(b.left, b.bottom + 90); need(!t.classList.contains('away'), 'the message does not come back'); await wait(400); need(!t.hidden, 'a long message went before it could be read'); }
@@ -10371,6 +10375,26 @@
       if (TGGL3D.available()) { await go('3d'); need(in3d(), '3D: not gone there'); k('F4', document.body); need(open(), 'F4 does not open it from the 3D view'); await go('design'); }
       T.setMode('design'); [sysFonts.seen, sysFonts.fams] = seen; DECK.menu = false;
       res.deck = { ms: Math.round(ms), tiles: all.length };
+    } else if (scene === 'cartridges') {
+      // Restore snapshot as a rack (app-cartridges.js): the same records, each with its picture; restored, taken away, by mouse and keys
+      const need = (ok, msg) => { if (!ok) throw new Error('cartridges: ' + msg); }, ct = () => $$('#cartRack .ct'), k = (key, el) => (el || document.activeElement).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      T.setMode('design'); await wait(150); need(!(await essSnapList()).length, 'a new profile has snapshots');
+      const S = c => font.design.layers.push({ id: layerId('S'), kind: 'vec', name: c, visible: true, locked: false, opacity: 1, x: font.design.layers.length * 4, y: 0, w: 8, h: 8, color: c, vec: TGVec.clean({ t: 'ellipse' }) });
+      S('#e3132a'); T.refresh(); await essSnapshot('manual', true); need(!(await essSnapList())[0].pic, 'a picture is kept with the skin off'); await essSnapMenu(300, 200); need(!pop.hidden && !cartEl, 'off, the menu is not the plain one'); closePop();
+      skSet('rack', true); S('#1355e4'); T.refresh(); await wait(5); await essSnapshot('manual', true); await wait(5); S('#14b92a'); T.refresh(); await essSnapshot('auto', true);
+      const l = await essSnapList(); need(l.length === 3 && /^data:image/.test(l[0].pic) && /^data:image/.test(l[1].pic) && l[1].pic.length < 60000, 'a snapshot has no picture, or a large one');
+      await essSnapMenu(300, 200); need(cartEl.open && pop.hidden && ct().length === 3, 'the rack did not open'); await until(() => ct().every(e => e.querySelector('.ct-pic img, .ct-pic canvas')), 5000, 'a cartridge stays without a picture');
+      need(/3 layers/.test(ct()[1].textContent) && /automatic/.test(ct()[0].textContent), 'the cartridges do not say what they hold: ' + ct().map(e => e.querySelector('p').textContent));
+      const drawn = ct()[2].querySelector('.ct-pic canvas'), px = drawn ? drawn.getContext('2d').getImageData(0, 0, drawn.width, drawn.height).data : [];
+      let red = false; for (let i = 0; i < px.length; i += 4) if (px[i] > 200 && px[i + 1] < 60) red = true;
+      need(red, 'one from before is not drawn from what it holds');
+      const box = cartEl.getBoundingClientRect(); need(box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight, 'the rack is off the window');
+      k('ArrowRight'); need(document.activeElement === ct()[1].querySelector('.ct-go'), 'an arrow does not step to the next');
+      const C = window.confirm; let asked = 0; window.confirm = () => (asked++, false);
+      try { k('Delete'); await wait(60); need(asked === 1 && ct().length === 3, 'Del does not ask first'); window.confirm = () => true; k('Delete'); await until(() => ct().length === 2, 3000, 'Del does not take it away'); need((await essSnapList()).length === 2, 'it is still kept'); } finally { window.confirm = C; }
+      const n = font.design.layers.length; click(ct()[1].querySelector('.ct-go')); await wait(150); need(!cartEl.open && font.design.layers.length === n - 2, 'the first one was not restored: ' + font.design.layers.length + ' layers');
+      undo(); need(font.design.layers.length === n, 'Undo does not bring the work back'); skSet('rack', false);
+      res.cartridges = 'ok';
     } else if (scene === 'touches') {
       // the small touches (app-touches.js): each comes once, takes no pointer, goes by itself, and none is there when off
       const need = (ok, msg) => { if (!ok) throw new Error('touches: ' + msg); }, tp = c => $$('.tp' + (c || ''));
@@ -10406,6 +10430,26 @@
       font.design.swatches = Array.from({ length: 40 }, (_, i) => rgbToHex(i * 6, 90, 200)); renderColours(); need($('.fn-chips.small') && !$('.fn-name'), 'forty swatches are not small chips');
       skSet('chips', false); need(!$('.fn-chips') && !$('.fn-tape'), 'its own switch leaves it on');
       res.funColours = 'ok';
+    } else if (scene === 'fun-album') {
+      // Glyphs as a sticker album, Preview's slots (app-fun-font.js): what is drawn is a sticker, what is not an empty slot
+      const need = (ok, msg) => { if (!ok) throw new Error('fun-album: ' + msg); }, all = $('#glyphList');
+      T.setMode('font'); togglePanel('glyphs', true); togglePanel('preview', true); await wait(100);
+      const put = cp => { selectGlyph(cp); checkpoint(); G().strokes.push({ w: 1, pts: [1, 0, 3, -8, 5, 0] }); glyphChanged(cp); };
+      put(65); await wait(60); const plain = all.innerHTML; need(!$('.fn-in, .fn-slot, #fnPv'), 'on under ?regress without being asked for');
+      skSet('play', true); await wait(60);
+      const drawn = () => [...tiles].filter(([, el]) => el.classList.contains('fn-in')).map(([cp]) => cp).join(), real = () => [...tiles.keys()].filter(cp => font.glyphs[cp] && !isEmpty(font.glyphs[cp])).join();
+      need(drawn() === real() && $$('.tile.fn-slot').length === tiles.size - real().split(',').length, 'the slots do not say what is drawn: ' + drawn());
+      for (let cp = 66; cp < 90; cp++) put(cp); await wait(40); need(!$('.fn-full') && !$('.fn-rosette'), 'finished one letter early');
+      put(90); await wait(60); need($('.set-title').classList.contains('fn-full') && $$('.fn-rosette').length === 1 && getComputedStyle($('.fn-rosette')).pointerEvents === 'none' && drawn() === real(), 'A-Z is not celebrated');
+      T.undo(); await wait(60); need(!$('.set-title').classList.contains('fn-full') && drawn() === real(), 'an undo keeps the set complete'); redo(); await wait(60); need($$('.fn-rosette').length === 1, 'a redo celebrates again');
+      // Preview: counts, and a press on a letter goes to it
+      $('#pvText').value = 'AB xy'; drawPreview(); need($('#fnPv').textContent === '2 of 4 letters drawn', $('#fnPv').textContent);
+      const it = pvAt.items[2], r = pv.getBoundingClientRect(); pv.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.left + it.x + 3, clientY: r.top + pvAt.pad + 8 })); need(T.curCp === 120, 'a press on a slot goes to ' + T.curCp);
+      need([...tiles.values()].every(el => el.offsetWidth && el.title), 'a tile lost its name or its place');
+      for (let cp = 66; cp < 91; cp++) T.undo(); selectGlyph(65); skSet('play', false); await wait(120);
+      const bare = t => t.replace(/ (style|class|aria-pressed)="[^"]*"/g, '');
+      need(!$('.fn-in, .fn-slot, .fn-count, #fnPv') && bare(all.innerHTML) === bare(plain), 'not the plain window again');
+      res.funAlbum = 'ok';
     } else if (scene === 'switchskin') {
       // the Arcade skin of the Switcher and the Variant Switcher (app-switchskin.js): the same card, keys, wheel and clicks
       const need = (ok, msg) => { if (!ok) throw new Error('switchskin: ' + msg); };

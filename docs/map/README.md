@@ -91,15 +91,15 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-canvas.js` | 396 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-cursors.js` | 149 | [app-cursors.md](app-cursors.md) | Typegen app: the pointer's look over the canvas, one per tool. `cur(name)` names a cursor of CURSORS, `toolCursor` is the tool's own, `canv… |
 | `app-pointer.js` | 811 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
-| `app-finish.js` | 948 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
+| `app-finish.js` | 949 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-export.js` | 218 | [app-export.md](app-export.md) | Typegen app: a file being written (PNG, JPEG, WebP, SVG, PDF, Copy picture / Copy as SVG, Print). A file's materials are shaded at its own … |
-| `app-glyph.js` | 320 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
+| `app-glyph.js` | 321 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
 | `app-ui.js` | 1405 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
 | `app-dock.js` | 714 | [app-dock.md](app-dock.md) | Typegen app: windows (the panels): float anywhere, dock in a column on the left or right edge, stack several in a column and group them as … |
 | `app-scrub.js` | 208 | [app-scrub.md](app-scrub.md) | Typegen app: scrubbable values. Drag a setting's name (or icon) or its value left / right to change it, in every panel: Shift moves 10x fas… |
 | `app-panels.js` | 650 | [app-panels.md](app-panels.md) | Typegen app: brush element lists (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the othe… |
 | `app-prefs.js` | 354 | [app-prefs.md](app-prefs.md) | Typegen app: brush locks UI, Edit > Preferences, the node editor and processor panels. Shares one scope with the other app files: classic s… |
-| `app-lettering.js` | 727 | [app-lettering.md](app-lettering.md) | Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes. Shares one scope with the other app files: cla… |
+| `app-lettering.js` | 734 | [app-lettering.md](app-lettering.md) | Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes. Shares one scope with the other app files: cla… |
 | `app-hud.js` | 989 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
 | `app-switchskin.js` | 371 | [app-switchskin.md](app-switchskin.md) | Typegen app: Arcade, the skin of the Switcher (hold Tab) and the Variant Switcher (Shift + Tab): a game select screen after references/misc… |
 | `app-pvwork.js` | 229 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
@@ -181,7 +181,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-bucket.js` | 284 | [app-bucket.md](app-bucket.md) | Typegen app: the Paint bucket (G, design mode), as Photoshop's. What a press fills: - a picture's pixels: every pixel like the one pressed,… |
 | `app-stroketf.js` | 321 | [app-stroketf.md](app-stroketf.md) | Typegen app: Free Transform (Ctrl T) of strokes, as Photoshop's, in design mode with the Move tool: the strokes or stroke groups selected i… |
 | `app-cues.js` | 434 | [app-cues.md](app-cues.md) | Typegen app: action highlights in design mode: what is about to happen, what is happening, what just happened. Nothing stays on screen: eac… |
-| `app-cues-tools.js` | 253 | [app-cues-tools.md](app-cues-tools.md) | Typegen app: action highlights, tool by tool (what they are and how they are drawn: app-cues.js). - CUE_HOVER: tool -> what a press here wo… |
+| `app-cues-tools.js` | 255 | [app-cues-tools.md](app-cues-tools.md) | Typegen app: action highlights, tool by tool (what they are and how they are drawn: app-cues.js). - CUE_HOVER: tool -> what a press here wo… |
 | `app-psd.js` | 364 | [app-psd.md](app-psd.md) | Typegen app: Photoshop files (.psd, .psb) opened as designs. File › Open takes one as a new design, Place and a drop put it in the design a… |
 | `typeholo-sfx.js` | 2 | [typeholo-sfx.md](typeholo-sfx.md) | Typegen: the hologram's key sounds (app-typeholo.js), FLAC in base64. Generated by _test/tools/make-sfx.js from references/sfx/ (JuniorSoun… |
 | `app-typeholo.js` | 877 | [app-typeholo.md](app-typeholo.md) | Typegen app: the Text window (design mode), a slim upright window over the canvas that holds every setting a text layer has, all of them sc… |
@@ -192,11 +192,13 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-shapebuild.js` | 279 | [app-shapebuild.md](app-shapebuild.md) | Typegen app: the Shape Builder tool (Illustrator's Shift M), design mode, in the Shape layer button's list (Shift U steps to it). It works … |
 | `app-smart.js` | 654 | [app-smart.md](app-smart.md) | Typegen app: smart objects (design mode). A layer (kind 'smart', a box layer) that shows a whole design of its own; its copies share it, an… |
 | `app-modeldl.js` | 70 | [app-modeldl.md](app-modeldl.md) | Typegen: the model card. What is happening to a picture model (vision.js, TGVision.jobs) is shown at the foot of the canvas, in every mode:… |
-| `app-skins.js` | 289 | [app-skins.md](app-skins.md) | Typegen app: skins and playful touches: the settings they share, the lettering drawn for them, their sounds, and Edit › Preferences › Skins… |
+| `app-skins.js` | 291 | [app-skins.md](app-skins.md) | Typegen app: skins and playful touches: the settings they share, the lettering drawn for them, their sounds, and Edit › Preferences › Skins… |
 | `app-drive.js` | 272 | [app-drive.md](app-drive.md) | Typegen app: Drive: exporting as a stick of drives. Shares one scope with the other app files (see app.js). - the drive itself, drawn here … |
 | `app-deck.js` | 196 | [app-deck.md](app-deck.md) | Typegen app: the Command deck (F4, Window › Command deck, the mark at the left of the menu bar): the app's places on a tilted board of tile… |
+| `app-cartridges.js` | 111 | [app-cartridges.md](app-cartridges.md) | Typegen app: File › Restore snapshot as a rack of cartridges: each snapshot in the plastic of the mode it was taken in, with its own pictur… |
 | `app-touches.js` | 110 | [app-touches.md](app-touches.md) | Typegen app: playful touches: small things that answer an ordinary action, each over in less than 400 ms of movement, none of them in the w… |
 | `app-fun.js` | 96 | [app-fun.md](app-fun.md) | Typegen app: windows with a character of their own: Colours as paint chips and stickers here, and the switches of all of them. Shares one s… |
+| `app-fun-font.js` | 99 | [app-fun-font.md](app-fun-font.md) | Typegen app: Glyphs as a sticker album and Preview's empty slots (the switch 'album', app-fun.js). A letter that is drawn is a die-cut stic… |
 | `app-boot.js` | 55 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 125 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
 | `ribwork-loop.js` | 848 | [ribwork-loop.md](ribwork-loop.md) | ribwork-loop.js: a working copy of ribwork.js (Ribwork's model) whose 3D model is being matched to OUR loop reference (references/rib/rib-r… _(not in index.html)_ |
@@ -658,7 +660,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-finish.js
 
-- 6–948  stroke finishing and the shape tools  _(943 lines)_
+- 6–949  stroke finishing and the shape tools  _(944 lines)_
   - 8–133  circuit: tidy a stroke onto the board grid  _(126 lines)_
   - 134–204  ironwork: fit a stroke to the ironwork already there, Mirror  _(71 lines)_
   - 205–311  wing blade: what a stroke turns into when let go, the ghost while drawing  _(107 lines)_
@@ -666,9 +668,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 343–440  Sweep & fill tool (sweepfill.js)  _(98 lines)_
   - 441–493  Paint & sharpen tool (paintshape.js)  _(53 lines)_
   - 494–577  tool guides drawn on the canvas (paint, sweep, shape)  _(84 lines)_
-  - 578–751  end of a drag: pointer up commits the stroke; canvas extras; zoom  _(174 lines)_
-  - 752–807  the canvas scrolls while something is dragged to its edge  _(56 lines)_
-  - 808–948  zoom: wheel, pinch, keys, levels, the zoom menu, Z + drag  _(141 lines)_
+  - 578–752  end of a drag: pointer up commits the stroke; canvas extras; zoom  _(175 lines)_
+  - 753–808  the canvas scrolls while something is dragged to its edge  _(56 lines)_
+  - 809–949  zoom: wheel, pinch, keys, levels, the zoom menu, Z + drag  _(141 lines)_
 
 ### app-export.js
 
@@ -681,8 +683,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-glyph.js
 
 - 6–147  glyph actions  _(142 lines)_
-- 148–205  preview strip  _(58 lines)_
-- 206–320  export  _(115 lines)_
+- 148–206  preview strip  _(59 lines)_
+- 207–321  export  _(115 lines)_
 
 ### app-ui.js
 
@@ -736,15 +738,15 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-lettering.js
 
-- 6–727  lettering mode  _(722 lines)_
+- 6–734  lettering mode  _(729 lines)_
   - 84–164  material image: rendered when the ink settles, never while a stroke is being drawn  _(81 lines)_
-  - 165–307  drawing the piece  _(143 lines)_
-  - 308–377  pointer: choosing the letter, and the Move tool  _(70 lines)_
-  - 378–431  keys and menus  _(54 lines)_
-  - 432–479  the word field  _(48 lines)_
-  - 480–593  material panel  _(114 lines)_
-  - 594–661  PNG export  _(68 lines)_
-  - 662–727  switching modes, loading  _(66 lines)_
+  - 165–309  drawing the piece  _(145 lines)_
+  - 310–384  pointer: choosing the letter, and the Move tool  _(75 lines)_
+  - 385–438  keys and menus  _(54 lines)_
+  - 439–486  the word field  _(48 lines)_
+  - 487–600  material panel  _(114 lines)_
+  - 601–668  PNG export  _(68 lines)_
+  - 669–734  switching modes, loading  _(66 lines)_
 
 ### app-hud.js
 
@@ -1396,9 +1398,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 20–30  said once  _(11 lines)_
 - 31–144  before: what a press would do  _(114 lines)_
-- 145–181  while dragging: the number that matters  _(37 lines)_
-- 182–202  Layers: where a dragged row lands; eyes and locks  _(21 lines)_
-- 203–253  once everything is loaded  _(51 lines)_
+- 145–183  while dragging: the number that matters  _(39 lines)_
+- 184–204  Layers: where a dragged row lands; eyes and locks  _(21 lines)_
+- 205–255  once everything is loaded  _(51 lines)_
 
 ### app-psd.js
 
@@ -1488,12 +1490,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-skins.js
 
-- 11–37  the settings  _(27 lines)_
-- 38–96  drawn lettering  _(59 lines)_
-- 97–187  the kit: parts any window can use  _(91 lines)_
-- 188–208  sounds (off until asked for)  _(21 lines)_
-- 209–231  arrows between things that are not in a row  _(23 lines)_
-- 232–289  Edit › Preferences › Skins  _(58 lines)_
+- 12–38  the settings  _(27 lines)_
+- 39–97  drawn lettering  _(59 lines)_
+- 98–188  the kit: parts any window can use  _(91 lines)_
+- 189–209  sounds (off until asked for)  _(21 lines)_
+- 210–232  arrows between things that are not in a row  _(23 lines)_
+- 233–291  Edit › Preferences › Skins  _(59 lines)_
 
 ### app-drive.js
 
@@ -1510,6 +1512,11 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 75–122  the board, drawn  _(48 lines)_
 - 123–196  opening, moving, leaving  _(74 lines)_
 
+### app-cartridges.js
+
+  - 11–45  the pictures  _(35 lines)_
+  - 46–111  the rack  _(66 lines)_
+
 ### app-touches.js
 
   - 23–48  a picture is stuck down  _(26 lines)_
@@ -1522,6 +1529,11 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 14–39  the switches  _(26 lines)_
 - 40–96  Colours: paint chips  _(57 lines)_
+
+### app-fun-font.js
+
+- 8–69  Glyphs: the album  _(62 lines)_
+- 70–99  Preview: empty slots, and how many letters of the text are there  _(30 lines)_
 
 ### app-boot.js
 
