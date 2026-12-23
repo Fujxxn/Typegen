@@ -38,7 +38,8 @@ const f3dUiOn = () => { if (F3D && F3D.id === M3D_ID) return true; try { return 
 const f3dSvg = k => `<svg viewBox="0 0 16 16">${F3D_UI_ICONS[k]}</svg>`;
 const F3D_TOOLS = [['select', 'Select Box', 'none'], ['cursor', 'Cursor', 'none'], ['move', 'Move', 'move'], ['rotate', 'Rotate', 'rotate'], ['scale', 'Scale', 'scale']];
 
-function f3dKeyAs(code, more = {}) { window.dispatchEvent(new KeyboardEvent('keydown', { code, key: more.key || code, location: code.startsWith('Numpad') ? 3 : 0, bubbles: true, cancelable: true, ...more })); }
+// (3D keys again first: a menu hangs out over the frame's edge, where the pointer has given the keys to the design. Box Select opened the brush picker)
+function f3dKeyAs(code, more = {}) { TGCam3D.setKeyMode('3d'); window.dispatchEvent(new KeyboardEvent('keydown', { code, key: more.key || code, location: code.startsWith('Numpad') ? 3 : 0, bubbles: true, cancelable: true, ...more })); }
 function f3dUiTool() {
   if (F3D.tool) return F3D.tool;
   const g = f3dLayer() && f3dLayer().scene.gizmo;

@@ -9970,6 +9970,15 @@
         pull([6, 4], [8, 6]); { const n = layerById(l.id); need(n.kind === 'vec' && !n.shape && n.w > 13.5 && hist.length === 1, 'its corner did not move: ' + [n.kind, n.w, hist.length]); } undo(); need(layerById(l.id).kind === 'shape', 'undo: not a live shape again');
         setTool('move'); const c = mkShape({ v: -1.3 }), n = vecToPath(c); need(n.vec.subs[0].pts.length === 4, 'a circle as a path: ' + n.vec.subs[0].pts.length + ' points');
       }
+      // a menu of a 3D frame hangs out over its edge, where the keys are the design's: its rows still work in the frame. The rows of
+      // Material have their ticks
+      {
+        fresh(); newFrame3d(); await wait(120); if (!F3D) f3dEnter(currentLayer().id); await wait(80);
+        TGCam3D.setKeyMode('design'); f3dUiMenus().Select().find(r => r.label === 'Box Select').run(); need(f3dBoxArmed, 'Box Select from the menu does not reach the frame');
+        F3D.sel = new Set([f3dLayer().scene.objects[0].id]); F3D.active = f3dLayer().scene.objects[0].id; f3dChanged(false); renderLayers(); await wait(200);
+        const em = [...document.querySelectorAll('#lyProps .ly-tog')].find(b => /^Emission/.test(b.title)); need(em && getComputedStyle(em, '::before').content !== 'none', 'Emission shows no tick');
+        f3dLeave();
+      }
       need(!errs.length, 'errors: ' + errs.slice(0, 3).join(' | '));
       if (bad.length) throw new Error('corners: ' + bad.join(' || '));
     } else if (scene === 'soakfinds') {

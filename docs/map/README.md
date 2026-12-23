@@ -148,7 +148,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-frame3d-link.js` | 66 | [app-frame3d-link.md](app-frame3d-link.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): live link. An object made with Shift A > From layer keeps its source layer (o.s… |
 | `app-frame3d-ops.js` | 147 | [app-frame3d-ops.md](app-frame3d-ops.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): object operations as Blender's. Ctrl J joins the selected objects into the acti… |
 | `app-frame3d-gizmo.js` | 134 | [app-frame3d-gizmo.md](app-frame3d-gizmo.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Blender's transform gizmos. Move: an arrow per axis, a square per plane, the ce… |
-| `app-frame3d-ui.js` | 226 | [app-frame3d-ui.md](app-frame3d-ui.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Blender's 3D view interface inside the frame, kept to what keys and menus don't… |
+| `app-frame3d-ui.js` | 227 | [app-frame3d-ui.md](app-frame3d-ui.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Blender's 3D view interface inside the frame, kept to what keys and menus don't… |
 | `app-frame3d-planes.js` | 142 | [app-frame3d-planes.md](app-frame3d-planes.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Images as Planes, as Blender's. Shift A > Image as Plane puts a picture layer o… |
 | `app-depthmesh.js` | 271 | [app-depthmesh.md](app-depthmesh.md) | Typegen app: a picture's depth made into a real 3D model (TGDepthMesh, depthmesh.js). Layer Style › Depth Map › 3D Model on a photo with a … |
 | `app-depthmod.js` | 255 | [app-depthmod.md](app-depthmod.md) | Typegen app: 3D Model, a modifier in any layer's Effects stack (Add modifier › Surface), outside 3D frames: the layer made into a real 3D o… |
@@ -1149,7 +1149,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-frame3d-ui.js
 
-- 108–226  building it  _(119 lines)_
+- 109–227  building it  _(119 lines)_
 
 ### app-frame3d-planes.js
 
