@@ -1005,7 +1005,7 @@ function textSpanLay(l, lay) {
   const h = boxed || block ? lay.h : Math.max(lay.h + th - th0, lay.lh * 0.2), top = (lay.top || 0) - (boxed && !block ? (th - th0) * (l.valign === 'middle' ? 0.5 : l.valign === 'bottom' ? 1 : 0) : 0);
   const lines = lay.lines.map((ln, li) => {
     const al = textSide(l.align, ln.rtl), size = ln.size || l.size, { runs, W, m } = rows[li], lh = block ? ln.lh || lay.lh : rows[li].lh, side = ln.ws ? 0 : al === 'center' || al === 'justify-center' ? 0.5 : al === 'right' || al === 'justify-right' ? 1 : 0;
-    const was = ln.vw == null ? ln.w : ln.vw, k = block && W > 0 ? ln.w / W : 1, stretch = block && ln.sx, kk = stretch ? 1 : k;
+    const was = bi || ln.vw == null ? ln.w : ln.vw, k = block && W > 0 ? ln.w / W : 1, stretch = block && ln.sx, kk = stretch ? 1 : k;
     const x0 = block ? ln.x + (ln.hl || 0) : point ? (w - W) * side - (ln.hl || 0) : ln.x + (was - W) * side;
     textSetFont(g, textLineFont(l, ln.wt), size * TS);
     const base = block ? lay.top + ln.y + (lh - size * kk) / 2 + textBaseOff(g) / TS * kk : top + tops[li] + (lh - size * m) / 2 + textBaseOff(g) / TS * m;
@@ -1602,9 +1602,9 @@ function editText(l, isNew, at) {
   l._editing = true;
   textEd = { l, ta, isNew, before: l.text, keep: false, step: hist[hist.length - 1] };
   ta.addEventListener('input', () => {
-    const was = String(l.text), right = !l.bw && textRtl({ ...l, text: ta.value }) && textSide(l.align, true) === 'right', edge = right && l.x + (was ? textLayout(l).w : 0);
+    const was = String(l.text), edge = textDirEdge(l);
     l.text = ta.value; textSpansEdit(l, was, l.text); textEd.alt = false;
-    if (right) l.x = edge - textLayout(l).w;      // (point text that starts at its right side grows to the left)
+    if (edge !== null) l.x += edge - textDirEdge(l);
     caretBlinkRestart(); draw(); });
   ta.addEventListener('keydown', ev => {
     ev.stopPropagation();

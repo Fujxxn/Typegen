@@ -159,6 +159,10 @@ function textDirBend(l, q, at) {
   return out;
 }
 
+// where point text is held while it is typed: its right side when it starts there (it grows to the left), else its left. A first
+// letter that turns the direction flips it over that point, as in other programs. null: a text box, its width is set
+const textDirEdge = l => (l.bw ? null : l.x + (String(l.text || '') && textBidiOn(l) && textAlign(l) === 'right' ? textLayout(l).w : 0));
+
 /* ----- the caret in text of both ways ----- */
 // Each letter drawn, in the order of the text: { i, n (its length), li (line), vo (place across it), rtl, l, r: its left and
 // right edges }. A place between two letters of different directions has two spots on the line: after the letter before it
@@ -206,10 +210,11 @@ function textDirMap(l, lay, key) {
   const chars = new Array(src.length).fill(null), cell = new Array(src.length).fill(null), empty = [], lines = new Map();
   for (const q of cells) { cell[q.i] = q; for (let k = 0; k < q.n; k++) chars[q.i + k] = { a: k ? (q.rtl ? q.l : q.r) : q.l, b: k && q.rtl ? q.l : q.r, rtl: q.rtl }; if (!lines.has(q.li)) lines.set(q.li, []); lines.get(q.li).push(q); }
   for (const list of lines.values()) list.sort((a, b) => a.vo - b.vo);
-  lay.lines.forEach((ln, i) => { if (ln.t === '' && ln.at !== undefined) { const y = l.y + (lay.top || 0) + ln.y, x = l.x + ln.x, h = ln.lh || lay.lh || l.size; empty[ln.at] = [[x, y + (h - l.size) / 2], [x, y + (h + l.size) / 2]]; } });
   const endOf = q => (q.rtl ? q.l : q.r), startOf = q => (q.rtl ? q.r : q.l), stops = [], alt = [];
   textSetFont(textMeasure, l, TS);
   const sm = textMeasure.measureText(' '), spaceEm = sm.width / Math.max((sm.fontBoundingBoxAscent || 0) + (sm.fontBoundingBoxDescent || 0), 1e-6) / textVs(l);
+  const up = (textBaseOff(textMeasure) - (sm.fontBoundingBoxAscent || 0)) / TS * l.size, tall = ((sm.fontBoundingBoxAscent || 0) + (sm.fontBoundingBoxDescent || 0)) / TS * l.size;
+  for (const ln of lay.lines) if (ln.t === '' && ln.at !== undefined) { const x = l.x + ln.x, y = l.y + (lay.top || 0) + ln.y + ((ln.lh || lay.lh) - l.size) / 2 + up; empty[ln.at] = [[x, y], [x, y + tall]]; }
   let before = null;                    // (the letter that ends at place i, seen or a space at a line's end)
   for (let i = 0; i <= src.length; i++) {
     if (i && src[i - 1] === '\n') before = null;

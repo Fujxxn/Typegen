@@ -254,18 +254,19 @@ function orderRuns(runs, top = Math.max(0, ...runs.map(r => r.level)), low = Mat
   }
   return out;
 }
-// one line as the string of what stands from left to right, brackets turned (L3, L4), for what draws letters one by one
-function visual(text, base = null) {
-  if (!has(text) && base !== 1) return text;
-  const P = levels(text, base);
-  return visualRuns(lineLevels(P)).map(r => {
-    const s = text.slice(r.a, r.b);
-    if (!(r.level & 1)) return s;
-    const units = [];
-    for (const ch of Array.from(s)) { if (units.length && classOf(ch.codePointAt(0)) === 'NSM') units[units.length - 1] += ch; else units.push(mirror.get(ch) || ch); }
-    return units.reverse().join('');
-  }).join('');
+// one line for what draws letters one by one: its characters from left to right, a mark after the letter it belongs to (L3),
+// each { ch, i: its place in the text, rtl }
+function order(text, base = null) {
+  if (!has(text) && base !== 1) { let i = 0; return Array.from(text, ch => { const o = { ch, i, rtl: false }; i += ch.length; return o; }); }
+  return visualRuns(lineLevels(levels(text, base))).flatMap(r => {
+    const rtl = !!(r.level & 1), units = [];
+    let i = r.a;
+    for (const ch of text.slice(r.a, r.b)) { const o = { ch, i, rtl }; i += ch.length; if (rtl && units.length && classOf(ch.codePointAt(0)) === 'NSM') units[units.length - 1].push(o); else units.push([o]); }
+    return (rtl ? units.reverse() : units).flat();
+  });
 }
+// the same as a string, brackets that read to the left turned (L4)
+const visual = (text, base = null) => (has(text) || base === 1 ? order(text, base).map(o => (o.rtl && mirror.get(o.ch)) || o.ch).join('') : text);
 
 /* ----- letters that join ----- */
 const CP = (t, i) => t.codePointAt(i > 0 && t.charCodeAt(i) >= 0xdc00 && t.charCodeAt(i) < 0xe000 ? i - 1 : i);
@@ -284,7 +285,7 @@ function joinsAt(text, i) {
   return (x === 'D' || x === 'L' || x === 'C') && (y === 'D' || y === 'R' || y === 'C');
 }
 
-const TGBidi = { has, baseOf: t => baseOf(t), levels, lineLevels, visualRuns, orderRuns, visual, mirror: ch => mirror.get(ch) || ch, classOf: ch => classOf(ch.codePointAt(0)), joiner, hasJoined, joinsAt };
+const TGBidi = { has, baseOf: t => baseOf(t), levels, lineLevels, visualRuns, orderRuns, order, visual, mirror: ch => mirror.get(ch) || ch, classOf: ch => classOf(ch.codePointAt(0)), joiner, hasJoined, joinsAt };
 if (typeof module !== 'undefined' && module.exports) module.exports = TGBidi;
 if (typeof window !== 'undefined') window.TGBidi = TGBidi;
 })();

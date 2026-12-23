@@ -20,7 +20,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `brushes.js` | 10057 | [brushes.md](brushes.md) | Typegen brush engine A brush is a node graph, and every small effect is its own node. Data flows left to right: |
 | `geonodes.js` | 616 | [geonodes.md](geonodes.md) | Typegen: geometry nodes. Blender's Geometry Nodes that mean something on a flat drawing (curves, points, instances, 2D shape operations), a… |
 | `artbrush.js` | 101 | [artbrush.md](artbrush.md) | Typegen: Shape along stroke, a brush node that draws a saved outline (a brush shape, app-brushshape.js) along each line a stroke has become… |
-| `bidi.js` | 290 | [bidi.md](bidi.md) | TGBidi: text direction. Which way each letter of a line reads and the order they are drawn in, by the Unicode Bidirectional Algorithm (UAX … |
+| `bidi.js` | 291 | [bidi.md](bidi.md) | TGBidi: text direction. Which way each letter of a line reads and the order they are drawn in, by the Unicode Bidirectional Algorithm (UAX … |
 | `wildstyle.js` | 832 | [wildstyle.md](wildstyle.md) | TGWild: wildstyle graffiti pieces, built from parts that each do one job. A piece is made in three steps, each swappable on its own: 1. bui… |
 | `tatreez.js` | 346 | [tatreez.md](tatreez.md) | TGTatreez: the maths of Tatreez (Palestinian cross-stitch) charts, on a grid of cells. Cell (i, j) covers [i*w, (i+1)*w) x [j*w, (j+1)*w); … |
 | `tatreez-motifs.js` | 45 | [tatreez-motifs.md](tatreez-motifs.md) | Built-in tatreez motifs (TZ_MOTIFS): plain data, loaded after tatreez.js. Charted fresh for Typegen, cell by cell, from the traditional for… |
@@ -47,7 +47,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `a11y.js` | 214 | [a11y.md](a11y.md) | Typegen accessibility: reaching the interface from the keyboard. Loaded before the app and the node editor, so their key handlers can ask k… |
 | `nodes-ui.js` | 967 | [nodes-ui.md](nodes-ui.md) | Typegen brush node editor Shows one brush as a graph. Nodes are compact until selected; the selected node shows its controls. Tab (or doubl… |
 | `processor.js` | 132 | [processor.md](processor.md) | Typegen processor The Brush group of the Layer Style window (app-fx.js): extra nodes stacked onto the brush in hand, for this workspace onl… |
-| `lettering.js` | 125 | [lettering.md](lettering.md) | Typegen lettering: one hand-drawn word. Pure data and geometry, no DOM. A piece is a word; each letter holds its own drawing (strokes, path… |
+| `lettering.js` | 131 | [lettering.md](lettering.md) | Typegen lettering: one hand-drawn word. Pure data and geometry, no DOM. A piece is a word; each letter holds its own drawing (strokes, path… |
 | `material.js` | 2308 | [material.md](material.md) | Typegen materials: turns flat ink (an alpha mask) into a lit, rounded object. Pure pixel maths, no DOM. 1. The mask is inflated into a heig… |
 | `growth.js` | 603 | [growth.md](growth.md) | Typegen growth: parts grown from a letter's skeleton (blades, thorns, bones, ribs, rim cord, holes). Pure maths, no DOM. 1. skeleton(): the… |
 | `shapetool.js` | 394 | [shapetool.md](shapetool.md) | Shape tool geometry: a hand-drawn line in, clean vector outlines out. loop (the line comes back to where it started) -> a filled shape. Whe… |
@@ -94,7 +94,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-pointer.js` | 811 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
 | `app-finish.js` | 951 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-export.js` | 218 | [app-export.md](app-export.md) | Typegen app: a file being written (PNG, JPEG, WebP, SVG, PDF, Copy picture / Copy as SVG, Print). A file's materials are shaded at its own … |
-| `app-glyph.js` | 324 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
+| `app-glyph.js` | 342 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
 | `app-ui.js` | 1416 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
 | `app-dock.js` | 722 | [app-dock.md](app-dock.md) | Typegen app: windows (the panels): float anywhere, dock in a column on the left or right edge, stack several in a column and group them as … |
 | `app-scrub.js` | 208 | [app-scrub.md](app-scrub.md) | Typegen app: scrubbable values. Drag a setting's name (or icon) or its value left / right to change it, in every panel: Shift moves 10x fas… |
@@ -115,7 +115,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `fontfeat.js` | 117 | [fontfeat.md](fontfeat.md) | Typegen: OpenType features of a font file. A canvas has no font-feature-settings, so a feature that is off by default (discretionary ligatu… |
 | `app-fonts.js` | 238 | [app-fonts.md](app-fonts.md) | Typegen app: installed fonts. Every font on the computer, for text layers: the list, each face loaded from its own file when it is first wa… |
 | `app-text.js` | 2123 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
-| `app-text-rtl.js` | 301 | [app-text-rtl.md](app-text-rtl.md) | Typegen app: text that reads right to left (Hebrew, Arabic…) and lines that mix both ways, for the text layers of app-text.js. bidi.js says… |
+| `app-text-rtl.js` | 306 | [app-text-rtl.md](app-text-rtl.md) | Typegen app: text that reads right to left (Hebrew, Arabic…) and lines that mix both ways, for the text layers of app-text.js. bidi.js says… |
 | `app-colours.js` | 302 | [app-colours.md](app-colours.md) | Typegen app: the Colours window of design mode. A colour area (saturation across, brightness up), a hue strip, a hex field and H S B / R G … |
 | `app-status.js` | 284 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
 | `app-media.js` | 569 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
@@ -274,7 +274,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### bidi.js
 
-  - 270–290  letters that join  _(21 lines)_
+  - 271–291  letters that join  _(21 lines)_
 
 ### wildstyle.js
 
@@ -694,8 +694,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-glyph.js
 
 - 6–149  glyph actions  _(144 lines)_
-- 150–209  preview strip  _(60 lines)_
-- 210–324  export  _(115 lines)_
+- 150–227  preview strip  _(78 lines)_
+- 228–342  export  _(115 lines)_
 
 ### app-ui.js
 
@@ -877,7 +877,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-text-rtl.js
 
-  - 162–301  the caret in text of both ways  _(140 lines)_
+  - 166–306  the caret in text of both ways  _(141 lines)_
 
 ### app-colours.js
 

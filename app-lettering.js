@@ -190,7 +190,7 @@ function drawPiece(g, opts) {
 }
 // the gaps that can be kerned: between neighbours on the line, one moved or turned a little included
 function kernGaps() {
-  const ls = piece().letters, out = [];
+  const ls = LT.across(piece()).filter(Boolean), out = [];
   for (let i = 0; i + 1 < ls.length; i++) {
     const a = ls[i], b = ls[i + 1];
     if (Math.max(Math.abs(a.y), Math.abs(b.y)) > font.metrics.cap / 2 || b.x < a.x + a.w / 2) continue;

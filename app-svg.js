@@ -264,7 +264,7 @@ function exportFontSVG() {
   let x1 = 0, y = m.ascent, any = false;
   for (const line of $('#pvText').value.split('\n')) {
     let x = 0;
-    for (const ch of line) {
+    for (const ch of TGBidi.visual(line)) {      // (as they stand from left to right)
       const cp = ch.codePointAt(0), g = font.glyphs[cp], has = g && !isEmpty(g);
       if (has && cp !== 32) {
         const d = gpath(cp).d;

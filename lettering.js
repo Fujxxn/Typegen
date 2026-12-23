@@ -51,14 +51,20 @@ function retext(piece, text, widthOf) {
   return removed.filter(hasInk);
 }
 
+// the word's letters from left to right as they stand (null: a space): Hebrew and Arabic words run the other way (bidi.js)
+function across(piece) {
+  const at = new Map(), bidi = typeof module !== 'undefined' ? require('./bidi.js') : window.TGBidi;
+  let i = 0, k = 0;
+  for (const c of piece.text) { if (c.trim() !== '') at.set(i, k++); i += c.length; }      // (each letter's place in the text)
+  return bidi.order(piece.text).map(o => (at.has(o.i) ? piece.letters[at.get(o.i)] : null)).filter(l => l !== undefined);
+}
+
 // Letters the user has not placed by hand follow the word along the baseline. One placed by hand keeps its offset from where it
 // would stand (home: that place, at the last layout), so kerning, spacing and typing move it with its neighbours.
 function layout(piece, spaceW) {
-  let pen = 0, k = 0;
-  for (const c of [...piece.text]) {
-    if (c.trim() === '') { pen += spaceW + piece.spacing; continue; }
-    const l = piece.letters[k++];
-    if (!l) break;
+  let pen = 0;
+  for (const l of across(piece)) {
+    if (!l) { pen += spaceW + piece.spacing; continue; }
     if (!l.placed) { l.x = pen; l.y = 0; } else if (Number.isFinite(l.home)) l.x += pen - l.home;
     l.home = pen;
     pen += l.w + piece.spacing + l.kern;
@@ -120,6 +126,6 @@ function sanitizePiece(o, cleanStrokes, cleanPaths) {
   return p;
 }
 
-const TGLettering = { newPiece, newLetter, newMaterial, surfaceMaterialSettings, hasInk, chars, retext, layout, setPivot, matrix, toPiece, toLocal, clampScale, sanitizePiece };
+const TGLettering = { newPiece, newLetter, newMaterial, surfaceMaterialSettings, hasInk, chars, retext, across, layout, setPivot, matrix, toPiece, toLocal, clampScale, sanitizePiece };
 if (typeof module !== 'undefined') module.exports = TGLettering; else window.TGLettering = TGLettering;
 })();

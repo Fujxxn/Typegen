@@ -168,16 +168,34 @@ function drawPreview() {
     const g = font.glyphs[cp], has = g && (!isEmpty(g) || cp === 32);
     return { has, adv: Math.max(0, (has ? g.adv : cp === 32 ? 4 : 6) * s.width + s.tracking) * k };
   };
-  for (const word of $('#pvText').value.split(/(\s+)/)) {      // wrap on whole words
+  const said = $('#pvText').value, bi = TGBidi.has(said), all = [];      // (bi, all: a line that reads right to left is put in order once it is known where it ends)
+  let i = 0;
+  for (const word of said.split(/(\s+)/)) {      // wrap on whole words
     const cps = [...word].map(c => c.codePointAt(0));
     const wordW = cps.reduce((sum, cp) => sum + advOf(cp).adv, 0);
     if (word.trim() && x + wordW > W - pad && x > pad) { x = pad; line++; }
     for (const cp of cps) {
       const { has, adv } = advOf(cp);
+      const place = i; i += cp > 0xffff ? 2 : 1;
       if (x + adv > W - pad && x > pad) { x = pad; line++; }
       if (cp === 32 && x === pad && line) continue;      // (the space a line breaks at does not indent the next one)
-      if (cp !== 32) items.push({ cp, x, line, has });
+      const it = { cp, x, line, has };
+      if (cp !== 32) items.push(it);
+      if (bi) all.push({ it, i: place, adv });
       x += adv;
+    }
+  }
+  if (bi) {
+    const P = TGBidi.levels(said);
+    for (let q = 0; q <= line; q++) {
+      const row = all.filter(a => a.it.line === q);
+      if (!row.length) continue;
+      const lv = TGBidi.lineLevels(P, row[0].i, row[row.length - 1].i + 1), w = row.reduce((a, b) => a + b.adv, 0);
+      let at = P.base ? Math.max(pad, W - pad - w) : pad;
+      for (const r of TGBidi.visualRuns(lv)) {
+        const run = row.filter(a => a.i - row[0].i >= r.a && a.i - row[0].i < r.b);
+        for (const a of r.level & 1 ? run.reverse() : run) { a.it.x = at; at += a.adv; if (r.level & 1) { const m = TGBidi.mirror(String.fromCodePoint(a.it.cp)).codePointAt(0); if (m !== a.it.cp) { a.it.cp = m; a.it.has = advOf(m).has; } } }
+      }
     }
   }
   // boxes only (a drawn B under "The quick brown fox"): why, and what to do, instead of a preview that seems not to work

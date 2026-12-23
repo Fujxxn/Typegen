@@ -808,7 +808,7 @@ function sectionRows(key, l, ink) {
         : box && !block && !warp ? [align('justify', 'Justify, last line left'), align('justify-center', 'Justify, last line centred'), align('justify-right', 'Justify, last line right'), align('justify-all', 'Justify all lines')] : [];
     if (just.length) body.push(tools(...just));
     // which way it reads (app-text-rtl.js); the tick: Left and Right are the sides it starts and ends on, so they change with it
-    body.push(bare(pSelect('textdir', 'Direction: which way the text reads. Auto goes by the first letter of each paragraph', TEXT_DIRS.map(([v, n]) => [v, v ? n : 'Direction: Auto']), () => l.dir || '', v => { for (const o of textAll(layerById(l.id) || l)) textSetDir(o, v); live(); })));
+    body.push(bare(pSelect('textdir', 'Direction: which way the text reads. Auto goes by the first letter of each paragraph', TEXT_DIRS.map(([v, n]) => [v, n]), () => l.dir || '', v => { for (const o of textAll(layerById(l.id) || l)) textSetDir(o, v); live(); })));
     if (textBidiOn(l) && !/center|all$/.test(textAlign(l))) body.push(tools(pToggle('textside', 'Follow direction: the text sits on the side it starts from, and changes side with the direction', () => textFollows(l), v => { textFollow(l, v); live(); })));
     if (textTrackLost(l)) body.push(mk('div', { className: 'ly-many', textContent: 'Letter spacing is left out between joined letters (Arabic and other joined scripts): it would tear them apart.' }));
     if (box && !curve && !block && !warp) {
