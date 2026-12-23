@@ -498,7 +498,7 @@ function openFlyout(btn, anchor = btn, owner = btn.dataset.slot) {
     });
     items.push({ label: 'Edit brush nodes…', kbd: 'N', run: () => togglePanel('brush', true) });
     items.push('sep', {
-      slider: true, label: 'Thickness', min: 0.05, max: Math.max(4, Math.ceil(ui.brushW * 2)), step: 0.05,      // (no size limit: twice the size in hand)
+      slider: true, label: 'Size', min: 0.05, max: Math.max(4, Math.ceil(ui.brushW * 2)), step: 0.05,      // (no size limit: twice the size in hand)
       get: () => ui.brushW, set: v => { ui.brushW = v; nodeUI.preview(); draw(); }, fmt: fmtSize,
     }, {
       slider: true, label: 'Steady', min: 0, max: 0.9, step: 0.05,

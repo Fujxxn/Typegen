@@ -2066,7 +2066,7 @@
         need(b && b.title && b.label && fx.length && fx.every(i => i.label && i.run) && ex.length && ex.every(i => i.label && i.run), `exports in ${m}: ` + JSON.stringify([b, fx.map(i => i.label)]));
       }
       need(modeHookIn('font', 'exportButton').run === exportFont && !modeHookIn('design', 'exportButton').run, 'the Export button runs a menu in font mode or none in design');
-      T.setMode('lettering'); need($('#exportBtn').title === 'Export PNG', 'the lettering Export button: ' + $('#exportBtn').title);
+      T.setMode('lettering'); need($('#exportBtn').title === 'Export: PNG, SVG', 'the lettering Export button: ' + $('#exportBtn').title);
       T.setMode('font'); need($('#exportBtn').title === 'Export font (.otf)' && $('#exportBtn').dataset.label === 'Export', 'the font Export button: ' + $('#exportBtn').title);
       need(Object.keys(WIN).every(m => modeHookIn(m, 'ownsPlainKeys') === (m === '3d')), 'ownsPlainKeys: ' + Object.keys(WIN).map(m => modeHookIn(m, 'ownsPlainKeys')));
       need(typeof MODES.lettering.keys === 'function' && !MODES.design.keys, 'keys hooks: lettering has none or design has one');
@@ -12339,6 +12339,39 @@
       T.selectLayer(l.id); key('c');
       await until(() => RT && RT.mode === 'crop', 5000, 'no crop frame for the screenshot');
       RT.c = { u0: 0.1, v0: 0.15, u1: 0.85, v1: 0.9 }; rtBar(); draw();      // (left on for the screenshot)
+      res.ok = true;
+    } else if (scene === 'firstuse') {
+      // what a first-time user ran into: tools and columns that moved under the pointer, values one click did not type, Esc
+      // that kept half a number, a brush size typed as the slider's place, menus without the words looked for, a lost view
+      const need = (ok, msg) => { if (!ok) throw new Error('firstuse: ' + msg); };
+      const at = (el, k = 0.5) => { const r = el.getBoundingClientRect(); return { clientX: r.left + r.width * k, clientY: r.top + r.height / 2, button: 0, bubbles: true, cancelable: true }; };
+      const click = (el, k) => { const o = at(el, k); for (const t of ['pointerdown', 'pointerup']) el.dispatchEvent(new PointerEvent(t, { ...o, pointerId: 1 })); el.dispatchEvent(new MouseEvent('click', o)); };
+      const esc = el => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })), enter = el => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      T.setMode('design'); await wait(100);
+      // the row of the options bar stays
+      const top = () => [$('#toolbar').getBoundingClientRect().top, $('#p-layers').getBoundingClientRect().top].join();
+      T.setTool('move'); await wait(60); const t0 = top();
+      for (const t of ['board', 'pen', 'brush', 'hand', 'text']) { T.setTool(t); await wait(60); need(top() === t0, 'the tools or the columns moved with the tool ' + t + ': ' + t0 + ' → ' + top()); }
+      // the brush size is typed as the size
+      T.setTool('brush'); ui.brushW = 1.2; draw(); await wait(60);
+      click($('#bbSizeOut')); let ed = $('.scrub-edit'); need(ed && ed.value === '1.20', 'one click on the brush size does not type it: ' + (ed && ed.value));
+      ed.value = '3'; enter(ed); need(Math.abs(ui.brushW - 3) < 1e-9, 'a typed brush size of 3 gave ' + ui.brushW);
+      // a shadow's distance: one click types, Esc and an unchanged value change nothing
+      const l = newTextLayer('Fair', 2, 2); insertLayer(l); T.setTool('move'); selectLayer(l.id); await wait(60);
+      const x = $$('#tfBar input')[0], x0 = l.x, h0 = hist.length;
+      x.focus(); x.value = '999'; x.dispatchEvent(new Event('input', { bubbles: true })); need(l.x !== x0, 'X does not act while typed in');
+      esc(x); await wait(30); need(Math.abs(l.x - x0) < 0.02 && document.activeElement !== x && hist.length === h0, 'Esc in X did not put it back: ' + [x0, l.x, hist.length - h0]);
+      const op = $('#p-layers .vfield > input') || $('#p-layers .row output');
+      { need(op, 'no opacity in Layers'); click(op, 0.8); ed = $('.scrub-edit'); need(ed && ed.value === '100', 'one click on the opacity does not type it'); const h1 = hist.length; ed.blur(); need(hist.length === h1, 'a value looked at and left made an undo step'); }
+      // Layer Style and Combine shapes where they are looked for
+      need(menuItems('layer').some(i => i.label === 'Layer Style…'), 'the Layer menu has no Layer Style');
+      newShapeLayer({ x: 1, y: 1, w: 4, h: 4 }); const a = currentLayer(); newShapeLayer({ x: 3, y: 3, w: 4, h: 4 }); const b = currentLayer(); T.setTool('move'); msSet([a.id, b.id]); fitView(); draw(); await wait(60);
+      const r = cv.getBoundingClientRect(), q = boxPoint(b, b.x + b.w * 0.8, b.y + b.h * 0.8);
+      designMenu({ clientX: r.left + view.x + q[0] * view.z, clientY: r.top + view.y + q[1] * view.z, preventDefault() {} }); await wait(30);
+      const labels = [...$('#pop').querySelectorAll('button')].map(k => k.textContent); need(labels.some(k => /^Combine shapes/.test(k)) && labels.some(k => /^Group layers/.test(k)), 'the canvas menu on two shapes: ' + labels.join('|')); closePop();
+      // the view of a mode is kept; the Export button opens a menu with the PDF in it
+      Object.assign(view, { x: 123, y: 77, z: 44, user: true }); T.setMode('font'); need(!view.user, 'Font did not start with its own fit'); T.setMode('design'); need(view.x === 123 && view.y === 77 && view.z === 44, 'Design forgot where it was: ' + JSON.stringify(view));
+      need($('#exportBtn').dataset.label === 'Export' && modeHook('exportItems').some(i => /PDF/.test(i.label || '')), 'the Export button: ' + $('#exportBtn').dataset.label);
       res.ok = true;
     } else throw new Error('unknown ui scene ' + scene);
     done();

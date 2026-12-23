@@ -2185,8 +2185,9 @@ body.lbl-icons .grain-panel .ly-prow { grid-template-columns: 20px minmax(0, 1fr
 #lyMask, #lyAdj, #lyGroup, #lyMore, #lyAdd { width: 22px; padding: 0; margin-left: -3px; }
 body:not(.design) #menuBar [data-menu="layer"], body:not(.design) #menuBar [data-menu="select"] { display: none; }
 #lmBar { width: max-content; flex-wrap: wrap; justify-content: center; }
-#lmBar .rt-sl input { width: 56px; }
-#lmBar .rt-sl span:last-child { min-width: 38px; white-space: nowrap; }
+#lmBar .rt-sl { margin: 0 2px; }
+#lmBar .rt-sl input { width: 46px; }      /* (five of them: any wider and Done stood alone on a second line on a 1366 px screen) */
+#lmBar .rt-sl span:last-child { min-width: 34px; white-space: nowrap; }
 #lmBar .ly-btn.on { color: #fff; background: var(--accent-fill); }
 .adj-head { display: flex; align-items: center; gap: 6px; padding: 4px 0 6px; font-weight: 600; font-size: var(--fs-main); }
 .adj-head svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.2; }

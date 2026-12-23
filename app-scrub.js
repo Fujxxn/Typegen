@@ -87,8 +87,9 @@ function scrubShown(input, out) {
 function scrubEdit(input, grip, firstKey) {
   const out = input.closest(SCRUB_BOX).querySelector('output') || grip;
   const r = out.getBoundingClientRect(), ed = document.createElement('input');
+  const own = input.typedAs;            // (a slider whose place is not its value, the brush size: { get, set } in the unit shown)
   const scale = +input.dataset.scrubScale || scrubShown(input, out);
-  ed.className = 'scrub-edit'; ed.value = String(scale === 1 ? +input.value : +(input.value * scale).toFixed(2)); ed.inputMode = 'decimal';
+  ed.className = 'scrub-edit'; ed.value = String(own ? own.get() : scale === 1 ? +input.value : +(input.value * scale).toFixed(2)); ed.inputMode = 'decimal';
   ed.setAttribute('aria-label', input.getAttribute('aria-label') || input.title || 'Value');
   const width = Math.max(72, r.width + 16);
   Object.assign(ed.style, { left: clamp(r.right - width, 0, Math.max(0, innerWidth - width)) + 'px', top: (r.top + r.height / 2 - 12) + 'px', width: width + 'px', boxSizing: 'border-box' });
@@ -104,6 +105,7 @@ function scrubEdit(input, grip, firstKey) {
     const same = ed.value === was;
     ed.remove();
     if (!keep || same || !Number.isFinite(v)) return;
+    if (own) return own.set(v);
     if (input.dataset.scrubMost && input.max !== '' && v > +input.max) input.max = input.dataset.scrubMost;      // (typed past the slider's end: the slider grows)
     input.value = String(clamp(v, input.min === '' ? -Infinity : +input.min, input.max === '' ? Infinity : +input.max));
     fire(input, 'input'); fire(input, 'change');
@@ -130,10 +132,10 @@ document.addEventListener('keydown', e => {
   e.preventDefault(); e.stopPropagation(); scrubEdit(input, input, typing ? e.key : undefined);
 }, true);
 
-// Esc in a number of the options bar puts back what stood there and leaves it, as it does in every window: these are plain
+// Esc in a number of the options bar or the Colours window (or an object's name) puts back what stood there and leaves it, as it does in every window: these are plain
 // number fields that act while they are typed in, and Esc kept half a number (typing 1200 over 60 left 12)
 let typedFrom = null;
-const typedNumber = e => (e.target.matches?.('#optBar input[type="number"]') ? e.target : null);
+const typedNumber = e => (e.target.matches?.('#optBar input[type="number"], .col-nums input, .col-hex, .f3p-name') ? e.target : null);
 document.addEventListener('focusin', e => { const el = typedNumber(e); typedFrom = el && { el, v: el.value }; }, true);
 document.addEventListener('change', e => { if (typedFrom && typedFrom.el === e.target) typedFrom.v = e.target.value; }, true);      // (an arrow key's step is kept)
 document.addEventListener('keydown', e => {

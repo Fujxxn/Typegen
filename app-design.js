@@ -1390,6 +1390,19 @@ function designMenu(e) {
   const x = e.clientX, y = e.clientY, sub = items => Object.assign(() => openPop(items.filter(Boolean), x, y), { items });
   if (tool === 'board') { const b = boardLabelAt(at) || boardAt(at); if (b) { selectBoard(b.id); return openPop(boardRows(b, x, y).filter(Boolean), x, y); } }      // (the Artboard tool: the artboard's, not a layer's that lies on it)
   const pick = () => { setTool('move'); selectLayer(l.id); };
+  // on one of several selected layers: what can be done with all of them, as in Layers (it was the pressed one's own menu, so
+  // Group and Combine shapes were not there, and Convert to path took only the one)
+  const sel = msIds().length > 1 || currentGroup() ? selLayers() : [], hit = sel.length && pickStack(at)[0], many = sel.length === 1 ? 'layer' : `${sel.length} layers`;
+  if (hit && sel.includes(hit)) return openPop([
+    { icons: [
+      { svg: cmSvg('copy'), label: `Copy ${many}`, kbd: 'Ctrl C', run: copyAny },
+      { svg: cmSvg('paste'), label: 'Paste', kbd: 'Ctrl V', run: pasteMenu },
+      { svg: cmSvg('fit'), label: 'Zoom to drawing', kbd: 'Shift 2', run: zoomToInk },
+    ] },
+    ...layerMenuItems(true).filter(it => it.label !== 'Copy'),
+    'sep',
+    { svg: cmSvg('export'), label: sel.length > 1 ? `Export ${many} as one PNG` : 'Export layer as PNG', run: () => exportLayersPNG(sel) },
+  ], x, y);
   const flip = k => () => { checkpoint(); if (l[k]) delete l[k]; else l[k] = true; draw(); scheduleSave(); };
   const boxOk = l && isBox(l) && !l.locked;
   const tf = boxOk ? tfMenuItems(l).filter(it => it !== 'sep' && !/^Flip/.test(it.label)) : [];
