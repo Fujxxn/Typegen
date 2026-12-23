@@ -596,7 +596,16 @@ function holdTo(now, kept) {
   }
   return hit;
 }
-function pSlider(icon, title, min, max, step, get, set, fmt = v => String(v)) {
+// what a double-click on a setting's name puts it back to (app-scrub.js): a number of its own, or, for the settings of a
+// modifier or a style, what it was added with: s is given those numbers for a moment and asked (its choices stay as they are)
+let settingStart = null;
+function withStart(s, fresh, build) {
+  const put = (o, from) => { for (const k of Object.keys({ ...o, ...from })) { const a = o[k], b = from[k]; if (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a)) put(a, b); else if (typeof a === 'number' || (a === undefined && typeof b === 'number')) { if (typeof b === 'number') o[k] = b; else delete o[k]; } } };
+  const was = settingStart;
+  settingStart = get => { const kept = JSON.parse(JSON.stringify(s)); put(s, fresh()); try { return get(); } finally { put(s, kept); } };
+  try { return build(); } finally { settingStart = was; }
+}
+function pSlider(icon, title, min, max, step, get, set, fmt = v => String(v), start) {
   // Modifier controls use a number input so the old slider's maximum never limits entry or scrubbing.
   const numeric = modifierFields, limit = numeric && modifierLimit;
   const input = mk('input', { type: numeric ? 'number' : 'range', step, title }), out = mk('output', { textContent: fmt(get()) });
@@ -604,9 +613,10 @@ function pSlider(icon, title, min, max, step, get, set, fmt = v => String(v)) {
   if (!numeric) input.max = max;
   input.value = get();
   const field = mk('div', { className: 'vfield' }, input, out);
+  if (start !== undefined) input.resetTo = () => start; else if (settingStart) { const f = settingStart; input.resetTo = () => f(get); }
   if (numeric) {
     input.dataset.scrubNumber = '';
-    input.setAttribute('aria-description', 'Drag to adjust. Alt-drag for finer steps. Double-click or press Enter to type.');
+    input.setAttribute('aria-description', 'Drag to adjust. Alt-drag for finer steps. Click the value or press Enter to type.' + (input.resetTo ? ' Double-click the name to reset.' : ''));
   }
   // typed values are in the units shown on the field, the few settings kept in other units too
   if (fmt === pxOf) input.dataset.scrubScale = Z100;
@@ -615,6 +625,7 @@ function pSlider(icon, title, min, max, step, get, set, fmt = v => String(v)) {
   field.dataset.name = tinyName(shortName(title));      // (the name beside the box; the full one is the tooltip)
   field.toggleAttribute('data-long', field.dataset.name.length > 8);      // (a long name: the field takes a whole row, styles.css)
   field.title = title;
+  if (input.resetTo && icon !== 'opacity') input.title += ' · double-click the name: back to its start';
   const sync = () => { if (!numeric) field.style.setProperty('--p', clamp((+input.value - min) / ((max - min) || 1) * 100, 0, 100) + '%'); out.textContent = fmt(+input.value); input.setAttribute('aria-valuetext', out.textContent); };
   input.setAttribute('aria-label', title);
   const apply = () => {
@@ -716,14 +727,14 @@ function sectionRows(key, l, ink) {
     const bare = row => { row.classList.add('ly-bare'); return row; };
     const pair = (...rows) => mk('div', { className: 'ly-pair' }, ...rows.filter(Boolean));
     const dyn = textDyn(l), curve = textCurve(l), block = dyn === 'block', warp = dyn === 'warp', box = !!l.bw;
-    const px = (icon, title, k, min, max) => pSlider(icon, title, min, max, 1, () => Math.round((l[k] || 0) * Z100), v => { if (v) l[k] = v / Z100; else delete l[k]; }, v => v + 'px');
+    const px = (icon, title, k, min, max) => pSlider(icon, title, min, max, 1, () => Math.round((l[k] || 0) * Z100), v => { if (v) l[k] = v / Z100; else delete l[k]; }, v => v + 'px', 0);
     const flag = (icon, title, k) => pToggle(icon, title, () => !!l[k], v => { if (v) l[k] = true; else delete l[k]; live(); });
-    const wordGap = pSlider('wordgap', 'Word gap: extra space between words', -20, 200, 1, () => Math.round((l.wordGap || 0) * 100), v => { if (v) l.wordGap = v / 100; else delete l.wordGap; }, pct);
+    const wordGap = pSlider('wordgap', 'Word gap: extra space between words', -20, 200, 1, () => Math.round((l.wordGap || 0) * 100), v => { if (v) l.wordGap = v / 100; else delete l.wordGap; }, pct, 0);
     // Font, style, size, italic, colour and left / centre / right are on the options bar, which shows whenever a text
     // layer is selected; shape, its main settings and spacing are on the Dynamic text bar while it shows (dynBarOn).
     // Here: what neither bar has.
     const bar = dynBarOn();
-    if (!bar) body.push(pair(pSlider('leading', 'Line height', 60, 300, 1, () => Math.round(l.leading * 100), v => { l.leading = v / 100; }, pct), pSlider('tracking', 'Letter spacing', -20, 100, 1, () => Math.round(textPart(l).tracking * 100), v => { textPart(l).tracking = v / 100; }, pct)));
+    if (!bar) body.push(pair(pSlider('leading', 'Line height', 60, 300, 1, () => Math.round(l.leading * 100), v => { l.leading = v / 100; }, pct, 120), pSlider('tracking', 'Letter spacing', -20, 100, 1, () => Math.round(textPart(l).tracking * 100), v => { textPart(l).tracking = v / 100; }, pct, 0)));
     const align = (a, title) => pToggle(a === 'left' || a === 'center' || a === 'right' ? 'align' + a : a.replace('-', ''), title, () => l.align === a, () => { l.align = a; live(); });
     const just = curve ? [align('justify', 'Justify: spread every line over its whole curve')]
         : box && !block && !warp ? [align('justify', 'Justify, last line left'), align('justify-center', 'Justify, last line centred'), align('justify-right', 'Justify, last line right'), align('justify-all', 'Justify all lines')] : [];
@@ -762,7 +773,7 @@ function sectionRows(key, l, ink) {
     // text over and over (texture), and the layer above shown only inside the letters (mask)
     const live = () => { if (textEd && textEd.l === l) placeTextEditor(); };
     const pair = (...rows) => mk('div', { className: 'ly-pair' }, ...rows.filter(Boolean));
-    const val = (icon, title, k, min, max, mul, fmt, def = 0) => pSlider(icon, title, min, max, 1, () => Math.round((l[k] == null ? def : l[k]) * mul), v => { if (v || def) l[k] = v / mul; else delete l[k]; }, fmt);
+    const val = (icon, title, k, min, max, mul, fmt, def = 0) => pSlider(icon, title, min, max, 1, () => Math.round((l[k] == null ? def : l[k]) * mul), v => { if (v || def) l[k] = v / mul; else delete l[k]; }, fmt, def * mul);
     body.push(pair(val('jitrot', 'Scatter turn: each letter turned by chance, up to this many degrees', 'jitRot', 0, 90, 1, v => v + '°'), val('jitshift', 'Scatter shift: each letter moved off its line by chance', 'jitShift', 0, 100, 100, pct)));
     body.push(pair(val('jitsize', 'Scatter size: each letter larger or smaller by chance', 'jitSize', 0, 90, 100, pct),
       textJit(l) ? tools(pAction('shuffle', 'Shuffle: scatter the letters another way', () => { checkpoint(); l.jitSeed = ((l.jitSeed | 0) + 1) % 99999; live(); propDone(); })) : null));
@@ -783,7 +794,7 @@ function sectionRows(key, l, ink) {
       if (!v) { delete l.echoN; return; }
       if (!l.echoN && l.echoX == null && l.echoY == null) { l.echoX = 0; l.echoY = Math.round(l.size * 0.35 * 100) / 100; }      // (the first time: a step down the page)
       l.echoN = v;
-    }), l.echoN ? val('echofade', 'Echo fade: how opaque each copy is against the one before', 'echoFade', 0, 100, 100, pct, 0.75) : null));
+    }, String, 0), l.echoN ? val('echofade', 'Echo fade: how opaque each copy is against the one before', 'echoFade', 0, 100, 100, pct, 0.75) : null));
     if (l.echoN) {
       body.push(pair(pSlider('echox', 'Echo step across', -300, 300, 1, () => Math.round((l.echoX || 0) * Z100), v => { l.echoX = v / Z100; }, v => v + 'px'), pSlider('echoy', 'Echo step down', -300, 300, 1, () => Math.round((l.echoY || 0) * Z100), v => { l.echoY = v / Z100; }, v => v + 'px')));
     }
@@ -814,9 +825,10 @@ function renderLyTop() {
 const tfBar = mk('div', { id: 'tfBar', hidden: true });
 $('#optBar').append(tfBar);
 // one number field of the bar: scrubbed or typed, one undo step for the whole change
-function tfNum(label, title, get, set) {
+function tfNum(label, title, get, set, start) {
   const input = mk('input', { type: 'number', step: 1, value: get(), title });
   input.setAttribute('aria-label', title);
+  if (start !== undefined) input.resetTo = () => start;
   input.addEventListener('input', () => { const v = +input.value; if (input.value === '' || !Number.isFinite(v)) return; propStart(); set(clamp(v, -1e8, 1e8)); draw(); });      // (typed on and on, a number went past what a file keeps)
   input.addEventListener('change', propEnd);
   input.addEventListener('keydown', ev => { if (ev.key === 'Enter') input.blur(); });
@@ -853,14 +865,14 @@ function syncTfBar() {
     tfBar.hidden = false;
     if (tfBar.contains(document.activeElement) && document.activeElement.matches('input')) return;
     tfBar.replaceChildren(
-      tfNum('∠', 'Turn the drawing (degrees, clockwise)', () => Math.round((ink._rot || 0) * 10) / 10, v => turnInk(ink, v, ink._skx || 0)),
-      tfNum('▱', 'Slant the drawing sideways (degrees)', () => Math.round((ink._skx || 0) * 10) / 10, v => turnInk(ink, ink._rot || 0, clamp(v, -80, 80))));
+      tfNum('∠', 'Turn the drawing (degrees, clockwise)', () => Math.round((ink._rot || 0) * 10) / 10, v => turnInk(ink, v, ink._skx || 0), 0),
+      tfNum('▱', 'Slant the drawing sideways (degrees)', () => Math.round((ink._skx || 0) * 10) / 10, v => turnInk(ink, ink._rot || 0, clamp(v, -80, 80)), 0));
     return;
   }
   tfBar.hidden = !on;
   if (!on || (tfBar.contains(document.activeElement) && document.activeElement.matches('input'))) return;      // (never rebuilt under a number being typed)
   const m = l.media, pic = l.kind === 'media', sized = isBox(l) && l.kind !== 'text', linked = sized && !['vec', 'shape'].includes(l.kind), keep = () => linked && ui.keepAspect !== false;      // (shapes: each side alone)
-  const deg = (label, title, key, lo, hi) => num(label, title, () => Math.round((l[key] || 0) * 10) / 10, v => { const d = key === 'rot' ? ((v % 360) + 360) % 360 : clamp(v, lo, hi); if (d) l[key] = d; else delete l[key]; });
+  const deg = (label, title, key, lo, hi) => num(label, title, () => Math.round((l[key] || 0) * 10) / 10, v => { const d = key === 'rot' ? ((v % 360) + 360) % 360 : clamp(v, lo, hi); if (d) l[key] = d; else delete l[key]; }, 0);
   const num = tfNum;
   const parts = [num('X', 'X position (px)', () => Math.round(l.x * Z100), v => { l.x = v / Z100; }), num('Y', 'Y position (px)', () => Math.round(l.y * Z100), v => { l.y = v / Z100; })];
   if (sized) parts.push(num('W', 'Width (px)', () => Math.round(l.w * Z100), v => { const w = Math.max(1, v) / Z100; if (keep()) l.h *= w / l.w; l.w = w; }),

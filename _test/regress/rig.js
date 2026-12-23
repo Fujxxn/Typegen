@@ -1952,6 +1952,12 @@
       // an artboard selected: Properties does not fold away under the pointer; F2 names it
       const y0 = $('#p-layers').getBoundingClientRect().top; row('B2').click(); await wait(200); need(Math.abs($('#p-layers').getBoundingClientRect().top - y0) < 2, 'Layers jumped as an artboard was selected');
       renameSel(); const f = lyList.querySelector('.ly-frame .ly-rename'); need(f && f.value === 'Two', 'F2 does not name the artboard'); f.value = 'Story'; f.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); need(T.design.boards[1].name === 'Story', 'the artboard name');
+      // a setting's name pressed twice: back to what it starts as; its value pressed twice: typed
+      T.selectLayer('c'); { const l = L('c'), dbl = (el, k) => { const r = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: r.left + r.width * k, clientY: r.top + 5 })); };
+        stkMake(l).push(stkNew('dropShadow', l)); const s = stkOf(l)[0], d0 = s.distance; s.distance = 3; s.blend = 'screen'; stkChanged(); stkShow(l, 0); await wait(40);
+        const r = $$('.stk-pop-body .ly-prow').find(e => e.querySelector('.ly-ico')?.dataset.label === 'Distance'); dbl(r.querySelector('.ly-ico'), 0.2); need(s.distance === d0 && s.blend === 'screen' && !$('.scrub-edit'), 'a modifier\'s setting did not go back: ' + s.distance);
+        stkClose(); l.opacity = 0.4; renderLayers(); const op = $('.ly-top .vfield'); dbl(op.querySelector('input'), 0.98); need($('.scrub-edit'), 'a value pressed twice is not typed'); $('.scrub-edit').blur(); }
+      selectBoard('B2'); renderLayers();
       { const i = $('#lyProps .vfield[data-name="X position"] input'); i.value = 660; fire(i, 'input'); fire(i, 'change'); need(T.design.boards[1].x === 22 && L('c').x === 25, 'an artboard\'s X takes what is on it along'); }
       res.ok = true;
     } else if (scene === 'multisel') {

@@ -494,13 +494,13 @@ renderLyTop = function () {
   if (g) {
     lyTop.replaceChildren(
       pSelect('blend', 'Blend mode of the group', [['passThrough', 'Pass Through'], ...BLENDS], () => g.blend || 'passThrough', v => { const x = groupById(g.id); if (v === 'passThrough') delete x.blend; else x.blend = v; }),
-      pSlider('opacity', 'Opacity', 0, 100, 1, () => Math.round(g.opacity * 100), v => { const x = groupById(g.id); if (x) x.opacity = v / 100; }, pct));
+      pSlider('opacity', 'Opacity', 0, 100, 1, () => Math.round(g.opacity * 100), v => { const x = groupById(g.id); if (x) x.opacity = v / 100; }, pct, 100));
     return;
   }
   const bottom = layerIndex(l.id) === 0;
   lyTop.replaceChildren(
     pSelect('blend', 'Blend mode', BLENDS, () => l.blend || 'source-over', v => { for (const x of all()) if (v === 'source-over') delete x.blend; else x.blend = v; }),
-    pSlider('opacity', 'Opacity', 0, 100, 1, () => Math.round(l.opacity * 100), v => { for (const x of all()) x.opacity = v / 100; }, pct),
+    pSlider('opacity', 'Opacity', 0, 100, 1, () => Math.round(l.opacity * 100), v => { for (const x of all()) x.opacity = v / 100; }, pct, 100),
     pToggle('clip', 'Clip to the layer below: show only inside it (a picture, GIF or video inside your lettering)', () => !!l.clip, v => { for (const x of all()) if (v) x.clip = true; else delete x.clip; clipSaid(); }, bottom));
 };
 
