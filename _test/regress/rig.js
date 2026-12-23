@@ -796,8 +796,11 @@
         need(f.glyphs[0x1f600], 'a glyph past U+FFFF was dropped');
         await T.openProject(txt); await wait(80); checkpoint(); T.undo(); need(font.glyphs[0x1f600] && font.design.boards.length === 205, 'undo dropped content'); }
       { const set0 = Storage.prototype.setItem; Storage.prototype.setItem = function () { throw new DOMException('full', 'QuotaExceededError'); };
-        let r; try { r = T.saveNow(); } finally { Storage.prototype.setItem = set0; }
-        need(r === false, 'a failed autosave reported as ' + r); need(T.saveNow() === true, 'a good autosave reported as false'); }
+        // (null while the bigger store is tried, then false: nothing can be marked as kept there either. The work kept before stays)
+        const old = localStorage.getItem(LS_KEY); let r, refuse = true;
+        Storage.prototype.setItem = function (k, v) { if (refuse && !(k === LS_KEY && v === old)) throw new DOMException('full', 'QuotaExceededError'); return set0.call(this, k, v); };
+        try { for (let i = 0; i < 100 && (r = T.saveNow()) === null; i++) await wait(50); await until(() => !BIG.busy, 4000, 'the bigger store is still at it'); } finally { refuse = false; Storage.prototype.setItem = set0; }
+        need(r === false, 'a failed autosave reported as ' + r); need(localStorage.getItem(LS_KEY) === old, 'a failed autosave took the work kept before with it'); need(T.saveNow() === true, 'a good autosave reported as false'); }
       { const pic = await new Promise(r2 => { const c = document.createElement('canvas'); c.width = 40; c.height = 30; c.getContext('2d').fillRect(0, 0, 40, 30); c.toBlob(b => r2(new File([b], 'late.png', { type: 'image/png' }))); });
         const other = JSON.stringify({ app: 'typegen', version: 1, name: 'other', brushes: T.font.brushes, brushVersion: 42, wildBrush: 1, mode: 'design', glyphs: {}, design: { active: 'SO', bg: '#ffffff', layers: [{ id: 'SO', kind: 'ink', name: 'L', visible: true, locked: false, opacity: 1, paths: [], strokes: [] }] } });
         const d0 = decodeMedia; decodeMedia = async (...a) => { const e = await d0(...a); await T.openProject(other); return e; };
@@ -863,6 +866,8 @@
         ck(L('Lc').paths.length === 1 && L('Lc').paths[0].nodes.length === 2, 'a damaged node'); ck(!L('Ld').adjust && !L('Le').fx, 'a type called constructor');
         ck(Math.abs(f.design.boards[0].x) <= 1e9 && Math.abs(f.design.boards[0].y) <= 1e9, 'an artboard at 1e300 is kept there: the page dies drawing it');
       } catch (e) { ck(false, 'a damaged value refuses the whole project: ' + e.message); }
+      // a brush stroke with one point a million widths off: the point goes, the engine would never end
+      { const s = cleanStrokes([{ w: 1, brush: 'liquid', seed: 2, pts: [0, 0, 1e9, 1, 2, 2, 3, 1], pr: [1, 2, 0.5, 0.7] }, { w: 1, pts: [0, 0, 1e7, 0] }]); ck(JSON.stringify([s[0].pts, s[0].pr, s[1].pts]) === '[[0,0,2,2,3,1],[1,0.5,0.7],[0,0,10000000,0]]', 'a point far off: ' + JSON.stringify(s.map(q => [q.pts, q.pr]))); }
       const box = (id, color, x, w, o = {}) => ({ id, kind: 'vec', name: id, visible: true, opacity: 1, x, y: 1, w, h: 3, color, vec: { t: 'rect', r: [0, 0, 0, 0] }, ...o });
       const px = (g, x, y) => [...g.getImageData(x * 20, y * 20, 1, 1).data].slice(0, 3), dl = window.download;
       // on an artboard, a clipped layer, a base with a clipped layer: file against canvas at the middle of each part
@@ -896,6 +901,9 @@
           await T.openProject(file([box('Va', '#ffff00', 0, 8, { visible: !!o.blend }), ink('La', { color: '#000000', strokes: [{ w: 2, pts: [2, 2, 6, 2] }], fx: rim, ...o })]));
           const g = Object.assign(document.createElement('canvas'), { width: 160, height: 80 }).getContext('2d', { willReadFrequently: true }); g.fillStyle = '#ffffff'; g.fillRect(0, 0, 160, 80); g.setTransform(20, 0, 0, 20, 0, 0); T.drawDesignLayers(g, true);
           const a = px(g, 4, 1.2); ck(a.every((v, i) => Math.abs(v - want[i]) <= 3), `an outlined drawing ${JSON.stringify(o)}: ${a} inside its edge, not ${want}`); } }
+      // a Tatreez piece in an SVG: the chart with its lines, a stitched one as the picture it is
+      for (const look of ['chart', 'stitched']) { await T.openProject(file([ink('La', { strokes: [{ w: 0.5, pts: [1, 1, 5, 1], brush: 'tatreez', seed: 1 }], tzLook: { look } })]));
+        const b = svgDesignBody([0, 0, 8, 6], null, []).body.join(''); ck(look === 'chart' ? /stroke-opacity="0.42"/.test(b) && !/<image/.test(b) : /<image/.test(b), 'Tatreez as SVG, ' + look + ': ' + b.replace(/base64,[^"]*/g, '').slice(0, 200)); }
       if (bad.length) { window.__first = 'filesafe: ' + bad.join(' | '); throw new Error(window.__first); }
       res.ok = true; done();
     } else if (scene === 'pvworker') {
@@ -9753,6 +9761,19 @@
       // zoomed in till only a part of the layer is worked out: the gradient still runs over the whole of it
       { put('gradientOverlay'); const cr = cv.getBoundingClientRect(), dpr = cv.width / cr.width, at = (z, q = 0.25) => { const b = layerBox(W()), x = b[0] + (b[2] - b[0]) * q, y = b[1] + (b[3] - b[1]) * 0.45; Object.assign(view, { z, x: cr.width / 2 - x * z, y: cr.height / 2 - y * z }); view.user = true; fxLive.on = false; fxView.on = false; draw(); return [...cv.getContext('2d').getImageData(Math.round(cr.width / 2 * dpr), Math.round(cr.height / 2 * dpr), 1, 1).data]; };
         const q = [0.2, 0.22, 0.24, 0.26, 0.28, 0.3].find(v => at(60, v)[0] < 245), near = at(60, q); at(900, q); await wait(400); const late = at(900, q); need(near[0] < 245 && Math.abs(near[0] - late[0]) < 12, 'a gradient zoomed in on: ' + near + ' became ' + late); }
+      // a value typed back to what it was when the card opened is taken; the card's close button is seen
+      { const s = put('adj'); stkClose(); stkShow(W(), 0); await wait(20); const f = document.querySelector('.stk-pop input[aria-label="Blur"]'), type = v => { f.value = v; for (const t of ['input', 'change']) f.dispatchEvent(new Event(t, { bubbles: true })); };
+        type('1'); type('0'); need(s[0].a.blur === 0, 'Blur typed back to 0 stays ' + s[0].a.blur); type('5000'); need(+f.value === s[0].a.blur && s[0].a.blur === 10, 'Blur past its end shows ' + f.value + ' for ' + s[0].a.blur);
+        need(getComputedStyle(document.querySelector('.stk-pop-head .stk-x')).opacity === '1', 'the close button of a modifier\'s settings is not seen'); stkClose(); }
+      // Wireframe on the dark view: an object that is not selected can be seen
+      { const sc = f3dClean(M3D_EMPTY()), c = TGGL3D.render(sc, sc.camera, 200, 200, { editing: false, shading: 'wire', backdrop: F3D_BACKDROP }), g = document.createElement('canvas').getContext('2d'); g.canvas.width = g.canvas.height = 200; g.drawImage(c, 0, 0, 200, 200, 0, 0, 200, 200);
+        const d = g.getImageData(0, 0, 200, 200).data; let lit = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 90) lit++; need(lit > 100, 'the wire of an unselected cube: ' + lit + ' light px'); }
+      // brush nodes as modifiers follow the shape's edge, not its pixel steps: a slanted bar shrunk has straight sides, a square no spur at its corner
+      { const c = Object.assign(document.createElement('canvas'), { width: 240, height: 240 }), g = c.getContext('2d'), m = lmodOf('node-geoShrink'), run = () => { const r = m.pass(g.getImageData(0, 0, 240, 240).data, 240, 240, m.clean({}), 30), W2 = r.canvas.width, d = r.canvas.getContext('2d').getImageData(0, 0, W2, r.canvas.height).data; return (x, y) => d[((y + r.oy) * W2 + x + r.ox) * 4 + 3]; };
+        g.fillStyle = '#c02040'; g.fillRect(40, 40, 150, 150); let at = run(), out = 0; for (let y = 0; y < 240; y++) for (let x = 0; x < 240; x++) if ((x > 191 || y > 191) && at(x, y) > 60) out++; need(!out, 'a square shrunk by a node leaves ' + out + ' px outside itself');
+        g.clearRect(0, 0, 240, 240); g.beginPath(); g.moveTo(30, 60); g.lineTo(210, 130); g.lineTo(210, 200); g.lineTo(30, 130); g.fill(); at = run();
+        const top = []; for (let x = 60; x < 180; x++) { let y = 0; while (y < 239 && at(x, y) < 128) y++; const p = at(x, y), q = at(x, y - 1); top.push(y - (p - 127.5) / Math.max(1, p - q) - x * 70 / 180); }      // (where the edge is, to a part of a pixel)
+        const deep = Math.max(...top) - Math.min(...top); need(deep < 0.7, 'a slanted edge through a node has teeth ' + deep.toFixed(2) + ' px deep'); }
       if (bad.length) throw new Error('effectfinds: ' + bad.join(' | '));
       res.ok = true;
     } else if (scene === 'soakfinds') {
@@ -9860,6 +9881,7 @@
       { setTool('bucket'); await wait(60); const i = $('#bucketBar input[type=number]'); if (i) { const v = i.value; i.value = ''; i.dispatchEvent(new Event('change', { bubbles: true })); need(i.value === v, 'an emptied number of the Paint bucket became ' + i.value); } }
       // the pen let go after two points, on a drawing and on a rectangle: nothing left
       for (const id of [font.design.layers.find(l => isInk(l)).id, pic.id]) { setTool('move'); selectLayer(id); setTool('pen'); font.design.layers.forEach(l => l.strokes && l.strokes.forEach(s => delete s.dk)); const s0 = serialize(), n = hist.length; await click(-8, 4); await click(-6, 5); press('Escape', {}, document.body); await wait(30); need(!penPath && hist.length === n && serialize() === s0, 'an outline of two points let go left ' + (hist.length - n) + ' steps, or changed ' + id); }
+      { setTool('move'); checkpoint(); L(pic.id).x += 1; undo(); selectLayer(font.design.layers.find(l => isInk(l)).id); setTool('pen'); const f = fut.length; await click(-8, 4); await click(-6, 5); press('Escape', {}, document.body); await wait(30); need(f > 0 && fut.length === f, 'an outline let go took what could be redone: ' + f + ' → ' + fut.length); }
       // Esc in a gradient's drag; a double-click with the Rectangle tool: one shape
       setTool('move'); selectLayer(pic.id); setTool('gradient'); { const n = hist.length; await pull([2, -5], [10, -3], true); need(hist.length === n && !L(pic.id).paint, 'Esc in a gradient\'s drag left the gradient'); }
       setTool('vrect'); { const n = font.design.layers.length; await click(-9, 8); pe('pointerdown', -9, 8); pe('pointerup', -9, 8); await wait(30); need(font.design.layers.length === n + 1, 'a double-click with the Rectangle tool made ' + (font.design.layers.length - n) + ' shapes'); }
@@ -10473,6 +10495,16 @@
         l = set(box('P', { blend: 'multiply' })); await go('brush', [3, 3], [5, 5]); need(l.strokes.length === 2, 'a picture that hides nothing sent the stroke away');
         l = set(box('P')); T.selectLayer(l.id); await go('brush', [3, 3], [5, 5]); need(l.strokes.length === 2 && /Drawing under/.test($('#toast').textContent), 'a layer picked under the picture: drawn on, and said');
         l = set(box('P')); T.selectLayer(l.id); newVecLayer('rect', { x: 6, y: 6, w: 8, h: 8 }); newShapeLayer({ x: 2, y: 2, w: 4, h: 4 }); need(ls().findIndex(q => q.kind === 'shape') > layerIndex('P'), 'a shape landed under the picture');
+        // the new layer shows the stroke as the one it began on: threads, the Wildstyle look, the material
+        l = set(box('P')); Object.assign(l, { tzThreads: [{ color: '#aa0000' }, { color: '#0000ff' }], wildLook: 'acid', material: { type: 'chrome' } }); await go('brush', [-6, 5], [-3, 5], [1, 5], [6, 5]);
+        { const on = designInk(); need(on !== l && JSON.stringify([on.tzThreads, on.wildLook, on.material]) === JSON.stringify([l.tzThreads, l.wildLook, l.material]) && on.tzThreads !== l.tzThreads, 'the look was lost where the stroke came to a picture'); }
+        // a press that made the layer and drew nothing: the next drag has a step of its own, so Esc puts it back
+        l = set(box('P')); T.selectLayer('P'); T.setTool('shape'); { const alt = (t, x, y) => { const r = cv.getBoundingClientRect(); cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, altKey: true, pointerId: 1, isPrimary: true, button: 0, buttons: t === 'pointerup' ? 0 : 1, clientX: r.left + view.x + x * view.z, clientY: r.top + view.y + y * view.z })); };
+          alt('pointerdown', 4, 4); alt('pointermove', 6, 6); alt('pointerup', 6, 6); await wait(40); T.setTool('move'); T.selectLayer('P'); at('pointerdown', 2, 8); at('pointermove', 5, 8); at('pointermove', 7, 8); need(layerById('P').x > 1, 'the drag did not move the picture');
+          document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); at('pointerup', 7, 8); need(Math.abs(layerById('P').x) < 1e-9, 'Esc in a drag after a press that drew nothing left it moved'); }
+        // an imported letter whose parts overlap, turned over by Flip: still ink all through
+        { const q = (x, y) => ({ closed: true, dir: true, nodes: [[x, y], [x + 6, y], [x + 6, y + 6], [x, y + 6]].map(p => mkNode(...p)) }), was = q(0, 0), m = { at: (x, y) => [-x, y], k: () => 1 }, sg = p => Math.sign(polyArea(flattenPath(p.nodes)));
+          need(sg(stPath(was, m)) === sg(was), 'a flipped outline runs the other way: a hole where it crosses other ink'); }
         // a stroke begun beside an artboard that runs onto a picture on it is on no artboard: all of it shows
         l = set(box('P')); T.design.boards = [{ id: 'B1', name: 'B1', x: -1, y: -5, w: 30, h: 30, locked: false }]; adoptLayers(); n = hist.length; await go('brush', [-9, 5], [-6, 5], [-2, 5], [2, 5]); over(l, 'P', n, 'a stroke from beside the artboard'); need(!designInk().board, 'the stroke from beside the artboard is cut at its edge');
         l = set(box('P')); T.design.boards = [{ id: 'B1', name: 'B1', x: -12, y: -5, w: 40, h: 30, locked: false }]; adoptLayers(); await go('brush', [-6, 5], [-2, 5], [5, 5]); need(designInk() !== l && designInk().board === 'B1', 'a stroke on the artboard left it');
@@ -10675,6 +10707,20 @@
         }
         need(shortName('Shadow colour') === 'Shadow colour', 'a shadow colour is called only Colour');
         l.fx = b0; stkChanged(); }
+      // from the keyboard: a modifier's settings take the focus as they open, and Esc goes back to its card
+      { const key = (el, k) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })), l = currentLayer(), b0 = l.fx; l.fx = undefined; stkMake(l).push(stkNew('dropShadow', l)); stkChanged();
+        key(document.body, 'F6'); document.querySelector('.stk-card .stk-name').click(); await wait(40);
+        need(document.activeElement.closest('.stk-pop-body'), 'the settings of a modifier opened from the keyboard are not reached: ' + document.activeElement.tagName);
+        key(document.activeElement, 'Escape'); await wait(40); need(!stkOpen && document.activeElement.matches('.stk-name'), 'Esc did not come back to the card');
+        document.activeElement.blur(); l.fx = b0; stkChanged(); }
+      // Shortcuts: the search keeps the rows with every word typed; ? itself is not typed into it
+      { const e = new KeyboardEvent('keydown', { key: '?', shiftKey: true, bubbles: true, cancelable: true }); document.body.dispatchEvent(e);
+        const f = $('#helpFind'), rows = () => $$('.help-grid > div').filter(d => !d.hidden).length; need(!$('#help').hidden && document.activeElement === f && e.defaultPrevented, 'the Shortcuts search is not ready to type in');
+        const n0 = rows(); f.value = 'undo'; f.dispatchEvent(new Event('input')); need(rows() >= 2 && rows() < n0 && rows() % 2 === 0, 'the search shows ' + rows() + ' of ' + n0);
+        f.value = 'zzqx'; f.dispatchEvent(new Event('input')); need(!rows() && !$('#helpNone').hidden, 'nothing found, nothing said'); f.click(); need(!$('#help').hidden, 'a click in the search closed the card');
+        toggleHelp(false); toggleHelp(true); need(rows() === n0, 'the last search is still on'); toggleHelp(false); }
+      // the Brush window: names of nodes readable however far out it fits them
+      { T.togglePanel('brush', true); await wait(300); const g = $('.gnode .gn-title'), k = g.getBoundingClientRect().height / g.offsetHeight; need(parseFloat(getComputedStyle(g).fontSize) * k > 9.5, 'node names are ' + (parseFloat(getComputedStyle(g).fontSize) * k).toFixed(1) + ' px'); T.togglePanel('brush', false); }
       // a step's bar says in words how to end it
       $('#lyMask').click(); await wait(60);
       const done = $$('#lmBar button').find(b => /^Done/.test(b.getAttribute('aria-label') || b.title));

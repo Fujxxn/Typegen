@@ -444,6 +444,8 @@ kbd { font: inherit; color: var(--muted); border: 1px solid var(--border); borde
 }
 .help-card h3 { position: sticky; top: -18px; z-index: 1; margin: -18px -20px 6px; padding: 18px 20px 8px; background: var(--panel); font-size: var(--fs-head); }      /* (stays while the long list scrolls, and says how to leave) */
 .help-card h3::after { content: 'Esc or a click closes this'; float: right; font-size: var(--fs-small); font-weight: 400; color: var(--muted); }
+.help-find { position: sticky; top: 34px; z-index: 1; display: block; width: 100%; height: 26px; margin: 0 0 10px; padding: 0 8px; background: var(--canvas); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font: inherit; box-shadow: 0 0 0 6px var(--panel); }
+.help-none { margin: 4px 0 0; color: var(--muted); }
 .help-grid { display: grid; grid-template-columns: 170px 1fr; gap: 7px 12px; }
 .help-grid > div:nth-child(even) { color: var(--muted); }
 .help-card p { margin: 14px 0 0; }
@@ -842,6 +844,7 @@ body.lbl-icons #optTool span { display: none; }
 #textBar select, #textBar .tb-num input { height: 24px; background: var(--canvas); border: 1px solid transparent; border-radius: 4px; color: var(--text); font: inherit; font-size: var(--fs-main); padding: 0 6px; }
 #textBar select { padding-right: 20px; }      /* (room for its chevron: a long style name ran under it) */
 #textBar select:hover, #textBar .tb-num input:hover { border-color: var(--border); }
+#textBar { order: 2; }      /* (a tool's own settings first: with a text selected they were pushed past the end of a narrow bar) */
 #textBar .tb-num { display: flex; align-items: center; gap: 4px; font-size: var(--fs-body); color: var(--muted); }
 #textBar .tb-num input { width: 58px; }
 #textBar .tb-tog { width: 26px; height: 24px; display: grid; place-items: center; border-radius: 4px; color: var(--muted); font-weight: 700; }
@@ -1590,7 +1593,9 @@ body:not(.lbl-icons) #lyProps .ly-pbody > .ly-prow:has(.vfield) { min-width: 104
 .ly-op.set { color: var(--text); }
 /* the node editor seen from far away: a node is its name */
 #nodeArea.far .gnode:not(.sel) .gn-sum { display: none; }
-#nodeArea.far .gnode:not(.sel) .gn-title { font-size: var(--fs-2xl); }
+#nodeArea.far .gnode:not(.sel) .gn-title { font-size: min(calc(11px * var(--nk, 1.6)), 30px); line-height: 38px; }
+#nodeArea.far .gnode:not(.sel) .gn-thumb { display: none; }
+#nodeArea.far .gnode:not(.sel) .gn-head { padding: 0 6px 0 10px; }
 #nodeArea.far .gnode:not(.sel) .gn-head { height: 38px; }
 
 /* ---------------- the font menu (app-fonts.js): a button that names the font; pressed, a list to search ---------------- */
@@ -1933,6 +1938,8 @@ body.dens-comfy .panel > :not(.panel-head) { zoom: 1.12; }
 .stk-card button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08); }
 .stk-card.open button:hover:not(:disabled) { background: rgba(0, 0, 0, 0.16); }      /* (darker on the blue, not lighter: its white name stays readable) */
 .stk-card .stk-eye { width: 20px; }
+#lyProps { container-type: inline-size; }
+@container (max-width: 184px) { .stk-card .stk-name { gap: 3px; } .stk-card .stk-eye { width: 18px; } }
 .stk-card .stk-x { width: 0; padding: 0; overflow: hidden; }      /* (takes room only while it shows, so the name beside it is whole) */
 .stk-card:hover .stk-x, .stk-card:focus-within .stk-x { width: 20px; }
 .stk-eye, .stk-x { flex: none; width: 22px; color: var(--muted); }
@@ -2252,7 +2259,7 @@ html.no-motion #toolbar .has-more:active { animation: none; }
    --e (0..1) how lively the typing is, --hit a pane's or a row's own last knock, --cutx a slip to the side when a letter is
    taken away, --px --py where the pointer is: set every frame while anything moves. */
 #holo { --hx: #ff5a52; --hx-hi: #ff9a8e; --hx-core: #ffd9d2; --hx-text: #ffeeea; --hx-dim: #f29a91; --hx-cy: #4ff0e2; --hx-bl: #98a3ff;
-  position: fixed; z-index: 29; width: 132px; pointer-events: none; perspective: 700px; perspective-origin: 50% 30%;
+  position: fixed; z-index: 14; width: 132px; pointer-events: none; perspective: 700px;      /* (under the floating windows, 15 and up: opened over it, the Brush window is not covered) */ perspective-origin: 50% 30%;
   font: 12px/16px Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif; font-stretch: 88%; color: var(--hx-text); transition: opacity 0.12s; }
 #holo[hidden] { display: none; }
 #holo.busy { opacity: 0.22; }

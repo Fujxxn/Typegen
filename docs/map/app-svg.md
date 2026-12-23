@@ -16,7 +16,7 @@ Line numbers are as of the last map run; confirm with `grep -n "name" app-svg.js
 ### design mode  (32–188)
 
 - `svgVector` :34
-- `svgD` :35 — (Layer Style beyond a plain shadow and outline: a picture)
+- `svgD` :35 — (Layer Style beyond a plain shadow and outline, or a Tatreez piece as it is stitched: a picture)
 - `svgMode` :36 — (CSS has no more: the nearest)
 - `svgBlend` :37
 - `svgRaster` :41 — One layer (or a clip group, when `group` is given) drawn alone at ppu, cropped to the pixels it covers: an <image>. area: [x0, y0…

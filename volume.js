@@ -471,6 +471,6 @@ function render(m, face, w, h, opts, most = 8192, size = 0, normals = false, fac
   return { canvas: out, ox: ox * k, oy: oy * k, k, geo };
 }
 
-const TGVolume = { DEF, SURFACES, clean, mesh, trace, solid, dims, render, orient, keep, glContext: () => setup(), available: () => !!setup() };
+const TGVolume = { DEF, SURFACES, clean, mesh, trace, thin, solid, dims, render, orient, keep, glContext: () => setup(), available: () => !!setup() };
 if (typeof module !== 'undefined') module.exports = TGVolume; else window.TGVolume = TGVolume;
 })();

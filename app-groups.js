@@ -789,7 +789,7 @@ function mtApply(take, groups, M) {
     if (l.kind === 'ink') {
       l.strokes = t.strokes.map(st => { const pts = st.pts.slice(); for (let i = 0; i + 1 < pts.length; i += 2) { const q = at(pts[i], pts[i + 1]); pts[i] = r4(q[0]); pts[i + 1] = r4(q[1]); } return { ...st, pts, ...(st.w != null ? { w: r4(st.w * k) } : {}) }; });
       l.paths = t.paths.map(pt => ({ ...pt, ...(pt.seed ? { seed: at(pt.seed[0], pt.seed[1]) } : {}), ...(pt.paint ? { paint: pt.paint.map(st => ({ ...st, pts: st.pts.map(q => at(q[0], q[1])), ...(st.w != null ? { w: st.w * k } : {}) })) } : {}), ...(pt.grow ? { grow: growTagMap(pt.grow, at) } : {}),
-        nodes: pt.nodes.map(n => { const p = at(n.x, n.y), i = at(n.ix, n.iy), o = at(n.ox, n.oy); return { ...n, x: r4(p[0]), y: r4(p[1]), ix: r4(i[0]), iy: r4(i[1]), ox: r4(o[0]), oy: r4(o[1]) }; }) }));
+        nodes: dirKept(pt, pt.nodes.map(n => { const p = at(n.x, n.y), i = at(n.ix, n.iy), o = at(n.ox, n.oy); return { ...n, x: r4(p[0]), y: r4(p[1]), ix: r4(i[0]), iy: r4(i[1]), ox: r4(o[0]), oy: r4(o[1]) }; })) }));
       if (s.userMask) { l.userMask = s.userMask; lmMap(l, at, k); }
       delete l._tc;
       designCache.delete(l);

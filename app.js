@@ -168,11 +168,21 @@ function cleanD3(d) {
   const o = { z: n(d.z, -10000, 10000, 0), tilt: n(d.tilt, -180, 180, 0), turn: n(d.turn, -180, 180, 0), s: n(d.s, 1, 1000, 100) };
   return o.z || o.tilt || o.turn || o.s !== 100 ? o : undefined;
 }
+// The points of a stroke that are sound, by number. A damaged number takes its point with it (alone it would make every later x a
+// y); so does one that is `far` from the middle of the stroke: along a line of a million widths a brush never comes to an end,
+// and the page with it (no hand-drawn one is a fifth as long: its brush would have stopped there too)
+function pointsKept(p, far) {
+  const on = [], mid = v => v.sort((a, b) => a - b)[(v.length - 1) >> 1];
+  for (let i = 0; 2 * i + 1 < p.length; i++) if (Number.isFinite(p[2 * i]) && Number.isFinite(p[2 * i + 1])) on.push(i);
+  if (far === Infinity || on.every(i => Math.abs(p[2 * i] - p[2 * on[0]]) <= far && Math.abs(p[2 * i + 1] - p[2 * on[0] + 1]) <= far)) return on;
+  const x = mid(on.map(i => p[2 * i])), y = mid(on.map(i => p[2 * i + 1]));
+  return on.filter(i => Math.abs(p[2 * i] - x) <= far && Math.abs(p[2 * i + 1] - y) <= far);
+}
 function cleanStrokes(arr) {
   const seen = new Set();
   return (Array.isArray(arr) ? arr : []).filter(st => st && Array.isArray(st.pts) && st.pts.length >= 2)
         .map(st => {
-          const p = st.pts.map(v => fileNum(v, NaN)), o = { w: clamp(+st.w || 1, SIZE_LEAST, 1e9), pts: p.filter((v, i) => Number.isFinite(v) && Number.isFinite(p[i ^ 1])) };      // (a damaged number takes its point with it: alone it would make every later x a y)
+          const p = st.pts.map(v => fileNum(v, NaN)), w = clamp(+st.w || 1, SIZE_LEAST, 1e9), on = pointsKept(p, typeof st.brush === 'string' ? w * 2e5 : Infinity), o = { w, pts: on.flatMap(i => [p[2 * i], p[2 * i + 1]]) };
           o.id = STROKE_ID.test(st.id || '') && !seen.has(st.id) ? st.id : stableStrokeId(st, seen); seen.add(o.id);
           const d3 = cleanD3(st.d3); if (d3) o.d3 = d3;
           if (st.s) o.s = 1;
@@ -193,7 +203,7 @@ function cleanStrokes(arr) {
           if (typeof st.brush === 'string') { o.brush = st.brush.slice(0, 24); o.s = 1; o.seed = +st.seed || 1; }
           if (o.brush === 'cybertrace') { o.brush = 'cybersigil'; o.pc = 1; }      // 'Cyber sigil — precise' is now a switch on Cyber sigil, kept by the stroke
           if (st.nib === 'flat') { o.nib = 'flat'; o.a = +st.a || 0; }
-          if (Array.isArray(st.pr) && st.pr.length === o.pts.length / 2) o.pr = st.pr.map(v => clamp(+v || 1, 0.05, 3));
+          if (Array.isArray(st.pr) && st.pr.length === st.pts.length / 2) o.pr = on.map(i => clamp(+st.pr[i] || 1, 0.05, 3));
           if ((o.brush === 'tatreez' || o.brush && st.tz) && typeof tzClean === 'function') o.tz = tzClean(st.tz) || { op: 'stitch', thread: 0 };      // a Tatreez stroke: what it is (app-tatreez.js); none said: a stitch in the first thread
           return o;
         }).filter(o => o.pts.length);
@@ -1031,6 +1041,9 @@ const mapPath = (path, fx, fy) => ({
   ...(path.paint ? { paint: path.paint.map(st => ({ ...st, pts: st.pts.map(q => [fx(q[0]), fy(q[1])]) })) } : {}),
   nodes: (path.dir && (fx(1) < fx(0)) !== (fy(1) < fy(0)) ? reversedNodes : a => a)(path.nodes.map(n => ({ ...n, x: fx(n.x), ix: fx(n.ix), ox: fx(n.ox), y: fy(n.y), iy: fy(n.iy), oy: fy(n.oy) }))),      // (mirrored, an outline that keeps its direction runs the other way)
 });
+
+// (the same for a path taken through any other map: Free transform, Flip on strokes)
+const dirKept = (was, nodes) => (was.dir && polyArea(flattenPath(was.nodes)) < 0 !== polyArea(flattenPath(nodes)) < 0 ? reversedNodes(nodes) : nodes);
 
 // Counters (the hole in an O) are worked out from nesting, so drawing direction never matters.
 // A path marked `cut` (Shape tool with Alt) takes away everything drawn before it - strokes, cells and earlier

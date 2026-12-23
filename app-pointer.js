@@ -22,7 +22,7 @@ function finishPen() {
   const { steps, vec, was } = from, n = steps.length;
   if (steps[n - 1] !== histN || histN - steps[0] + 1 !== n || hist.length < n) return;      // (something else was done in between)
   if (vec) { for (const k of Object.keys(vec)) delete vec[k]; Object.assign(vec, was); VEC_INK.delete(vec); }
-  hist.length -= n; if (n === 1) redoBack();
+  hist.length -= n; futGone = from.gone && { n: histN, steps: from.gone.steps }; redoBack();      // (what could be redone when it was begun)
   syncUndo(); draw();
 }
 
@@ -574,7 +574,7 @@ cv.addEventListener('pointerdown', e => {
       if (penPath && penPath.nodes.length && designing()) { inkHopAlong(penPath.nodes[penPath.nodes.length - 1], q); g = G(); }      // (a side that crosses a picture: the outline goes above it)
       checkpoint();
       if (!penPath) penFrom = { steps: [], vec, was: vec && { ...vec } };
-      if (penFrom) penFrom.steps.push(histN);
+      if (penFrom) { penFrom.steps.push(histN); if (penFrom.steps.length === 1) penFrom.gone = futGone; }
       if (penPath && penPath.nodes.length >= 3 && Math.hypot(p.x - penPath.nodes[0].x, p.y - penPath.nodes[0].y) < 9 / view.z) {
         penPath.closed = true;           // clicked the first point: close the shape
         penPath = null;
