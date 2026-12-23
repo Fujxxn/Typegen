@@ -588,13 +588,14 @@ function snapLiveFin(d, now, quiet) {
 }
 // Esc while the button is down: what is being dragged goes back to where it was, with no undo step left (Photoshop's,
 // Illustrator's). Only drags that change nothing but the drawing; a transform's own Esc is Ctrl T's.
+const DRAG_BACK_FONT = new Set(['move', 'adv', 'metric', 'node', 'handle', 'pathmove', 'width']);      // (Font: the letter moved, its width, the guides, points; Lettering: every drag of a letter)
 const DRAG_BACK = new Set(['media', 'multi', 'board', 'strokes', 'node', 'handle', 'pathmove', 'guide', 'band', 'line', 'shpnew', 'vecnew', 'grad', 'vecr', 'shpdot', 'width', 'f3dnew']);
 let dragN = 0;
 cv.addEventListener('pointerdown', () => { dragN = histN; }, true);
 addEventListener('keydown', e => { if (e.key === 'Escape' && dragCancel()) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 function dragCancel() {
   if (fxHold) return false;            // (the Layer Style window is open: a drag has no step of its own to go back to)
-  if (!designing() || !drag || !DRAG_BACK.has(drag.k) || drag.typing || drag.turn || (drag.k === 'media' && tfActive(layerById(drag.id)))) return false;
+  if (!drag || !(designing() ? DRAG_BACK.has(drag.k) : inFont() ? DRAG_BACK_FONT.has(drag.k) : lettering() && (drag.lt || DRAG_BACK_FONT.has(drag.k))) || drag.typing || drag.turn || (drag.k === 'media' && tfActive(layerById(drag.id)))) return false;
   const n = Math.min(histN - dragN, hist.length), was = histPicked(), keep = designKeep();
   drag = null; snapShow = [];
   if (n > 0) {

@@ -157,6 +157,8 @@ const CUE_DRAG = {
   strokes: d => (d.off[0] || d.off[1] ? { svg: 'move', text: `${cuePx(d.off[0])}, ${cuePx(d.off[1])}` } : null),
   move: d => (d.off && (d.off[0] || d.off[1]) ? { svg: 'move', text: `${cuePx(d.off[0])}, ${cuePx(d.off[1])}` } : null),
   media(d) { const l = layerById(d.id); if (!l || d.corner >= 0 || d.turn || d.mesh) return null; return CUE_KEYS.alt ? { svg: 'no', text: 'No snapping' } : l.x !== d.r0.x || l.y !== d.r0.y ? { svg: 'move', text: `${cuePx(l.x - d.r0.x)}, ${cuePx(l.y - d.r0.y)}` } : null; },
+  lmove: d => (d.began ? { svg: 'move', text: `${cuePx(d.L.x - d.x0)}, ${cuePx(d.L.y - d.y0)}` } : null), kern: d => (d.began ? { svg: 'move', text: 'Kerning ' + (d.L.kern > 0 ? '+' : '') + cuePx(d.L.kern) } : null),      // (lettering)
+  lrot: d => (d.began ? { svg: 'turn', text: Math.round(Math.atan2(Math.sin(d.L.rot), Math.cos(d.L.rot)) * 1800 / Math.PI) / 10 + '°' } : null), lscale: d => (d.began ? { svg: 'scale', text: [...new Set([d.L.sx, d.L.sy].map(v => Math.round(v * 100) + '%'))].join(' × ') } : null),
   node: d => ({ svg: 'point', text: `${cuePx(d.node.x)}, ${cuePx(d.node.y)}` }),
   adv: () => ({ text: 'Width ' + G().adv }), metric: d => ({ text: ({ ascent: 'Ascent', cap: 'Capitals', xh: 'x-height', descent: 'Descent' }[d.key] || d.key) + ' ' + font.metrics[d.key] }),
   erase: () => ({ svg: 'erase', text: 'Erasing' }), paint: d => ({ svg: d.add ? 'add' : 'erase', text: d.add ? 'Drawing' : 'Erasing' }),
