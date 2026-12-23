@@ -322,7 +322,8 @@ function groupRowsFor(l, seen) {
   const out = [];
   if (!l.group) return out;
   for (const g of groupChain(l)) { if (!seen.has(g.id)) { seen.add(g.id); out.push(g); } if (!g.open) break; }
-  return out.map(g => groupRow(g));
+  const field = lyList.querySelector('.ly-grp .ly-rename'), held = field && field.closest('.ly-grp');      // (its name being typed: left alone, as a layer's row is)
+  return out.map(g => (held && held.dataset.group === g.id ? held : groupRow(g)));
 }
 const groupDepth = x => groupChain(x).length;
 function groupRow(g) {

@@ -117,7 +117,12 @@ function renderLayers() {
     if (thumbIO) for (const r of now) if (!keep.has(r)) { const t = r.querySelector('.ly-thumb'); if (t && t._paint) thumbIO.unobserve(t); }      // (rows gone: stop watching their thumbnails)
     const was = new Set(now), diff = now.length === rows.length ? rows.map((r, k) => k).filter(k => now[k] !== rows[k]) : null;
     // (a few rows made anew in their places: only those are put in, or thousands are taken out and laid out again for one)
-    if (diff && diff.length <= LY_CHUNK && diff.every(k => !was.has(rows[k]))) for (const k of diff) now[k].replaceWith(rows[k]);
+    // (a name being typed: its row is left where it is and the others put round it, taking it out would end the typing, the
+    // letters after it then the tools' shortcuts; its row goes (an undo, another project): the name is given first)
+    const field = lyList.querySelector('.ly-rename'), held = field && field.closest('.ly-row, .ly-grp');
+    if (held && !keep.has(held)) { field.blur(); if (!field.isConnected) return; }
+    if (held && keep.has(held)) { const k = rows.indexOf(held); for (const r of [...now]) if (!keep.has(r)) r.remove(); held.before(...rows.slice(0, k)); held.after(...rows.slice(k + 1)); }
+    else if (diff && diff.length <= LY_CHUNK && diff.every(k => !was.has(rows[k]))) for (const k of diff) now[k].replaceWith(rows[k]);
     else lyList.replaceChildren(...rows);
     // (a kept row put back, a long list built in parts: its thumbnail, if not painted yet, is watched again)
     if (thumbIO) for (const r of rows) if (!was.has(r)) { const t = r.querySelector && r.querySelector('.ly-thumb'); if (t && t._paint) thumbIO.observe(t); }
