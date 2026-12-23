@@ -1924,6 +1924,42 @@
         const vb = $('#visBar').getBoundingClientRect(), oc = $('#p-layers').getBoundingClientRect(); need(vb.top >= TOP_H && vb.right <= oc.left + 1, 'the crop bar covers the menus or the windows: ' + [vb.top, TOP_H, vb.right, oc.left]);
         rtEnd(); }
       res.ok = true; done();
+    } else if (scene === 'layersui') {
+      // the Layers window with artboards and groups: artboards fold, take a name and what is dropped on them; eyes and locks in one stroke; undo leaves folds and the list's place
+      T.setMode('design'); await wait(200); font.design = newDesign(); designSel = null; hist.length = 0; if (!layout.layers.open) T.togglePanel('layers', true);
+      const D = font.design, S = (id, x, y, group) => D.layers.push({ id, kind: 'shape', name: id, visible: true, locked: false, opacity: 1, x, y, w: 2, h: 2, color: '#336699', shape: TGLiveShape.clean({ n: 4 }), ...(group ? { group } : {}) });
+      D.boards = [{ id: 'B1', name: 'One', x: 0, y: 0, w: 10, h: 10 }, { id: 'B2', name: 'Two', x: 20, y: 0, w: 10, h: 10 }]; D.groups = [{ id: 'G1', name: 'Grp', visible: true, opacity: 1, open: true }];
+      S('a', 1, 1); S('b', 4, 1); S('g1', 1, 5, 'G1'); S('g2', 4, 5, 'G1'); S('c', 22, 2); T.selectLayer('a'); renderLayers(); await wait(40);
+      const L = id => T.design.layers.find(l => l.id === id), row = id => lyList.querySelector(`[data-id="${id}"], [data-group="${id}"], [data-board="${id}"]`), mid = (e, k = 0.5) => { const r = e.getBoundingClientRect(); return { clientX: r.left + r.width / 2, clientY: r.top + r.height * k }; };
+      const drop = (what, el, k) => { const dt = new DataTransfer(); dt.setData('text/x-typegen-layer', what); for (const t of ['dragover', 'drop']) el.dispatchEvent(new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: dt, ...mid(el, k) })); };
+      const order = () => T.design.layers.filter(l => l.kind === 'shape').map(l => l.id).join(), undo = async () => { T.undo(); await wait(200); };
+      // narrow: no opacity box under the pointer in the middle of a row, which took the drag
+      docks.right.w = 200; applyPanels(); await wait(30); need(getComputedStyle(row('a').querySelector('.ly-op')).display === 'none', 'a narrow row shows its opacity box');
+      need(!/undefined/.test(row('a').querySelector('.ly-qclip').innerHTML), 'the clip button of a row has no picture');
+      // an artboard folds; undo leaves it folded; the selected layer's place is still told
+      row('B1').querySelector('.ly-fold').click(); need(!row('a') && !row('G1') && row('c') && row('B1').classList.contains('holds'), 'folding an artboard');
+      L('c').x = 23; T.checkpoint(); L('c').x = 24; await undo(); need(L('c').x === 23 && !row('a') && T.design.boards[0].folded, 'undo unfolded the artboard'); need(deserialize(serialize()).design.boards[0].folded, 'the fold is not saved');
+      // dropped on another artboard: at the same place on it, one undo step
+      drop('c', row('B1')); need(L('c').board === 'B1' && L('c').x === 3 && L('c').y === 2 && order() === 'a,b,g1,g2,c', 'dropped on an artboard: ' + JSON.stringify([L('c').board, L('c').x, order()]));
+      await undo(); need(L('c').board === 'B2' && L('c').x === 23, 'undo of a drop on an artboard'); boardFold(T.design.boards[0], false);
+      drop('group:G1', row('c'), 0.2); need(L('g1').board === 'B2' && L('g1').x === 21 && L('g2').x === 24 && order() === 'a,b,c,g1,g2', 'a group dropped among another artboard\'s layers: ' + order()); await undo();
+      drop('g1', lyList); need(!L('g1').group && order() === 'g1,a,b,g2,c', 'dropped under the last row: ' + order()); await undo();
+      // eyes and locks in one stroke, over layers and groups
+      const sweep = async (cls, ids) => { const at = id => mid(row(id)); row(ids[0]).querySelector(cls).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, ...at(ids[0]) })); for (const id of ids.slice(1)) window.dispatchEvent(new PointerEvent('pointermove', at(id))); window.dispatchEvent(new PointerEvent('pointerup', {})); await wait(20); };
+      T.togglePanel('props', false); T.togglePanel('colours', false); await wait(60);      // (room for all rows)
+      const h0 = hist.length; await sweep('.ly-lock', ['G1', 'b', 'a']); need(['a', 'b', 'g1', 'g2'].every(id => L(id).locked) && !L('c').locked && hist.length === h0 + 1, 'locks in one stroke'); await sweep('.ly-lock', ['a']); need(!L('a').locked && L('b').locked, 'one lock');
+      await sweep('.ly-eye', ['a', 'b', 'G1']); need(['a', 'b', 'g1', 'g2'].every(id => !L(id).visible) && !T.design.groups[0].visible, 'eyes in one stroke'); T.togglePanel('props', true); await wait(100);
+      // an artboard selected: Properties does not fold away under the pointer; F2 names it
+      const y0 = $('#p-layers').getBoundingClientRect().top; row('B2').click(); await wait(200); need(Math.abs($('#p-layers').getBoundingClientRect().top - y0) < 2, 'Layers jumped as an artboard was selected');
+      renameSel(); const f = lyList.querySelector('.ly-frame .ly-rename'); need(f && f.value === 'Two', 'F2 does not name the artboard'); f.value = 'Story'; f.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); need(T.design.boards[1].name === 'Story', 'the artboard name');
+      // a setting's name pressed twice: back to what it starts as; its value pressed twice: typed
+      T.selectLayer('c'); { const l = L('c'), dbl = (el, k) => { const r = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: r.left + r.width * k, clientY: r.top + 5 })); };
+        stkMake(l).push(stkNew('dropShadow', l)); const s = stkOf(l)[0], d0 = s.distance; s.distance = 3; s.blend = 'screen'; stkChanged(); stkShow(l, 0); await wait(40);
+        const r = $$('.stk-pop-body .ly-prow').find(e => e.querySelector('.ly-ico')?.dataset.label === 'Distance'); dbl(r.querySelector('.ly-ico'), 0.2); need(s.distance === d0 && s.blend === 'screen' && !$('.scrub-edit'), 'a modifier\'s setting did not go back: ' + s.distance);
+        stkClose(); l.opacity = 0.4; renderLayers(); const op = $('.ly-top .vfield'); dbl(op.querySelector('input'), 0.98); need($('.scrub-edit'), 'a value pressed twice is not typed'); $('.scrub-edit').blur(); }
+      selectBoard('B2'); renderLayers();
+      { const i = $('#lyProps .vfield[data-name="X position"] input'); i.value = 660; fire(i, 'input'); fire(i, 'change'); need(T.design.boards[1].x === 22 && L('c').x === 25, 'an artboard\'s X takes what is on it along'); }
+      res.ok = true;
     } else if (scene === 'multisel') {
       // several layers selected (app-multisel.js): Ctrl / Shift + click and a dragged box in the Layers window and on the
       // canvas, then moved together, duplicated and deleted, each one undo step
@@ -7736,7 +7772,8 @@
       // right-click the shape layer: Save as brush shape
       T.selectLayer('S'); await wait(20);
       layerMenu(100, 100); await wait(20);
-      const row = [...document.querySelectorAll('#pop [role=menuitem], #pop button')].find(b => b.textContent.trim().startsWith('Save as brush shape'));
+      [...document.querySelectorAll('#pop button')].find(b => b.textContent.trim().startsWith('Brush shape')).click(); await wait(40);      // (its two rows in a submenu)
+      const row = [...document.querySelectorAll('.menu button')].find(b => b.textContent.trim().startsWith('Save as brush shape'));
       need(row, 'the layer menu has no Save as brush shape');
       let h = T.hist.length; row.click(); await wait(40);
       need(T.font.brushShapes && T.font.brushShapes.length === 1 && T.font.brushShapes[0].rings.length >= 1 && T.font.brushShapes[0].rings[0].length >= 3, 'no brush shape saved: ' + JSON.stringify(T.font.brushShapes).slice(0, 120));

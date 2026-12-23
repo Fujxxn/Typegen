@@ -182,7 +182,8 @@ function cueToolChip() {
 /* ---------------- Layers: where a dragged row lands; eyes and locks ---------------- */
 lyList.addEventListener('dragover', e => {
   if (!CUE.on || ![...e.dataTransfer.types].includes('text/x-typegen-layer')) return;
-  const row = e.target.closest && e.target.closest('.ly-row, .ly-grp');
+  const row = e.target.closest && e.target.closest('.ly-row, .ly-grp'), bd = !row && e.target.closest && e.target.closest('.ly-frame');
+  if (bd || e.target === lyList) { cueAt = [e.clientX, e.clientY]; cueDrop = bd ? { svg: 'into', text: 'Onto ' + (boardById(bd.dataset.board) || {}).name } : { svg: 'down', text: 'To the bottom' }; return cueChip(); }
   if (!row) return;
   const r = row.getBoundingClientRect(), o = row.dataset.id ? layerById(row.dataset.id) : groupById(row.dataset.group);
   if (!o) return;
@@ -241,8 +242,12 @@ document.addEventListener('DOMContentLoaded', () => {
     else if ('name' in (props || {}) && l.name !== n) cueAction('Renamed', [id]);
     return r;
   };
-  const eye0 = eyeSweep;
-  eyeSweep = function (l) { const r = eye0.apply(this, arguments); cueAction((l.visible ? 'Shown ' : 'Hidden ') + `“${l.name}”`, [l.id], { color: l.visible ? undefined : CUE_RED }); return r; };
+  const sweep0 = lySweep;
+  lySweep = function (key, row) {
+    const r = sweep0.apply(this, arguments), o = row.dataset.id ? layerById(row.dataset.id) : groupById(row.dataset.group), ls = o && (o.kind ? [o] : groupLayers(o.id)), eye = key === 'visible', on = o && (eye ? o.visible : ls.every(l => l.locked));
+    if (o) cueAction((eye ? (on ? 'Shown ' : 'Hidden ') : on ? 'Locked ' : 'Unlocked ') + `“${o.name}”`, ls.map(l => l.id), { color: eye && !on ? CUE_RED : undefined });
+    return r;
+  };
   // the edge of a button held for its list fills as the hold goes on (styles.css); a tool off the canvas says nothing
   cv.addEventListener('pointerleave', () => { cueIn = false; cueOverSet(null); cueToolSet(null); cueChip(); });
 });

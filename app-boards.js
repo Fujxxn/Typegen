@@ -539,6 +539,19 @@ function nudgeBoard(dx, dy, big) {
   syncBoardBar(); draw(); scheduleSave();
   return true;
 }
+// Properties of the artboard selected: its place, with everything on it (the rest is on the options bar). (With nothing here
+// the window folded away and Layers sprang up from under the pointer at every click on an artboard's row)
+function boardProps(b) {
+  const cur = () => boardById(b.id) || b, px = v => v + 'px';
+  const to = (k, v) => {
+    const bd = cur(), cg = boardCargo(bd.id), d0 = v / Z100 - bd[k], d = cg.whole ? Math.round(d0) : d0;      // (grid cells: whole units)
+    if (!d) return;
+    bd[k] += d; cargoShift(cg, k === 'x' ? d : 0, k === 'y' ? d : 0, true); syncBoardBar();
+  };
+  return withModifierFields(() => mk('section', { className: 'ly-sec2' }, propHead('board', 'Artboard: where it is on the canvas', 'canvas'), lyFolded.has('board') ? '' : mk('div', { className: 'ly-pbody' },
+    pSlider('offx', 'X position: the artboard and all on it (px)', -Infinity, Infinity, 1, () => Math.round(cur().x * Z100), v => to('x', v), px),
+    pSlider('offy', 'Y position: the artboard and all on it (px)', -Infinity, Infinity, 1, () => Math.round(cur().y * Z100), v => to('y', v), px))));
+}
 function deleteBoard(id) {
   const bs = boardList(), i = bs.findIndex(b => b.id === id);
   if (i < 0) return;
