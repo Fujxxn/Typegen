@@ -39,7 +39,9 @@
     const fixed = ['#menuBar', '#optBar', '#toolbar'].map(s => document.querySelector(s)).filter(Boolean);
     const wins = [...document.querySelectorAll('.panel[id^="p-"]')].filter(shown)
       .sort((a, b) => { const p = a.getBoundingClientRect(), q = b.getBoundingClientRect(); return p.left - q.left || p.top - q.top; });
-    return [...fixed, ...wins].filter(el => shown(el) && focusables(el).length);
+    // (a modifier's window, the Modifier console, the 3D Render panel: opened over the others, stepped to after them)
+    const over = [...document.querySelectorAll('.stk-pop, #csStudio, .con')].filter(shown);
+    return [...fixed, ...wins, ...over].filter(el => shown(el) && focusables(el).length);
   }
   function toCanvas() {
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
@@ -74,7 +76,7 @@
     if (e.key === 'F6' && !(e.shiftKey && document.activeElement === document.body && typeof pselNow === 'function' && pselNow()) && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); e.stopImmediatePropagation(); return stepPart(e.shiftKey ? -1 : 1); }
     const t = e.target;
     if (!inControl(t) || e.ctrlKey || e.metaKey) return;
-    if (e.key === 'Escape' && !t.closest('[role="menu"]') && !t.matches('input, select, textarea')) return toCanvas();      // (the app's own Esc still runs: it closes what is open)
+    if (e.key === 'Escape' && !t.closest('[role="menu"], .stk-pop') && !t.matches('input, select, textarea')) return toCanvas();      // (the app's own Esc still runs: it closes what is open)
     if (e.altKey && e.key === 'ArrowDown' && t.getAttribute('aria-haspopup')) {      // Alt + Down: the button's menu (the same as a right-click on it)
       e.preventDefault(); e.stopImmediatePropagation();
       const r = t.getBoundingClientRect();
