@@ -928,6 +928,7 @@ $$('input[data-style]').forEach(el => {
 });
 
 $('#pvText').addEventListener('input', drawPreview);
+$('#pvText').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) e.target.blur(); });      // (done typing, as in every other field: the keys are the tools' again)
 $('#pvSize').addEventListener('input', drawPreview);
 
 /* ----- project files ----- */

@@ -94,7 +94,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-finish.js` | 881 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-export.js` | 218 | [app-export.md](app-export.md) | Typegen app: a file being written (PNG, JPEG, WebP, SVG, PDF, Copy picture / Copy as SVG, Print). A file's materials are shaded at its own … |
 | `app-glyph.js` | 319 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
-| `app-ui.js` | 1296 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
+| `app-ui.js` | 1297 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
 | `app-dock.js` | 705 | [app-dock.md](app-dock.md) | Typegen app: windows (the panels): float anywhere, dock in a column on the left or right edge, stack several in a column and group them as … |
 | `app-scrub.js` | 192 | [app-scrub.md](app-scrub.md) | Typegen app: scrubbable values. Drag a setting's name (or icon) or its value left / right to change it, in every panel: Shift moves 10x fas… |
 | `app-panels.js` | 632 | [app-panels.md](app-panels.md) | Typegen app: brush element lists (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the othe… |
@@ -680,7 +680,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-ui.js
 
-- 6–1296  UI wiring  _(1291 lines)_
+- 6–1297  UI wiring  _(1292 lines)_
   - 22–122  tools  _(101 lines)_
   - 123–454  one shared popup: main menu, right-click menu, tool flyouts  _(332 lines)_
   - 455–535  toolbar: tap to select, hold or right-click for the rest  _(81 lines)_
@@ -689,12 +689,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 657–705  main menu  _(49 lines)_
   - 706–862  the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title  _(157 lines)_
   - 863–878  panels: the window system (floating, dock columns, tabs, layouts) is app-dock.js  _(16 lines)_
-  - 879–932  style panel  _(54 lines)_
-  - 933–979  project files  _(47 lines)_
-  - 980–999  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(20 lines)_
-  - 1000–1091  import an existing font as editable outlines  _(92 lines)_
-  - 1092–1121  add character dialog  _(30 lines)_
-  - 1122–1296  keyboard  _(175 lines)_
+  - 879–933  style panel  _(55 lines)_
+  - 934–980  project files  _(47 lines)_
+  - 981–1000  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(20 lines)_
+  - 1001–1092  import an existing font as editable outlines  _(92 lines)_
+  - 1093–1122  add character dialog  _(30 lines)_
+  - 1123–1297  keyboard  _(175 lines)_
 
 ### app-dock.js
 

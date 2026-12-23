@@ -12369,6 +12369,8 @@
       const r = cv.getBoundingClientRect(), q = boxPoint(b, b.x + b.w * 0.8, b.y + b.h * 0.8);
       designMenu({ clientX: r.left + view.x + q[0] * view.z, clientY: r.top + view.y + q[1] * view.z, preventDefault() {} }); await wait(30);
       const labels = [...$('#pop').querySelectorAll('button')].map(k => k.textContent); need(labels.some(k => /^Combine shapes/.test(k)) && labels.some(k => /^Group layers/.test(k)), 'the canvas menu on two shapes: ' + labels.join('|')); closePop();
+      // a layer's name being typed has the row to itself
+      msSet([]); selectLayer(l.id); await wait(60); renameSel(); await wait(60); { const f = $('#p-layers .ly-rename'); need(f && f.getBoundingClientRect().width > 90, 'the name being typed has ' + (f && f.getBoundingClientRect().width) + ' px'); f.blur(); }
       // the view of a mode is kept; the Export button opens a menu with the PDF in it
       Object.assign(view, { x: 123, y: 77, z: 44, user: true }); T.setMode('font'); need(!view.user, 'Font did not start with its own fit'); T.setMode('design'); need(view.x === 123 && view.y === 77 && view.z === 44, 'Design forgot where it was: ' + JSON.stringify(view));
       need($('#exportBtn').dataset.label === 'Export' && modeHook('exportItems').some(i => /PDF/.test(i.label || '')), 'the Export button: ' + $('#exportBtn').dataset.label);
