@@ -49,7 +49,7 @@ function touchPeel(l) {
 /* ----- a snapshot into its slot ----- */
 function touchSlot() {
   if (!skOn('slot')) return;
-  const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), n = skTypeFit(t, { h: 15, k: 0.62, r: 3, gap: 4, x: 22, y: 34 }, 60), P = SK_PLASTIC[['red', 'blue', 'green', 'yellow', 'violet'][Math.floor(Date.now() / 1000) % 5]];
+  const t = cartTime(Date.now()), n = skTypeFit(t, { h: 15, k: 0.62, r: 3, gap: 4, x: 22, y: 34 }, 60), P = SK_PLASTIC[['red', 'blue', 'green', 'yellow', 'violet'][Math.floor(Date.now() / 1000) % 5]];
   touchPut('tp-slot', `<span class="tp-way"><svg class="tp-cart" viewBox="0 0 104 92" width="104" height="92"><defs><linearGradient id="tpc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P[1]}"/><stop offset=".1" stop-color="${P[0]}"/><stop offset=".2" stop-color="${P[1]}"/><stop offset=".75" stop-color="${P[2]}"/><stop offset="1" stop-color="${P[4]}"/></linearGradient></defs>
       <path d="M6 10Q6 2 14 2H90Q98 2 98 10V74H90V90H14V74H6Z" fill="url(#tpc)" stroke="${P[4]}"/><path d="M8 11Q8 4 15 4H89Q96 4 96 11" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.500"/><path d="M34 8h36M34 12h36" stroke="#000" stroke-opacity=".35" stroke-width="2"/>
       <rect x="14" y="20" width="76" height="46" rx="3" fill="#0e0c11" stroke="#fff" stroke-opacity=".5"/><path d="${n.d}" fill="none" stroke="#fff" stroke-width="2"/><path d="${skBars(t, 22, 54, 40, 7)}" fill="#fff"/><path d="M20 78v12M28 78v12M36 78v12M44 78v12M52 78v12M60 78v12M68 78v12M76 78v12M84 78v12" stroke="#e8c56a" stroke-width="4"/></svg></span><b></b>`, 1300, skFoot);
