@@ -601,7 +601,17 @@ const pIcon = (name, title) => { const e = mk('span', { className: 'ly-ico', tit
 // opacity and clipping are at the top of Layers; position and size are in the options bar (Move tool); colours are in Colours;
 // rulers and snapping are in the View menu.
 const LY_SECTIONS = [['type', 'Type: font, size, style, spacing, paragraph, dynamic text'], ['letters', 'Letters: scatter, echo, texture, mask'], ['tatreez', 'Tatreez: look, cloth and thread']];      // (effects: the Layer Style window, app-fx.js)
-const lyFolded = new Set(['canvas', 'letters']);   // folded sections (this session): the canvas settings are a step away
+// folded sections: what was folded or opened by hand is kept in this browser; a file's own start (add, as it loads) gives way to it
+const FOLD_KEY = 'typegen.props.folds.v1', foldKeep = !/[?&]regress\b/.test(location.search);
+let foldBy = {}, foldReady = false;
+try { if (foldKeep) foldBy = JSON.parse(localStorage.getItem(FOLD_KEY)) || {}; } catch (e) { /* storage off */ }
+const lyFolded = new (class extends Set {
+  put(k, on) { if (!foldReady) return k in foldBy ? foldBy[k] : on; if (this.has(k) !== on) { foldBy[k] = on; if (foldKeep) try { localStorage.setItem(FOLD_KEY, JSON.stringify(foldBy)); } catch (e) { /* storage off */ } } return on; }
+  add(k) { return this.put(k, true) ? super.add(k) : this; }
+  delete(k) { return this.put(k, false) ? false : super.delete(k); }
+})();
+for (const k of ['canvas', 'letters', ...Object.keys(foldBy)]) lyFolded.add(k);      // (the canvas settings, a text's letters: a step away)
+document.addEventListener('DOMContentLoaded', () => { foldReady = true; });
 let propGesture = false;
 let propStep = 0;                       // (histN of the step a gesture took; 0: none)
 const propStart = () => { if (!propGesture) { propGesture = true; const n = histN; checkpoint(); propStep = histN > n ? histN : 0; if (typeof cueProps === 'function') cueProps(); } };      // (cueProps: the layers it changes lit, app-cues-tools.js)
