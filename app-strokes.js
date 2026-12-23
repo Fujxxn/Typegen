@@ -99,7 +99,7 @@ function strokeDragEnd() {
   drag = null;
   if (!d.off[0] && !d.off[1]) { stepBack(); draw(); return; }      // (a click: selected, nothing moved)
   const l = layerById(d.id);
-  if (l) designCache.delete(l);
+  if (l) { designCache.delete(l); adoptMoved([l]); }
   glyphChanged(); scheduleSave(); layersSoon();
 }
 

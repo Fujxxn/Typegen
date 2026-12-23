@@ -687,6 +687,7 @@ function endDrag(ev) {
     shiftGlyph(g, d.off[0], d.off[1], d.base);
     const moved = inkShifted(d.base, e, d.off[0], d.off[1]);      // (its contours shifted, if its brushes allow: app-design.js)
     if (moved) inkMoved = { l: g, e: moved };
+    if (font.design.layers.includes(g)) { designCache.delete(g); adoptMoved([g]); }      // (onto another artboard: on top of what is there, app-boards.js)
   }
   // a click that only picked or missed (a point, a guide, the frame's edge, the eraser on nothing) is no step: Undo then seemed dead
   // (Ironwork's Fill outside a gap, or a Gate with no box, makes nothing: said, and no step either)

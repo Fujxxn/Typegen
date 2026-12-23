@@ -276,7 +276,7 @@ function msDragEnd(e) {
     if (moved) designCache.set(k.l, moved); else designCache.delete(k.l);
   }
   groupsAfterMove(msIds().filter(id => !layerById(id).locked), dx, dy);      // (app-groups.js)
-  if (typeof adoptLayers === 'function') adoptLayers();
+  adoptMoved([...d.box, ...d.ink].map(k => k.l));
   draw(); layersSoon(); scheduleSave();
 }
 addEventListener('pointerup', msDragEnd, true);

@@ -1084,7 +1084,7 @@ function mediaDragEnd(d) {
   const l = layerById(d.id), r = d.r0;
   if (d.typing) { if (textEd && textEd.l === l) { placeTextEditor(); textEd.ta.focus(); } draw(); layersSoon(); scheduleSave(); return; }
   if (!l || (l.x === r.x && l.y === r.y && (l.rot || 0) === (r.rot || 0) && JSON.stringify(warpOf(l)) === JSON.stringify(r.warp) && JSON.stringify(meshOf(l)) === JSON.stringify(r.mesh || null) && (l.skx || 0) === (r.skx || 0) && (l.sky || 0) === (r.sky || 0) && (l.kind === 'text' ? l.size === r.size && l.bw === r.bw && l.bh === r.bh : l.w === r.w && l.h === r.h))) { stepBack(); }     // a click only: no history step
-  if (typeof adoptLayers === 'function') adoptLayers();      // (moved onto an artboard, or off one)
+  adoptMoved([l]);      // (moved onto an artboard, or off one)
   draw(); layersSoon(); scheduleSave();
 }
 // how far an arrow key goes in design mode, in units: a pixel (Shift: 10), as the X and Y fields count and as artboards and

@@ -389,6 +389,20 @@ function boardsTogether(left = new Set()) {
   ls.splice(0, ls.length, ...out);
   return true;
 }
+// Layers dragged (moved: them) onto another artboard come on top of what is on it, with what is clipped to them; whole groups as
+// they are. (They kept their place in the stack, and one from a board further down went under the photo it was dropped on)
+function adoptMoved(moved) {
+  const all = font.design.layers, was = new Map(moved.filter(Boolean).map(l => [l, l.board]));
+  adoptLayers();
+  const inn = new Set([...was.keys()].filter(l => l.board && l.board !== was.get(l)));
+  all.forEach((l, i) => { if (l.clip && i && inn.has(all[i - 1])) inn.add(l); });
+  for (const l of inn) { const r = l.group && rootGroup(l); if (r && !groupLayers(r.id).every(x => inn.has(x))) return; }
+  if (!inn.size) return;
+  for (const id of new Set([...inn].map(l => l.board))) {
+    const up = all.filter(l => inn.has(l) && l.board === id), rest = all.filter(l => !up.includes(l)), at = rest.map(l => l.board).lastIndexOf(id);
+    if (at >= 0) all.splice(0, all.length, ...rest.slice(0, at + 1), ...up, ...rest.slice(at + 1));
+  }
+}
 // A stroke started on a board goes onto a drawing layer of that board, one started off every board onto a free one:
 // the current layer when it already belongs there (or is empty), else the top such layer, else a new one (put right
 // above the board's own layers, so they stay together in the Layers panel)
