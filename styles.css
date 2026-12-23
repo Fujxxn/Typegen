@@ -260,6 +260,7 @@ kbd { font: inherit; color: var(--muted); border: 1px solid var(--border); borde
 .menu button.has-sub > kbd { right: 22px; }
 .menu button[data-head] > kbd { right: 50px; }
 .menu button.open { background: var(--accent-fill); }
+.menu button.open .mchev, .menu button:hover .mchev { color: #fff; }
 .menu .mchev { margin-left: auto; padding-left: 6px; }
 .menu .msw { position: relative; flex: none; width: 24px; height: 13px; border-radius: 7px; background: rgba(255, 255, 255, 0.16); cursor: pointer; transition: background 0.12s; }
 .menu .msw::after { content: ''; position: absolute; left: 2px; top: 2px; width: 9px; height: 9px; border-radius: 50%; background: #bbb; transition: transform 0.12s, background 0.12s; }
@@ -489,6 +490,8 @@ body.lettering #toolbar #glyphChip, body.lettering #toolbar #glyphChip + .sep, b
 body.lettering #toolbar #styleBtn, body.lettering #toolbar #previewBtn { display: none; }
 #p-material { width: 250px; }
 .row.dim { opacity: 0.4; }
+.row.dim .vfield:has(> input:disabled), .row.dim input:disabled { opacity: 1; }      /* (dimmed once, by its row) */
+.row.dim input[type="range"]:disabled { opacity: 0; }
 
 /* ---------- processor: temporary nodes on the brush in hand ---------- */
 #p-processor { width: 280px; }
@@ -964,7 +967,7 @@ body.win-dragging .dock-zone { display: block; }
 #statusBar .sb-spacer { flex: 1; border-right: 0; padding: 0; }
 #statusBar .sb-hist { border-right: 0; }
 /* the size pill under a selected picture, text box or artboard: W × H typed in place; the corner tick opens the presets (app-status.js) */
-#sizePill { position: fixed; z-index: 8; display: flex; align-items: center; height: 18px; padding: 0 10px 0 3px; border-radius: 4px; background: #0d99ff; color: #fff;
+#sizePill { position: fixed; z-index: 8; display: flex; align-items: center; height: 18px; padding: 0 16px 0 3px; border-radius: 4px; background: var(--accent-fill); color: #fff;
   font: 600 11px Inter, system-ui, sans-serif; white-space: nowrap; font-variant-numeric: tabular-nums; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
 #sizePill[hidden] { display: none; }
 #sizePill .sz-n { box-sizing: content-box; height: 14px; min-width: 2ch; padding: 0 2px; border: 0; border-radius: 3px; background: transparent; color: inherit;
@@ -972,12 +975,12 @@ body.win-dragging .dock-zone { display: block; }
 #sizePill .sz-n:hover:not(:disabled) { background: rgba(255, 255, 255, 0.22); }
 #sizePill .sz-n:focus { background: #fff; color: #0b1a26; }
 #sizePill .sz-n:disabled { cursor: default; }
-#sizePill .sz-x { width: 12px; height: 14px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: rgba(255, 255, 255, 0.75); font: inherit; line-height: 14px; }
+#sizePill .sz-x { width: 16px; height: 18px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: #fff; font: inherit; line-height: 16px; }
 #sizePill .sz-x:hover:not(:disabled) { background: rgba(255, 255, 255, 0.22); color: #fff; }
 #sizePill .sz-x.on { color: #fff; text-decoration: underline; text-underline-offset: 2px; }
 #sizePill .sz-more { margin-left: 6px; opacity: 0.85; }
 #sizePill .sz-more[hidden] { display: none; }
-#sizePill .sz-corner { position: absolute; right: 0; bottom: 0; width: 10px; height: 10px; padding: 0; border: 0; border-radius: 0 0 4px 0; background: transparent; color: rgba(255, 255, 255, 0.8); }
+#sizePill .sz-corner { position: absolute; right: 0; bottom: 0; width: 16px; height: 18px; padding: 0; border: 0; border-radius: 0 4px 4px 0; background: transparent; color: rgba(255, 255, 255, 0.8); }
 #sizePill .sz-corner::after { content: ""; position: absolute; right: 2px; bottom: 2px; border: 2.5px solid transparent; border-right-color: currentColor; border-bottom-color: currentColor; }
 #sizePill .sz-corner:hover { color: #fff; background: rgba(255, 255, 255, 0.22); }
 /* narrow windows: fewer words, nothing pushed off */
@@ -1220,7 +1223,7 @@ input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 0; }
 .ly-tog, .ly-add, .el-grid button, #prefsDlg .pf-bulk button, .col-add { background: var(--field); border: 1px solid var(--line); border-radius: 5px; transition: background 0.08s var(--ease), border-color 0.08s var(--ease), color 0.08s var(--ease); }
 .ly-tog:hover:not(:disabled), .ly-add:hover:not(:disabled), .el-grid button:hover, #prefsDlg .pf-bulk button:hover { background: #2a2a2a; border-color: var(--line-2); color: var(--text); }
 .ly-tog.on, .el-grid button.on { background: var(--accent-fill); border-color: transparent; color: #fff; }
-.ly-tog.on:hover:not(:disabled), .el-grid button.on:hover { background: #0e82ea; border-color: transparent; }
+.ly-tog.on:hover:not(:disabled), .el-grid button.on:hover { background: #0a68bd; border-color: transparent; }
 button { transition: background 0.08s var(--ease), color 0.08s var(--ease); }
 .icon-btn { border-radius: 5px; color: rgba(255, 255, 255, 0.75); }
 .icon-btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.08); }
@@ -1274,18 +1277,18 @@ body.lbl-icons #lyProps .ly-prow { grid-template-columns: 18px minmax(0, 1fr); }
 #lyProps .ly-num:nth-child(odd) input { border-radius: 5px 0 0 5px; }
 #lyProps .ly-num:nth-child(even) input { border-radius: 0 5px 5px 0; }
 /* switches that belong together: one joined strip of icons */
-body:not(.lbl-icons) #lyProps .ly-tools:has(> .ly-tog:nth-child(2)) { display: flex; gap: 0; padding: 1px 0 2px; }
-#lyProps .ly-tools:has(> .ly-tog:nth-child(2)) > .ly-tog { flex: 1 1 0; width: auto; min-width: 0; height: 24px; padding: 0; display: grid; place-items: center; border-radius: 0; margin-left: -1px; }
-#lyProps .ly-tools:has(> .ly-tog:nth-child(2)) > .ly-tog:first-child { border-radius: 5px 0 0 5px; margin-left: 0; }
-#lyProps .ly-tools:has(> .ly-tog:nth-child(2)) > .ly-tog:last-child { border-radius: 0 5px 5px 0; }
-body #lyProps .ly-tools:has(> .ly-tog:nth-child(2)) > .ly-tog[data-label] > svg { display: block !important; }
-body #lyProps .ly-tools:has(> .ly-tog:nth-child(2)) > .ly-tog[data-label]::after { content: none; }
-#lyProps .ly-tools:has(> .ly-tog:nth-child(2)) > .ly-tog.on { position: relative; z-index: 1; }
+body:not(.lbl-icons) #lyProps .ly-tools:not(.named):has(> .ly-tog:nth-child(2)) { display: flex; gap: 0; padding: 1px 0 2px; }
+#lyProps .ly-tools:not(.named):has(> .ly-tog:nth-child(2)) > .ly-tog { flex: 1 1 0; width: auto; min-width: 0; height: 24px; padding: 0; display: grid; place-items: center; border-radius: 0; margin-left: -1px; }
+#lyProps .ly-tools:not(.named):has(> .ly-tog:nth-child(2)) > .ly-tog:first-child { border-radius: 5px 0 0 5px; margin-left: 0; }
+#lyProps .ly-tools:not(.named):has(> .ly-tog:nth-child(2)) > .ly-tog:last-child { border-radius: 0 5px 5px 0; }
+body #lyProps .ly-tools:not(.named):has(> .ly-tog:nth-child(2)) > .ly-tog[data-label] > svg { display: block !important; }
+body #lyProps .ly-tools:not(.named):has(> .ly-tog:nth-child(2)) > .ly-tog[data-label]::after { content: none; }
+#lyProps .ly-tools:not(.named):has(> .ly-tog:nth-child(2)) > .ly-tog.on { position: relative; z-index: 1; }
 /* a switch on its own lines up with the values, under the name column */
 body:not(.lbl-icons) #lyProps .ly-tools:not(:has(> :nth-child(2))) { display: block; padding: 1px 0 2px calc(36% + 8px); }
 body:not(.lbl-icons) #lyProps .ly-tools:not(:has(> :nth-child(2))) > .ly-tog { width: 100%; justify-content: flex-start; }
-body #lyProps .ly-tools:has(> .ly-tog:nth-child(2)) > .ly-tog[data-label] { display: flex; justify-content: center; align-items: center; padding: 0; gap: 0; }
-body #lyProps .ly-tools:has(> .ly-tog:nth-child(2)) > .ly-tog svg { width: 15px; height: 15px; }
+body #lyProps .ly-tools:not(.named):has(> .ly-tog:nth-child(2)) > .ly-tog[data-label] { display: flex; justify-content: center; align-items: center; padding: 0; gap: 0; }
+body #lyProps .ly-tools:not(.named):has(> .ly-tog:nth-child(2)) > .ly-tog svg { width: 15px; height: 15px; }
 
 /* ======================================================================================================================
    Docked window settings: one kind of row, room between groups, a little life
@@ -1338,7 +1341,7 @@ body:not(.lbl-icons) .panel .row.check > .sr, body:not(.lbl-icons) .panel .row.c
 #lyProps .ly-grid { gap: 4px; padding: 0; }
 #lyProps .ly-num:nth-child(n) input { height: 24px; border-radius: 6px; border-color: transparent; }
 #lyProps .ly-num > span { line-height: 24px; left: 9px; }
-#lyProps .ly-tools:has(> .ly-tog:nth-child(2)) { padding: 0; }
+#lyProps .ly-tools:not(.named):has(> .ly-tog:nth-child(2)) { padding: 0; }
 body:not(.lbl-icons) #lyProps .ly-tools:not(:has(> :nth-child(2))) { padding: 0; }
 body:not(.lbl-icons) #lyProps .ly-tools:not(:has(> :nth-child(2))) > .ly-tog { border-color: transparent; border-radius: 6px; padding: 0 10px; color: rgba(255, 255, 255, 0.72); }
 body:not(.lbl-icons) #lyProps .ly-tools:not(:has(> :nth-child(2))) > .ly-tog.on { color: #fff; }
@@ -1426,15 +1429,15 @@ body.design #matBtn, body:not(.lettering) #matBtn { display: none; }
    The font on its own row; then two fields a row, each named by a small icon inside its left edge (the name is the
    tooltip); italic and alignment as one strip. */
 #lyProps .ly-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px; }
-/* a dropdown that needs no name: the value says what it is (a font, a weight) */
-body #lyProps .ly-prow.ly-bare > .ly-ico, body #lyProps .ly-prow.ly-bare > .ly-ico[data-label] { position: absolute; width: 1px; height: 1px; max-width: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-body #lyProps .ly-prow.ly-bare select { text-align-last: left; padding: 0 22px 0 9px; }
+/* a font of the mix needs no name; the other dropdowns drop theirs only with Icons only ('Off' alone says nothing) */
+body.lbl-icons #lyProps .ly-prow.ly-bare > .ly-ico, body #lyProps .ly-prow.ly-mix > .ly-ico[data-label] { position: absolute; width: 1px; height: 1px; max-width: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+body.lbl-icons #lyProps .ly-prow.ly-bare select { text-align-last: left; padding: 0 22px 0 9px; }
 /* an icon field: the icon inside the left edge, the value at the right */
-body #lyProps .ly-pair > .ly-prow:has(.vfield) > .ly-ico, body #lyProps .ly-pair > .ly-prow:has(.vfield) > .ly-ico[data-label] { position: absolute; left: 6px; top: 3px; z-index: 2; width: 18px; height: 18px; max-width: none; overflow: visible; clip: auto; display: grid; place-items: center; color: rgba(255, 255, 255, 0.6); cursor: ew-resize; pointer-events: auto; }
-body #lyProps .ly-pair > .ly-prow > .ly-ico[data-label] > svg { display: block !important; width: 14px; height: 14px; }
-body #lyProps .ly-pair > .ly-prow > .ly-ico[data-label]::after { content: none; }
-#lyProps .ly-pair .vfield[data-name]::before { content: none; }
-#lyProps .ly-pair .vfield > output { flex: 1 1 0; max-width: none; margin-left: 21px; }
+body #lyProps .ly-pair:is(.f3p-3, body.lbl-icons *) > .ly-prow:has(.vfield) > .ly-ico, body #lyProps .ly-pair:is(.f3p-3, body.lbl-icons *) > .ly-prow:has(.vfield) > .ly-ico[data-label] { position: absolute; left: 6px; top: 3px; z-index: 2; width: 18px; height: 18px; max-width: none; overflow: visible; clip: auto; display: grid; place-items: center; color: rgba(255, 255, 255, 0.6); cursor: ew-resize; pointer-events: auto; }
+body #lyProps .ly-pair:is(.f3p-3, body.lbl-icons *) > .ly-prow > .ly-ico[data-label] > svg { display: block !important; width: 14px; height: 14px; }
+body #lyProps .ly-pair:is(.f3p-3, body.lbl-icons *) > .ly-prow > .ly-ico[data-label]::after { content: none; }
+#lyProps .ly-pair:is(.f3p-3, body.lbl-icons *) .vfield[data-name]::before { content: none; }
+#lyProps .ly-pair:is(.f3p-3, body.lbl-icons *) .vfield > output { flex: 1 1 0; max-width: none; margin-left: 21px; }
 
 /* ======================================================================================================================
    Smaller windows: 22 px rows and fields, 26 px headers, smaller icons, tiles and swatches, tighter padding.
@@ -1467,10 +1470,10 @@ body:not(.lbl-icons) #lyProps .ly-prow select, body:not(.lbl-icons) #lyProps .ly
 .ly-sec2 { padding: 0 0 8px; }
 .ly-sechead { height: 24px; }
 .ly-sectop > .ly-add, .ly-add { width: 22px; height: 22px; }
-#lyProps .ly-tools:has(> .ly-tog:nth-child(2)) > .ly-tog { height: 22px; }
-body #lyProps .ly-tools:has(> .ly-tog:nth-child(2)) > .ly-tog svg { width: 13px; height: 13px; }
-body #lyProps .ly-pair > .ly-prow:has(.vfield) > .ly-ico, body #lyProps .ly-pair > .ly-prow:has(.vfield) > .ly-ico[data-label] { top: 2px; left: 0; }
-body #lyProps .ly-pair > .ly-prow > .ly-ico[data-label] > svg { width: 13px; height: 13px; }
+#lyProps .ly-tools:not(.named):has(> .ly-tog:nth-child(2)) > .ly-tog { height: 22px; }
+body #lyProps .ly-tools:not(.named):has(> .ly-tog:nth-child(2)) > .ly-tog svg { width: 13px; height: 13px; }
+body #lyProps .ly-pair:is(.f3p-3, body.lbl-icons *) > .ly-prow:has(.vfield) > .ly-ico, body #lyProps .ly-pair:is(.f3p-3, body.lbl-icons *) > .ly-prow:has(.vfield) > .ly-ico[data-label] { top: 2px; left: 0; }
+body #lyProps .ly-pair:is(.f3p-3, body.lbl-icons *) > .ly-prow > .ly-ico[data-label] > svg { width: 13px; height: 13px; }
 .proc-head { min-height: 24px; }
 .proc-fold { height: 22px; }
 .ly-btn { width: 22px; height: 22px; }
@@ -1499,6 +1502,22 @@ body .ly-top > .ly-tog[data-label] > svg { width: 13px; height: 13px; }
 #procList { padding: 3px 6px; gap: 3px; }
 #procAdd.head-add { height: 22px; }
 .pc-btn { width: 22px; height: 22px; }
+
+/* ---------- names in Properties ----------
+   With names on (Preferences › Interface), a field says its name, one to a row, and a button that is not a picture everyone
+   knows (tools() in app-layers.js) keeps its word. A switch has a tick at its right end, like every other tick row, so it is
+   not taken for an empty field; a plain action is a button with its word in the middle. */
+body:not(.lbl-icons) #lyProps .ly-pair:not(.f3p-3) { grid-template-columns: minmax(0, 1fr); }
+body:not(.lbl-icons) #lyProps .ly-tools.named { display: flex; flex-wrap: wrap; gap: 4px; padding: 0; }
+body:not(.lbl-icons) #lyProps .ly-tools.named > .ly-tog { flex: 1 1 auto; height: 22px; min-width: 0; max-width: 100%; padding: 0 9px; justify-content: center; border-radius: 5px; color: rgba(255, 255, 255, 0.72); }
+body:not(.lbl-icons) #lyProps .ly-tools.named > .ly-tog::after { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+body:not(.lbl-icons) #lyProps .ly-tools.named > .ly-tog[aria-pressed] { flex: 1 0 100%; justify-content: flex-start; border-color: transparent; }
+body:not(.lbl-icons) #lyProps .ly-tools > .ly-tog:hover:not(:disabled) { color: var(--text); }
+body:not(.lbl-icons) #lyProps .ly-tools.named > .ly-tog[aria-pressed]::before, body:not(.lbl-icons) :is(.fxdlg-pane, .stk-pop-body, .stk-pop-body .ly-prow) > .ly-tog[aria-pressed]::before {
+  content: ''; order: 2; flex: none; box-sizing: border-box; width: 13px; height: 13px; margin-left: auto; border-radius: 3.5px; background: var(--field) center / 13px 13px no-repeat; border: 1px solid var(--line-2); }
+body:not(.lbl-icons) #lyProps .ly-tools.named > .ly-tog.on::before, body:not(.lbl-icons) :is(.fxdlg-pane, .stk-pop-body, .stk-pop-body .ly-prow) > .ly-tog.on::before { border-color: transparent; background-color: var(--accent-fill);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3.2 7.3l2.5 2.5 5.1-5.4' fill='none' stroke='%23fff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+body:not(.lbl-icons) #lyProps .ly-tools.named > .ly-tog.on[aria-pressed], body:not(.lbl-icons) :is(.fxdlg-pane, .stk-pop-body, .stk-pop-body .ly-prow) > .ly-tog.on[aria-pressed] { background: var(--field); color: var(--text); }
 
 /* ---------- scrubbable fields: half width, tiny names ----------
    A value field takes half a row, so two settings sit side by side; an odd one out takes the whole row. The name inside
@@ -1644,6 +1663,8 @@ body:not(.lbl-icons) #p-material .panel-body.pad > .row.vf { min-width: 104px; }
 #colourBody .col-targets { display: flex; width: max-content; gap: 1px; margin-bottom: 6px; }
 #colourBody .col-targets button { flex: none; width: 26px; min-width: 0; height: 22px; min-height: 0; padding: 0; display: grid; place-items: center; }
 #colourBody .col-targets svg { width: 14px; height: 14px; }
+body:not(.lbl-icons) #colourBody .col-targets button.on { width: auto; padding: 0 8px 0 6px; display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-small); }
+body.lbl-icons #colourBody .col-targets span { display: none; }
 .col-pal { margin-bottom: 6px; }
 .col-recent { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
 /* the app's own tooltip (a11y.js): one small dark label, under the control it names */
@@ -1684,6 +1705,9 @@ body #lyProps .ly-prow.ly-mix .ly-btn { flex: none; }
 #boardBar .ly-tog[data-label]::after { content: none; }
 #bucketBar { display: flex; align-items: center; gap: 4px; margin-left: 6px; }
 #bucketBar[hidden] { display: none; }
+body:not(.lbl-icons) #optBar .tb-num > span[data-word] { position: static; margin: 0 5px 0 4px; font-size: 0; }
+body:not(.lbl-icons) #optBar .tb-num > span[data-word]::after { content: attr(data-word); font-size: var(--fs-small); color: var(--muted); }
+body:not(.lbl-icons) #optBar .tb-num > span[data-word] + input { width: 48px; padding-left: 6px; }
 #bucketBar .tb-num { display: flex; align-items: center; position: relative; }
 #bucketBar .tb-num > span { position: absolute; left: 7px; color: rgba(255, 255, 255, 0.5); z-index: 1; }
 #bucketBar input, #bucketBar select { height: 24px; background: var(--field); border: 1px solid transparent; border-radius: 6px; color: var(--text); font: inherit; user-select: text; }
@@ -1742,7 +1766,7 @@ body:has(#visBar:not([hidden])) #toast { top: calc(var(--top-h) + 64px); }      
 #modelCard .bad b { color: #ff8d80; }
 #modelCard .mc-x { width: 18px; height: 18px; border-radius: 4px; color: inherit; line-height: 1; }
 #modelCard .mc-x:hover { background: rgba(255, 255, 255, 0.16); }
-#modelCard .mc-again { align-self: flex-start; height: 22px; padding: 0 10px; border-radius: 6px; background: #0d99ff; color: #fff; font-weight: 600; }
+#modelCard .mc-again { align-self: flex-start; height: 22px; padding: 0 10px; border-radius: 6px; background: var(--accent-fill); color: #fff; font-weight: 600; }
 #modelCard .mc-again:hover { background: #2aa6ff; }
 
 /* a file being written (app-export.js): how far it is, at the foot of the canvas; a click stops it */
@@ -1823,7 +1847,7 @@ dialog.fxdlg[open] { display: flex; flex-direction: column; }
 .dm-exports { display: flex; gap: 6px; }
 .fxdlg-chk { display: flex; align-items: center; gap: 6px; font-size: 11px; }
 .fxdlg-pane > .ly-prow > .fxdlg-note { margin: 0; }
-.fxdlg-count { min-width: 14px; padding: 0 3px; border-radius: 7px; background: var(--accent); color: #fff; font-size: 9px; line-height: 14px; text-align: center; letter-spacing: 0; }
+.fxdlg-count { min-width: 14px; padding: 0 3px; border-radius: 7px; background: var(--accent-fill); color: #fff; font-size: var(--fs-tiny); line-height: 14px; text-align: center; letter-spacing: 0; }
 .fxdlg-count:empty { display: none; }
 .fxdlg-cat.shut .fxdlg-cat-rows { display: none; }
 .fxdlg-nav.searching .fxdlg-cat .fxdlg-cat-rows { display: block; }
@@ -1902,7 +1926,7 @@ body.dens-comfy .panel > :not(.panel-head) { zoom: 1.12; }
 .stk-eye, .stk-x { flex: none; width: 22px; color: var(--muted); }
 .stk-eye:disabled { opacity: 0.35; }
 .stk-x { opacity: 0; }
-.stk-card:hover .stk-x, .stk-card:focus-within .stk-x { opacity: 1; }
+.stk-card:hover .stk-x, .stk-card:focus-within .stk-x, .stk-pop-head .stk-x { opacity: 1; }      /* (the open window's own × closes it: always there) */
 .stk-card svg, .stk-pop svg { width: 14px; height: 14px; flex: none; }
 .stk-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; text-align: left; font-size: var(--fs-body); color: var(--text); }
 .stk-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

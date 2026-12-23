@@ -497,7 +497,9 @@ function materialThumb(type) {
   if (type === 'none') for (let i = 0; i < px.length; i += 4) px[i] = px[i + 1] = px[i + 2] = 215;   // flat ink, drawn light so it shows on the dark panel
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, S, S);
   g.putImageData(new ImageData(px, S, S), 0, 0);
-  if (type === 'liquid') { g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#d6dadc'; g.beginPath(); g.arc(S / 2, S / 2, S * 0.48, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over'; }   // (clear water needs something behind it to show)
+  // clear water, and black tar and charcoal, are lost on the dark window: each stands on a small plate it shows against
+  const plate = { liquid: '#59636b', tar: '#b9c2c8', charcoal: '#b9c2c8' }[type];
+  if (plate) { g.globalCompositeOperation = 'destination-over'; g.fillStyle = plate; g.beginPath(); g.roundRect(0, 0, S, S, S * 0.22); g.fill(); g.globalCompositeOperation = 'source-over'; }
   return (MAT_THUMB[type] = c.toDataURL());
 }
 const matThumbImg = type => { const im = new Image(MAT_THUMB_PX, MAT_THUMB_PX); im.className = 'mat-thumb'; im.alt = ''; im.src = materialThumb(type); return im; };
@@ -533,7 +535,10 @@ function syncMaterial() {
       el.value = v;
       el.nextElementSibling.textContent = (MAT_FMT[k] || MAT_FMT.depth)(+v);
     }
-    el.closest('.row').classList.toggle('dim', m.type === 'none');
+    // no material: nothing for these to change, so they are off and their tooltip says what to do
+    const row = el.closest('.row'), none = m.type === 'none', why = 'Pick a material above first';
+    row.classList.toggle('dim', none); el.disabled = none;
+    if (none && row.title !== why) { row._title = row.title; row.title = why; } else if (!none && row.title === why) row.title = row._title;
   });
   $$('[data-mat-for]').forEach(r => {
     const f = r.dataset.matFor;
@@ -694,6 +699,7 @@ function setMode(mode) {
   if (lettering()) layoutPiece();
   syncMode();
   setTool(tool);
+  if (firstTipOn()) firstTip();        // (the first-run message still up: this mode's own)
   view.user = false;                   // (a mode starts with its own fit)
   relayout();
   scheduleSave();

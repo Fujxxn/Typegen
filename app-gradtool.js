@@ -174,7 +174,7 @@ function syncGradBar() {
   const rev = mk('button', { type: 'button', className: 'ly-tog' + (GRAD.reverse ? ' on' : ''), title: 'Reverse', innerHTML: '<svg viewBox="0 0 16 16"><path d="M2.5 5.5h10l-2.5-2.5M13.5 10.5h-10l2.5 2.5"/></svg>' });
   rev.setAttribute('aria-label', 'Reverse'); rev.setAttribute('aria-pressed', GRAD.reverse ? 'true' : 'false');
   rev.onclick = () => gradSet({ reverse: !GRAD.reverse });
-  gradToolBar.replaceChildren(mk('span', { className: 'gt-pick' }, swatch, caret), kind, mk('span', { className: 'gt-styles' }, ...styles), mode, mk('label', { className: 'tb-num', title: 'Opacity (%)' }, mk('span', { textContent: '◐' }), op), rev);
+  gradToolBar.replaceChildren(mk('span', { className: 'gt-pick' }, swatch, caret), kind, mk('span', { className: 'gt-styles' }, ...styles), mode, mk('label', { className: 'tb-num', title: 'Opacity (%)' }, tbWord('◐', 'Opacity'), op), rev);
 }
 { const opt0 = syncOptBar; syncOptBar = function () { syncGradBar(); return opt0.apply(this, arguments); }; }
 // the presets as a small menu of swatches under the bar

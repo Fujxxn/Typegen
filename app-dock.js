@@ -309,6 +309,7 @@ function togglePanel(id, open = !layout[id].open || winBehind(id)) {
   if (layout[id].open === open && !(open && winBehind(id))) return;
   layout[id].open = open;
   if (id === 'glyphs') peek = false;
+  if (open && homeless(id)) dockLikePreset(modePreset(font.mode), [id]);
   if (open) { const at = slotOf(id); if (at) { at.slot.active = id; at.slot.folded = false; lastOpened = at.slot; } layout[id].folded = false; }      // (a tab brought to the front, unfolded)
   relayout();
   if (open) afterShow(id);
@@ -540,6 +541,8 @@ function applyPreset(name) {
   for (const id of PANEL_IDS) layout[id].open = p.open.includes(id);
   if (name === 'Design' && !designing()) setMode('design');
   docks = presetDocks(name);
+  const fresh = freshPanels();
+  for (const id of PANEL_IDS) if (fresh[id] && !slotOf(id)) Object.assign(layout[id], { x: fresh[id].x, y: fresh[id].y });      // (a window the layout has no place for: as if never moved, homeless() docks it when it opens)
   peek = false;
   relayout();
   for (const id of p.open) afterShow(id);
@@ -675,6 +678,9 @@ function dockLikePreset(name, ids) {
     else docks[side].slots.push({ ids: missing, active: missing[0], f: 1 });
   }
 }
+// docked nowhere and never moved by hand. A layout picked in one mode has places for the windows it opens only, so the other
+// modes' windows came back floating, one on top of another: such a window goes where its mode's own layout puts it
+function homeless(id) { const f = freshPanels()[id]; return !!f && !slotOf(id) && layout[id].x === f.x && layout[id].y === f.y; }
 function modeWindows(mode) {
   if (winMode === mode) return;
   const availableIn = winAvailableIn;
@@ -683,7 +689,7 @@ function modeWindows(mode) {
     const saved = Array.isArray(modeOpen[mode]) ? modeOpen[mode].filter(id => layout[id] && availableIn(id, mode)) : [];
     const want = saved.length ? saved : LAYOUT_PRESETS[modePreset(mode)].open;      // (nothing of its own open there: its default layout)
     for (const id of PANEL_IDS) layout[id].open = want.includes(id);
-    if (!saved.length) dockLikePreset(modePreset(mode), want);
+    dockLikePreset(modePreset(mode), saved.length ? want.filter(homeless) : want);      // (a window floated by hand stays where it was put)
     for (const id of want) { const at = slotOf(id); if (at) at.slot.active = id; }
   }
   else if (!Array.isArray(modeOpen[mode]) && !PANEL_IDS.some(id => layout[id].open && availableIn(id, mode))) {

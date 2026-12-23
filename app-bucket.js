@@ -39,7 +39,7 @@ function syncBucketBar() {
     input.setAttribute('aria-label', title);
     input.addEventListener('change', () => { const v = Math.round(+input.value); if (Number.isFinite(v)) set(clamp(v, min, max)); input.value = get(); });
     input.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') input.blur(); });
-    return mk('label', { className: 'tb-num', title }, mk('span', { textContent: label }), input);
+    return mk('label', { className: 'tb-num', title }, tbWord(label, title), input);
   };
   const tog = (k, title) => { const b = mk('button', { className: 'ly-tog' + (BUCKET[k] ? ' on' : ''), type: 'button', title, innerHTML: `<svg viewBox="0 0 16 16">${BK_ICONS[k]}</svg>`, onclick: () => bucketSet({ [k]: !BUCKET[k] }) }); b.setAttribute('aria-label', title); b.setAttribute('aria-pressed', BUCKET[k] ? 'true' : 'false'); return b; };
   const col = mk('input', { type: 'color', value: BUCKET.color, title: 'Fill colour (Alt + click on the canvas takes one)' });

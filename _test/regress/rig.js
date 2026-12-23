@@ -10348,6 +10348,46 @@
       need(res.fill === 'rgb(12, 119, 216)', 'the tool in hand is not on the accent fill: ' + res.fill);
       res.ok = true;
       done();
+    } else if (scene === 'panels') {
+      // the windows as a newcomer finds them: names that say what a control does, ticks on switches, nothing piled up
+      T.setMode('design'); await wait(200);
+      const tick = e => getComputedStyle(e, '::before'), names = () => $$('#lyProps .vfield[data-name]').filter(f => !f.closest('.f3p-3')).map(f => f.dataset.name);
+      // the first-run message is the mode's own, and does not come back once it is gone
+      firstTip(); const said = $('#toast').textContent;
+      T.setMode('font'); need(firstTipOn() && $('#toast').textContent !== said && /letter/.test($('#toast').textContent), 'the first-run message kept the words of the other mode: ' + $('#toast').textContent);
+      $('#toast').hidden = true; T.setMode('lettering'); need(!firstTipOn(), 'the first-run message came back');
+      // a layout picked in one mode leaves the other modes' windows their docked places
+      T.applyPreset('Lettering'); T.setMode('design'); await wait(100);
+      const loose = $$('.panel.floating').filter(e => !e.hidden).map(e => e.id);
+      need(!loose.length, 'windows piled up on the canvas after a layout: ' + loose);
+      need(!$('#p-props').hidden && !$('#p-layers').hidden, 'Properties or Layers not shown');
+      // a text layer: every field its own name; a switch has a tick, an action none
+      T.insertLayer({ id: 'Tp', kind: 'text', name: 'Text', visible: true, locked: false, opacity: 1, text: 'Ab', color: '#111111', family: 'Arial, sans-serif', size: 2, weight: 400, italic: false, tracking: 0, leading: 1.2, align: 'left', x: -2, y: -2, bw: 6, bh: 4, echoN: 2, echoX: 0.1, echoY: 0.1 });
+      T.selectLayer('Tp'); lyFolded.delete('letters'); T.renderProps();
+      const all = names();
+      need(all.length > 9 && new Set(all).size === all.length, 'fields share a name: ' + all);
+      need(all.includes('Scatter turn') && all.includes('Indent first line') && $$('#lyProps .ly-pair .vfield').every(f => f.offsetWidth > 120), 'fields without room for their names: ' + all);
+      const tog = n => $$('#lyProps .ly-tog').find(b => b.dataset.label === n);
+      need(tog('Mask') && tick(tog('Mask')).width === '13px', 'a switch with no tick');
+      need(tick(tog('Convert to point text')).content === 'none', 'an action drawn as a switch');
+      need($$('#lyProps .ly-pbody').every(b => b.scrollWidth <= b.clientWidth + 1), 'Properties is wider than its window');
+      // a 3D frame's light: its colours are named rows
+      newFrame3d(); await wait(300); if (F3D) f3dLeave(); T.renderProps();
+      need($$('#lyProps [data-key="f3d-light"] .ly-prow .ly-ico').some(e => e.dataset.label === 'Sky colour'), 'the light colour has no name');
+      // an open modifier's window can be closed by its own cross
+      T.insertLayer({ id: 'Sp', kind: 'shape', name: 'Shape', visible: true, locked: false, opacity: 1, x: -2, y: -2, w: 4, h: 4, color: '#e86a4a', shape: TGLiveShape.clean({ n: 4 }) });
+      T.selectLayer('Sp');
+      const l = currentLayer(); stkMake(l).push(stkNew('dropShadow', l)); stkChanged(); stkShow(l, 0);
+      const cross = $('.stk-pop-head .stk-x');
+      need(cross && getComputedStyle(cross).opacity === '1', 'the cross of the modifier window is not seen');
+      cross.click(); need(!stkOpen, 'the modifier window stayed open');
+      // sliding along the menu bar opens a menu; the press right after leaves it open, a later one closes it
+      const edit = $('#menuBar [data-menu=edit]'), press = b => { b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); b.click(); };
+      $('#menuBar [data-menu=file]').click(); edit.dispatchEvent(new MouseEvent('mouseenter')); press(edit);
+      need(menuName === 'edit', 'a press right after sliding closed the menu');
+      await wait(450); press(edit); need(!menuName, 'the menu does not close on its title');
+      openPop(Array.from({ length: 60 }, (_, i) => ({ label: 'Row ' + i, run() {} })), 40, 30, false, 'menu'); need(pop.style.top === '30px' && pop.getBoundingClientRect().bottom <= innerHeight, 'a long menu lies over the menu bar'); closePop();
+      res.fields = all.length; res.ok = true;
     } else if (scene === 'menubar') {
       // the menu bar (Task 1 of menu-bar-preferences): replaces the two chips and the logo menu; behaves like Photoshop's
       const mk = e => { need(e, 'menubar: missing element'); return e; };
