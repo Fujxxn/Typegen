@@ -7326,6 +7326,10 @@
       { const c = cen(), d = hs().corners, a = Math.atan2(d[1] - c[1], d[0] - c[0]), g = shpGeom(sh()), rr = TGLiveShape.rayHit(g.cs.body, [g.b.cx, g.b.cy], a) * T.view.z;
         await dragOn(line(hs().hole, [c[0] + Math.cos(a) * rr * 0.36, c[1] + Math.sin(a) * rr * 0.36])); }
       need(sh().shape.hole === 0.35, 'the Hole handle did not make a thick hole: ' + sh().shape.hole);
+      // after Ctrl T the same drag from the middle moves the shape (asked for so): Esc puts it back
+      { const c = cen(), l = sh(), was = [l.x, l.y, l.shape.hole]; document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 't', ctrlKey: true, bubbles: true, cancelable: true })); await wait(40); need(tfActive(l) && !shpTarget(), 'Ctrl T left the shape its handles'); await dragOn(line(c, [c[0] + 60, c[1] + 40]));
+        need(Math.abs((l.x - was[0]) * T.view.z - 60) < 9 && l.shape.hole === was[2], 'after Ctrl T a drag from the middle did not move the shape: ' + (l.x - was[0]) * T.view.z + ' hole ' + l.shape.hole);
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await wait(40); need(Math.abs(sh().x - was[0]) < 1e-6 && !tfActive(sh()), 'Esc did not end the transform'); }
       // a click on a handle: the panel on its row; its chips work; Esc closes
       { const q = hs().hole; ev('pointerdown', q[0], q[1]); ev('pointerup', q[0], q[1]); await wait(30); }
       const P = $('#shpPanel');
