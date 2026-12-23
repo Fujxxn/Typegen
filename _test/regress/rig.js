@@ -4433,12 +4433,14 @@
       const cases = F.TYPES.map(t => [t, [S(t, t === 'bevel' ? { size: 0.3 } : t === 'stroke' ? { size: 0.12 } : {})]]);
       cases.push(['gradient-radial', [S('gradientOverlay', { style: 'radial' })]], ['pattern', [S('patternOverlay', { pattern: 'checker' })]],
         ['stack', [S('dropShadow'), S('outerGlow', { size: 0.3 }), S('colorOverlay', { blend: 'multiply', color: '#80ff80' }), S('innerShadow'), S('stroke', { position: 'center', size: 0.1 }), S('bevel', { style: 'emboss', technique: 'hard' })]],
-        ['blends', [S('colorOverlay', { blend: 'luminosity', color: '#ffcc00' }), S('satin', { blend: 'soft-light' })]]);
+        ['blends', [S('colorOverlay', { blend: 'luminosity', color: '#ffcc00' }), S('satin', { blend: 'soft-light' })]],
+        ['part of a layer', [S('gradientOverlay'), S('patternOverlay', { opacity: 0.5 }), S('bevel', { size: 0.3, texture: { pattern: 'noise', scale: 1, depth: 2, invert: false } })], { px: 2.5, box: [-30, -11, 300, 200] }],
+        ['pattern below full size', [S('patternOverlay')], { px: 0.4 }]);
       const toPx = r => { if (r.canvas) return r.canvas.getContext('2d').getImageData(0, 0, r.canvas.width, r.canvas.height).data;
         const c = document.createElement('canvas'); c.width = r.w; c.height = r.h; const g = c.getContext('2d'); g.putImageData(new ImageData(r.data, r.w, r.h), 0, 0); return g.getImageData(0, 0, r.w, r.h).data; };
       res.cases = {};
-      for (const [src, mk] of [['disc', disc], ['word', word]]) for (const [name, styles] of cases) {
-        const j = { ...mk(), k: 30, styles, light: { angle: 120, altitude: 30 }, fill: 1, patterns: {}, maxPx: 16e6 };
+      for (const [src, mk] of [['disc', disc], ['word', word]]) for (const [name, styles, more] of cases) {
+        const j = { ...mk(), k: 30, styles, light: { angle: 120, altitude: 30 }, fill: 1, patterns: {}, maxPx: 16e6, ...more };
         const cpu = F.render(j), gpu = G.render(j);
         need(gpu, src + '/' + name + ': the card gave null: ' + JSON.stringify(G.info()));
         const a = toPx(cpu), b = toPx(gpu);
@@ -9714,6 +9716,16 @@
         font.design.layers.splice(font.design.layers.indexOf(q), 1); T.selectLayer('W');
         const S = 80, a = new Uint8ClampedArray(S * S); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (Math.hypot(x - 40, y - 40) < 25) a[y * S + x] = 255;
         need(TGGrowth.grow(a, S, S, { x0: 0, y0: 0, ppu: 10 }, TGGrowth.newGrowth('bone')).paths.length > 5, 'Growth grows nothing on a disc'); }
+      // a file at twice the size is the same picture: 3D distances and patterns keep their size against the layer
+      { const cmp = () => { const a = T.designPNG(1), b = T.designPNG(2), c = document.createElement('canvas'), w = c.width = a.width, h = c.height = a.height, g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(b, 0, 0, b.width / 2, b.height / 2);
+          const A = a.getContext('2d').getImageData(0, 0, w, h).data, B = g.getImageData(0, 0, w, h).data; let off = 0, n = 0;
+          for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) { const i = (y * w + x) * 4; if (A[i] + A[i + 1] + A[i + 2] < 740) n++; let best = 1e9; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = i + (dy * w + dx) * 4; best = Math.min(best, Math.abs(A[i] - B[j]) + Math.abs(A[i + 1] - B[j + 1]) + Math.abs(A[i + 2] - B[j + 2])); } if (best > 90) off++; }
+          return Math.abs(b.width - 2 * w) > 8 ? 'size ' + w + ' / ' + b.width : off > n * 0.05 ? (100 * off / n).toFixed(1) + ' % of it' : ''; };
+        for (const [name, types, set] of [['Array 3D', ['volume', 'array3d'], s => Object.assign(s[1].v, { count: 3, rot: [0, 0, 0], offset: [90, 60, 0] })], ['Displace 3D', ['volume', 'displace3d'], () => {}], ['Pattern Overlay', ['patternOverlay'], () => {}]]) {
+          set(put(...types)); stkChanged(); const d = cmp(); need(!d, name + ' differs in a file twice the size: ' + d); } }
+      // zoomed in till only a part of the layer is worked out: the gradient still runs over the whole of it
+      { put('gradientOverlay'); const cr = cv.getBoundingClientRect(), dpr = cv.width / cr.width, at = (z, q = 0.25) => { const b = layerBox(W()), x = b[0] + (b[2] - b[0]) * q, y = b[1] + (b[3] - b[1]) * 0.45; Object.assign(view, { z, x: cr.width / 2 - x * z, y: cr.height / 2 - y * z }); view.user = true; fxLive.on = false; fxView.on = false; draw(); return [...cv.getContext('2d').getImageData(Math.round(cr.width / 2 * dpr), Math.round(cr.height / 2 * dpr), 1, 1).data]; };
+        const q = [0.2, 0.22, 0.24, 0.26, 0.28, 0.3].find(v => at(60, v)[0] < 245), near = at(60, q); at(900, q); await wait(400); const late = at(900, q); need(near[0] < 245 && Math.abs(near[0] - late[0]) < 12, 'a gradient zoomed in on: ' + near + ' became ' + late); }
       if (bad.length) throw new Error('effectfinds: ' + bad.join(' | '));
       res.ok = true;
     } else if (scene === 'soakfinds') {

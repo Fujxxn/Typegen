@@ -270,6 +270,18 @@ function shift(m, w, h, dx, dy) {
 // where the shadow falls for a light angle (degrees): opposite the light, y down
 const away = (deg, d) => [-Math.cos(deg * Math.PI / 180) * d, Math.sin(deg * Math.PI / 180) * d];
 
+// a pattern's colour (0..255) x, y px from the content's corner, sc px to one of the pattern's: the texel there, or below
+// full size the mean of those under the pixel (picked one by one, thin lines came and went)
+function texel(p, x, y, sc) {
+  const n = Math.max(1, Math.min(8, Math.ceil(1 / sc))), o = [0, 0, 0];
+  for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) {
+    const u = Math.floor((x + a / n) / sc) % p.w, v = Math.floor((y + b / n) / sc) % p.h, j = ((v < 0 ? v + p.h : v) * p.w + (u < 0 ? u + p.w : u)) * 4;
+    o[0] += p.data[j]; o[1] += p.data[j + 1]; o[2] += p.data[j + 2];
+  }
+  return o.map(c => c / (n * n));
+}
+// job: px (device px per px of a pattern at scale 1; 1 when left out), box ([x0, y0, x1, y1], the whole content's place in
+// the crop's px when the crop is only a part of it: a gradient spans it, a pattern starts at its corner)
 // job: { data (plain RGBA), w, h, k (device px per unit), styles, light {angle, altitude}, fill 0..1, patterns {id: {data,w,h}}, maxPx }
 // -> { data, w, h, ox, oy }: padded by the styles' reach; null when the padded picture is bigger than maxPx
 function render(job) {
@@ -306,6 +318,7 @@ function render(job) {
   let bbox = null;
   const BBOX = () => {
     if (bbox) return bbox;
+    if (job.box) return (bbox = { x0: Math.round(job.box[0] + pad), y0: Math.round(job.box[1] + pad), x1: Math.round(job.box[2] + pad - 1), y1: Math.round(job.box[3] + pad - 1) });
     let x0 = W, y0 = H, x1 = -1, y1 = -1;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (a[y * W + x] > 0) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     return (bbox = x1 < 0 ? { x0: 0, y0: 0, x1: W - 1, y1: H - 1 } : { x0, y0, x1, y1 });
@@ -367,8 +380,8 @@ function render(job) {
       };
       over(Float32Array.from(a), i => sampleGradient(s.gradient, tOf(i)), s.opacity, s.blend);
     } else if (s.type === 'patternOverlay') {
-      const p = patterns[s.pattern] || PATTERNS.grid, sc = s.scale || 1;
-      const col = i => { const x = Math.floor((i % W) / sc) % p.w, y = Math.floor(Math.floor(i / W) / sc) % p.h, j = (y * p.w + x) * 4; return [p.data[j] / 255, p.data[j + 1] / 255, p.data[j + 2] / 255]; };
+      const p = patterns[s.pattern] || PATTERNS.grid, sc = (s.scale || 1) * (job.px || 1), b = BBOX();
+      const col = i => texel(p, i % W - b.x0, Math.floor(i / W) - b.y0, sc).map(c => c / 255);
       over(Float32Array.from(a), col, s.opacity, s.blend);
     } else if (s.type === 'bevel') {
       const dI = D_IN(), dO = D_OUT(), sz = Math.max(1, size), hgt = new Float32Array(N), lin = s.technique !== 'smooth';
@@ -381,8 +394,8 @@ function render(job) {
         hgt[i] = s.dir === 'down' ? 1 - t : t;
       }
       if (s.texture) {
-        const p = patterns[s.texture.pattern] || PATTERNS.noise, sc = s.texture.scale || 1, dep = (s.texture.depth || 1) * (s.texture.invert ? -1 : 1);
-        for (let i = 0; i < N; i++) if (a[i] > 0) { const x = Math.floor((i % W) / sc) % p.w, y = Math.floor(Math.floor(i / W) / sc) % p.h; hgt[i] += (p.data[(y * p.w + x) * 4] / 255 - 0.5) * 0.15 * dep; }
+        const p = patterns[s.texture.pattern] || PATTERNS.noise, sc = (s.texture.scale || 1) * (job.px || 1), b = BBOX(), dep = (s.texture.depth || 1) * (s.texture.invert ? -1 : 1);
+        for (let i = 0; i < N; i++) if (a[i] > 0) hgt[i] += (texel(p, i % W - b.x0, Math.floor(i / W) - b.y0, sc)[0] / 255 - 0.5) * 0.15 * dep;
       }
       const blurBy = s.technique === 'smooth' ? Math.max(s.soften * sz, sz / 4) : s.technique === 'soft' ? sz / 8 + s.soften * sz : s.soften * sz;
       const hh = blurBy > 0 ? blur(hgt, W, H, blurBy / 2) : hgt;

@@ -32,6 +32,11 @@ precision highp float; precision highp int; precision highp sampler2D;
 uniform ivec2 S;
 out vec4 o;
 ivec2 P() { return ivec2(gl_FragCoord.xy); }
+// a pattern's colour, d px from the content's corner (texel in layerfx.js)
+vec3 texel(sampler2D pt, ivec2 PS, ivec2 d, float sc) {
+  int n = clamp(int(ceil(1.0 / sc)), 1, 8); vec3 c = vec3(0.0);
+  for (int b = 0; b < n; b++) for (int a = 0; a < n; a++) { ivec2 q = ivec2(floor((vec2(d) + vec2(ivec2(a, b)) / float(n)) / sc)) % PS; if (q.x < 0) q.x += PS.x; if (q.y < 0) q.y += PS.y; c += texelFetch(pt, q, 0).rgb; }
+  return c / float(n * n); }
 bool inS(ivec2 p) { return p.x >= 0 && p.y >= 0 && p.x < S.x && p.y < S.y; }
 vec4 at(sampler2D t, ivec2 p) { return inS(p) ? texelFetch(t, p, 0) : vec4(0.0); }
 vec4 atC(sampler2D t, ivec2 p) { return texelFetch(t, clamp(p, ivec2(0), S - 1), 0); }
@@ -76,8 +81,8 @@ void main() { ivec2 p = P(); float A = texelFetch(a, p, 0).r, v = 0.0;
     v = down ? 1.0 - t : t; }
   o = vec4(v, 0, 0, 1); }`,
   // bevel texture: the pattern's grey added to the height inside the content
-  tex: `uniform sampler2D h, a, pat; uniform ivec2 PS; uniform float sc, dep;
-void main() { ivec2 p = P(); float v = texelFetch(h, p, 0).r; if (texelFetch(a, p, 0).r > 0.0) { ivec2 q = ivec2(int(floor(float(p.x) / sc)) % PS.x, int(floor(float(p.y) / sc)) % PS.y); v += (texelFetch(pat, q, 0).r - 0.5) * 0.15 * dep; } o = vec4(v, 0, 0, 1); }`,
+  tex: `uniform sampler2D h, a, pat; uniform ivec2 PS, po; uniform float sc, dep;
+void main() { ivec2 p = P(); float v = texelFetch(h, p, 0).r; if (texelFetch(a, p, 0).r > 0.0) v += (texel(pat, PS, p - po, sc).r - 0.5) * 0.15 * dep; o = vec4(v, 0, 0, 1); }`,
   // bevel light: highlight (r) and shadow (g) from the height's slope
   light: `uniform sampler2D h, a; uniform vec3 L; uniform float amp; uniform int reg, gloss;
 float curve(int c, float x) { return c == 1 ? 1.0 - abs(2.0 * x - 1.0) : c == 2 ? x * x : c == 3 ? sin(x * 6.283185307179586) * 0.5 + 0.5 : c == 4 ? exp(-((x - 0.5) * (x - 0.5)) / 0.05) : c == 5 ? sqrt(max(0.0, 1.0 - (1.0 - x) * (1.0 - x))) : x; }
@@ -91,7 +96,7 @@ void main() { ivec2 p = P(); if (p.x < 1 || p.y < 1 || p.x >= S.x - 1 || p.y >= 
   // one layer laid over the picture so far: colour source (src), alpha mask * opacity, blend mode
   over: `uniform sampler2D acc, m, col, pat, dist; uniform int ch, src, mode; uniform float op;
 uniform vec3 flat_; uniform int nst; uniform float st[16]; uniform vec3 sc[16];
-uniform int gst; uniform vec2 gc; uniform float gr, gca, gsa; uniform int grev; uniform ivec2 PS; uniform float psc, dsz;
+uniform int gst; uniform vec2 gc; uniform float gr, gca, gsa; uniform int grev; uniform ivec2 PS, po; uniform float psc, dsz;
 vec3 grad(float t) { t = clamp(t, 0.0, 1.0); if (t <= st[0]) return sc[0];
   for (int i = 1; i < 16; i++) { if (i >= nst) break; if (t <= st[i]) { float f = st[i] > st[i - 1] ? (t - st[i - 1]) / (st[i] - st[i - 1]) : 0.0; return mix(sc[i - 1], sc[i], f); } }
   return sc[nst - 1]; }
@@ -127,7 +132,7 @@ void main() { ivec2 p = P(); vec4 B = texelFetch(acc, p, 0); vec4 mm = texelFetc
     t = gst == 1 ? length(vec2(x, y)) / gr : gst == 2 ? mod((atan(y, x) - atan(gsa, gca)) / 6.283185307179586 + 1.0, 1.0) : gst == 3 ? abs(along) : gst == 4 ? (abs(x) + abs(y)) / gr : along * 0.5 + 0.5;
     c = grad(grev == 1 ? 1.0 - t : t); }
   else if (src == 3) c = texelFetch(col, p, 0).rgb;
-  else if (src == 4) { ivec2 q = ivec2(int(floor(float(p.x) / psc)) % PS.x, int(floor(float(p.y) / psc)) % PS.y); c = texelFetch(pat, q, 0).rgb; }
+  else if (src == 4) c = texel(pat, PS, p - po, psc);
   else c = grad(texelFetch(dist, p, 0).r / max(1.0, dsz));
   vec3 cs = (mode == 0 || B.a <= 0.0) ? c : (1.0 - B.a) * c + B.a * blend(mode, B.rgb, c);
   float ao = s + B.a * (1.0 - s);
@@ -214,7 +219,8 @@ function render(job) {
       colour[o * 4] = job.data[i] / 255; colour[o * 4 + 1] = job.data[i + 1] / 255; colour[o * 4 + 2] = job.data[i + 2] / 255; colour[o * 4 + 3] = a; alpha[o] = a;
       if (a > 0) { const X = x + pad, Y = y + pad; if (X < bx0) bx0 = X; if (X > bx1) bx1 = X; if (Y < by0) by0 = Y; if (Y > by1) by1 = Y; }
     }
-    if (bx1 < 0) { bx0 = 0; by0 = 0; bx1 = W - 1; by1 = H - 1; }
+    if (job.box) { bx0 = Math.round(job.box[0] + pad); by0 = Math.round(job.box[1] + pad); bx1 = Math.round(job.box[2] + pad - 1); by1 = Math.round(job.box[3] + pad - 1); }
+    else if (bx1 < 0) { bx0 = 0; by0 = 0; bx1 = W - 1; by1 = H - 1; }
     const tCol = tex('rgba', colour), tA = tex('r', alpha);
     let accA = tex('rgba'), accB = tex('rgba');
     const scratch = () => tex('r');
@@ -267,7 +273,7 @@ function render(job) {
         gradU(U, o.gradient);
         const ov = o.overlay || {};
         U.i('gst', ov.gst || 0); U.v2('gc', ov.cx || 0, ov.cy || 0); U.f('gr', ov.r || 1); U.f('gca', ov.ca || 1); U.f('gsa', ov.sa || 0); U.i('grev', ov.rev ? 1 : 0);
-        U.i2('PS', pat ? pat.w : 1, pat ? pat.h : 1); U.f('psc', o.scale || 1); U.f('dsz', o.dsz || 1);
+        U.i2('PS', pat ? pat.w : 1, pat ? pat.h : 1); U.i2('po', bx0, by0); U.f('psc', (o.scale || 1) * (job.px || 1)); U.f('dsz', o.dsz || 1);
       });
       [accA, accB] = [accB, accA];
     };
@@ -316,7 +322,7 @@ function render(job) {
           U.f('p2', s.contour ? CURVE_ID.indexOf(s.contour.curve) + 1 || 1 : 0); U.f('p3', s.contour && s.contour.range != null ? s.contour.range : 0.5); });
         if (s.texture) {
           const pt = patOf(s.texture.pattern || 'noise'), t2 = scratch(), dep = (s.texture.depth || 1) * (s.texture.invert ? -1 : 1);
-          run('tex', t2, U => { U.t('h', h); U.t('a', tA); U.t('pat', pt.t); U.i2('PS', pt.w, pt.h); U.f('sc', s.texture.scale || 1); U.f('dep', dep); });
+          run('tex', t2, U => { U.t('h', h); U.t('a', tA); U.t('pat', pt.t); U.i2('PS', pt.w, pt.h); U.i2('po', bx0, by0); U.f('sc', (s.texture.scale || 1) * (job.px || 1)); U.f('dep', dep); });
           h = t2;
         }
         const blurBy = s.technique === 'smooth' ? Math.max(s.soften * sz, sz / 4) : s.technique === 'soft' ? sz / 8 + s.soften * sz : s.soften * sz;
