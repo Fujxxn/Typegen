@@ -1101,11 +1101,13 @@ function layerName(kind) {
   while (names.has('Layer ' + n)) n++;
   return 'Layer ' + n;
 }
-// a new layer goes right above the current one
+// a new layer goes right above the current one, and above what is clipped to it (between them, it would take the clipped ones over)
 function insertLayer(l) {
   clearBoardSel();
   const ls = font.design.layers, at = layerIndex(currentLayer().id);
-  ls.splice(at < 0 ? ls.length : at + 1, 0, l);
+  let to = at < 0 ? ls.length : at + 1;
+  if (!l.clip) while (ls[to] && ls[to].clip) to++;
+  ls.splice(to, 0, l);
 }
 // Ink goes where it can be seen. With a picture or text layer selected, a new stroke lands on the drawing layer just
 // above it (a new one when there is none): never on an older drawing layer underneath, where the picture would hide it.

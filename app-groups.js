@@ -136,6 +136,9 @@ function selectGroup(id) {
     const g = currentGroup(), ls = font.design.layers;
     if (g) { const top = groupLayers(g.id).pop(), p = groupById(g.parent); if (p) l.group = p.id; else delete l.group; ls.splice(ls.indexOf(top) + 1, 0, l); return; }
     const cur = currentLayer(), r = ins0.apply(this, arguments);
+    // (put on another artboard than that group's: over the whole group, not in it)
+    const b = cur && cur.group && isBox(l) && boardList().length ? layerBox(l) : null, on = b && boardAt({ x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2 });
+    if (b && (on ? on.id : undefined) !== cur.board) { delete l.group; ls.splice(ls.indexOf(l), 1); ls.splice(ls.indexOf(groupLayers(rootGroup(cur).id).pop()) + 1, 0, l); return r; }
     if (cur && cur.group) l.group = cur.group; else delete l.group;
     return r;
   };

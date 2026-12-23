@@ -10229,7 +10229,15 @@
         l = set(box('P', { group: 'G1' }), box('Q', { group: 'G1', x: 20 })); T.design.groups = [{ id: 'G1', name: 'G', visible: true, opacity: 1, open: true }]; for (const q of ls().slice(1)) q.group = 'G1'; n = hist.length; await go('brush', [3, 3], [5, 5]); over(l, 'P', n, 'a picture in a group'); need(designInk().group === 'G1', 'the new layer broke the group');
         l = set(box('P', { blend: 'multiply' })); await go('brush', [3, 3], [5, 5]); need(l.strokes.length === 2, 'a picture that hides nothing sent the stroke away');
         l = set(box('P')); T.selectLayer(l.id); await go('brush', [3, 3], [5, 5]); need(l.strokes.length === 2 && /Drawing under/.test($('#toast').textContent), 'a layer picked under the picture: drawn on, and said');
-        l = set(box('P')); T.selectLayer(l.id); newVecLayer('rect', { x: 6, y: 6, w: 8, h: 8 }); newShapeLayer({ x: 2, y: 2, w: 4, h: 4 }); need(ls().findIndex(q => q.kind === 'shape') > layerIndex('P'), 'a shape landed under the picture'); }
+        l = set(box('P')); T.selectLayer(l.id); newVecLayer('rect', { x: 6, y: 6, w: 8, h: 8 }); newShapeLayer({ x: 2, y: 2, w: 4, h: 4 }); need(ls().findIndex(q => q.kind === 'shape') > layerIndex('P'), 'a shape landed under the picture');
+        // a new layer goes over what is clipped to the layer in hand, and over its group when it is put on another artboard
+        const names = () => ls().map(q => q.name + (q.clip ? '^' : '') + (q.group ? '#' : '')).join(' ');
+        set(box('P'), box('C', { clip: true, w: 4 })); T.selectLayer('P'); newVecLayer('rect', { x: 20, y: 6, w: 8, h: 8 }); need(names() === 'Ink P C^ Rectangle', 'a new shape came between a layer and what is clipped to it: ' + names());
+        set(box('P')); T.design.groups = [{ id: 'G1', name: 'G', visible: true, opacity: 1, open: true }]; layerById('P').group = 'G1'; T.design.boards = [{ id: 'B1', name: 'B1', x: -12, y: -5, w: 30, h: 30, locked: false }, { id: 'B2', name: 'B2', x: 30, y: -5, w: 30, h: 30, locked: false }]; adoptLayers(); T.selectLayer('P');
+        newVecLayer('rect', { x: 40, y: 6, w: 8, h: 8 }); need(names() === 'Ink P# Rectangle' && layerById('P').board === 'B1' && ls()[2].board === 'B2', 'a shape on another artboard joined the group: ' + names());
+        // dragged off its artboard, a layer from the middle of the stack stays over it, and comes back over it
+        l = set(box('P'), box('Q', { w: 5 }), box('R', { w: 3 })); T.design.boards = [{ id: 'B1', name: 'B1', x: -12, y: -5, w: 30, h: 30, locked: false }]; adoptLayers();
+        layerById('Q').x = 60; adoptLayers(); need(names() === 'Ink P R Q', 'off the board: ' + names()); layerById('Q').x = 0; adoptLayers(); need(names() === 'Ink P R Q', 'back on the board: ' + names()); }
       res.stack = ls().map(l => l.kind + ':' + l.name); res.ok = true;
       done();
     } else if (/^look-/.test(scene)) {
