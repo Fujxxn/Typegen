@@ -167,7 +167,8 @@ function deckFill() {
   const later = () => {                              // (pictures and what has to be read: once the board is up)
     if (!DECK.el.open || !els[0].isConnected) return;
     DECK_TILES.forEach((t, i) => { if (t.paint) try { t.paint(els[i].querySelector('.dk-pics')); } catch (e) { /* the tile goes without */ } });
-    essSnapList().then(l => { DECK.snaps = l; const i = DECK_TILES.findIndex(t => t.id === 'snaps'), s = DECK_TILES[i].say(), e = els[i]; e.querySelector('.dk-num').textContent = s.num; e.querySelector('.dk-note').textContent = s.note; e.setAttribute('aria-label', `Snapshots, ${s.num} kept${s.note ? ', last ' + s.note : ''}`); }).catch(() => {});
+    Promise.all([essSnapTx('readonly', s => s.count()), essSnapTx('readonly', s => s.openCursor(null, 'prev'))]).then(([n, c]) => { const l = DECK.snaps = c ? [{ t: c.value.t }] : []; l.length = n;      // (how many, and the last one: not all of them read)
+      const i = DECK_TILES.findIndex(t => t.id === 'snaps'), s = DECK_TILES[i].say(), e = els[i]; e.querySelector('.dk-num').textContent = s.num; e.querySelector('.dk-note').textContent = s.note; e.setAttribute('aria-label', `Snapshots, ${s.num} kept${s.note ? ', last ' + s.note : ''}`); }).catch(() => {});
   };
   if (skStill()) setTimeout(later, 0); else requestAnimationFrame(() => setTimeout(later, 0));
 }

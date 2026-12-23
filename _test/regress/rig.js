@@ -10377,7 +10377,7 @@
       for (const b of all) { const r = b.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width * 0.45, r.top + r.height * 0.5); need(r.left > -4 && r.right < W + 4 && r.top > 0 && r.bottom < H, b.dataset.tile + ' is off the window'); need(hit && hit.closest('.dk') === b, b.dataset.tile + ' cannot be pressed'); }
       const got = new Set([document.activeElement]), todo = [document.activeElement]; while (todo.length) { const from = todo.pop(); for (const a of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) { from.focus(); k(a, from); const to = document.activeElement; if (!got.has(to)) { got.add(to); todo.push(to); } } }
       need(all.every(b => got.has(b)), 'arrows never reach ' + all.filter(b => !got.has(b)).map(b => b.dataset.tile));
-      const tool0 = tool; k('b', all[1]); need(tool === tool0 && open(), 'a tool key works behind it');
+      const tool0 = tool; k('b', all[1]); need(tool === tool0 && open(), 'a tool key works behind it'); need(typingIn({ target: document.activeElement }), 'a crop or a retouch behind it still hears the keys');
       k('Escape'); need(!open() && JSON.stringify(font.design) === st0, 'Esc does not leave it, or it changed the design');
       const go = async id => { if (!open()) deckShow(); click(tile(id)); await wait(80); need(!open(), id + ': it stays'); };
       await go('layers'); need(layout.layers.open, 'Layers did not open'); await go('font'); need(font.mode === 'font', 'Font: not gone there'); await go('lettering'); need(font.mode === 'lettering', 'Lettering: not gone there');
@@ -10394,7 +10394,7 @@
       T.setMode('design'); await wait(150); need(!(await essSnapList()).length, 'a new profile has snapshots');
       const S = c => font.design.layers.push({ id: layerId('S'), kind: 'vec', name: c, visible: true, locked: false, opacity: 1, x: font.design.layers.length * 4, y: 0, w: 8, h: 8, color: c, vec: TGVec.clean({ t: 'ellipse' }) });
       S('#e3132a'); T.refresh(); await essSnapshot('manual', true); need(!(await essSnapList())[0].pic, 'a picture is kept with the skin off'); await essSnapMenu(300, 200); need(!pop.hidden && !cartEl, 'off, the menu is not the plain one'); closePop();
-      skSet('carts', true); S('#1355e4'); T.refresh(); await wait(5); await essSnapshot('manual', true); await wait(5); S('#14b92a'); T.refresh(); await essSnapshot('auto', true);
+      skSet('carts', true); S('#1355e4'); T.refresh(); await wait(5); await essSnapshot('manual', true); await wait(5); S('#14b92a'); T.refresh(); { const all = IDBObjectStore.prototype.getAll; let n = 0; IDBObjectStore.prototype.getAll = function () { n++; return all.apply(this, arguments); }; try { await essSnapshot('auto', true); } finally { IDBObjectStore.prototype.getAll = all; } need(n <= 2, 'a backup reads every snapshot ' + n + ' times'); }
       const l = await essSnapList(); need(l.length === 3 && /^data:image/.test(l[0].pic) && /^data:image/.test(l[1].pic) && l[1].pic.length < 60000, 'a snapshot has no picture, or a large one');
       await essSnapMenu(300, 200); need(cartEl.open && pop.hidden && ct().length === 3, 'the rack did not open'); await until(() => ct().every(e => e.querySelector('.ct-pic img, .ct-pic canvas')), 5000, 'a cartridge stays without a picture');
       need(/3 layers/.test(ct()[1].textContent) && /automatic/.test(ct()[0].textContent), 'the cartridges do not say what they hold: ' + ct().map(e => e.querySelector('p').textContent));
@@ -10487,6 +10487,8 @@
       $('.ht-deck').dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true })); need(op() === 0.4, 'the wheel on the reels'); T.undo(); need($('#histTape [aria-selected="true"]').dataset.i === String(n - 2), 'Ctrl Z does not wind it');
       // the focus taken off it (a click with the mouse does): the arrows are still the tape's, and nothing that can be redone goes
       key('ArrowDown'); { const left = fut.length; document.activeElement.blur(); await wait(30); need(TAPE.el.contains(document.activeElement), 'the tape lost the keys'); key('ArrowDown'); need(fut.length === left + 1, 'an arrow after a click: ' + left + ' steps ahead, now ' + fut.length); }
+      // (the layer behind it is selected: Del took it, and / locked it, both with what could be redone)
+      { setTool('move'); key('ArrowDown'); const left = fut.length, m = font.design.layers.length, a = !!layerById(id).lockAlpha; key('Delete'); key('/'); key('x'); need(TAPE.el && left > 0 && fut.length === left && font.design.layers.length === m && !!layerById(id).lockAlpha === a, 'Del or / went to the layer behind the tape'); }
       setTool('move'); key('b'); need(tool !== 'brush', 'a letter reaches the tools'); key('Escape'); need(!TAPE.el, 'Escape leaves it open');
       essHistoryMenu(50, 50); checkpoint(); need(!TAPE.el, 'a new step leaves an old tape open');
       need(!$('.tp-combo'), 'the count of undos shows beside it'); skSet('play', false);
@@ -10542,7 +10544,7 @@
       const ratio = (a, b) => { const x = lum(rgb(a)), y = lum(rgb(b)); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
       for (const p of Object.keys(SK_PLASTICS)) { skSet('plastic', p); const v = n => getComputedStyle(holo).getPropertyValue(n).trim(); need(holo.dataset.plastic === p && ratio(v('--pl-ink'), v('--pl')) >= 4.5 && ratio(v('--pl-mark'), '#221f27') >= 4.5, p + ': its words are too faint ' + ratio(v('--pl-mark'), '#221f27').toFixed(2)); }
       skSet('plastic', 'red'); setSkin('cyber', false); need(!holo.classList.contains('drive'), 'the hologram wears it too'); setSkin('glass', false); setHoloDrive(false); need(look() === plain, 'glass is not what it was');
-      holoDrive = null; skSet('panels', 'drive'); need(holo.classList.contains('drive'), 'it does not follow the windows'); skSet('panels', 'plain'); need(look() === plain, 'nor back'); $('#prefsDlg').close();
+      holoDrive = null; skSet('panels', 'drive'); need(holo.classList.contains('drive'), 'it does not follow the windows'); skSet('panels', 'plain'); need(look() === plain, 'nor back'); setHoloDrive(true); skAll(false); need(!holo.classList.contains('drive') && look() === plain, 'Everything plain leaves it in plastic'); $('#prefsDlg').close();
       res.funText = 'ok';
     } else if (scene === 'switchskin') {
       // the Arcade skin of the Switcher and the Variant Switcher (app-switchskin.js): the same card, keys, wheel and clicks

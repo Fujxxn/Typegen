@@ -24,7 +24,12 @@ function setHoloDrive(on) {
   holoDriveSync(); skPrefs();
 }
 {
-  const set0 = setSkin, dress0 = skDress, build0 = skBuild, prefs0 = skPrefs;
+  const set0 = setSkin, dress0 = skDress, build0 = skBuild, prefs0 = skPrefs, all0 = skAll;
+  // (Everything plain: this one too, asked for by hand or not. It follows the windows' skin again)
+  skAll = function (on) {
+    if (!on) { holoDrive = null; if (!skRegress) try { localStorage.removeItem(HOLO_DRIVE_KEY); } catch (e) { /* storage off */ } }
+    return all0.apply(this, arguments);
+  };
   setSkin = function () { const r = set0.apply(this, arguments); holoDriveSync(); return r; };
   skDress = function () { dress0(); holoDriveSync(); };
   skBuild = function () {

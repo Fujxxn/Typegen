@@ -107,23 +107,28 @@ function tapeOpen(x, y) {
     deck.onpointerup = deck.onpointercancel = () => { deck.onpointermove = deck.onpointerup = deck.onpointercancel = null; clearTimeout(TAPE.wait); tapeGo(to); };
   };
   deck.addEventListener('wheel', e => { e.preventDefault(); tapeGo(tapeAt() + (e.deltaY > 0 ? -1 : 1)); }, { passive: false });
-  el.addEventListener('keydown', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10, Home: 1e6, End: -1e6 }[e.key];
-    if (e.key === 'Escape' || (e.key === 'Enter' && !e.target.closest('button'))) { e.preventDefault(); e.stopPropagation(); return tapeClose(true); }
-    if (d) { e.preventDefault(); tapeGo(tapeAt() + d); }
-    if (d || e.key.length === 1) e.stopPropagation();      // (a letter is not a tool while the tape has the keys)
-  });
   // (a click with the mouse leaves no focus behind, and the next arrow moved the layer on the canvas, which threw away what could be
   // redone: while the tape is open the keys are its own)
   el.addEventListener('focusout', () => setTimeout(() => { if (TAPE.el === el && (!document.activeElement || document.activeElement === document.body)) list.focus({ preventScroll: true }); }));
-  addEventListener('pointerdown', tapeAway, true);
+  addEventListener('pointerdown', tapeAway, true); keyOwner = tapeKey;
   tapeShow(); list.focus({ preventScroll: true });
+}
+// the keys while it is open. Shortcuts and F keys go on (Ctrl Z winds it); nothing else does: a letter is no tool, and Del or / went
+// to the layer behind and threw away what could be redone
+function tapeKey(e) {
+  const k = e.key, at = document.activeElement;
+  if (at && at !== document.body && !TAPE.el.contains(at)) return false;      // (the search or another window opened over it)
+  if (e.ctrlKey || e.metaKey || e.altKey || k === 'Tab' || /^(Control|Shift|Alt|Meta|F\d+)$/.test(k)) return false;
+  const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10, Home: 1e6, End: -1e6 }[k], button = /^(Enter| )$/.test(k) && e.target.closest?.('#histTape button');
+  if (button) return true;               // (its own press)
+  e.preventDefault();
+  if (k === 'Escape' || k === 'Enter') tapeClose(true); else if (d) tapeGo(tapeAt() + d);
+  return true;
 }
 const tapeAway = e => { if (TAPE.el && !TAPE.el.contains(e.target)) tapeClose(); };
 function tapeClose(back) {
   if (!TAPE.el) return;
-  clearTimeout(TAPE.wait); removeEventListener('pointerdown', tapeAway, true);
+  clearTimeout(TAPE.wait); removeEventListener('pointerdown', tapeAway, true); keyOwner = null;
   TAPE.el.remove(); TAPE.el = null;
   if (back && TAPE.back && TAPE.back.isConnected && TAPE.back !== document.body) TAPE.back.focus({ preventScroll: true });
 }

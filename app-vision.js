@@ -484,7 +484,7 @@ addEventListener('pointerup', e => {
   selUpdate(); draw();
 }, true);
 // a key typed into a field (Properties, a menu's value) belongs to the field, not to a picture tool's step
-const typingIn = e => { const t = e.target; return !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '')); };
+const typingIn = e => { const t = e.target; return !!document.querySelector('dialog[open]') || !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '')); };
 addEventListener('keydown', e => {
   if (!SEL || typingIn(e)) return;
   const k = e.key;

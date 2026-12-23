@@ -766,6 +766,10 @@ function appWait(text, stop) {
   if (was && was !== document.body) was.blur();
   return () => { el.remove(); if (appWaits === w) appWaits = null; };
 }
+// A small window that has the keys while it is open and is no dialog (the History tape): asked before all the tools and steps that
+// listen on the window too. e => true: the key was its own, nobody else hears it
+let keyOwner = null;
+addEventListener('keydown', e => { if (keyOwner && !appWaits && keyOwner(e)) e.stopImmediatePropagation(); }, true);
 for (const type of ['keydown', 'keypress', 'paste', 'cut', 'copy', 'drop']) addEventListener(type, e => {
   if (!appWaits) return;
   e.preventDefault(); e.stopImmediatePropagation();

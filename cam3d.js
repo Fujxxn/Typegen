@@ -423,7 +423,7 @@ const keyMode = () => KEYS.frame ? KEYS.mode : null;
 const toggleKeyMode = () => setKeyMode(KEYS.mode === '3d' ? 'design' : '3d');
 const isToggle = e => e.code === 'Space' && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey;
 const isPan = e => e.code === 'Space' && !e.ctrlKey && !e.altKey && !e.metaKey;
-const menuOpen = () => { const p = typeof document !== 'undefined' && document.getElementById('pop'); return !!(p && !p.hidden) || !!(typeof document !== 'undefined' && document.querySelector('dialog[open], .seedlib, #help:not([hidden])')); };
+const menuOpen = () => { const p = typeof document !== 'undefined' && document.getElementById('pop'); return !!(p && !p.hidden) || !!(typeof document !== 'undefined' && document.querySelector('dialog[open], .seedlib, #help:not([hidden]), #histTape')); };
 const typing = () => { const a = typeof document !== 'undefined' && document.activeElement; return !!(a && a.closest && a.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]')); };
 if (typeof window !== 'undefined' && window.addEventListener) {
   window.addEventListener('keydown', e => {
