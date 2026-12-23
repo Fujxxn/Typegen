@@ -10031,6 +10031,9 @@
       { addInkLayer(); const k = designInk(); k.strokes = [{ w: 0.4, pts: [0, 0, 6, 4.5] }]; scaleDesign(0.001); scaleDesign(1000); need(Math.abs(k.strokes[0].w - 0.4) < 1e-3 && Math.abs(k.strokes[0].pts[3] - 4.5) < 1e-3, 'scaled down and back a line is ' + k.strokes[0].w + ' wide'); }
       // a click that changes nothing after an undo is no step either (strokes just read back have no place in the seed deck yet)
       { checkpoint(); designInk().strokes = [{ w: 0.5, pts: [0, 0, 2, 2] }]; undo(); checkpoint(); draw(); buildContours(designInk()); const n = hist.length; stepIdle(); need(hist.length === n - 1, 'a click that changed nothing after an undo took a step'); }
+      // a text aligned as it is already: no step
+      { const tx = newTextLayer('left', 0, 0); insertLayer(tx); selectLayer(tx.id); setText({ align: 'center' }); const n = hist.length; setText({ align: 'center' }); need(hist.length === n, 'a text aligned as it was took an undo step'); deleteLayer(tx.id); }
+      { const c = noDk('{"x":7.666666666666667,"dk":41001}'); need(c === noDk('{"x":7.666666666666666}') && c !== noDk('{"x":7.6667}'), 'the last digits of a number count as a change'); }
       // the Command deck over the Seed library: the library goes, Esc closes the deck wherever the focus is
       { SeedLib.open(); await wait(30); deckShow(); need(!document.querySelector('.seedlib') && DECK.el.open, 'the Seed library lies over the Command deck'); document.activeElement.blur(); press('Escape'); need(!DECK.el.open, 'Esc with the focus on nothing leaves the Command deck open'); } SeedLib.close();
       // the finished drive after an export: beside a picture at the foot of the canvas, and gone at the next press
