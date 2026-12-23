@@ -638,7 +638,7 @@ cv.addEventListener('pointerdown', e => {
     case 'move':
       if (designing() && designInk().locked) return;      // (a locked drawing stays where it is)
       checkpoint();
-      drag = { k: 'move', c: p.c, r: p.r, base: { cells: [...g.cells], strokes: g.strokes, paths: g.paths } };
+      drag = { k: 'move', c: p.c, r: p.r, at: [p.x, p.y], base: { cells: [...g.cells], strokes: g.strokes, paths: g.paths } };
       if (designing()) { draw(); return; }      // (nothing changed yet: the layer's traced strokes are kept, endDrag)
       break;
   }
@@ -648,6 +648,7 @@ cv.addEventListener('pointerdown', e => {
 /* ----- canvas pointer move: dragging, per tool ----- */
 cv.addEventListener('pointermove', e => {
   if (drag && drag.k === 'zoom') return zoomDragMove(e);
+  if (drag && ['media', 'strokes', 'move'].includes(drag.k) && designing() && !(drag.corner >= 0) && !drag.turn && !drag.mesh && pressStill(e)) return;      // (a click that shakes: app-design.js)
   if (drag && drag.k === 'media') return mediaDragMove(gpos(e), e);
   if (drag && drag.k === 'board') return boardDragMove(gpos(e), e);
   if (drag && drag.k === 'f3dnew') return f3dNewMove(gpos(e), e);
@@ -800,6 +801,7 @@ cv.addEventListener('pointermove', e => {
     case 'rect': drag.c1 = p.c; drag.r1 = p.r; drawSoon(); return;
     case 'move':
       drag.off = [p.c - drag.c, p.r - drag.r];
+      if (designing()) { drag.whole = g.cells.size > 0; drag.off = moveSnap(drag, [g], ...(drag.whole ? drag.off : [p.x - drag.at[0], p.y - drag.at[1]]), e); }      // (only grid cells go by whole ones: a drawing moved in jumps of 30 px)
       // a drawing layer in design mode slides as it is (paintLayer) and its strokes are shifted once, when the pen lifts
       // (endDrag): shifting them on every step traced every brush stroke again each time, seconds a step on a big layer
       if (designing()) { drawSoon(); return; }

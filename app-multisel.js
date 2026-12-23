@@ -102,7 +102,7 @@ function msDelete() {
 function msNudge(dx, dy) {
   const ls = msLayers().filter(l => !l.locked);
   if (!ls.length) return;
-  checkpoint();
+  nudgeStep1(ls.map(l => l.id).join());
   for (const l of ls) {
     if (isBox(l)) { l.x += dx; l.y += dy; }
     else if (!isEmpty(l)) { shiftGlyph(l, dx, dy, { cells: [...l.cells], strokes: l.strokes, paths: l.paths }); designCache.delete(l); }
@@ -164,7 +164,7 @@ function msDown(p, e) {
   if (!e || e.button !== 0 || tool !== 'move' || textEd) return false;
   const s = selMedia(), mod = e.shiftKey || e.ctrlKey || e.metaKey;
   if (s && (tfModeOf(s) !== 'free' || tfActive(s) || cornerAt(p, s) >= 0 || rotAt(p, s) || cornerRotAt(p, s))) return false;      // (its handles, a transform: theirs)
-  if (e.altKey && !mod && altDupeDown(p, e)) return true;      // Alt-drag: a copy, dragged off
+  if (e.altKey && !e.ctrlKey && !e.metaKey && altDupeDown(p, e)) return true;      // Alt-drag: a copy, dragged off (with Shift: straight)
   const stack = moveStack(p), top = stack[0] || null, ids = msIds();
   if (mod && top) {
     // (Shift on a stroke of the current drawing layer adds the stroke: app-strokes.js)
@@ -236,8 +236,8 @@ addEventListener('pointermove', e => {
   e.stopPropagation();
   const p = gpos(e);
   if (d.k === 'band') { d.to = [p.x, p.y]; return drawSoon(); }
-  let dx = p.x - d.at[0], dy = p.y - d.at[1];
-  if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }      // (Shift: straight across or up and down)
+  if (pressStill(e)) return;            // (a click that shakes: app-design.js)
+  let [dx, dy] = moveSnap(d, [...d.box, ...d.ink].map(k => k.l), p.x - d.at[0], p.y - d.at[1], d.dupe ? { shiftKey: e.shiftKey } : e);      // (Alt held for a copy does not turn snapping off)
   if (d.whole) { dx = Math.round(dx); dy = Math.round(dy); }      // (grid cells move by whole units)
   d.off = [dx, dy];
   for (const k of d.box) { k.l.x = k.x + dx; k.l.y = k.y + dy; }      // (drawing layers are painted shifted, paintLayer, and shifted for real when the pen lifts)

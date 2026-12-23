@@ -690,6 +690,15 @@ function checkpoint() {
   histTrim();
   syncUndo();
 }
+// Arrow keys: one press after another on the same things is one step (held down, they pushed everything done before out of the
+// history: it keeps 80)
+let nudgeLast = { n: -1, t: 0, key: '' };
+function nudgeStep1(key) {
+  const now = performance.now(), l = nudgeLast;
+  if (!fxHold && l.n === histN && l.key === key && now - l.t < 700 && hist.length && !fut.length) { l.t = now; fxRev++; return; }
+  checkpoint();
+  nudgeLast = { n: histN, t: now, key };
+}
 // The step just taken turned out to change nothing (a click, a drag and back, Cancel): it goes again, and what could be redone
 // before it still can (after an undo or two, a click on a layer to look at it threw the way forward away)
 let futGone = null;

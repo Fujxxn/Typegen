@@ -532,7 +532,7 @@ function boardDragEnd(d) {
 function nudgeBoard(dx, dy, big) {
   const b = selBoard();
   if (!b) return false;
-  checkpoint();
+  nudgeStep1(b.id);
   const cg = boardCargo(b.id), k = (big ? 10 : 1) / (cg.whole ? 1 : Z100);      // (grid cells: whole units)
   b.x += dx * k; b.y += dy * k;
   cargoShift(cg, dx * k, dy * k, true);
