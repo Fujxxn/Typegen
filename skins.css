@@ -5,7 +5,7 @@
 .dv { position: relative; display: block; aspect-ratio: 1060 / 360; container-type: inline-size; }
 .dv-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; stroke: none; stroke-width: 1; stroke-linecap: butt; stroke-linejoin: miter; }
 .dv-svg text, .dv-tag text { font-family: Inter, "Segoe UI", system-ui, sans-serif; stroke: none; }
-.dv-sticker { position: absolute; left: 52.5%; top: 7%; width: 30%; height: auto; filter: drop-shadow(0 0.4cqw 0.5cqw rgba(0, 0, 0, 0.6)); pointer-events: none; }
+.dv-sticker { position: absolute; left: 57.4%; top: 13%; width: 26%; height: auto; filter: drop-shadow(0 0.4cqw 0.5cqw rgba(0, 0, 0, 0.6)); pointer-events: none; }
 .dv-key { position: absolute; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; color: #fff; font-size: 3.2cqw; font-weight: 700; line-height: 1; letter-spacing: -0.02em; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.45);
   background: radial-gradient(ellipse 80% 46% at 50% 20%, rgba(255, 255, 255, 0.5), transparent), linear-gradient(color-mix(in srgb, var(--ki) 60%, #000), var(--ki) 48%, color-mix(in srgb, var(--ki) 70%, #000)); box-shadow: inset 0 -0.5cqw 1cqw rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
 
@@ -149,7 +149,7 @@
 .tp-peel canvas { width: 100%; height: 100%; display: block; }
 .tp-peel.square canvas { animation: tp-lie 0.3s ease-in both; }
 /* (the corner that is still up: the sticker's grey back, folded over) */
-.tp-peel i { position: absolute; right: 0; bottom: 0; width: 38%; height: 38%; transform-origin: 100% 100%; background: linear-gradient(135deg, #b9bac0 0 38%, #f8f8fa 47%, #cfd0d6 50%, transparent 50.500%); animation: tp-curl 0.3s ease-in both; }
+.tp-peel i { position: absolute; right: 0; bottom: 0; width: 38%; height: 38%; transform-origin: 100% 100%; clip-path: polygon(0 0, 100% 0, 0 100%); background: linear-gradient(to bottom right, #b4b5bb, #c6c7cc 34%, #fafafc 45%, #cfd0d6 50%); animation: tp-curl 0.3s ease-in both; }
 @keyframes tp-stick { from { transform: scale(1.1) rotate(-4deg); } 72% { transform: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.4)); opacity: 1; } to { transform: none; opacity: 0; filter: none; } }
 @keyframes tp-lie { from { clip-path: polygon(0 0, 100% 0, 100% 62%, 62% 100%, 0 100%); } to { clip-path: polygon(0 0, 100% 0, 100% 100%, 100% 100%, 0 100%); } }
 @keyframes tp-curl { from { scale: 1; } to { scale: 0; } }

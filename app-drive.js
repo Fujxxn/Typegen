@@ -167,6 +167,8 @@ function dvLetters() {
   }
   return trimmed(c);
 }
+// what that picture was of: another artboard, mode or step since, and it is made again
+const dvWhat = () => [font.mode, designing() && (boardToExport() || {}).id, hist.length, fxRev].join();
 const dvStuck = (el, src, seed) => { const s = dvSticker(src, 460, 400, seed); s.className = 'dv-sticker'; s.style.rotate = [-6, 4, -4, 6, 3, -5][Math.floor(skRand(seed)() * 6)] + 'deg'; el.querySelector('.dv-sticker')?.remove(); el.querySelector('.dv-svg').after(s); };
 
 /* ---------------- the rack: what can be exported ---------------- */
@@ -242,10 +244,11 @@ function dvRackOpen() {
     b.onclick = () => (b.dataset.do === 'look' ? run(() => openPrefs('skins')) : b.dataset.do ? dvRack.close() : run(r ? r.run : rest[+b.dataset.rest].run));
     if (r) for (const t of ['pointerenter', 'focus']) b.addEventListener(t, () => { st.querySelector('.dv-sub').textContent = r.now; });      // (the size of the button under the pointer)
   }
+  for (const el of dvRack.querySelectorAll('.dv')) for (const t of ['pointerleave', 'focusout']) el.addEventListener(t, () => { el.querySelector('.dv-sub').textContent = sticks[+el.dataset.i].main.now; });
   dvRack.showModal();
   (dvRack.querySelector('.dv-go') || dvRack.querySelector('footer button'))?.focus();
   // the stickers come a moment later: the rack is up at once
-  const put = () => { if (!dvRack.open) return; DV.pic = dvPicture(); try { DV.box = dvSeen(); } catch (e) { /* a picture that cannot be read: no size */ }
+  const put = () => { if (!dvRack.open) return; DV.pic = dvPicture(); DV.key = dvWhat(); try { DV.box = dvSeen(); } catch (e) { /* a picture that cannot be read: no size */ }
     for (const el of dvRack.querySelectorAll('.dv')) { const s = sticks[+el.dataset.i]; el.querySelector('.dv-sub').textContent = s.main.now; el.querySelector('.dv-go').setAttribute('aria-label', dvSaid(s.kind, s.main)); el.querySelectorAll('.dv-key').forEach((b, j) => { b.setAttribute('aria-label', dvSaid(s.kind, s.runs[j])); b.title = s.runs[j].label + (s.runs[j].now ? ', ' + s.runs[j].now : ''); }); }
     for (const el of dvRack.querySelectorAll('.dv')) dvStuck(el, DV.pic, sticks[+el.dataset.i].kind + name); };
   if (skStill()) put(); else requestAnimationFrame(() => setTimeout(put, 0));
@@ -278,15 +281,15 @@ function dvCard(job) {
     DV.card = skEl('span', { className: 'dv-hold busy' }, dvHold(DV.kind || 'PNG', fileBase(), { head: '' }));
     DV.card.setAttribute('aria-hidden', 'true');
     expEl.append(DV.card); skFoot(expEl);
-    dvStuck(DV.card.querySelector('.dv'), DV.pic || dvCrop(), fileBase());
+    dvStuck(DV.card.querySelector('.dv'), DV.key === dvWhat() && DV.pic || (in3d() ? null : dvCrop()), fileBase());
     DV.tick = setInterval(() => dvCount(job), 250);
   }
   dvCount(job);
 }
-// the figure: how much is done, where that is known; else the seconds it has taken
+// the figure: how much is done, where there are several things to work out; else the seconds it has taken
 function dvCount(job) {
   if (!DV.card) return;
-  const n = job.of ? Math.floor(job.done / job.of * 100) : -1;
+  const n = job.of > 1 ? Math.floor(job.done / job.of * 100) : -1;
   dvHead(DV.card.querySelector('.dv-head'), n >= 0 ? n + '%' : Math.floor((performance.now() - job.t0) / 1000) + 'S');
   const s = DV.card.querySelector('.dv-sub'), t = n >= 0 ? `${Math.min(job.done + 1, job.of)} of ${job.of} to work out` : 'writing…';
   if (s.textContent !== t) s.textContent = t;
@@ -317,7 +320,7 @@ const DV_EXT = { png: 'PNG', jpg: 'JPEG', jpeg: 'JPEG', webp: 'WEBP', svg: 'SVG'
     const told = dl0.apply(this, arguments);
     if (held || !(SK.drive || SK.play)) return told;
     const kind = DV_EXT[String(name).split('.').pop().toLowerCase()], size = () => (data instanceof Blob ? data.size : data.byteLength ?? new Blob([data]).size);
-    Promise.resolve(told).then(how => { if (/cancel|fail|interrupt/i.test(how || '')) return; setTimeout(() => { if (kind) { if (SK.drive) { DV.pic = dvPicture(); dvDone(kind, size(), name); } } else if (typeof touchTag === 'function') touchTag(size(), name); }, 0); }, () => {});
+    Promise.resolve(told).then(how => { if (/cancel|fail|interrupt/i.test(how || '')) return; setTimeout(() => { if (kind) { if (SK.drive) { DV.pic = dvPicture(); DV.key = dvWhat(); dvDone(kind, size(), name); } } else if (typeof touchTag === 'function') touchTag(size(), name); }, 0); }, () => {});
     return told;
   };
 }
