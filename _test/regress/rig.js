@@ -5479,6 +5479,12 @@
         runAct('flipH'); ck(Math.abs(inkOf(65) - b) < b * 0.03, 'flipped, its holes came back'); font.glyphs = was; fontChanged(); }
       // Add character: Enter in the symbol's name makes the symbol
       { $('#addBtn').click(); $('#addLabel').value = 'star'; $('#addLabel').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await wait(60); ck(isPUA(curCp) && font.glyphs[curCp].label === 'star', 'Enter in the name of a symbol made nothing'); delete font.glyphs[curCp]; T.selectGlyph(65); }
+      // Tatreez on a glyph: moved by units it keeps its stitches together, flipped its motifs are mirrored; a copy of the brush is Tatreez too
+      { T.setMode('font'); T.selectGlyph(cp('W')); const g = T.G(), m = TGTatreez.cleanMotif(TZ_MOTIFS.find(x => !x.sym || x.sym === 'none')), st = (id, pts, tz) => ({ id, w: 0.4, brush: 'tatreez', s: 1, seed: 1, pts, tz });
+        g.strokes = [st('stz1', [2.1, -6], { op: 'place', m, thread: [0] }), st('stz2', [5.5, -3.1], { op: 'place', m, thread: [0] })]; g.paths = [];
+        const shape = f => { const k = [...tzPiece(T.G()).cells.keys()].map(q => q.split(',').map(Number)).map(q => [f ? -q[0] : q[0], q[1]]), i = Math.min(...k.map(q => q[0])), j = Math.min(...k.map(q => q[1])); return k.map(q => [q[0] - i, q[1] - j].join()).sort().join(' '); };
+        const a = shape(), am = shape(true); shiftGlyph(T.G(), 1, 0); ck(shape() === a, 'Tatreez motifs drift apart when a glyph is moved'); runAct('flipH'); ck(shape() === am && am !== a, 'Flip left the motifs as they were');
+        const n = font.brushes.length; font.brushes.push({ ...JSON.parse(JSON.stringify(font.brushes.find(b => b.id === 'tatreez'))), id: 'tzcopy' }); ck(tzIs({ brush: 'tzcopy' }) && !tzIs({ brush: 'pencil' }), 'a copy of the Tatreez brush is not one'); font.brushes.length = n; T.G().strokes = []; T.refresh(); }
       // Lettering: what was cut is what Ctrl V puts down
       { T.setMode('lettering'); await wait(100); const ls = T.piece.letters; letterClip = { strokes: [{ w: 9, pts: [1, -1, 2, -2] }], paths: [] }; ls[0].strokes = [{ w: 1, pts: [1, -1, 3, -9] }]; ls[1].strokes = []; T.pieceChanged();
         const press = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, ctrlKey: true, bubbles: true, cancelable: true }));

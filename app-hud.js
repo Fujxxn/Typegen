@@ -595,7 +595,7 @@ addEventListener('keydown', e => {
     if (!e.repeat && sigilHudOpen(e.shiftKey)) tabDouble(e);
     return;
   }
-  if (tab && tool === 'brush' && brushId() === 'tatreez' && typeof tzHudOpen === 'function') {   // Tatreez: the motif categories; with Shift, the motifs (app-tatreez.js)
+  if (tab && tool === 'brush' && typeof tzHudOpen === 'function' && tzBrush(brushId())) {   // Tatreez: the motif categories; with Shift, the motifs (app-tatreez.js)
     e.preventDefault(); e.stopImmediatePropagation();
     if (!e.repeat && tzHudOpen(e.shiftKey)) tabDouble(e);
     return;

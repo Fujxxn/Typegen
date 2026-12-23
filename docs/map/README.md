@@ -167,7 +167,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-mode3d.js` | 190 | [app-mode3d.md](app-mode3d.md) | Typegen app: the 3D mode (font.mode '3d'): a full-window 3D view of the project's own scene, font.scene3d, worked with every tool a 3D fram… |
 | `app-shapes.js` | 396 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
 | `app-wild.js` | 213 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
-| `app-tatreez.js` | 1249 | [app-tatreez.md](app-tatreez.md) | Typegen app: the Tatreez (Palestinian cross-stitch) brush on a layer. The brush engine only ever draws one stroke's own cells (tatreez.js's… |
+| `app-tatreez.js` | 1253 | [app-tatreez.md](app-tatreez.md) | Typegen app: the Tatreez (Palestinian cross-stitch) brush on a layer. The brush engine only ever draws one stroke's own cells (tatreez.js's… |
 | `app-tatreez-chart.js` | 367 | [app-tatreez-chart.md](app-tatreez-chart.md) | Typegen app: the stitch chart of a Tatreez piece (the deliverable a stitcher works from), as a PDF and a PNG. The chart is made from the sa… |
 | `app-tatreez-stitch.js` | 757 | [app-tatreez-stitch.md](app-tatreez-stitch.md) | app-tatreez-stitch.js: the Stitched look of a Tatreez layer (l.tzLook.look === 'stitched'): every stitch as floss on cloth. tzLookOf / tzLo… |
 | `app-strokes.js` | 231 | [app-strokes.md](app-strokes.md) | Typegen app: the strokes of a drawing layer as objects of their own, in design mode. With the Move tool a press on a stroke (a brush stroke… |
@@ -1246,22 +1246,22 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-tatreez.js
 
-- 12–28  what is in hand  _(17 lines)_
-- 29–77  the stroke's record  _(49 lines)_
-- 78–105  threads  _(28 lines)_
-- 106–139  a stroke let go  _(34 lines)_
-- 140–171  the piece  _(32 lines)_
-- 172–231  the look: Chart or Stitched  _(60 lines)_
-- 232–314  the Chart look  _(83 lines)_
-  - 275–314  the piece as shapes: SVG, PDF, Copy as SVG, the Layers thumbnail, clipping and masks  _(40 lines)_
-- 315–401  the motif library  _(87 lines)_
-- 402–426  the Switcher  _(25 lines)_
-- 427–445  keys while the brush is in hand  _(19 lines)_
-- 446–495  the cell cursor  _(50 lines)_
-- 496–560  threads on the strip  _(65 lines)_
-- 561–860  the symmetry builder  _(300 lines)_
-- 861–1014  typed letters  _(154 lines)_
-- 1015–1249  countable transforms  _(235 lines)_
+- 12–30  what is in hand  _(19 lines)_
+- 31–79  the stroke's record  _(49 lines)_
+- 80–107  threads  _(28 lines)_
+- 108–141  a stroke let go  _(34 lines)_
+- 142–173  the piece  _(32 lines)_
+- 174–233  the look: Chart or Stitched  _(60 lines)_
+- 234–316  the Chart look  _(83 lines)_
+  - 277–316  the piece as shapes: SVG, PDF, Copy as SVG, the Layers thumbnail, clipping and masks  _(40 lines)_
+- 317–403  the motif library  _(87 lines)_
+- 404–428  the Switcher  _(25 lines)_
+- 429–447  keys while the brush is in hand  _(19 lines)_
+- 448–497  the cell cursor  _(50 lines)_
+- 498–562  threads on the strip  _(65 lines)_
+- 563–862  the symmetry builder  _(300 lines)_
+- 863–1016  typed letters  _(154 lines)_
+- 1017–1253  countable transforms  _(237 lines)_
 
 ### app-tatreez-chart.js
 

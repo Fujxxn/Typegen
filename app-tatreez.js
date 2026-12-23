@@ -21,7 +21,9 @@ addEventListener('blur', () => { TZ_KEYS.alt = TZ_KEYS.shift = false; });
 // the keys the press had, when it was a Tatreez press (app-pointer.js has the event; read once by tzFinish)
 const TZ_PRESS = { on: false, alt: false, shift: false };
 
-const tzIs = st => !!st && st.brush === 'tatreez';
+// (the preset, or a copy of it: the same three nodes under another id. With more nodes it is a brush of its own, each stroke by itself)
+const tzBrush = id => id === 'tatreez' || !!id && (font.brushes || []).some(b => b.id === id && b.nodes.length === 3 && b.nodes.some(n => n.type === 'tzStitch'));
+const tzIs = st => !!st && !!st.brush && tzBrush(st.brush);
 const tzOn = l => !!(l && l.kind === 'ink' && (l.strokes || []).some(tzIs));
 // the layer's grid: the first Tatreez stroke's size (every Tatreez stroke of the layer is on it), 0 with none
 function tzGrid(g) { const st = ((g && g.strokes) || []).find(tzIs); return st ? +st.w || 0 : 0; }
@@ -402,7 +404,7 @@ function tzHandChanged() { if (typeof syncBar === 'function') syncBar(); tzCurso
 /* ---------------- the Switcher ---------------- */
 // Hold Tab with the Tatreez brush: the categories; Shift + Tab: the motifs of the one in hand. Picking puts it in hand.
 function tzHudOpen(sub) {
-  if (tool !== 'brush' || brushId() !== 'tatreez') return false;
+  if (tool !== 'brush' || !tzBrush(brushId())) return false;
   const keys = 'scroll to switch<br><kbd>Tab</kbd> category &nbsp; <kbd>Shift</kbd><kbd>Tab</kbd> motif', cat = tzCatNow();
   const catName = (TZ_CATS.find(c => c[0] === cat) || TZ_CATS[6])[1];
   if (!sub) {
@@ -427,7 +429,7 @@ function tzHudOpen(sub) {
 /* ---------------- keys while the brush is in hand ---------------- */
 // R turns the motif in hand a quarter, Shift R flips it, Esc puts it down (then closes the motif builder). Only with the Tatreez brush (or the Line
 // tool with it) in hand; otherwise R / Shift R / Esc keep their own meaning.
-const tzInHand = () => (tool === 'brush' || tool === 'line') && brushId() === 'tatreez';
+const tzInHand = () => (tool === 'brush' || tool === 'line') && tzBrush(brushId());
 addEventListener('keydown', e => {
   if (!tzInHand() || wingHud || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.target.matches?.('input, select, textarea, [contenteditable], [contenteditable] *') || document.querySelector('dialog[open]')) return;
@@ -556,7 +558,7 @@ function tzBarParts() {
     { type: 'el', chip: 'Thread', label: t.code || t.name || 'Thread ' + ((th.indexOf(t)) + 1), svg: `<rect x="5" y="5" width="22" height="22" rx="3" fill="${t.color}" stroke="currentColor" stroke-width="1.5"/>`, el: tzThreadsEl },
   ];
 }
-const tzBarKey = () => (brushId() === 'tatreez' ? JSON.stringify([TZ.motif && TZ.motif.id, TZ.rot, TZ.flip, TZ.thread, (tzLayer() || {}).tzThreads || 0, tzLibrary().length]) : '');
+const tzBarKey = () => (tzBrush(brushId()) ? JSON.stringify([TZ.motif && TZ.motif.id, TZ.rot, TZ.flip, TZ.thread, (tzLayer() || {}).tzThreads || 0, tzLibrary().length]) : '');
 
 /* ---------------- the symmetry builder ---------------- */
 // Canvas menu (design mode, Tatreez brush) › Build motif…: a square frame of odd size (a centre cell) on the layer, right
@@ -1047,6 +1049,8 @@ function tzTfTarget() {
   return { l, s, p, whole: s.length === l.strokes.length && p.length === l.paths.length && !(l.cells && l.cells.size) };
 }
 const tzTfHas = q => !!(q && q.l && q.s.some(i => tzIs(q.l.strokes[i])));
+// Flip on a glyph (app-glyph.js), about the line at m (units; the nearest cell's edge or middle): the motifs mirrored too, all by the same cells
+const tzFlipStroke = (st, up, m, w) => { const P = Math.round(m / w * 2) / 2; return tzTurnStroke(st, TZ_TURNS[up ? 'fv' : 'fh'], up ? [0, P] : [P, 0], w); };
 // a turn function of app-stroketf.js's rows (f(point, middle)) as one of TZ_TURNS, or null
 function tzTurnKind(f) {
   let u, v;
@@ -1193,7 +1197,7 @@ addEventListener('DOMContentLoaded', () => {
   // any other shift of a Tatreez drawing: whole cells
   const shift0 = shiftGlyph;
   shiftGlyph = function (g, dc, dr, base) {
-    const w = designing() && tzOn(g) && tzGrid(g);
+    const w = tzGrid(g);      // (a glyph's or a letter's too: a unit is not a whole number of stitches, and each motif fell its own way)
     return w ? shift0.call(this, g, tzStep(dc, w, TZ_NUDGE.on), tzStep(dr, w, TZ_NUDGE.on), base) : shift0.apply(this, arguments);
   };
   const nudge0 = sgNudge;
