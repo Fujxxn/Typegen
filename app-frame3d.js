@@ -151,7 +151,18 @@ const f3dUpright = l => !tfOn(l) && !warpOf(l) && !(typeof meshOf === 'function'
 // A scene as a key for what is kept of it. A mesh (an imported model, a converted shape: tens of thousands of numbers) goes
 // in as two running sums over every number of its arrays, not as text: writing megabytes of digits on every paint made
 // panning past a frame with a model slow. Every number counts, so a vertex moved in Edit Mode still changes the key.
+// Outside a frame nothing changes a mesh in place: its sums are kept then, with a few of its numbers to know it by (a drawing
+// stroke beside a scanned model added them all up at every move)
+let f3dSigs = new WeakMap();
+const f3dFew = m => { let s = ''; for (const key in m) { const v = m[key]; if (v && v.length > 0) for (let i = 0, d = Math.max(1, v.length >> 4); i < v.length; i += d) s += v[i] + ','; } return s; };
 function f3dMeshSig(m) {
+  if (F3D) { f3dSigs = new WeakMap(); return f3dMeshSum(m); }
+  const few = f3dFew(m);
+  let e = f3dSigs.get(m);
+  if (!e || e.few !== few) f3dSigs.set(m, e = { few, sig: f3dMeshSum(m) });
+  return e.sig;
+}
+function f3dMeshSum(m) {
   let a = 2166136261, b = 5381;
   const rest = [];
   for (const key in m) {
