@@ -17,7 +17,7 @@ const FIRST_TIPS = {
   lettering: 'Type a word at the top left, then draw over its letters: B brush · P pen',
   '3d': 'Shift A adds an object · click one, then G moves, R turns, S resizes it',
 };
-function firstTip() { toast(FIRST_TIPS[font.mode] + ' · Ctrl P finds any command · ? shows every shortcut', 10000, true); }
+function firstTip() { if (startSays()) return; toast(FIRST_TIPS[font.mode] + ' · Ctrl P finds any command · ? shows every shortcut', 10000, true); }      // (startSays: an empty canvas shows it as stickers, app-fun-start.js)
 const firstTipOn = () => !$('#toast').hidden && $('#toast').classList.contains('tip');
 (function boot() {
   modesCheck();                        // every mode has every required hook (app-modes.js): a half-made mode stops here, loudly

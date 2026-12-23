@@ -10456,6 +10456,18 @@
       SeedLib.open(); await wait(100); const bg = getComputedStyle($('.seedlib-nav .b.on')).backgroundImage; need(/gradient/.test(bg), 'the pack in hand has no foil'); skSet('play', false); need(getComputedStyle($('.seedlib-nav .b.on')).backgroundImage === 'none', 'the plain library is not back'); SeedLib.close();
       need(!slaps().length, 'not the plain window again');
       res.funPacks = 'ok';
+    } else if (scene === 'fun-start') {
+      // How to begin, on an empty canvas (app-fun-start.js): each sticker does the first thing, all gone when work starts
+      const need = (ok, msg) => { if (!ok) throw new Error('fun-start: ' + msg); }, st = () => $$('#fnStart button');
+      T.setMode('design'); setTool('move'); draw(); need(designEmpty() && !st().length, 'on under ?regress without being asked for, or the canvas is not empty');
+      skSet('play', true); need(st().length === 4 && st().every(b => b.title && b.offsetWidth) && getComputedStyle($('#fnStart')).pointerEvents === 'none', 'the stickers are not there');
+      const r = st()[0].getBoundingClientRect(), c = cv.getBoundingClientRect(); need(r.left > c.left && r.right < c.right && r.top > c.top, 'they lie off the canvas');
+      for (const [i, t] of [[0, 'brush'], [1, 'text'], [3, 'shapes']]) { click(st()[i]); need(T.tool === t && !st().length, `sticker ${i} takes ${T.tool}`); setTool('move'); need(st().length === 4, 'not back on an empty canvas'); }
+      firstTip(); need(!firstTipOn(), 'the first-run message says it a second time'); $('#toast').hidden = true;
+      T.addInkLayer(); currentLayer().strokes.push({ w: 1, pts: [0, 0, 20, 20] }); draw(); need(!st().length, 'still there over the first stroke');
+      T.setMode('lettering'); need(st().length === 3, 'no words to start from'); click(st()[1]); need(T.piece.text === 'Moon' && !st().length, 'the word: ' + T.piece.text);
+      T.setMode('design'); currentLayer().strokes.length = 0; draw(); need(st().length === 4, 'not back once it is empty'); skSet('play', false); need(!st().length, 'its switch leaves it on');
+      res.funStart = 'ok';
     } else if (scene === 'switchskin') {
       // the Arcade skin of the Switcher and the Variant Switcher (app-switchskin.js): the same card, keys, wheel and clicks
       const need = (ok, msg) => { if (!ok) throw new Error('switchskin: ' + msg); };

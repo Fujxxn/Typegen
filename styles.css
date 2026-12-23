@@ -2809,7 +2809,7 @@ body #bbKinds .bb-chip.icon[data-chip="Thread"] > svg:first-child { display: blo
 #tzTextBar .tzt-text { width: 130px; }
 #tzTextBar .tzt-rows { width: 44px; }
 #tzTextBar label { display: flex; align-items: center; gap: 2px; white-space: nowrap; }
-#tzTextBar input[type=checkbox] { height: auto; margin: 0; }
+#tzTextBar input[type=checkbox] { width: 13px; height: 13px; margin: 0; padding: 0; }
 #tzThreads .tz-add { align-self: flex-start; margin-top: 2px; padding: 3px 6px; font-size: 11px; line-height: 1.2; }
 /* the stitch chart dialog (app-tatreez-chart.js): a small glass card in the middle */
 #tzChartDlg { position: fixed; z-index: 60; left: 50%; top: 40%; transform: translate(-50%, -50%); display: flex; flex-direction: column; gap: 6px; min-width: 220px; padding: 12px 14px;
