@@ -234,6 +234,8 @@ function thumbHide() {
   stkLibOpen = function (l) {
     open(l);
     if (!stkLibEl || !THUMB_ON) return;
+    // (the preview says what it does: the plain tooltip would lie over its picture)
+    for (const t of stkLibEl.querySelectorAll('.stk-tile')) if (t.title && t.dataset.id && t.dataset.id !== 'brush' && !t.dataset.id.startsWith('item:')) { t.setAttribute('aria-description', t.title); t.removeAttribute('title'); }
     let ptr = null;
     const at = (t, byPointer) => { clearTimeout(wait); wait = setTimeout(() => { if (stkLibEl && stkLibEl.contains(t) && !t.hidden) thumbShow(t, byPointer ? ptr : null); }, 140); };
     stkLibEl.addEventListener('pointerover', e => { const t = e.target.closest('.stk-tile'); ptr = { x: e.clientX, y: e.clientY }; if (t) at(t, true); else { clearTimeout(wait); thumbHide(); } });

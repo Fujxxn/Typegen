@@ -5403,6 +5403,7 @@
       document.querySelector('#lyProps .stk-add').click(); await wait(60);
       const tiles = [...document.querySelectorAll('.stk-lib .stk-tile')].filter(t => t.dataset.id && t.dataset.id !== 'brush' && !t.dataset.id.startsWith('item:'));
       need(tiles.length >= 20, 'the menu has only ' + tiles.length + ' modifier tiles');
+      need(tiles.every(t => !t.title && t.getAttribute('aria-description')), 'a tile with a preview has a plain tooltip too, which lies over it');
       const t0 = performance.now(), none = tiles.map(t => t.dataset.id).filter(id => !thumbMake(id));
       res.made = tiles.length - none.length; res.ms = Math.round(performance.now() - t0);
       need(!none.length, 'no preview for: ' + none.join(', '));
