@@ -12616,6 +12616,9 @@
       T.setTool('gradient'); await wait(30); { const g0 = JSON.stringify(GRAD.c); gradEditor(); $$('.gt-presets button')[4].click(); need(JSON.stringify(GRAD.c) !== g0, 'no preset taken'); const b = $('.gt-cancel'); b.focus(); on(b, 'Enter'); need(!gtDlg.open && JSON.stringify(GRAD.c) === g0, 'Enter on Cancel keeps the gradient'); }
       // the tools say their key and what they do; the Export menu has what File has
       for (const b of $$('#toolbar [data-slot], #toolbar [data-tool]').filter(b => b.offsetParent)) need(b.title.split('\n').length >= 2, 'a tool does not say what it does: ' + b.title);
+      // a layer's own menu fits a small screen whole, and nothing in it was lost
+      selectLayer(l.id); layerMenu(300, 300); need(pop.scrollHeight <= pop.clientHeight + 1 && pop.offsetHeight < 640, 'the layer menu is too long: ' + pop.offsetHeight);
+      { const has = popStack[0].el.innerText; for (const t of ['Rename', 'Duplicate', 'Hide', 'Lock', 'Up', 'Down', 'Layer Style…', 'Copy', 'Paste', 'Rasterize', 'Brush shape', 'New', 'Delete']) need(has.includes(t), 'the layer menu has no ' + t); } closePop();
       need(['JPEG', 'WebP', 'Copy picture'].every(n => modeHook('exportItems').some(i => i.label === n)), 'the Export menu has no JPEG, WebP or Copy picture');
       T.setTool('move');
     } else if (scene === 'firstuse') {

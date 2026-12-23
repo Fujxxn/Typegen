@@ -231,6 +231,7 @@ kbd { font: inherit; color: var(--muted); border: 1px solid var(--border); borde
 }
 .menu button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 6px 8px; }
 .menu button:hover:not(:disabled) { background: var(--accent-fill); }
+body.menu-keys .menu button:hover:not(:focus-visible, .open, .pop-icons button) { background: none; }
 .menu button:hover kbd, .menu button:focus-visible kbd { color: #fff; }
 .menu .mi { width: 16px; height: 16px; display: grid; place-items: center; flex: none; }
 .menu .mi svg { width: 16px; height: 16px; }
@@ -257,7 +258,7 @@ kbd { font: inherit; color: var(--muted); border: 1px solid var(--border); borde
 .menu .msw::after { content: ''; position: absolute; left: 2px; top: 2px; width: 9px; height: 9px; border-radius: 50%; background: #bbb; transition: transform 0.12s, background 0.12s; }
 .menu .msw.on { background: var(--accent); }
 .menu .msw.on::after { transform: translateX(11px); background: #fff; }
-.menu .pop-inline { display: flex; align-items: center; gap: 2px; padding: 2px 4px 2px 32px; }
+.menu .pop-inline { display: flex; align-items: center; gap: 2px; padding: 2px 4px 2px 33px; }
 .menu .pop-inline .pil { flex: 1; min-width: 0; padding-right: 8px; white-space: nowrap; }
 .menu .pop-inline button { width: auto; flex: none; justify-content: center; padding: 3px 7px; min-width: 24px; color: var(--muted); border: 1px solid var(--line-2, var(--border)); border-radius: 5px; font-size: 11px; }
 .menu .pop-inline button:hover:not(:disabled) { color: #fff; }
