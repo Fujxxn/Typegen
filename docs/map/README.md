@@ -109,7 +109,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-layermask.js` | 508 | [app-layermask.md](app-layermask.md) | Typegen app: layer masks (Photoshop's userMask) on every kind of layer, on adjustment layers and on groups, in design mode. A mask hides pa… |
 | `app-blend.js` | 64 | [app-blend.md](app-blend.md) | Typegen app: blend modes past a canvas's own (blend.js, blend-gpu.js) where layers are drawn: a layer, a clip group, a group, a clipped lay… |
 | `app-adjust.js` | 156 | [app-adjust.md](app-adjust.md) | Typegen app: adjustment layers (design mode): a layer that changes the colours of everything below it, and nothing on the layers themselves… |
-| `app-select.js` | 1257 | [app-select.md](app-select.md) | Typegen app: pixel selections, as Photoshop's, in design mode. One selection for the whole canvas, on no layer, shown by marching ants, mad… |
+| `app-select.js` | 1259 | [app-select.md](app-select.md) | Typegen app: pixel selections, as Photoshop's, in design mode. One selection for the whole canvas, on no layer, shown by marching ants, mad… |
 | `heavyfont.js` | 179 | [heavyfont.md](heavyfont.md) | Typegen: fonts with enormous glyphs (traced textures, sigil letters: ten thousand points a letter and more). The browser takes seconds to m… |
 | `fontfeat.js` | 117 | [fontfeat.md](fontfeat.md) | Typegen: OpenType features of a font file. A canvas has no font-feature-settings, so a feature that is off by default (discretionary ligatu… |
 | `app-fonts.js` | 238 | [app-fonts.md](app-fonts.md) | Typegen app: installed fonts. Every font on the computer, for text layers: the list, each face loaded from its own file when it is first wa… |
@@ -835,8 +835,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 980–1022  Transform selection  _(43 lines)_
 - 1023–1066  over the canvas: what is in hand  _(44 lines)_
 - 1067–1099  the options bar  _(33 lines)_
-- 1100–1217  menus and keys  _(118 lines)_
-- 1218–1257  once everything is loaded: what it adds to other parts  _(40 lines)_
+- 1100–1219  menus and keys  _(120 lines)_
+- 1220–1259  once everything is loaded: what it adds to other parts  _(40 lines)_
 
 ### app-fonts.js
 
