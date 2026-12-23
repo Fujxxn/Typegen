@@ -1954,6 +1954,8 @@
         T.design.layers.splice(0, 99, ...was); T.design.groups[0].open = true; T.selectLayer('a'); renderLayers(); need(f.hidden, 'the field stays'); }
       const h0 = hist.length; await sweep('.ly-lock', ['G1', 'b', 'a']); need(['a', 'b', 'g1', 'g2'].every(id => L(id).locked) && !L('c').locked && hist.length === h0 + 1, 'locks in one stroke'); await sweep('.ly-lock', ['a']); need(!L('a').locked && L('b').locked, 'one lock');
       await sweep('.ly-eye', ['a', 'b', 'G1']); need(['a', 'b', 'g1', 'g2'].every(id => !L(id).visible) && !T.design.groups[0].visible, 'eyes in one stroke'); T.togglePanel('props', true); await wait(100);
+      // a light layer stands on a dark plate in its thumbnail, a dark one on the white
+      { const corner = id => [...row(id).querySelector('.ly-thumb').getContext('2d').getImageData(0, 0, 1, 1).data]; L('a').color = '#fbf3df'; L('b').color = '#223344'; renderLayers(); for (const id of ['a', 'b']) { const c = row(id).querySelector('.ly-thumb'); if (c._paint) c._paint(); } need(corner('a')[3] === 255 && corner('a')[0] < 120 && corner('b')[3] === 0, 'a light layer has a blank thumbnail: ' + [corner('a'), corner('b')]); }
       // an artboard selected: Properties does not fold away under the pointer; F2 names it
       const y0 = $('#p-layers').getBoundingClientRect().top; row('B2').click(); await wait(200); need(Math.abs($('#p-layers').getBoundingClientRect().top - y0) < 2, 'Layers jumped as an artboard was selected');
       renameSel(); const f = lyList.querySelector('.ly-frame .ly-rename'); need(f && f.value === 'Two', 'F2 does not name the artboard'); f.value = 'Story'; f.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); need(T.design.boards[1].name === 'Story', 'the artboard name');

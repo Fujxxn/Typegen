@@ -105,7 +105,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-pvwork.js` | 229 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
 | `app-design.js` | 1601 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
 | `app-transform.js` | 424 | [app-transform.md](app-transform.md) | Typegen app: transform modes for pictures and text boxes (design mode, Move tool). Shares one scope with the other app files (classic scrip… |
-| `app-layers.js` | 1123 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
+| `app-layers.js` | 1134 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-layermask.js` | 508 | [app-layermask.md](app-layermask.md) | Typegen app: layer masks (Photoshop's userMask) on every kind of layer, on adjustment layers and on groups, in design mode. A mask hides pa… |
 | `app-blend.js` | 64 | [app-blend.md](app-blend.md) | Typegen app: blend modes past a canvas's own (blend.js, blend-gpu.js) where layers are drawn: a layer, a clip group, a group, a clipped lay… |
 | `app-adjust.js` | 159 | [app-adjust.md](app-adjust.md) | Typegen app: adjustment layers (design mode): a layer that changes the colours of everything below it, and nothing on the layers themselves… |
@@ -794,14 +794,14 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-layers.js
 
-- 7–1123  layers panel  _(1117 lines)_
-  - 29–167  many layers: rows kept, thumbnails painted only when they scroll into view  _(139 lines)_
-  - 168–201  finding a layer: a field over the list once it is long (LY_FIND_FROM layers)  _(34 lines)_
-  - 202–562  clipping masks in the list  _(361 lines)_
-  - 563–869  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(307 lines)_
-  - 870–880  blend, opacity, clipping: one row at the top of the Layers window (where Photoshop keeps them)  _(11 lines)_
-  - 881–950  position, size, flip: in the options bar while a picture is selected with the Move tool  _(70 lines)_
-  - 951–1123  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(173 lines)_
+- 7–1134  layers panel  _(1128 lines)_
+  - 29–178  many layers: rows kept, thumbnails painted only when they scroll into view  _(150 lines)_
+  - 179–212  finding a layer: a field over the list once it is long (LY_FIND_FROM layers)  _(34 lines)_
+  - 213–573  clipping masks in the list  _(361 lines)_
+  - 574–880  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(307 lines)_
+  - 881–891  blend, opacity, clipping: one row at the top of the Layers window (where Photoshop keeps them)  _(11 lines)_
+  - 892–961  position, size, flip: in the options bar while a picture is selected with the Move tool  _(70 lines)_
+  - 962–1134  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(173 lines)_
 
 ### app-layermask.js
 

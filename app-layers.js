@@ -69,6 +69,17 @@ function paintThumb(c, l, row, W, H, d) {
   g.translate((W - w * k) / 2 - bx[0] * k, (H - h * k) / 2 - bx[1] * k);
   g.scale(k, k);
   row._thumb = kindHook(l, 'thumb', g, k, d, row);
+  thumbPlate(g, W, H);
+}
+// cream text or a white drawing was lost on the thumbnail's white: what is light all over (whatever kind it is, told by the
+// pixels just painted) stands on a dark plate
+function thumbPlate(g, W, H) {
+  let px;
+  try { px = g.getImageData(0, 0, g.canvas.width, g.canvas.height).data; } catch (e) { return; }      // (a picture the page may not read)
+  let all = 0, seen = 0;
+  for (let i = 0; i < px.length; i += 4) { const a = px[i + 3]; if (!a) continue; all += a; if (0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2] < 215) seen += a; }
+  if (!all || seen > all * 0.12) return;
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-over'; g.globalAlpha = 1; g.fillStyle = '#4b5158'; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore();
 }
 
 let lyQ = '';                           // what is typed in Find a layer, in small letters ('': the whole list)
