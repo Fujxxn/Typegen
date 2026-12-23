@@ -128,7 +128,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-import.js` | 246 | [app-import.md](app-import.md) | Typegen app: SVG and PDF files dropped or placed (design mode). SVG: read by svgimport.js into shapes and placed as vector layers (kind 've… |
 | `app-retouch.js` | 837 | [app-retouch.md](app-retouch.md) | Typegen app: retouching pictures (design mode), from Picture tools: Clone stamp, Healing brush, Spot healing, Content-aware fill, Content-a… |
 | `app-seethru.js` | 211 | [app-seethru.md](app-seethru.md) | Typegen app: see-through background removal. One click on a picture of glass, a plastic bag, cling film, ice or smoke: the backdrop goes an… |
-| `app-commands.js` | 366 | [app-commands.md](app-commands.md) | Typegen app: ways to reach things that take no room on screen until they are wanted. - the command palette (Ctrl P): type a few letters of … |
+| `app-commands.js` | 367 | [app-commands.md](app-commands.md) | Typegen app: ways to reach things that take no room on screen until they are wanted. - the command palette (Ctrl P): type a few letters of … |
 | `app-growth.js` | 368 | [app-growth.md](app-growth.md) | Typegen app: Growth on ink and text layers (design mode). The layer's own shape is read as a mask, growth.js grows parts from its skeleton … |
 | `app-fx.js` | 847 | [app-fx.md](app-fx.md) | Typegen app: Layer Style (Photoshop's fx), the app side. Shares one scope with the other app files: classic scripts, loaded in order by ind… |
 | `app-stack.js` | 579 | [app-stack.md](app-stack.md) | Typegen app: the modifier stack (Blender's), in Properties › Effects. A layer's effects as cards, first applied at the top: Typegen's own e… |
@@ -982,12 +982,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-commands.js
 
-- 14–366  commands  _(353 lines)_
-  - 22–262  the command palette  _(241 lines)_
-  - 263–311  the tool pie: hold `  _(49 lines)_
-  - 312–323  the window in use, filling the work area (Shift \)  _(12 lines)_
-  - 324–347  keys  _(24 lines)_
-  - 348–366  right-click a glyph tile: that glyph's own menu  _(19 lines)_
+- 14–367  commands  _(354 lines)_
+  - 22–263  the command palette  _(242 lines)_
+  - 264–312  the tool pie: hold `  _(49 lines)_
+  - 313–324  the window in use, filling the work area (Shift \)  _(12 lines)_
+  - 325–348  keys  _(24 lines)_
+  - 349–367  right-click a glyph tile: that glyph's own menu  _(19 lines)_
 
 ### app-growth.js
 

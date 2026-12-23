@@ -76,6 +76,7 @@ const CMD_WORDS = [
   [/^View: Snap/, 'smart guides, magnet, stick'], [/^View: New guide/, 'margin, line'], [/^View: Layout grid/, 'columns, margins, baseline'],
   [/^View: Zoom to (fit|drawing)/, 'fit to screen, see everything, centre view, find my drawing, lost, show all'], [/^View: Zoom to 100/, 'actual size, real size'],
   [/^View: Hide interface/, 'hide panels, distraction free, zen, preview, presentation'], [/^View: Full screen/, 'presentation, bigger window'],
+  [/^File: Place in design/, 'use in a poster, put 3d in my design, send to design, insert, copy to design'],
   [/^View: Proof/, 'proof colors, cmyk preview, soft proof'],
   [/^Window: Layout: |^Window: Reset layout/, 'workspace, restore panels, missing panel, lost panel'], [/^Window: Properties/, 'inspector, settings, options'],
   [/^Window: Colours/, 'color picker, swatches, palette, eyedropper, fill, recolour'], [/^Window: Glyphs/, 'characters, letters, alphabet'],

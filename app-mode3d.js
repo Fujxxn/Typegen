@@ -103,7 +103,7 @@ const M3D_MENU_KEEP = { file: /^(Open project|Save project|Take snapshot|Restore
 function m3dMenus(name, items) {      // its menus hook: the rows kept, File's own first (its exports are its fileExports)
   if (!M3D_MENU_KEEP[name]) return items;
   const out = items.filter(i => i === 'sep' || (i && M3D_MENU_KEEP[name].test(i.label || '')));
-  if (name === 'file') out.unshift({ label: 'New 3D scene', run: m3dNew }, { label: 'Import model (.obj, .glb, .fbx)…', run: f3dImportPick }, 'sep');
+  if (name === 'file') out.unshift({ label: 'New 3D scene', run: m3dNew }, { label: 'Import model (.obj, .glb, .fbx)…', run: f3dImportPick }, 'sep', { label: 'Place in design', run: m3dPlace }, 'sep');      // (it was only in the Object and right-click menus, and the search did not know it)
   return out.filter((i, k, a) => i !== 'sep' || (k > 0 && k < a.length - 1 && a[k - 1] !== 'sep'));
 }
 // keys the 3D view lets through to the app in the mode (cam3d attach passKey): open, export, palette, preferences,
