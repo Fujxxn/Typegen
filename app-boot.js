@@ -29,7 +29,7 @@ layersToPath = stepLate(layersToPath); mediaReplace = stepLate(mediaReplace);
     if (!localStorage.getItem('typegen.hint.v3')) {
       localStorage.setItem('typegen.hint.v3', '1');
       toast((designing() ? 'B brush · T text · drop a picture on the canvas' : 'Pick a letter, then draw it: P pen · B brush · File › Import a font to start from a real one') + ' · Ctrl P finds any command · ? shows every shortcut', 10000, true);
-      cv.addEventListener('pointerdown', () => { if ($('#toast').classList.contains('tip')) $('#toast').hidden = true; }, { once: true });
+      for (const el of [cv, $('#modeSeg')]) el.addEventListener(el === cv ? 'pointerdown' : 'click', () => { if ($('#toast').classList.contains('tip')) $('#toast').hidden = true; }, { once: true });      // (another mode has other keys)
     }
   } catch (e) { /* ignore */ }
 })();

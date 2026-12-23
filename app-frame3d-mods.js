@@ -21,7 +21,8 @@ const F3M_CSS = `#lyProps .f3m-card{border-top:1px solid var(--border);padding-t
 #lyProps .f3m-head{display:flex;align-items:center;gap:2px;height:24px}#lyProps .f3m-head>svg{width:14px;height:14px;flex:none;margin:0 4px 0 2px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round;color:var(--muted)}
 #lyProps .f3m-head>span{flex:1;min-width:0;font-size:var(--fs-body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #lyProps .f3m-b{flex:none;width:22px;height:22px;padding:0;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:var(--muted);cursor:pointer}#lyProps .f3m-b:hover{background:var(--panel-2);color:var(--text)}
-#lyProps .f3m-b svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}#lyProps .f3m-card.off .f3m-head>span{color:var(--muted)}`;
+#lyProps .f3m-b svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}#lyProps .f3m-card.off .f3m-head>span{color:var(--muted)}
+body #lyProps .f3m-add.ly-tools>.ly-tog[data-label]::after{content:attr(data-label)!important;font-size:var(--fs-body);white-space:nowrap}`;
 
 /* ---------------- adding, moving, removing, applying ---------------- */
 function f3mTargets() { return F3D ? f3dSelObjs() : []; }
@@ -69,7 +70,8 @@ function f3mSection(l, K) {
 }
 function f3mRows(K, id) {
   const { L, mk } = K, O = () => L().scene.objects.find(o => o.id === id) || {}, mods = O().mods || [];
-  const add = K.strip(...TGMods3D.TYPES.map(t => K.act(F3M_ICON[t], 'Add ' + TGMods3D.NAMES[t] + ' modifier', () => f3mAdd(t, [O()]))));
+  const add = K.strip(...TGMods3D.TYPES.map(t => { const b = K.act(F3M_ICON[t], 'Add ' + TGMods3D.NAMES[t] + ' modifier', () => f3mAdd(t, [O()])); b.dataset.label = '+ ' + TGMods3D.NAMES[t]; b.replaceChildren(); return b; }));
+  add.classList.add('f3m-add');      // (by name: three small symbols alone said nothing)
   return [...withModifierFields(() => mods.map((m, i) => f3mCard(K, id, i, m)), () => mods.some(m => holdTo(m, TGMods3D.clean(JSON.parse(JSON.stringify(m)))))), add];
 }
 function f3mCard(K, id, i, m0) {

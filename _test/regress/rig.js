@@ -9624,6 +9624,9 @@
       { const s = put('adj'); stkClose(); stkShow(W(), 0); await wait(20); const f = document.querySelector('.stk-pop input[aria-label="Blur"]'), type = v => { f.value = v; for (const t of ['input', 'change']) f.dispatchEvent(new Event(t, { bubbles: true })); };
         type('1'); type('0'); need(s[0].a.blur === 0, 'Blur typed back to 0 stays ' + s[0].a.blur); type('5000'); need(+f.value === s[0].a.blur && s[0].a.blur === 10, 'Blur past its end shows ' + f.value + ' for ' + s[0].a.blur);
         need(getComputedStyle(document.querySelector('.stk-pop-head .stk-x')).opacity === '1', 'the close button of a modifier\'s settings is not seen'); stkClose(); }
+      // Wireframe on the dark view: an object that is not selected can be seen
+      { const sc = f3dClean(M3D_EMPTY()), c = TGGL3D.render(sc, sc.camera, 200, 200, { editing: false, shading: 'wire', backdrop: F3D_BACKDROP }), g = document.createElement('canvas').getContext('2d'); g.canvas.width = g.canvas.height = 200; g.drawImage(c, 0, 0, 200, 200, 0, 0, 200, 200);
+        const d = g.getImageData(0, 0, 200, 200).data; let lit = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 90) lit++; need(lit > 100, 'the wire of an unselected cube: ' + lit + ' light px'); }
       if (bad.length) throw new Error('effectfinds: ' + bad.join(' | '));
       res.ok = true;
     } else if (scene === 'soakfinds') {
