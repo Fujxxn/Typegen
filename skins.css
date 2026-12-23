@@ -230,7 +230,7 @@
   background: linear-gradient(var(--pl-lit) 0 1px, var(--pl) 1px 60%, var(--pl-low)); }
 .sk-drive .panel > .panel-head:hover { background: linear-gradient(var(--pl-lit) 0 2px, var(--pl) 2px 72%, var(--pl-low)); }
 .sk-drive .panel > .panel-head > .icon-btn, .sk-drive .panel > .panel-head > .icon-btn.on { color: var(--pl-ink); opacity: 1; }
-.sk-drive .panel > .panel-head > .p-close { opacity: 0; } .sk-drive .panel > .panel-head:is(:hover, :focus-within) > .p-close, .sk-drive .panel.floating > .panel-head > .p-close { opacity: 1; }
+.sk-drive .panel > .panel-head > .p-close { opacity: 0.8; }      /* (there without the pointer, as in the plain look) */ .sk-drive .panel > .panel-head:is(:hover, :focus-within) > .p-close, .sk-drive .panel.floating > .panel-head > .p-close { opacity: 1; }
 .sk-drive .panel > .panel-head > .icon-btn:is(:hover, .on) { background: color-mix(in srgb, var(--pl-ink) 20%, transparent); }
 .sk-drive .panel > .panel-head > .icon-btn:disabled { opacity: 0.6; }
 .sk-drive .p-tab, .sk-drive .p-tab:hover, .sk-drive .p-tab.on { color: var(--pl-ink); }
