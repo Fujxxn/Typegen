@@ -607,10 +607,33 @@ function TGEngineFastFactory() {
   // Cuts (holes, carves) are traced on a picture of 10 to 110 pixels a drawing unit: a drawing a few hundredths of a unit
   // across lost them in its pixels, and one of thousands asked for a picture no browser makes. Outside 2 to 400 units
   // across, the ink and its cuts are brought to that size, cut, and put back.
+  // outlines and cuts in groups whose boxes come within a unit of each other
+  function boxParts(ink, cuts) {
+    const all = [...ink.map(c => ({ c, k: 0 })), ...cuts.map(c => ({ c, k: 1 }))];
+    for (const o of all) { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const g of o.c) for (let i = 1; i + 1 < g.length; i += 2) { if (g[i] < x0) x0 = g[i]; if (g[i] > x1) x1 = g[i]; if (g[i + 1] < y0) y0 = g[i + 1]; if (g[i + 1] > y1) y1 = g[i + 1]; } o.b = [x0, y0, x1, y1]; }
+    const parts = [];
+    for (const o of all.slice().sort((a, b) => a.b[0] - b.b[0])) {
+      const p = { b: o.b.slice(), has: [o] };
+      for (let i = parts.length - 1; i >= 0; i--) { const q = parts[i]; if (q.b[0] <= p.b[2] + 1 && q.b[2] >= p.b[0] - 1 && q.b[1] <= p.b[3] + 1 && q.b[3] >= p.b[1] - 1) { p.b = [Math.min(p.b[0], q.b[0]), Math.min(p.b[1], q.b[1]), Math.max(p.b[2], q.b[2]), Math.max(p.b[3], q.b[3])]; p.has = q.has.concat(p.has); parts.splice(i, 1); i = parts.length; } }
+      parts.push(p);
+    }
+    const nth = new Map(all.map((o, i) => [o, i]));
+    return parts.map(p => { p.has.sort((a, b) => nth.get(a) - nth.get(b)); return { b: p.b, ink: p.has.filter(o => !o.k).map(o => o.c), cuts: p.has.filter(o => o.k).map(o => o.c) }; });
+  }
   function carve(carve0, ink, cuts, pixels, crisp, mayEmpty) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     if (ink && cuts && cuts.length) for (const c of ink) for (const g of c) for (let i = 1; i + 1 < g.length; i += 2) { if (g[i] < x0) x0 = g[i]; if (g[i] > x1) x1 = g[i]; if (g[i + 1] < y0) y0 = g[i + 1]; if (g[i + 1] > y1) y1 = g[i + 1]; }
     const D = Math.max(x1 - x0, y1 - y0);
+    // (one picture of it all is no finer than its room allows: pieces far apart are cut each by itself, those no cut is near not at all)
+    if (D > 0 && (x1 - x0 + 1) * (y1 - y0 + 1) > (pixels || 2.5e6) / 1296) {
+      const parts = boxParts(ink, cuts);
+      if (parts.length > 1 && Math.max(...parts.map(q => (q.b[2] - q.b[0] + 1) * (q.b[3] - q.b[1] + 1))) < (x1 - x0 + 1) * (y1 - y0 + 1) / 3) {
+        const out = [];
+        let ok = true;
+        for (const q of parts) { if (!q.cuts.length) { out.push(...q.ink); continue; } if (!q.ink.length) continue; const r = carve(carve0, q.ink, q.cuts, pixels, crisp, mayEmpty); if (!Array.isArray(r)) { ok = false; break; } for (const c of r) out.push(c); }
+        if (ok) return out;
+      }
+    }
     if (!(D > 0) || (D >= 2 && D <= 400)) return carve0(ink, cuts, pixels, crisp, mayEmpty);
     const s = D < 2 ? 2 / D : 400 / D, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
     const move = (cs, f, b) => cs.map(c => { const o = c.map(g => { const t = [g[0]]; for (let i = 1; i + 1 < g.length; i += 2) t.push((g[i] - cx) * f + b[0], (g[i + 1] - cy) * f + b[1]); return t; }); return o; });
@@ -756,14 +779,66 @@ function TGEngineFastFactory() {
   const scaleStroke = (st, s) => { const o = { ...st, w: st.w * s, pts: st.pts.map(v => v * s) }; for (const k of UNIT_KEYS) if (typeof o[k] === 'number') o[k] *= s; return o; };
   const scaleBack = (cs, s) => cs.map(c => { const o = c.map(g => { const t = [g[0]]; for (let i = 1; i < g.length; i++) t.push(g[i] / s); return t; }); const f = (c.fine || 1) * s; if (f > 1) o.fine = f; return o; });
   const DRAG_VIEWS = new WeakMap();      // the drag -> per group, a view of it (what an engine keeps on the drag stays with it)
+  // A stroke thousands of times as long as it is wide (drawn with a tiny brush while zoomed far out) takes a brush minutes, and
+  // the page stands still meanwhile, at every start again. Past LONG widths it is drawn as a plain line of its width.
+  const LONG = 20000, LONG_FINE = 1000, IN_HAND = 5;      // (LONG_FINE: brushes that cost milliseconds a width; while it is drawn: a fifth)
+  const hasNode = (b, t) => !!b && Array.isArray(b.nodes) && b.nodes.some(n => n && t.includes(n.type));
+  const brushOf = (st, brushes) => (st.brush && Array.isArray(brushes) ? brushes.find(x => x && x.id === st.brush) : null);
+  function tooLong(st, brushes, quick) {
+    const p = st.pts;
+    if (!st.brush || !p || !(st.w > 0)) return false;
+    let L = 0;
+    for (let i = 3; i < p.length; i += 2) L += Math.hypot(p[i - 1] - p[i - 3], p[i] - p[i - 2]);
+    L *= quick ? IN_HAND / st.w : 1 / st.w;
+    return L > LONG_FINE && (L > LONG || hasNode(brushOf(st, brushes), ['ribs', 'ribwork', 'outline']));
+  }
+  // Outline ink is joined on one page grid that covers every stroke of the drawing: two sketches far apart, or one in the other
+  // corner of a poster, made the grid coarse and both of them blunt, thick blots. Groups that cannot reach each other are drawn
+  // by themselves where that page would be too big (PAGE: in line widths, about where the grid stops being fine) and mostly empty.
+  const PAGE = 1e5;
+  function pagesApart(groups, strokes, brushes) {
+    const mine = groups.map(g => g.some(i => hasNode(brushOf(strokes[i], brushes), ['outline'])));
+    if (mine.filter(Boolean).length < 2) return null;
+    const area = b => (b[2] - b[0]) * (b[3] - b[1]);
+    let all = null, big = 0, lw = Infinity;
+    groups.forEach((g, k) => {
+      if (!mine[k]) return;
+      let b = [Infinity, Infinity, -Infinity, -Infinity];
+      for (const i of g) {
+        const st = strokes[i], q = boxOf(st.pts), n = (brushOf(st, brushes) || { nodes: [] }).nodes.find(n => n && n.type === 'outline'), line = n && n.params && +n.params.line || 0.07;
+        b = [Math.min(b[0], q[0] - st.w), Math.min(b[1], q[1] - st.w), Math.max(b[2], q[2] + st.w), Math.max(b[3], q[3] + st.w)];
+        if (n) lw = Math.min(lw, line * st.w);
+      }
+      big = Math.max(big, area(b));
+      all = all ? [Math.min(all[0], b[0]), Math.min(all[1], b[1]), Math.max(all[2], b[2]), Math.max(all[3], b[3])] : b;
+    });
+    return all && area(all) > PAGE * 2 * lw * lw && area(all) > 3 * big ? mine : null;
+  }
+  // what a finished group looked like while another is drawn: the coarse pass makes only the group in hand anew
+  const APART = new Map(), APART_KEEP = 200;
   function anySize(orig, self, input) {
     const strokes = input && input.strokes;
     if (!Array.isArray(strokes) || !strokes.length || input.links) return orig.call(self, input);
-    const groups = strokeGroups(strokes), fs = groups.map(g => factorOf(g.map(i => strokes[i]), input.brushes));
-    if (fs.every(f => f === 1)) return orig.call(self, input);
+    if (typeof input.plain === 'function') {
+      const long = new Set();
+      strokes.forEach((st, i) => { if (tooLong(st, input.brushes, input.quick)) long.add(i); });
+      if (long.size) {
+        const idx = strokes.map((st, i) => i).filter(i => !long.has(i)), back = o => (o >= 0 && o < idx.length ? idx[o] : o === idx.length + 1 ? strokes.length + 1 : o);
+        const r = idx.length ? anySize(orig, self, { ...input, strokes: idx.map(i => strokes[i]), mine: input.mine ? idx.map(i => input.mine[i]) : undefined }) : { pieces: [], cuts: [], drilled: false };
+        const pieces = r.pieces.map(p => ({ ...p, order: back(p.order) })), cuts = r.cuts.map(q => ({ ...q, at: back(q.at) }));
+        for (const i of long) {
+          if (input.mine && !input.mine[i]) continue;
+          const out = []; input.plain(strokes[i], out);
+          if (strokes[i].neg || strokes[i].kind === 'carve') cuts.push({ at: i, crisp: true, cut: out }); else pieces.push({ order: i, contours: out });
+        }
+        return { pieces: pieces.map((p, i) => [p, i]).sort((a, b) => a[0].order - b[0].order || a[1] - b[1]).map(x => x[0]), cuts, drilled: r.drilled };
+      }
+    }
+    const groups = strokeGroups(strokes), fs = groups.map(g => factorOf(g.map(i => strokes[i]), input.brushes)), apart = pagesApart(groups, strokes, input.brushes);
+    if (!apart && fs.every(f => f === 1)) return orig.call(self, input);
     // one call for the groups drawn as they are, one for each group drawn at another size
     const calls = [], same = [];
-    groups.forEach((g, k) => { if (fs[k] === 1) same.push(...g); else calls.push({ idx: g, s: fs[k] }); });
+    groups.forEach((g, k) => { if (fs[k] !== 1 || (apart && apart[k])) calls.push({ idx: g, s: fs[k], alone: !!apart && apart[k] }); else same.push(...g); });
     if (same.length) calls.unshift({ idx: same.sort((a, b) => a - b), s: 1 });
     const pieces = [], cuts = [];
     let drilled = false;
@@ -779,7 +854,9 @@ function TGEngineFastFactory() {
         drag = v;
       }
       const m = input.metrics && s !== 1 ? Object.fromEntries(Object.entries(input.metrics).map(([k, v]) => [k, typeof v === 'number' ? v * s : v])) : input.metrics;
-      const r = orig.call(self, { ...input, strokes: sub, mine: input.mine ? idx.map(i => input.mine[i]) : undefined, drag, metrics: m });
+      const hold = c.alone && input.quick && !(input.drag && idx.includes(strokes.indexOf(input.drag.st))) ? JSON.stringify([sub, idx.map(i => !input.mine || !!input.mine[i]), idx.map(i => brushOf(strokes[i], input.brushes)), m, s]) : '';
+      const kept = hold && APART.get(hold), r = kept && kept.by === orig ? kept.r : orig.call(self, { ...input, strokes: sub, mine: input.mine ? idx.map(i => input.mine[i]) : undefined, drag, metrics: m });
+      if (hold) { APART.delete(hold); APART.set(hold, { by: orig, r }); if (APART.size > APART_KEEP) APART.delete(APART.keys().next().value); }
       const back = o => (o >= 0 && o < idx.length ? idx[o] : o === idx.length + 1 ? strokes.length + 1 : o);
       for (const p of r.pieces) pieces.push({ order: back(p.order), contours: s === 1 ? p.contours : scaleBack(p.contours, s) });
       for (const q of r.cuts) cuts.push({ ...q, at: back(q.at), cut: s === 1 ? q.cut : scaleBack(q.cut, s) });
@@ -797,7 +874,7 @@ function TGEngineFastFactory() {
     try { e.drawGlyph = f; } catch (x) { /* a frozen engine object: always the full pass */ }
     return e;
   }
-  return { kit, patch, wire, isMeta, FINE, textOf, hashOf, RULES, clustersOf, strokeGroups, factorOf, widthOf, BAND, setQuick: v => { QUICK = !!v; }, forget: () => { KEPT.clear(); KEPT_QUICK.clear(); VEIL.clear(); VEIL_QUICK.clear(); LIVE.length = 0; } };
+  return { kit, patch, wire, isMeta, FINE, textOf, hashOf, RULES, clustersOf, strokeGroups, factorOf, widthOf, tooLong, pagesApart, BAND, setQuick: v => { QUICK = !!v; }, forget: () => { APART.clear(); KEPT.clear(); KEPT_QUICK.clear(); VEIL.clear(); VEIL_QUICK.clear(); LIVE.length = 0; } };
 }
 if (typeof window !== 'undefined') window.TGEngineFast = TGEngineFastFactory();
 if (typeof module !== 'undefined') module.exports = { TGEngineFastFactory };

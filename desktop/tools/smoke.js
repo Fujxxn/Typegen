@@ -2,7 +2,8 @@
    the window opens on the app, a stroke can be drawn with the mouse, a project saves to disk and opens again,
    a PNG exports, and prompt() answers. Exit 1 if any step fails.
      node desktop/tools/smoke.js [--exe <path to a built Typegen.exe>] [--shot <png>]
-   Without --exe it runs from source (desktop/node_modules/electron). Start it from PowerShell, not Git Bash. */
+   Without --exe it runs from source (desktop/node_modules/electron). Start it from PowerShell, not Git Bash.
+   On Linux: xvfb-run -a node desktop/tools/smoke.js [--electron <path to an electron installed elsewhere>] */
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -15,9 +16,10 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'typegen-desktop-'));
 const saveDir = path.join(tmp, 'save'); fs.mkdirSync(saveDir);
 const port = 9400 + Math.floor(Math.random() * 400);
 const flags = ['--profile=' + path.join(tmp, 'profile'), '--no-import', '--no-watcher', '--save-to=' + saveDir, '--prompt-answer=Smoke layout', '--remote-debugging-port=' + port];
-const exe = opt('exe');
+const exe = opt('exe'), win = process.platform === 'win32';
 const child = exe ? cp.spawn(exe, ['--root=' + root, ...flags], { stdio: 'ignore' })
-  : cp.spawn(path.join(here, 'node_modules', 'electron', 'dist', 'electron.exe'), [here, ...flags], { stdio: 'ignore' });
+  : win ? cp.spawn(path.join(here, 'node_modules', 'electron', 'dist', 'electron.exe'), [here, ...flags], { stdio: 'ignore' })
+    : cp.spawn(opt('electron') || path.join(here, 'node_modules', 'electron', 'dist', 'electron'), ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', here, ...flags], { stdio: 'ignore' });      // (a cloud session: no graphics card, often as root)
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [];
