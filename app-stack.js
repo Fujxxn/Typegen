@@ -354,7 +354,7 @@ function stkLookRows(l, s) {
     get material() { return s.type === 'material' ? s.m : undefined; }, set material(v) { if (s.type === 'material') s.m = v; },
     get growth() { return s.type === 'growth' ? s.g : undefined; }, set growth(v) { if (s.type === 'growth') s.g = v; } };
   const rows = procSettings(s.type, proxy);
-  if (s.type === 'growth') rows.unshift(pRow('colour', 'Colour of the grown parts', pColor(() => s.color || l.color || '#111111', v => { s.color = v; fxRev++; }, 'Colour of the grown parts')));
+  if (s.type === 'growth') rows.unshift(pRow('colour', 'Colour: of the grown parts', pColor(() => s.color || l.color || '#111111', v => { s.color = v; fxRev++; }, 'Colour of the grown parts')));
   for (const r of rows) for (const b of r.querySelectorAll('button')) if (/^(Bake|More material)/.test(b.title) || (s.type === 'material' && b.title === 'Graphite')) b.remove();
   return rows.filter(r => !(r.classList.contains('ly-tools') && !r.children.length));
 }
@@ -416,11 +416,25 @@ function stkFill() {
 function stkPlace() {
   if (stkPop.hidden || stkPop.dataset.moved) return;
   const card = lyProps.querySelector('.stk-card.open') || lyProps, r = card.getBoundingClientRect(), p = lyProps.getBoundingClientRect();
+  stkPop.style.maxHeight = innerHeight - TOP_H - STATUS_H - 8 + 'px';      // (a long card scrolls between the bars, not over them)
   const w = stkPop.offsetWidth, h = stkPop.offsetHeight;
   let x = p.left - w - 8;
   if (x < 8) x = Math.min(p.right + 8, innerWidth - w - 8);
+  const y = clamp(r.top - 6, TOP_H + 4, Math.max(TOP_H + 4, innerHeight - STATUS_H - h - 4));      // (above the status bar)
+  // beside the panel it may lie over the very layer it changes, or over the Text window: then left of the Text window, or at
+  // the left of the canvas, whichever covers least (the first of equals). Chosen as it opens: it does not hop while a value is dragged
+  if (stkOpen && designing() && !drag) {
+    if (stkOpen.x === undefined) {
+      const c = cv.getBoundingClientRect(), b = layerBox(stkOpen.l), t = holo.hidden ? null : holo.getBoundingClientRect();
+      const cut = (at, L, T, R, B) => Math.max(0, Math.min(at + w, R) - Math.max(at, L)) * Math.max(0, Math.min(y + h, B) - Math.max(y, T));
+      const cost = at => (b ? cut(at, c.left + view.x + b[0] * view.z, c.top + view.y + b[1] * view.z, c.left + view.x + b[2] * view.z, c.top + view.y + b[3] * view.z) : 0) + (t ? cut(at, t.left, t.top, t.right, t.bottom) : 0);
+      const places = [x, ...(t && t.left - w - 8 > c.left + insets().l ? [t.left - w - 8] : []), c.left + insets().l + 66];
+      stkOpen.x = places.reduce((best, at) => (cost(at) < cost(best) - 1 ? at : best));
+    }
+    x = stkOpen.x;
+  }
   stkPop.style.left = Math.max(8, x) + 'px';
-  stkPop.style.top = clamp(r.top - 6, 8, Math.max(8, innerHeight - STATUS_H - h - 4)) + 'px';      // (above the status bar)
+  stkPop.style.top = y + 'px';
 }
 function stkPopDrag(head) {
   head.onpointerdown = e => {
@@ -551,4 +565,4 @@ addEventListener('pointerdown', e => {
   if (e.target.closest('.stk-pop, .stk-card .stk-name, .stk-add, .con-card, .scrub-edit, #pop, .menu')) return;
   stkLibClose(); stkClose();
 }, true);
-addEventListener('resize', () => { stkLibPlace(); stkPlace(); });
+addEventListener('resize', () => { if (stkOpen) delete stkOpen.x; stkLibPlace(); stkPlace(); });

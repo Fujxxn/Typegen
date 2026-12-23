@@ -131,7 +131,7 @@ document.addEventListener('keydown', e => {
 // processor) are picked up as they appear.
 // The name drawn beside a box: the real words, never clipped ones (no 'Opac', 'Contr'), and never one word for several
 // settings (three rows called 'Scatter' said nothing). A long name takes a whole row; short ones fit side by side.
-const TINY = { 'floor shadow': 'Shadow', 'strands': 'Strand', 'thin film thickness': 'Thin film', 'thin film index of refraction': 'Film index', 'offset x': 'X', 'offset y': 'Y', 'width': 'W', 'corner radius': 'Radius', 'cell size': 'Cell', 'halo width': 'Halo', 'pencil line': 'Line',
+const TINY = { 'floor shadow': 'Shadow', 'strands': 'Strand', 'thin film thickness': 'Thin film', 'thin film index of refraction': 'Film index', 'offset x': 'X', 'offset y': 'Y', 'corner radius': 'Radius', 'cell size': 'Cell', 'halo width': 'Halo', 'pencil line': 'Line',
   'trace width': 'Trace', 'pad size': 'Pad', 'letter spacing': 'Spacing', 'line height': 'Leading', 'saturate': 'Saturation', 'bloom radius': 'Radius', 'highlights in': 'Highlights in', 'shadows out': 'Shadows out', 'highlights out': 'Highlights out' };
 const tinyName = name => { const k = String(name || '').trim(); return TINY[k.toLowerCase()] || (k.length <= 10 ? k : k.split(' of ')[0]); };
 const vfSync = field => {

@@ -112,7 +112,7 @@ function render() {
   addSel.disabled = !b;
   list.replaceChildren(...s.map((p, i) => card(p, i, s)));
   empty.textContent = !b
-    ? 'Pick a node brush (hold the brush button) to process it.'
+    ? 'For a brush like Liquid or Cyber sigil: take one first (hold the Brush button in the toolbar for the list).'
     : 'Nodes added here change this brush only while this project is open. The saved brush never changes.';
   empty.hidden = !!s.length && !!b;
   clearBtn.disabled = !s.length;

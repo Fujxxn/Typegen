@@ -10582,6 +10582,18 @@
       T.selectLayer('Sp'); msSet(['Tp', 'Sp']); T.renderProps();
       need(/^2 layers selected.*“/.test($('#lyProps .ly-many')?.textContent || ''), 'Properties does not say that several layers are selected');
       T.selectLayer('Sp'); T.renderProps(); need(!$('#lyProps .ly-many'), 'the note about several layers stays');
+      // a modifier's window: names whole, a switch named once with its tick, a second control under the first, clear of its layer
+      { const l = currentLayer(), b0 = l.fx; l.fx = undefined;
+        for (const ty of ['bevel', 'array', 'mirror', 'smooth', 'gradientOverlay']) {
+          stkMake(l).splice(0, 9, stkNew(ty, l)); stkChanged(); stkShow(l, 0); await wait(30);
+          const cut = $$('.stk-pop-body .ly-ico').filter(e => e.offsetWidth && e.scrollWidth > e.clientWidth + 1).map(e => e.dataset.label);
+          need(!cut.length, ty + ': names cut off: ' + cut);
+          const side = $$('.stk-pop-body > .ly-prow:not(.solo)').filter(r => [...r.children].slice(1).some(e => e.offsetWidth && e.offsetLeft < r.children[0].offsetLeft + 60));
+          need(!side.length, ty + ': a control under the names');
+          stkClose();
+        }
+        need(shortName('Shadow colour') === 'Shadow colour', 'a shadow colour is called only Colour');
+        l.fx = b0; stkChanged(); }
       // a step's bar says in words how to end it
       $('#lyMask').click(); await wait(60);
       const done = $$('#lmBar button').find(b => /^Done/.test(b.getAttribute('aria-label') || b.title));

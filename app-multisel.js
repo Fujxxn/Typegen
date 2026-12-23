@@ -25,12 +25,18 @@ function msIds() {
 const msLayers = () => { const ids = msIds(); return ids.length ? ids.map(layerById) : [currentLayer()]; };
 const msRefresh = () => { if (!syncLayerSelection()) renderLayers(); draw(); };
 // select these layers; primary: the one that becomes the current layer (the top one otherwise)
+// under a list of a few layers, until it has been done once: how several are selected (nothing else on screen says so)
+const MS_HINT = 'typegen.hint.multi';
+let msKnown = false;
+try { msKnown = !!localStorage.getItem(MS_HINT); } catch (e) { /* storage off: said each time */ }
+function msLearned() { if (msKnown) return; msKnown = true; try { localStorage.setItem(MS_HINT, '1'); } catch (e) { /* storage off */ } msHint(); }
+function msHint() { const say = !msKnown && designing() && font.design.layers.length > 2; if (say !== ('hint' in lyList.dataset)) { if (say) lyList.dataset.hint = 'Shift + click selects several layers'; else delete lyList.dataset.hint; } }
 function msSet(ids, primary) {
   ids = [...new Set(ids)].filter(id => layerById(id));
   if (ids.length < 2) { MS = new Set(); if (ids[0]) selectLayer(ids[0]); else msRefresh(); return; }
   const top = font.design.layers.filter(l => ids.includes(l.id)).pop(), p = layerById(ids.includes(primary) ? primary : top.id);
   if (p.kind === 'ink') { font.design.active = p.id; designSel = null; } else designSel = p.id;
-  MS = new Set(ids); clearBoardSel();
+  MS = new Set(ids); clearBoardSel(); msLearned();
   if (typeof strokeSelClear === 'function') strokeSelClear();
   msRefresh();
 }
@@ -46,7 +52,7 @@ function msClear() { if (MS.size) { MS = new Set(); msRefresh(); } }
 {
   const sel0 = selectLayer, del0 = deleteLayer, dup0 = duplicateLayer, mov0 = moveLayer, set0 = setLayer, ren0 = renderLayers, syn0 = syncLayerSelection;
   selectLayer = function (id) { MS = new Set(); msAnchor = id; return sel0.apply(this, arguments); };      // (a plain selection: one layer)
-  renderLayers = function () { const r = ren0.apply(this, arguments); msRows(); return r; };
+  renderLayers = function () { const r = ren0.apply(this, arguments); msRows(); msHint(); return r; };
   syncLayerSelection = function () { const r = syn0.apply(this, arguments); if (r) msRows(); return r; };
   deleteLayer = function (id) { return msIds().length && MS.has(id) ? msDelete() : del0.apply(this, arguments); };
   duplicateLayer = function (id) {

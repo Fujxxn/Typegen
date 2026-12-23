@@ -105,7 +105,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-pvwork.js` | 229 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
 | `app-design.js` | 1465 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
 | `app-transform.js` | 422 | [app-transform.md](app-transform.md) | Typegen app: transform modes for pictures and text boxes (design mode, Move tool). Shares one scope with the other app files (classic scrip… |
-| `app-layers.js` | 985 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
+| `app-layers.js` | 986 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-layermask.js` | 508 | [app-layermask.md](app-layermask.md) | Typegen app: layer masks (Photoshop's userMask) on every kind of layer, on adjustment layers and on groups, in design mode. A mask hides pa… |
 | `app-blend.js` | 64 | [app-blend.md](app-blend.md) | Typegen app: blend modes past a canvas's own (blend.js, blend-gpu.js) where layers are drawn: a layer, a clip group, a group, a clipped lay… |
 | `app-adjust.js` | 153 | [app-adjust.md](app-adjust.md) | Typegen app: adjustment layers (design mode): a layer that changes the colours of everything below it, and nothing on the layers themselves… |
@@ -131,7 +131,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-commands.js` | 366 | [app-commands.md](app-commands.md) | Typegen app: ways to reach things that take no room on screen until they are wanted. - the command palette (Ctrl P): type a few letters of … |
 | `app-growth.js` | 368 | [app-growth.md](app-growth.md) | Typegen app: Growth on ink and text layers (design mode). The layer's own shape is read as a mask, growth.js grows parts from its skeleton … |
 | `app-fx.js` | 822 | [app-fx.md](app-fx.md) | Typegen app: Layer Style (Photoshop's fx), the app side. Shares one scope with the other app files: classic scripts, loaded in order by ind… |
-| `app-stack.js` | 554 | [app-stack.md](app-stack.md) | Typegen app: the modifier stack (Blender's), in Properties › Effects. A layer's effects as cards, first applied at the top: Typegen's own e… |
+| `app-stack.js` | 568 | [app-stack.md](app-stack.md) | Typegen app: the modifier stack (Blender's), in Properties › Effects. A layer's effects as cards, first applied at the top: Typegen's own e… |
 | `app-volume.js` | 181 | [app-volume.md](app-volume.md) | Typegen app: Volume, a modifier in the Effects stack (app-stack.js) that gives a drawing or text layer real depth, outside 3D frames: every… |
 | `app-volgizmo.js` | 201 | [app-volgizmo.md](app-volgizmo.md) | Typegen app: Blender's rotate and move for 3D layers in design mode. A layer whose Effects stack has a Volume (app-volume.js) is a solid se… |
 | `app-grain.js` | 871 | [app-grain.md](app-grain.md) | Grain modifier: settings, controls and seeded texture over the incoming layer pixels. |
@@ -174,7 +174,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-procmods.js` | 155 | [app-procmods.md](app-procmods.md) | Typegen app: the brush's shape nodes as modifiers. Every brush node that takes a shape and gives a shape (Dot matrix, Compress, and the sha… |
 | `app-console-gl.js` | 378 | [app-console-gl.md](app-console-gl.md) | Typegen app: the pictures of the Modifier console (app-console.js), drawn in WebGL2: a modifier's card, after references/misc/modifier-card… |
 | `app-console.js` | 580 | [app-console.md](app-console.md) | Typegen app: the Modifier console (design mode; Window › Modifier console, Ctrl Alt M, the button beside Add modifier). The current layer's… |
-| `app-multisel.js` | 312 | [app-multisel.md](app-multisel.md) | Typegen app: several layers selected at once, in design mode. In the Layers window: Ctrl + click a row adds it or takes it away, Shift + cl… |
+| `app-multisel.js` | 318 | [app-multisel.md](app-multisel.md) | Typegen app: several layers selected at once, in design mode. In the Layers window: Ctrl + click a row adds it or takes it away, Shift + cl… |
 | `app-groups.js` | 964 | [app-groups.md](app-groups.md) | Typegen app: layer groups and the layer commands that work on whole layers, in design mode (Photoshop's Layer menu). Groups (layerSection):… |
 | `app-strokegroups.js` | 421 | [app-strokegroups.md](app-strokegroups.md) | Typegen app: groups of strokes, the box that selects strokes, and their order in the stack, as Illustrator's, in design mode with the Move … |
 | `app-raster.js` | 187 | [app-raster.md](app-raster.md) | Typegen app: Rasterize, as Photoshop's Layer › Rasterize, for everything in design mode (and a glyph, the lettering word or the 3D scene in… |
@@ -789,13 +789,13 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-layers.js
 
-- 7–985  layers panel  _(979 lines)_
+- 7–986  layers panel  _(980 lines)_
   - 24–143  many layers: rows kept, thumbnails painted only when they scroll into view  _(120 lines)_
   - 144–453  clipping masks in the list  _(310 lines)_
-  - 454–732  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(279 lines)_
-  - 733–743  blend, opacity, clipping: one row at the top of the Layers window (where Photoshop keeps them)  _(11 lines)_
-  - 744–812  position, size, flip: in the options bar while a picture is selected with the Move tool  _(69 lines)_
-  - 813–985  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(173 lines)_
+  - 454–733  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(280 lines)_
+  - 734–744  blend, opacity, clipping: one row at the top of the Layers window (where Photoshop keeps them)  _(11 lines)_
+  - 745–813  position, size, flip: in the options bar while a picture is selected with the Move tool  _(69 lines)_
+  - 814–986  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(173 lines)_
 
 ### app-layermask.js
 
@@ -1011,10 +1011,10 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-stack.js
 
-- 13–554  the modifier stack  _(542 lines)_
+- 13–568  the modifier stack  _(556 lines)_
   - 169–361  Typegen's own effects as modifiers: Colour & blur, Material, Growth, each over the result above it  _(193 lines)_
-  - 362–458  a modifier's controls: a small window beside Properties  _(97 lines)_
-  - 459–554  Add modifier: a wide menu, one column per kind (Blender's Add Modifier)  _(96 lines)_
+  - 362–472  a modifier's controls: a small window beside Properties  _(111 lines)_
+  - 473–568  Add modifier: a wide menu, one column per kind (Blender's Add Modifier)  _(96 lines)_
 
 ### app-volume.js
 
@@ -1314,13 +1314,13 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-multisel.js
 
-- 16–44  which layers are selected  _(29 lines)_
-- 45–108  the layer operations, on all of them  _(64 lines)_
-- 109–154  the Layers window: Ctrl / Shift + click, a box dragged from the empty part  _(46 lines)_
-- 155–312  the canvas: Shift / Ctrl + click, a box dragged from nothing, moving them together  _(158 lines)_
-  - 198–278  Alt-drag duplicates, as in Photoshop and Illustrator  _(81 lines)_
-  - 279–290  keys, while several are selected  _(12 lines)_
-  - 291–312  drawn over the design (drawPickOverlay, app-pick.js): each selected layer's box, the box being dragged  _(22 lines)_
+- 16–50  which layers are selected  _(35 lines)_
+- 51–114  the layer operations, on all of them  _(64 lines)_
+- 115–160  the Layers window: Ctrl / Shift + click, a box dragged from the empty part  _(46 lines)_
+- 161–318  the canvas: Shift / Ctrl + click, a box dragged from nothing, moving them together  _(158 lines)_
+  - 204–284  Alt-drag duplicates, as in Photoshop and Illustrator  _(81 lines)_
+  - 285–296  keys, while several are selected  _(12 lines)_
+  - 297–318  drawn over the design (drawPickOverlay, app-pick.js): each selected layer's box, the box being dragged  _(22 lines)_
 
 ### app-groups.js
 

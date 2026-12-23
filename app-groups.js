@@ -412,7 +412,7 @@ function lyDrop(what, to, by, above) {
   const foot = (id, title, svg, run) => { const b = mk('button', { id, className: 'icon-btn', type: 'button', title, innerHTML: `<svg viewBox="0 0 16 16">${svg}</svg>` }); b.setAttribute('aria-label', title); b.onclick = run; $('#lyPlace').before(b); return b; };
   foot('lyMask', 'Add layer mask: hide parts by painting (Alt: start all hidden)', LM_ICON, ev => lmAdd(lmTarget(), ev.altKey ? 'hide' : 'reveal'));
   foot('lyAdj', 'New adjustment layer', ADJ_ICON, ev => { if (justClosed('adjMenu')) return; const r = ev.currentTarget.getBoundingClientRect(); openPop(adjustMenuItems(), r.right - 200, r.bottom + 4, false, 'adjMenu'); });
-  foot('lyGroup', 'Group the selected layers (Ctrl G)', GR_FOLDER, () => groupSelected());
+  foot('lyGroup', 'Group the selected layers (Ctrl G). Shift or Ctrl + click rows to select several', GR_FOLDER, () => groupSelected());
 }
 
 /* ----- blend, opacity, clipping at the top of Layers: for all that is selected, or the group ----- */
