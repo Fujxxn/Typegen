@@ -757,7 +757,7 @@
       selectLayer(red); await pselFill('#00ff00'); await wait(60); need(col(px(4.3, 4.3), [0, 255, 0]) && col(px(8.3, 8.3), RED), 'fill'); T.undo(); await wait(30);
       selectLayer(red); newAdjust('invert'); await wait(40); need(col(px(4.3, 4.3), [0, 255, 255]) && col(px(8.3, 8.3), RED), 'an adjustment is not kept to the selection: ' + px(8.3, 8.3)); T.undo(); await wait(30);
       // menus
-      need(menuItems('select').some(i => i.label === 'Inverse') && cmdGather().some(c => c.group === 'Select' && c.label === 'Color range…') && cmdGather().some(c => c.label === 'Magic wand'), 'the Select menu or the palette'); openMenu('select'); await wait(30); need(pop.querySelectorAll('button').length > 15, 'the Select menu did not open'); closeMenu();
+      need(menuItems('select').some(i => i.label === 'Inverse') && cmdGather().some(c => c.group === 'Select' && c.label === 'Colour range…') && cmdGather().some(c => c.label === 'Magic wand'), 'the Select menu or the palette'); openMenu('select'); await wait(30); need(pop.querySelectorAll('button').length > 15, 'the Select menu did not open'); closeMenu();
       need($$('#toolbar [data-slot="select"]')[0].offsetParent, 'the toolbar has no selection tools'); T.setMode('font'); await wait(150); need(tool !== 'mrect' && !$$('#toolbar [data-slot="select"]')[0].offsetParent && antsCv.hidden, 'selection tools show in Font mode'); T.setMode('design'); await wait(100);
       res.ok = true;
     } else if (scene === 'modeldl') {

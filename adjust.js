@@ -22,7 +22,7 @@
     exposure: { name: 'Exposure', set: [['exposure', 'Exposure', -20, 20, 0, ''], ['offset', 'Offset', -0.5, 0.5, 0, ''], ['gamma', 'Gamma', 0.01, 9.99, 1, '']] },
     vibrance: { name: 'Vibrance', set: [['vibrance', 'Vibrance', -100, 100, 0, ''], ['saturation', 'Saturation', -100, 100, 0, '']] },
     hueSaturation: { name: 'Hue/Saturation', set: [['hue', 'Hue', -180, 180, 0, '°'], ['saturation', 'Saturation', -100, 100, 0, ''], ['lightness', 'Lightness', -100, 100, 0, '']], flags: [['colorize', 'Colourize', false]] },
-    colorBalance: { name: 'Color Balance', set: [['shC', 'Shadows: cyan to red', -100, 100, 0, ''], ['shM', 'Shadows: magenta to green', -100, 100, 0, ''], ['shY', 'Shadows: yellow to blue', -100, 100, 0, ''],
+    colorBalance: { name: 'Colour Balance', set: [['shC', 'Shadows: cyan to red', -100, 100, 0, ''], ['shM', 'Shadows: magenta to green', -100, 100, 0, ''], ['shY', 'Shadows: yellow to blue', -100, 100, 0, ''],
       ['miC', 'Midtones: cyan to red', -100, 100, 0, ''], ['miM', 'Midtones: magenta to green', -100, 100, 0, ''], ['miY', 'Midtones: yellow to blue', -100, 100, 0, ''],
       ['hiC', 'Highlights: cyan to red', -100, 100, 0, ''], ['hiM', 'Highlights: magenta to green', -100, 100, 0, ''], ['hiY', 'Highlights: yellow to blue', -100, 100, 0, '']], flags: [['preserveLuminosity', 'Preserve luminosity', true]] },
     blackAndWhite: { name: 'Black & White', set: [['red', 'Reds', -200, 300, 40, '%'], ['yellow', 'Yellows', -200, 300, 60, '%'], ['green', 'Greens', -200, 300, 40, '%'], ['cyan', 'Cyans', -200, 300, 60, '%'], ['blue', 'Blues', -200, 300, 20, '%'], ['magenta', 'Magentas', -200, 300, 80, '%']],
@@ -33,7 +33,7 @@
     posterization: { name: 'Posterize', set: [['levels', 'Levels', 2, 255, 4, '']] },
     thresholdClassEvent: { name: 'Threshold', set: [['level', 'Threshold level', 1, 255, 128, '']] },
     gradientMapClass: { name: 'Gradient Map', set: [], flags: [['reverse', 'Reverse', false]], colors: [['from', 'Shadows colour', '#000000'], ['to', 'Highlights colour', '#ffffff']] },
-    selectiveColor: { name: 'Selective Color', set: ['reds', 'yellows', 'greens', 'cyans', 'blues', 'magentas', 'whites', 'neutrals', 'blacks'].flatMap(c => ['C', 'M', 'Y', 'K'].map(i => [c + i, c[0].toUpperCase() + c.slice(1) + ': ' + { C: 'cyan', M: 'magenta', Y: 'yellow', K: 'black' }[i], -100, 100, 0, '%'])), flags: [['absolute', 'Absolute', false]] },
+    selectiveColor: { name: 'Selective Colour', set: ['reds', 'yellows', 'greens', 'cyans', 'blues', 'magentas', 'whites', 'neutrals', 'blacks'].flatMap(c => ['C', 'M', 'Y', 'K'].map(i => [c + i, c[0].toUpperCase() + c.slice(1) + ': ' + { C: 'cyan', M: 'magenta', Y: 'yellow', K: 'black' }[i], -100, 100, 0, '%'])), flags: [['absolute', 'Absolute', false]] },
   };
   const CHANNELS = ['rgb', 'r', 'g', 'b'];
   const LEVEL_DEF = Object.fromEntries(TYPES.levels.set.map(s => [s[0], s[4]]));

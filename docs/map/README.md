@@ -830,7 +830,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 693–780  Select menu: all, inverse, modify, grow, transform…  _(88 lines)_
   - 755–780  saved selections  _(26 lines)_
 - 781–887  what a selection does to layers  _(107 lines)_
-- 888–918  Color range  _(31 lines)_
+- 888–918  Colour range  _(31 lines)_
 - 919–979  Select and mask  _(61 lines)_
 - 980–1022  Transform selection  _(43 lines)_
 - 1023–1066  over the canvas: what is in hand  _(44 lines)_
