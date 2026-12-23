@@ -1202,7 +1202,7 @@ document.addEventListener('keydown', e => {
   if (designing() && (k === 'y' || k === 'f7')) { e.preventDefault(); return togglePanel('layers'); }
   if (designing() && k === 'r' && e.shiftKey) { setDesignUI({ rulers: !ui.rulers }); return renderLayers(); }      // (before R picks a tool)
   if (k === 'v' && e.shiftKey) return setTool('board');      // Artboard: Shift V (Photoshop's place, with Move)
-  // F: Layer Style (app-fx.js). Shift F: the styles of the layer under the pointer. A tap of F opens the styles of the thing under
+  // F: Layer Style (app-fx.js). Shift F: the styles of the selected layer. A tap of F opens the styles of the thing under
   // the pointer; with the brush in hand F is also the held Body stroke (HOLD_KEYS), so a tap is told from a hold on key-up.
   if (k === 'f' && e.shiftKey) { const t = fxTargetAt(cmdAt[0], cmdAt[1], true); if (t) openFx(t); return; }
   if (k === 'f' && tool !== 'brush') { if (!e.repeat) fxTapAt = performance.now(); return; }

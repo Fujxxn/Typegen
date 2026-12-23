@@ -779,17 +779,23 @@ function fxLayerAt(p) {
   }
   return null;
 }
-// x, y: client px. shift: Shift F (a layer's styles). -> a target for openFx, or null
+// F: what is under the pointer (x, y: client px). shift: Shift F, the selected layer wherever the pointer is, as the menus' Layer
+// Style… (which name that key). -> a target for openFx, or null
 function fxTargetAt(x, y, shift) {
+  if (shift) {
+    if (!designing()) return null;
+    if (msIds().length > 1) { toast('Select one layer to give it a Layer Style'); return null; }
+    return { kind: 'layer', layer: currentLayer() };
+  }
   const el = (cmdOver && cmdOver.isConnected ? cmdOver : null) || document.elementFromPoint(x, y);
   const near = sel => !!(el && el.closest && el.closest(sel));
   const row = el && el.closest && el.closest('#layerList .ly-row');
   if (row) { const l = layerById(row.dataset.id); return l ? { kind: 'layer', layer: l } : null; }
-  if (near('#glyphList, #strip, #previewStrip, #p-preview')) return shift ? null : { kind: 'typeface' };
-  if (!designing()) return shift ? null : { kind: 'typeface' };      // (Font and Lettering: the typeface)
+  if (near('#glyphList, #strip, #previewStrip, #p-preview')) return { kind: 'typeface' };
+  if (!designing()) return { kind: 'typeface' };      // (Font and Lettering: the typeface)
   if (near('#cv')) {
     const r = $('#cv').getBoundingClientRect(), l = fxLayerAt({ x: (x - r.left - view.x) / view.z, y: (y - r.top - view.y) / view.z });
-    if (l) return { kind: shift || l.kind === 'media' ? 'layer' : 'element', layer: l };      // (a picture has no parts: its layer)
+    if (l) return { kind: l.kind === 'media' ? 'layer' : 'element', layer: l };      // (a picture has no parts: its layer)
   }
   return { kind: 'layer', layer: currentLayer() };      // (nothing under it: the layer in hand)
 }

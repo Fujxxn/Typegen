@@ -9344,7 +9344,7 @@
       key('Tab', { code: 'Tab' }); key('2', { code: 'Digit2' }); await wait(60); T.refresh(); await wait(60);
       res.ok = true;
     } else if (scene === 'fxkeys') {
-      // the ways into the Layer Style window (app-fx.js): a tap of F over a thing opens its element styles, Shift+F its layer's, over a
+      // the ways into the Layer Style window (app-fx.js): a tap of F over a thing opens its element styles, Shift+F the selected layer's, over a
       // Layers row that layer, over empty canvas the current layer; Shift+N the Brush group; Shift+V is the Artboard tool now; holding
       // F and drawing still draws a Body stroke with no window; the command palette lists the styles
       const need = (ok, msg) => { if (!ok) throw new Error('fxkeys: ' + msg); };
@@ -9363,8 +9363,11 @@
       hover(wx, wy, cv); tap('f'); await wait(30);
       need(win() && win().kind === 'element' && win().layer === word, 'F over the word did not open its element styles: ' + JSON.stringify(win() && { k: win().kind, l: win().layer && win().layer.name }));
       T.closeFx(false); await wait(20);
-      tap('F', { shiftKey: true }); await wait(30);
-      need(win() && win().kind === 'layer' && win().layer === word, 'Shift+F over the word did not open its layer styles');
+      // Shift F: the selected layer, whatever is under the pointer
+      T.selectLayer('Lk1'); tap('F', { shiftKey: true }); await wait(30);
+      need(win() && win().kind === 'layer' && win().layer === ink, 'Shift+F over the word did not open the selected layer’s styles');
+      T.closeFx(false); await wait(20); T.selectLayer('Tk2'); { const [ox, oy] = at(40, 40); hover(ox, oy, cv); } tap('F', { shiftKey: true }); await wait(30);
+      need(win() && win().kind === 'layer' && win().layer === word, 'Shift+F off the selected word did not open its styles');
       T.closeFx(false); await wait(20);
       T.togglePanel('layers', true); T.refresh(); await wait(80);
       const row = [...document.querySelectorAll('#layerList .ly-row')].find(r => r.dataset.id === 'Lk1');
