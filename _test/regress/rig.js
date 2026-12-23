@@ -878,6 +878,14 @@
       await T.openProject(file([box('Va', '#4080c0', 1, 4), box('Vb', '#e0a040', 2, 5, { blend: 'vivid-light' }), box('Vc', '#a0ffa0', 6, 1), ink('La', { strokes: [] })], { boards: [{ id: 'B1', name: 'B', x: 0, y: 0, w: 8, h: 6 }] }));
       { const bd = font.design.boards[0], b = svgDesignBody([0, 0, 8, 6], null, [], { board: bd, flat: true }).body.join(''); ck((b.match(/<image/g) || []).length === 1 && (b.match(/<path/g) || []).length === 1, 'a PDF with a blend mode of our own: ' + b.replace(/base64,[^"]*/g, '').slice(0, 300));
         window.download = () => {}; try { await exportBoardSVG(bd); } finally { window.download = dl; } ck(/nearest blend mode/.test($('#toast').textContent), 'an SVG with the nearest blend mode does not say so: ' + $('#toast').textContent); }
+      // work too big for localStorage is kept in the pictures' store, there at the next start, and gone from it when it fits again
+      { await T.openProject(file([ink('La')])); font.name = 'Big one'; const set = Storage.prototype.setItem, small = localStorage.getItem(LS_KEY);
+        Storage.prototype.setItem = function (k, v) { if (k === LS_KEY) throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); };
+        try { saveWork(); for (let i = 0; i < 80 && !localStorage.getItem(BIG_KEY); i++) await wait(50); ck(T.saveNow() === true, 'a reload would not wait for the big work'); } finally { Storage.prototype.setItem = set; }
+        ck(localStorage.getItem(LS_KEY) === small && localStorage.getItem(BIG_KEY), 'work too big for localStorage is not kept');
+        const f = document.createElement('iframe'); f.src = 'index.html?regress'; document.body.append(f); let got = ''; for (let i = 0; i < 200 && got !== 'Big one'; i++) { await wait(100); try { got = f.contentWindow.typegen.font.name; } catch (e) { /* not up yet */ } } f.remove();
+        ck(got === 'Big one', 'the next start opened “' + got + '”, not the last work'); saveWork(); await wait(200);
+        ck(!localStorage.getItem(BIG_KEY) && JSON.parse(localStorage.getItem(LS_KEY)).name === 'Big one' && !await mediaStore('readonly', s2 => s2.get(BIG_ID)), 'the big copy stays when the work fits again'); otherWork = null; }
       if (bad.length) { window.__first = 'filesafe: ' + bad.join(' | '); throw new Error(window.__first); }
       res.ok = true; done();
     } else if (scene === 'pixsel-object') {

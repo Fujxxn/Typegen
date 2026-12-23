@@ -191,6 +191,73 @@ function essKeepUnread(data) {
     toast('Your last work could not be opened. It is kept as it was in File › Restore snapshot', 9000);
   }, () => toast('Your last work could not be opened. It is left as it is, so new work is not kept here: use File › Save project', 9000));
 }
+/* ----- work too big for localStorage ----- */
+// It holds some 5 million characters; a design with one scanned model passes that, and then nothing done after was there at the
+// next start. Such work is kept in the pictures' store instead, with a mark in localStorage that it is the latest (BIG_KEY: taken
+// away when the work fits again).
+const BIG_KEY = LS_KEY + '.big', BIG_ID = 'work:big', BIG = { on: false, next: null, why: null, busy: false, kept: null };
+const bigThere = () => { try { return (BIG.on = !!localStorage.getItem(BIG_KEY)); } catch (e) { return false; } };
+function bigSave(text, why) {
+  BIG.next = text; BIG.why = why;
+  if (BIG.busy) return;
+  BIG.busy = true;
+  (async () => {
+    try {
+      while (typeof BIG.next === 'string') {
+        const t = BIG.next;
+        BIG.next = null;
+        if (BIG.on && BIG.kept === t) continue;
+        await mediaStore('readwrite', s => { const r = s.put({ work: t, t: Date.now() }, BIG_ID); if (s.transaction.commit) s.transaction.commit(); return r; });
+        if (BIG.next === false) { await mediaStore('readwrite', s => s.delete(BIG_ID)); break; }      // (it fits localStorage again meanwhile)
+        const mark = String(Date.now());
+        try { localStorage.setItem(BIG_KEY, mark); } catch (e) { localStorage.removeItem(LS_KEY); localStorage.setItem(BIG_KEY, mark); }      // (no room for even that: what is there is older than what was just kept)
+        BIG.on = true; BIG.kept = t; saveFailed = false;
+      }
+    } catch (e) { saveNot(BIG.why); }
+    BIG.next = null; BIG.busy = false;
+  })();
+}
+// the work is in localStorage again
+function bigOver() {
+  if (BIG.busy) BIG.next = false;
+  if (!BIG.on) return;
+  BIG.on = false; BIG.kept = null;
+  try { localStorage.removeItem(BIG_KEY); } catch (e) { /* storage off */ }
+  mediaStore('readwrite', s => s.delete(BIG_ID)).catch(() => {});
+}
+// for a reload that must lose nothing: true when t is kept, null while it is being stored, false when it cannot be
+function bigNow(t, why) {
+  if (BIG.on && BIG.kept === t) return true;
+  if (saveFailed && !BIG.busy) { bigSave(t, why); return false; }
+  bigSave(t, why);
+  return null;
+}
+// at the start: the older work of localStorage is on show, nothing is saved over either until the last one is in
+async function bigOpen() {
+  saveHold = true;
+  const end = appWait('Opening your last work…');
+  let rec = null;
+  try {
+    rec = await mediaStore('readonly', s => s.get(BIG_ID));
+    if (!rec || typeof rec.work !== 'string') throw new Error('not there');
+    font = deserialize(rec.work); BIG.kept = rec.work;
+    hist.length = 0; fut.length = 0; curCp = 65; designSel = null;
+    setTool(designing() ? 'move' : 'pen');
+    afterLoad();
+  } catch (e) {
+    end();
+    if (rec && rec.work) return essKeepUnread(rec.work);      // (as unreadable work in localStorage)
+    toast('Your last work could not be read from this browser. An older copy may be in File › Restore snapshot', 9000);
+  }
+  end();
+  saveHold = false;
+  if (savePending) scheduleSave();
+}
+// another window kept its work there, or no longer does
+function bigOther(on) {
+  BIG.on = on; BIG.kept = null;
+  if (on) mediaStore('readonly', s => s.get(BIG_ID)).then(r => { if (r && typeof r.work === 'string') otherWork = r.work; }).catch(() => {});
+}
 let essBackedAt = 0;
 setInterval(() => { if (essChanges !== essBackedAt && !/[?&]regress/.test(location.search)) { essBackedAt = essChanges; essSnapshot('auto', true); } }, 5 * 60e3);
 
