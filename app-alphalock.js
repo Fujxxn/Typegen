@@ -150,7 +150,7 @@ function alphaToggle(l) {
 }
 // the two rows a right-click menu gets for layer l
 const clipAlphaItems = l => (l && designing() ? [
-  { svg: `<svg viewBox="0 0 16 16">${LY_ICONS.clip}</svg>`, label: l.clip ? 'Release clipping mask' : 'Clip to layer below', kbd: 'Ctrl Alt G', checked: !!l.clip, disabled: layerIndex(l.id) <= 0, preview: () => { const i = layerIndex(l.id); return [font.design.layers[i - 1].id, l.id]; }, run: () => clipToggle(l) },
+  { svg: `<svg viewBox="0 0 16 16">${PI.clip}</svg>`, label: l.clip ? 'Release clipping mask' : 'Clip to layer below', kbd: 'Ctrl Alt G', checked: !!l.clip, disabled: layerIndex(l.id) <= 0, preview: () => { const i = layerIndex(l.id); return [font.design.layers[i - 1].id, l.id]; }, run: () => clipToggle(l) },
   { svg: `<svg viewBox="0 0 16 16">${PI.lockalpha}</svg>`, label: 'Lock transparent pixels', kbd: '/', checked: !!l.lockAlpha, disabled: l.locked || !!l.adjust, run: () => alphaToggle(l) },
 ] : []);
 {
@@ -165,7 +165,7 @@ const clipAlphaItems = l => (l && designing() ? [
       b.onclick = ev => { ev.stopPropagation(); const t = layerById(l.id); if (t) run(t); };
       return b;
     };
-    const clip = btn('ly-qclip', LY_ICONS.clip, l.clip ? 'Clipped to the layer below: click to release (Ctrl Alt G, or Alt + click between rows)' : 'Clip to the layer below: shows only inside it (Ctrl Alt G, or Alt + click between rows)', l.clip, font.design.layers[0] === l, clipToggle);
+    const clip = btn('ly-qclip', PI.clip, l.clip ? 'Clipped to the layer below: click to release (Ctrl Alt G, or Alt + click between rows)' : 'Clip to the layer below: shows only inside it (Ctrl Alt G, or Alt + click between rows)', l.clip, font.design.layers[0] === l, clipToggle);
     const lock = btn('ly-qalpha', PI.lockalpha, l.lockAlpha ? 'Transparent pixels locked: click to unlock (/)' : 'Lock transparent pixels: painting keeps inside what is there (/)', l.lockAlpha, l.locked, alphaToggle);
     if (at) at.before(clip, lock); else row.append(clip, lock);
     return row;
