@@ -50,7 +50,9 @@ function holoStart() { if (holoReal()) propStart(); }
 function holoEnd() { clearTimeout(holoBurst); holoBurst = 0; if (holoReal()) { propEnd(); renderLayers(); syncTextBar(); } else { propGesture = false; syncTextBar(); } }
 function holoSet(fn) { for (const t of holoTargets()) fn(textPart(t)); if (textEd) placeTextEditor(); draw(); holoSync(true); }
 function holoOnce(fn) { holoStart(); holoSet(fn); holoEnd(); }
-const hxPut = (t, k, v, def) => { if (v === def || v === undefined || v === false || v === '') delete t[k]; else t[k] = v; };
+// (a setting every text has is written even at its default: Leading put back to 120 % was taken off, and the text's lines and
+// box were not a number any more)
+const hxPut = (t, k, v, def) => { if (k in TEXT_DEF) t[k] = v; else if (v === def || v === undefined || v === false || v === '') delete t[k]; else t[k] = v; };
 
 /* ----- colour as hue, saturation, brightness ----- */
 const hxHsbMemo = new Map();            // a grey keeps the hue it was scrubbed from

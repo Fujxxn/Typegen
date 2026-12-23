@@ -9786,6 +9786,14 @@
         const dl = download; let got = null; download = b => { got = b; }; try { await f3dExportGLB(); } finally { download = dl; }
         const u8 = new Uint8Array(got instanceof Blob ? await got.arrayBuffer() : got.buffer || got), js = JSON.parse(new TextDecoder().decode(u8.subarray(20, 20 + new DataView(u8.buffer, u8.byteOffset).getUint32(12, true))));
         need(js.images && js.images.every(i => i.mimeType === 'image/png'), 'a WebP picture in a .glb: ' + JSON.stringify(js.images)); setMode('design'); await wait(60); }
+      // the Text window: Leading put back to its default leaves the text a box; a weight the Weight row can set has a name in Style
+      { T.selectLayer('W'); const lead = HT_GROUPS.find(g => g.id === 'lead').main(W()); lead.set(W(), 150); lead.set(W(), 120); T.refresh();
+        need(W().leading === 1.2 && layerBox(W()).every(Number.isFinite), 'Leading back at 120 %: ' + W().leading + ', box ' + layerBox(W()));
+        for (const w of [200, 800, 650]) { W().weight = w; need(textStyleOpts(W()).some(o => o[0] === textStyleValue(W())), 'Style has no name for weight ' + w); } W().weight = 800; }
+      // the Volume gizmo: R and Enter with nothing turned is no undo step; the menu stays shut after a right-click puts a move back
+      { put('volume'); T.setTool('move'); const r = cv.getBoundingClientRect(), pe = (t, o) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: r.left + 300, clientY: r.top + 200, pointerId: 5, pointerType: 'mouse', ...o })), kd = k => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+        document.activeElement.blur(); pe('pointermove', {}); const n = T.hist.length; kd('r'); need(T.hist.length === n + 1, 'R does not start a turn'); kd('Enter'); need(T.hist.length === n, 'a turn of nothing is an undo step');
+        kd('g'); pe('pointerdown', { button: 2, buttons: 2 }); cv.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 300, clientY: r.top + 200, button: 2 })); await wait(30); need($('#pop').hidden && T.hist.length === n, 'a right-click that puts a move back opens the menu'); }
       if (bad.length) throw new Error('effectfinds: ' + bad.join(' | '));
       res.ok = true;
     } else if (scene === 'soakfinds') {

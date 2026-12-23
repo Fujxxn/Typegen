@@ -99,9 +99,9 @@ function vgDraw() {
 
 /* ---------------- the modals: rotate (ring drag or R) and move (G) ---------------- */
 function vgStart(mode, t, axis, q, drag) {
+  t.s.v = vgClean(t.s);      // (before the step: only a turn is a change)
   checkpoint();
   const c = vgCentre(t.l);
-  t.s.v = vgClean(t.s);
   VG = { mode, axis, l: t.l, s: t.s, drag, typed: '', c, start: { ...t.s.v }, x: t.l.x, y: t.l.y, dx: 0, dy: 0, from: q.slice(),
     ang: Math.atan2(q[1] - c[1], q[0] - c[0]), acc: 0 };
   draw();
@@ -139,7 +139,7 @@ function vgEnd(keep) {
     Object.assign(g.s.v, g.start);
     if (g.mode === 'move') { g.l.x = g.x; g.l.y = g.y; }
     stepBack();      // (the undo step taken at the start goes again)
-  }
+  } else stepIdle();      // (nothing turned or moved: no step)
   fxLiveEnd();      // (the full-size solid now)
   fxRev++;
   if (typeof stkChanged === 'function') stkChanged(); else draw();
@@ -151,7 +151,7 @@ function vgEnd(keep) {
 cv.addEventListener('pointerdown', e => {
   if (VG) {      // a click ends a key modal: left keeps, right puts back
     e.preventDefault(); e.stopPropagation();
-    if (!VG.drag) vgEnd(e.button === 0);
+    if (!VG.drag) { vgEnd(e.button === 0); vgRight = e.button === 2 ? performance.now() : 0; }
     return;
   }
   if (e.button !== 0) return;
@@ -173,7 +173,8 @@ addEventListener('pointermove', e => {
   if (h >= 0) cv.style.cursor = 'grab';
 }, true);
 addEventListener('pointerup', e => { if (VG && VG.drag) { e.stopPropagation(); vgEnd(true); } }, true);
-cv.addEventListener('contextmenu', e => { if (VG) { e.preventDefault(); e.stopPropagation(); vgEnd(false); } }, true);
+let vgRight = 0;      // (when a right-click put a turn or move back: the menu that follows it stays shut, or it took the next Esc and keys)
+cv.addEventListener('contextmenu', e => { if (VG || performance.now() - vgRight < 700) { vgRight = 0; e.preventDefault(); e.stopPropagation(); vgEnd(false); } }, true);
 addEventListener('keydown', e => {
   const el = document.activeElement, typing = el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
   if (typing) return;
