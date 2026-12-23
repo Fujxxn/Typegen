@@ -863,6 +863,8 @@
         ck(L('Lc').paths.length === 1 && L('Lc').paths[0].nodes.length === 2, 'a damaged node'); ck(!L('Ld').adjust && !L('Le').fx, 'a type called constructor');
         ck(Math.abs(f.design.boards[0].x) <= 1e9 && Math.abs(f.design.boards[0].y) <= 1e9, 'an artboard at 1e300 is kept there: the page dies drawing it');
       } catch (e) { ck(false, 'a damaged value refuses the whole project: ' + e.message); }
+      // a brush stroke with one point a million widths off: the point goes, the engine would never end
+      { const s = cleanStrokes([{ w: 1, brush: 'liquid', seed: 2, pts: [0, 0, 1e9, 1, 2, 2, 3, 1], pr: [1, 2, 0.5, 0.7] }, { w: 1, pts: [0, 0, 1e7, 0] }]); ck(JSON.stringify([s[0].pts, s[0].pr, s[1].pts]) === '[[0,0,2,2,3,1],[1,0.5,0.7],[0,0,10000000,0]]', 'a point far off: ' + JSON.stringify(s.map(q => [q.pts, q.pr]))); }
       const box = (id, color, x, w, o = {}) => ({ id, kind: 'vec', name: id, visible: true, opacity: 1, x, y: 1, w, h: 3, color, vec: { t: 'rect', r: [0, 0, 0, 0] }, ...o });
       const px = (g, x, y) => [...g.getImageData(x * 20, y * 20, 1, 1).data].slice(0, 3), dl = window.download;
       // on an artboard, a clipped layer, a base with a clipped layer: file against canvas at the middle of each part
@@ -896,6 +898,9 @@
           await T.openProject(file([box('Va', '#ffff00', 0, 8, { visible: !!o.blend }), ink('La', { color: '#000000', strokes: [{ w: 2, pts: [2, 2, 6, 2] }], fx: rim, ...o })]));
           const g = Object.assign(document.createElement('canvas'), { width: 160, height: 80 }).getContext('2d', { willReadFrequently: true }); g.fillStyle = '#ffffff'; g.fillRect(0, 0, 160, 80); g.setTransform(20, 0, 0, 20, 0, 0); T.drawDesignLayers(g, true);
           const a = px(g, 4, 1.2); ck(a.every((v, i) => Math.abs(v - want[i]) <= 3), `an outlined drawing ${JSON.stringify(o)}: ${a} inside its edge, not ${want}`); } }
+      // a Tatreez piece in an SVG: the chart with its lines, a stitched one as the picture it is
+      for (const look of ['chart', 'stitched']) { await T.openProject(file([ink('La', { strokes: [{ w: 0.5, pts: [1, 1, 5, 1], brush: 'tatreez', seed: 1 }], tzLook: { look } })]));
+        const b = svgDesignBody([0, 0, 8, 6], null, []).body.join(''); ck(look === 'chart' ? /stroke-opacity="0.42"/.test(b) && !/<image/.test(b) : /<image/.test(b), 'Tatreez as SVG, ' + look + ': ' + b.replace(/base64,[^"]*/g, '').slice(0, 200)); }
       if (bad.length) { window.__first = 'filesafe: ' + bad.join(' | '); throw new Error(window.__first); }
       res.ok = true; done();
     } else if (scene === 'pvworker') {

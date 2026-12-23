@@ -239,6 +239,12 @@ const tzBoldLine = (n, last) => n % 10 === 0 || n === last;
 // once a cell is 6 screen pixels or more, bold every 10 cells counted from the piece's own first cell and at its far edge,
 // as the printed chart counts them (tzBoldLine, app-tatreez-chart.js's grid). Other brushes' strokes:
 // plain ink on top, as the Wildstyle look draws them.
+// the chart's lines, each to line(bold, x0, y0, x1, y1)
+function tzGridLines({ w, bounds: [x0, y0, x1, y1] }, line) {
+  const nx = Math.round((x1 - x0) / w), ny = Math.round((y1 - y0) / w);
+  for (let n = 0; n <= nx; n++) line(tzBoldLine(n, nx), x0 + n * w, y0, x0 + n * w, y1);
+  for (let n = 0; n <= ny; n++) line(tzBoldLine(n, ny), x0, y0 + n * w, x1, y0 + n * w);
+}
 function tzChartPaint(c, l) {
   const P = tzPiece(l), w = P.w;
   if (w && P.cells.size) {
@@ -254,10 +260,8 @@ function tzChartPaint(c, l) {
     for (const [col, p] of full) { c.fillStyle = col; c.fill(p); }
     if (half.size) { c.lineWidth = w * 0.3; c.lineCap = 'butt'; for (const [col, p] of half) { c.strokeStyle = col; c.stroke(p); } }
     if (w * k >= 6) {
-      const [x0, y0, x1, y1] = P.bounds, thin = new Path2D(), bold = new Path2D();
-      const nx = Math.round((x1 - x0) / w), ny = Math.round((y1 - y0) / w);
-      for (let n = 0; n <= nx; n++) { const x = x0 + n * w, p = tzBoldLine(n, nx) ? bold : thin; p.moveTo(x, y0); p.lineTo(x, y1); }
-      for (let n = 0; n <= ny; n++) { const y = y0 + n * w, p = tzBoldLine(n, ny) ? bold : thin; p.moveTo(x0, y); p.lineTo(x1, y); }
+      const thin = new Path2D(), bold = new Path2D();
+      tzGridLines(P, (far, a, b, x, y) => { const p = far ? bold : thin; p.moveTo(a, b); p.lineTo(x, y); });
       c.lineCap = 'butt';
       c.lineWidth = 1 / k; c.strokeStyle = 'rgba(0, 0, 0, 0.14)'; c.stroke(thin);
       c.lineWidth = 1.6 / k; c.strokeStyle = 'rgba(0, 0, 0, 0.42)'; c.stroke(bold);
@@ -278,7 +282,8 @@ function tzRestPaint(c, l) {
 // The cells as SVG path data, one per thread colour (Map colour → d): a full cross its whole square, a half stitch its bar
 // (0.3 w wide, corner to corner, as tzPaint strokes it), every part clockwise on the page so a nonzero fill joins them.
 // Other brushes' strokes on the layer: tzRestD, in the layer's colour (on top, as tzPaint draws them).
-function tzCellDs(l) {
+// ins: each in from its cell's edge by so much, as the Chart look paints it
+function tzCellDs(l, ins = 0) {
   const P = tzPiece(l), w = P.w, out = new Map();
   if (!w || !P.cells.size) return out;
   const th = Array.isArray(l.tzThreads) && l.tzThreads.length ? l.tzThreads : TZ_THREADS0, f = v => String(Math.round(v * 10000) / 10000);
@@ -294,7 +299,7 @@ function tzCellDs(l) {
     const ci = key.indexOf(','), x = +key.slice(0, ci) * w, y = +key.slice(ci + 1) * w, col = (th[v.t] || th[0]).color;
     if (v.s === '/') add(col, bar(x, y + w, x + w, y));
     else if (v.s === '\\') add(col, bar(x, y, x + w, y + w));
-    else add(col, `M${f(x)} ${f(y)}h${f(w)}v${f(w)}h${f(-w)}Z`);
+    else add(col, `M${f(x + ins)} ${f(y + ins)}h${f(w - 2 * ins)}v${f(w - 2 * ins)}h${f(2 * ins - w)}Z`);
   }
   for (const [col, a] of parts) out.set(col, a.join(''));
   return out;
@@ -307,8 +312,14 @@ function tzRestD(l) {
 const tzSvgD = l => [...tzCellDs(l).values(), tzRestD(l)].join('');
 // the layer as paths in its threads (svgInk, app-svg.js, in place of one fill in the layer's colour)
 function tzSvgFill(l, esc) {
-  const out = [];
-  for (const [col, d] of tzCellDs(l)) out.push(`<path d="${d}" fill="${esc(col)}" fill-rule="nonzero"/>`);
+  const out = [], P = tzPiece(l), f = v => String(Math.round(v * 10000) / 10000), grid = P.w * Z100 >= 6 && P.cells.size;
+  for (const [col, d] of tzCellDs(l, grid ? 0.5 / Z100 : 0)) out.push(`<path d="${d}" fill="${esc(col)}" fill-rule="nonzero"/>`);
+  // (its lines, as thick as at 100 %, where they show on the canvas at that size)
+  if (grid) {
+    let thin = '', bold = '';
+    tzGridLines(P, (far, a, b, x, y) => { const d = `M${f(a)} ${f(b)}L${f(x)} ${f(y)}`; if (far) bold += d; else thin += d; });
+    out.push(`<path d="${thin}" fill="none" stroke="#000000" stroke-opacity="0.14" stroke-width="${f(1 / Z100)}"/>`, `<path d="${bold}" fill="none" stroke="#000000" stroke-opacity="0.42" stroke-width="${f(1.6 / Z100)}"/>`);
+  }
   const r = tzRestD(l);
   if (r) out.push(`<path d="${r}" fill="${esc(l.color || '#111111')}" fill-rule="nonzero"/>`);
   return out;
