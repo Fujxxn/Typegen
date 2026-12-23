@@ -692,7 +692,7 @@ function paintMat(c, mi) {
 }
 // a canvas the size of c's, with c's transform, for drawing a clipping group before it goes onto c
 // (slot: several at once for one canvas: 0 a clip group or a layer group, 1 a masked layer, 2 a clipped layer's blend,
-// 3 an adjustment, 4 the mask shown in red)
+// 3 an adjustment, 4 the mask shown in red, 5 the work without the paper: drawTop)
 const scratchOf = new WeakMap();
 function scratchFor(c, slot = 0) {
   let all = scratchOf.get(c.canvas);
@@ -721,7 +721,25 @@ function drawDesignLayers(c, forExport, only) {
   // (off-screen layers skipped; not for an export, nor while an artboard drags its drawing layers along un-moved)
   const vr = !forExport && !(drag && drag.k === 'board') ? visibleRect(c) : null;
   const opaque = forExport ? font.design.bg !== 'transparent' && (!!only || !!font.design.bg) : c.canvas === cv;      // (what is under the layers has no holes: app-groups.js groupLerp)
-  if (drawItems(c, layerTree(), { forExport, ...(only instanceof Set ? { keep: only } : { only }), vr, opaque }) && !forExport) mediaAnimate();     // a GIF or a video on show: paint again next frame
+  if (drawTop(c, layerTree(), { forExport, ...(only instanceof Set ? { keep: only } : { only }), vr, opaque }) && !forExport) mediaAnimate();     // a GIF or a video on show: paint again next frame
+}
+// The whole tree. An adjustment layer that lies on no artboard changes the work below it, not the paper and the canvas grid
+// (l.workOnly: every one made now; one from before changes the paper too, on screen and in its exports, until it is told
+// not to in Properties): what is below it is put together on a clear canvas, and that goes onto the paper.
+function paperAdjusts(items) {           // the ones that would reach the paper: on no artboard, in no group that is one picture of its own
+  return items.flatMap((it, i) => (it.items ? (it.g.visible && !it.g.blend ? paperAdjusts(it.items) : []) : it.adjust && it.visible && !boardOf(it) && !(it.clip && items.slice(0, i).some(b => !b.clip)) ? [it] : []));
+}
+function drawTop(c, items, o) {
+  const all = paperAdjusts(items).filter(l => (!o.only || l.board === o.only) && (!o.keep || o.keep.has(l.id)));
+  if (!all.length || !all.every(l => l.workOnly)) return drawItems(c, items, o);
+  let top = items.length;
+  while (!paperAdjusts([items[top - 1]]).length) top--;
+  while (top < items.length && items[top].clip) top++;      // (a run of clipped layers stays with what it lies on)
+  const S = scratchFor(c, 5);
+  let moving = drawItems(S, items.slice(0, top), { ...o, opaque: false });
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(S.canvas, 0, 0); c.restore();
+  if (drawItems(c, items.slice(top), o)) moving = true;
+  return moving;
 }
 // The layers of one level of the tree (layerTree, app-groups.js): layers, and groups as { g, items }. o: { forExport, only,
 // vr: the part in view, opaque, and for a merge keep: just these layers, noclip: drawn as if not clipped, flat }

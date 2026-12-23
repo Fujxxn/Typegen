@@ -184,7 +184,7 @@ What each kind of layer is and does. `kindHook(l, name, …)` calls the layer's 
 | `vec` | app-vector.js:218 |
 | `smart` | app-smart.js:160 |
 
-Looks (`defineLook`, checked and saved in this order): `color` app.js:361, `blend` app.js:362, `clip` app.js:363, `flipX` app.js:364, `flipY` app.js:365, `rot, skx, sky` app.js:366, `warp` app.js:367, `mesh` app.js:368, `fx` app.js:370, `fill` app.js:376, `bg` app.js:377, `adj` app.js:380, `material` app.js:384, `growth` app.js:402, `mask` app.js:403, `relight` app.js:404, `lightFrom` app.js:412, `occlude` app.js:413, `plane` app.js:414, `behind` app.js:420, `depthOff` app.js:421, `seeThru` app.js:422, `tzLook` app.js:423, `wildLook` app.js:424, `wildParts` app.js:425, `userMask` app.js:426, `adjust` app.js:428, `group` app.js:429, `gHid` app.js:430, `pin` app.js:431, `fillPs` app-blend.js:11, `tzThreads` app-tatreez.js:97, `psd` app-psd.js:16, `paint` app-vector.js:29, `stroke` app-vector.js:30, `lockAlpha` app-alphalock.js:18.
+Looks (`defineLook`, checked and saved in this order): `color` app.js:361, `blend` app.js:362, `clip` app.js:363, `flipX` app.js:364, `flipY` app.js:365, `rot, skx, sky` app.js:366, `warp` app.js:367, `mesh` app.js:368, `fx` app.js:370, `fill` app.js:376, `bg` app.js:377, `adj` app.js:380, `material` app.js:384, `growth` app.js:402, `mask` app.js:403, `relight` app.js:404, `lightFrom` app.js:412, `occlude` app.js:413, `plane` app.js:414, `behind` app.js:420, `depthOff` app.js:421, `seeThru` app.js:422, `tzLook` app.js:423, `wildLook` app.js:424, `wildParts` app.js:425, `userMask` app.js:426, `adjust` app.js:428, `group` app.js:429, `gHid` app.js:430, `pin` app.js:431, `fillPs` app-blend.js:11, `workOnly` app-adjust.js:53, `tzThreads` app-tatreez.js:97, `psd` app-psd.js:16, `paint` app-vector.js:29, `stroke` app-vector.js:30, `lockAlpha` app-alphalock.js:18.
 
 ## Modes — `MODE_HOOKS` / `defineMode` in app-modes.js
 
@@ -353,7 +353,7 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `0` | app-layermask.js:477 | `else if (/^[0-9]$/.test(k)) { take(); LM.o = k === '0' ? 1 : +k / 10; }` |
 | `\\` | app-layermask.js:478 | `else if (k === '\\') { take(); LM.red = !LM.red; }` |
 | `delete` `backspace` | app-layermask.js:479 | `else if (k === 'delete' \|\| k === 'backspace') { take(); return lmDelete(o); }` |
-| `Delete` `Backspace` | app-adjust.js:155 | `else if ((e.key === 'Delete' \|\| e.key === 'Backspace') && i > 0 && i < P.length - 1) { e.preventDefault(); e.…` |
+| `Delete` `Backspace` | app-adjust.js:163 | `else if ((e.key === 'Delete' \|\| e.key === 'Backspace') && i > 0 && i < P.length - 1) { e.preventDefault(); e.…` |
 | `Enter` | app-select.js:1079 | `const num = (label, title, key, lo, hi, scale = 1) => { const i = mk('input', { type: 'number', min: lo, max:…` |
 | `feather` | app-select.js:1118 | `{ label: 'Modify', more: true, disabled: !s, run: sub(Object.entries(PSEL_MODIFY).map(([k, v]) => ({ label: v…` |
 | `enter` `escape` | app-select.js:1167 | `if (PSM && (k === 'enter' \|\| k === 'escape')) return run(() => psmEnd(k === 'enter'));` |

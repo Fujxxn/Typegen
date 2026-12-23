@@ -4874,6 +4874,19 @@
         l().paint = TGPaint.clean({ ...l().paint, back: 'none' }); need(px(4, 4) === '0,0,0,0', 'no background is not see-through: ' + px(4, 4));
         l().paint = TGPaint.clean({ ...l().paint, back: '#00FF80' }); need(px(4, 4) === '0,255,128,255' && deserialize(serialize()).design.layers[0].paint.back === '#00ff80', 'the background: ' + px(4, 4));
       }
+      {   // an adjustment on no artboard: a new one changes the work alone, on screen and in exports; one from before the paper too
+        const sq = { ...base, id: 'Oq', kind: 'vec', name: 'q', color: '#ff0000', x: 0, y: 0, w: 4, h: 4, vec: { t: 'rect', r: [0, 0, 0, 0] } };
+        await open([sq]); newAdjust('invert'); await wait(60);
+        const at = (x, y) => { draw(); return [...ctx.getImageData(Math.round((view.x + x * view.z) * dpr), Math.round((view.y + y * view.z) * dpr), 1, 1).data].slice(0, 3).join(); };
+        const a = currentLayer(), exp = () => { const c = designPNG(1); return [...c.getContext('2d').getImageData(Math.round((2 - c.x0) * c.ppu), Math.round((2 - c.y0) * c.ppu), 1, 1).data].join(); };
+        ui.showGrid = false;
+        need(at(2, 2) === '0,255,255' && at(5.5, 5.5) === '255,255,255', 'a new Invert: the work ' + at(2, 2) + ', the paper ' + at(5.5, 5.5));
+        need(exp() === '0,255,255,255', 'its export: ' + exp());
+        renderProps(); const box = [...document.querySelectorAll('.adj-flag')].find(e => /paper/.test(e.textContent)).querySelector('input'); need(!box.checked, 'the paper switch is on');
+        box.checked = true; box.dispatchEvent(new Event('change')); await wait(40);
+        need(!a.workOnly && at(5.5, 5.5) === '0,0,0' && at(2, 2) === '0,255,255', 'told to change the paper too: ' + at(5.5, 5.5));
+        ui.showGrid = true;
+      }
       {   // a line of text asked for in the app's own window
         let got = null, d;
         const ask = o => { got = null; askText({ text: 'Size', value: 12, note: 'Above 0', check: v => (+v > 0 ? '' : 'Too small'), ...o }, v => { got = v; }); d = document.querySelector('dialog.ask-text'); };

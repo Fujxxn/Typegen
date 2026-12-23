@@ -112,7 +112,7 @@ function svgLayers(area, only, defs, o) {
   while (top && !whole(tree[top - 1])) top--;
   while (top && top < tree.length && tree[top].clip) top++;
   if (top) {
-    const under = tree.slice(0, top), keep = new Set(under.flatMap(treeLayers).filter(inOnly).map(l => l.id)), img = svgRaster(area, g => { const bg = o.board ? (o.flat ? '#ffffff' : boardSheet(o.board)) : only ? '' : font.design.bg; if (bg && bg !== 'transparent') { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = bg; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); } if (!only) boardSheets(g); drawItems(g, under, { forExport: true, keep, opaque: !!o.board && !!(o.flat || boardSheet(o.board)) }); }, ppu);
+    const under = tree.slice(0, top), keep = new Set(under.flatMap(treeLayers).filter(inOnly).map(l => l.id)), img = svgRaster(area, g => { const bg = o.board ? (o.flat ? '#ffffff' : boardSheet(o.board)) : only ? '' : font.design.bg; if (bg && bg !== 'transparent') { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = bg; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); } if (!only) boardSheets(g); drawTop(g, under, { forExport: true, keep, opaque: !!o.board && !!(o.flat || boardSheet(o.board)) }); }, ppu);
     if (img === null) lost++;
     if (img) body.push(img);
   }
