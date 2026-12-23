@@ -138,7 +138,7 @@ function vgEnd(keep) {
   if (!keep) {
     Object.assign(g.s.v, g.start);
     if (g.mode === 'move') { g.l.x = g.x; g.l.y = g.y; }
-    hist.pop(); if (typeof syncUndo === 'function') syncUndo();      // (the undo step taken at the start goes again)
+    stepBack();      // (the undo step taken at the start goes again)
   }
   fxLiveEnd();      // (the full-size solid now)
   fxRev++;

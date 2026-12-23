@@ -1533,7 +1533,7 @@ function editText(l, isNew, at) {
   ta.setAttribute('autocomplete', 'off'); ta.wrap = 'off';
   document.body.append(ta);
   l._editing = true;
-  textEd = { l, ta, isNew, before: l.text, keep: false };
+  textEd = { l, ta, isNew, before: l.text, keep: false, step: hist[hist.length - 1] };
   ta.addEventListener('input', () => { const was = String(l.text); l.text = ta.value; textSpansEdit(l, was, l.text); caretBlinkRestart(); draw(); });
   ta.addEventListener('keydown', ev => {
     ev.stopPropagation();
@@ -1780,7 +1780,7 @@ function textCaretDown(p, e) {
 }
 function commitText() {
   if (!textEd) return;
-  const { l, ta, isNew, before } = textEd;
+  const { l, ta, isNew, before, step } = textEd, at = hist.lastIndexOf(step), last = at === hist.length - 1;      // (the step taken when the typing began)
   textEd = null;
   delete l._editing;
   ta.remove();
@@ -1789,9 +1789,11 @@ function commitText() {
     const i = layerIndex(l.id);
     if (i >= 0) font.design.layers.splice(i, 1);
     if (designSel === l.id) designSel = null;
-    hist.pop(); syncUndo();
+    // (a setting changed while typing has steps of its own on top of it: they are the gone layer's too)
+    // (a text that was there and is emptied goes too, and undo brings it back)
+    if (!isNew && String(before).trim()) { syncUndo(); toast(`Deleted “${l.name}” (Ctrl Z brings it back)`); } else if (last) stepBack(); else if (isNew && at >= 0) { hist.length = at; syncUndo(); }
   } else {
-    if (!isNew && l.text === before) { hist.pop(); syncUndo(); }
+    if (!isNew && l.text === before) { if (last) stepBack(); else if (at >= 0) { hist.splice(at, 1); syncUndo(); } }
     if (l.autoName) l.name = String(l.text).split('\n')[0].slice(0, 30) || 'Text';
   }
   renderLayers(); draw(); scheduleSave();

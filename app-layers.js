@@ -502,7 +502,7 @@ let propGesture = false;
 let propStep = 0;                       // (histN of the step a gesture took; 0: none)
 const propStart = () => { if (!propGesture) { propGesture = true; const n = histN; checkpoint(); propStep = histN > n ? histN : 0; if (typeof cueProps === 'function') cueProps(); } };      // (cueProps: the layers it changes lit, app-cues-tools.js)
 const propEnd = () => {
-  if (propGesture && propStep && propStep === histN && hist.length && hist[hist.length - 1] === serialize()) { hist.pop(); syncUndo(); }      // (dragged away and back, or against its end: nothing to undo)
+  if (propGesture && propStep && propStep === histN && hist.length && hist[hist.length - 1] === serialize()) { stepBack(); }      // (dragged away and back, or against its end: nothing to undo)
   propGesture = false; propStep = 0; scheduleSave(); layersSoon();
 };
 const propDone = () => { draw(); scheduleSave(); renderLayers(); };
@@ -590,7 +590,7 @@ function pSelect(icon, title, opts, get, set) {
 function pNum(label, title, get, set) {
   const input = mk('input', { type: 'number', step: 1, value: get(), title });
   input.setAttribute('aria-label', title);
-  input.addEventListener('change', () => { const v = +input.value; if (!Number.isFinite(v)) return renderLayers(); checkpoint(); set(v); propDone(); });
+  input.addEventListener('change', () => { const v = input.valueAsNumber; if (!Number.isFinite(v)) return renderLayers(); checkpoint(); set(v); propDone(); });
   input.addEventListener('keydown', ev => { if (ev.key === 'Enter') input.blur(); });
   return mk('label', { className: 'ly-num' }, mk('span', { textContent: label }), input);
 }

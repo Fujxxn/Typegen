@@ -169,7 +169,7 @@ function syncGradBar() {
   mode.addEventListener('change', () => gradSet({ mode: mode.value }));
   const op = mk('input', { type: 'number', step: 1, min: 1, max: 100, value: Math.round(GRAD.opacity * 100), title: 'Opacity (%)' });
   op.setAttribute('aria-label', 'Opacity');
-  op.addEventListener('change', () => { const v = Math.round(+op.value); if (Number.isFinite(v)) gradSet({ opacity: clamp(v, 1, 100) / 100 }); op.value = Math.round(GRAD.opacity * 100); });
+  op.addEventListener('change', () => { const v = Math.round(op.valueAsNumber); if (Number.isFinite(v)) gradSet({ opacity: clamp(v, 1, 100) / 100 }); op.value = Math.round(GRAD.opacity * 100); });
   op.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') op.blur(); });
   const rev = mk('button', { type: 'button', className: 'ly-tog' + (GRAD.reverse ? ' on' : ''), title: 'Reverse', innerHTML: '<svg viewBox="0 0 16 16"><path d="M2.5 5.5h10l-2.5-2.5M13.5 10.5h-10l2.5 2.5"/></svg>' });
   rev.setAttribute('aria-label', 'Reverse'); rev.setAttribute('aria-pressed', GRAD.reverse ? 'true' : 'false');
@@ -346,7 +346,7 @@ function gtRender() {
   const num = (label, get, set, title) => {
     const inp = mk('input', { type: 'number', min: 0, max: 100, step: 1, value: Math.round(get()), title });
     inp.setAttribute('aria-label', title);
-    inp.addEventListener('change', () => { const v = +inp.value; if (Number.isFinite(v)) { set(clamp(v, 0, 100)); GRAD.name = 'Custom'; } gtChanged(); });
+    inp.addEventListener('change', () => { const v = inp.valueAsNumber; if (Number.isFinite(v)) { set(clamp(v, 0, 100)); GRAD.name = 'Custom'; } gtChanged(); });
     return mk('label', { title }, mk('span', { textContent: label }), inp, mk('i', { textContent: '%' }));
   };
   const del = mk('button', { type: 'button', textContent: 'Delete', title: 'Delete the stop (Del)', disabled: !!gtSel.mid || L.length <= (gtSel.row === 'c' ? 2 : 1) });

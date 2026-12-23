@@ -680,10 +680,15 @@ function checkpoint() {
   if (fxHold) return;
   hist.push(serialize());
   histN++; selNote();
-  fut.length = 0;
+  futGone = { n: histN, steps: fut.splice(0) };
   histTrim();
   syncUndo();
 }
+// The step just taken turned out to change nothing (a click, a drag and back, Cancel): it goes again, and what could be redone
+// before it still can (after an undo or two, a click on a layer to look at it threw the way forward away)
+let futGone = null;
+function stepBack() { if (!fxHold) { hist.pop(); redoBack(); } syncUndo(); }
+function redoBack() { if (futGone && futGone.n === histN && !fut.length) fut.push(...futGone.steps); futGone = null; }
 // commands that each take a step of their own, run as part of the step just taken
 function inStep(fn) { const was = fxHold; fxHold = true; try { return fn(); } finally { fxHold = was; } }
 // What is selected after a step back or forward (a history step keeps the drawing layer in use, not a picked picture, text or

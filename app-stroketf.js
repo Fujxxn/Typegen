@@ -132,7 +132,7 @@ function stDo(f, live) {
   if (!n) return;
   if (!live) checkpoint();
   if (stPut(n.t.q.map(c => f(c, stMid(n.t.q)))) && !live) stDone();
-  else if (!live) { hist.pop(); syncUndo(); }
+  else if (!live) { stepBack(); }
 }
 function stDone() { const l = layerById(ST && ST.id); if (l) designCache.delete(l); glyphChanged(); if (ST && l) ST.arr = [l.strokes, l.paths]; syncTfBar(); scheduleSave(); layersSoon(); draw(); }
 const stTurn = deg => { const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return (p, m) => [m[0] + c * (p[0] - m[0]) - s * (p[1] - m[1]), m[1] + s * (p[0] - m[0]) + c * (p[1] - m[1])]; };
@@ -226,7 +226,7 @@ function stUp(e) {
   e.stopImmediatePropagation();
   drag = null;
   if (typeof flushDeferred === 'function') flushDeferred();
-  if (!d.moved) { hist.pop(); syncUndo(); return draw(); }
+  if (!d.moved) { stepBack(); return draw(); }
   if (typeof adoptLayers === 'function') adoptLayers();
   stDone();
 }

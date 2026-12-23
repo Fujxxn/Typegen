@@ -854,7 +854,7 @@ function mtUp(e) {
   const d = drag;
   drag = null;
   if (typeof flushDeferred === 'function') flushDeferred();
-  if (d.M.every((v, i) => Math.abs(v - [1, 0, 0, 1, 0, 0][i]) < 1e-9)) { hist.pop(); syncUndo(); return draw(); }
+  if (d.M.every((v, i) => Math.abs(v - [1, 0, 0, 1, 0, 0][i]) < 1e-9)) { stepBack(); return draw(); }
   if (typeof adoptLayers === 'function') adoptLayers();
   draw(); layersSoon(); scheduleSave();
 }

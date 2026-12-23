@@ -501,9 +501,9 @@ function boardDragEnd(d) {
     const made = new Set(d.dupe);
     font.design.layers = font.design.layers.filter(l => !made.has(l.id));
     boardList().splice(boardList().indexOf(b), 1);
-    hist.pop(); syncUndo();
+    stepBack();
     selectBoard(null);
-  } else if (!b || (b.x === r.x && b.y === r.y && b.w === r.w && b.h === r.h)) { hist.pop(); syncUndo(); }      // a click only: no history step
+  } else if (!b || (b.x === r.x && b.y === r.y && b.w === r.w && b.h === r.h)) { stepBack(); }      // a click only: no history step
   else if (d.cargo) cargoShift(d.cargo, b.x - r.x, b.y - r.y, true);
   else if (d.handle >= 0 && !d.create) boardHold(b, r);
   adoptLayers();

@@ -74,8 +74,8 @@ function guideDragMove(p, e) {
 function guideDragEnd(d) {
   snapShow = [];
   const gs = guideList(), g = gs.find(x => x.id === d.id);
-  if (g && d.del) { gs.splice(gs.indexOf(g), 1); if (d.isNew) { hist.pop(); syncUndo(); } }      // (pulled out and put back: nothing happened)
-  else if (g && !d.isNew && g.at === d.at0) { hist.pop(); syncUndo(); }      // a click only: no history step
+  if (g && d.del) { gs.splice(gs.indexOf(g), 1); if (d.isNew) { stepBack(); } }      // (pulled out and put back: nothing happened)
+  else if (g && !d.isNew && g.at === d.at0) { stepBack(); }      // a click only: no history step
   draw(); scheduleSave();
 }
 function deleteGuide(id) { checkpoint(); font.design.guides = guideList().filter(g => g.id !== id); draw(); scheduleSave(); }
@@ -266,7 +266,7 @@ function openLayoutDlg(b) {
     const v = layoutDlg.returnValue;
     if (v === 'ok') { b.layout = read(); setDesignUI({ showGuides: true }); }
     else if (v === 'remove') delete b.layout;
-    else { if (was) b.layout = was; else delete b.layout; hist.pop(); syncUndo(); }
+    else { if (was) b.layout = was; else delete b.layout; stepBack(); }
     draw(); scheduleSave();
   };
   layoutDlg.returnValue = '';
