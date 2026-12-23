@@ -130,7 +130,6 @@ app.js and the other files reach the engine only through these (as `BR.name`).
 | view | Zoom out | − | 809 |
 | view | Zoom in | + | 810 |
 | view | Zoom to fit | Shift 1 | 811 |
-| view | Zoom to drawing | Shift 2 | 812 |
 | view | Zoom to 100% | Shift 0 | 813 |
 | view | Hide interface | \\ | 815 |
 | window | Maximize the window in use | Shift \\ | 821 |
@@ -218,9 +217,9 @@ What each mode (`font.mode`) shows and handles. `modeHook(name, …)` calls the 
 
 | mode | hooks (where each is given) |
 |---|---|
-| `design` | `ink` `changed` app.js:1279 · `fit` app-canvas.js:120 · `draw` app-canvas.js:235 · `zoomRange` app-finish.js:808 · `inkBox` app-finish.js:855 · `toolOk` app-ui.js:95 · `canvasMenu` app-ui.js:647 · `windows` `preset` app-dock.js:163 · `exportButton` `exportItems` `fileExports` app-lettering.js:645 · `status` app-status.js:66 · `svg` app-svg.js:286 · `pieTools` `paletteTools` app-commands.js:272 · `picture` `quickExport` app-essentials.js:62 · `ink` app-vector.js:713 |
-| `lettering` | `ink` `changed` app.js:1280 · `fit` app-canvas.js:121 · `draw` app-canvas.js:236 · `inkBox` app-finish.js:856 · `toolOk` app-ui.js:96 · `canvasMenu` app-ui.js:646 · `windows` `preset` app-dock.js:165 · `keys` app-lettering.js:383 · `exportButton` `exportItems` `fileExports` app-lettering.js:646 · `status` app-status.js:77 · `svg` app-svg.js:287 · `pieTools` `paletteTools` app-commands.js:273 · `picture` `quickExport` app-essentials.js:63 |
-| `font` | `ink` `changed` app.js:1281 · `fit` app-canvas.js:119 · `draw` app-canvas.js:234 · `inkBox` app-finish.js:857 · `toolOk` app-ui.js:97 · `canvasMenu` app-ui.js:645 · `windows` `preset` app-dock.js:164 · `exportButton` `exportItems` `fileExports` app-lettering.js:647 · `status` app-status.js:81 · `svg` app-svg.js:288 · `pieTools` `paletteTools` app-commands.js:274 · `picture` `quickExport` app-essentials.js:61 |
+| `design` | `ink` `changed` app.js:1279 · `fit` app-canvas.js:120 · `draw` app-canvas.js:235 · `zoomRange` app-finish.js:818 · `inkBox` app-finish.js:865 · `toolOk` app-ui.js:95 · `canvasMenu` app-ui.js:647 · `windows` `preset` app-dock.js:163 · `exportButton` `exportItems` `fileExports` app-lettering.js:645 · `status` app-status.js:66 · `svg` app-svg.js:286 · `pieTools` `paletteTools` app-commands.js:272 · `picture` `quickExport` app-essentials.js:62 · `ink` app-vector.js:713 |
+| `lettering` | `ink` `changed` app.js:1280 · `fit` app-canvas.js:121 · `draw` app-canvas.js:236 · `inkBox` app-finish.js:866 · `toolOk` app-ui.js:96 · `canvasMenu` app-ui.js:646 · `windows` `preset` app-dock.js:165 · `keys` app-lettering.js:383 · `exportButton` `exportItems` `fileExports` app-lettering.js:646 · `status` app-status.js:77 · `svg` app-svg.js:287 · `pieTools` `paletteTools` app-commands.js:273 · `picture` `quickExport` app-essentials.js:63 |
+| `font` | `ink` `changed` app.js:1281 · `fit` app-canvas.js:119 · `draw` app-canvas.js:234 · `inkBox` app-finish.js:867 · `toolOk` app-ui.js:97 · `canvasMenu` app-ui.js:645 · `windows` `preset` app-dock.js:164 · `exportButton` `exportItems` `fileExports` app-lettering.js:647 · `status` app-status.js:81 · `svg` app-svg.js:288 · `pieTools` `paletteTools` app-commands.js:274 · `picture` `quickExport` app-essentials.js:61 |
 | `3d` | `windows` `preset` `status` `picture` `quickExport` `exportButton` `exportItems` `fileExports` `svg` `menus` `canvasMenu` `ink` `changed` `draw` `fit` `inkBox` `toolOk` `pieTools` `paletteTools` `ownsPlainKeys` app-mode3d.js:25 |
 
 ## Keyboard — every key test in the app files (289 lines)

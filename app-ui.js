@@ -809,7 +809,7 @@ function menuItems(name) {
       { label: 'Zoom out', inline: 'Zoom', short: '−', keep: true, kbd: '−', run: () => zoomStep(-1, viewMidPx()) },
       { label: 'Zoom in', inline: 'Zoom', short: '+', keep: true, kbd: '+', run: () => zoomStep(1, viewMidPx()) },
       { label: 'Zoom to fit', inline: 'Zoom', short: 'Fit', kbd: 'Shift 1', run: () => { fitView(); draw(); } },
-      { label: 'Zoom to drawing', inline: 'Zoom', short: 'Drawing', kbd: 'Shift 2', run: zoomToInk },
+      { label: zoomInkName(), inline: 'Zoom', short: zoomSelBox() ? 'Selection' : 'Drawing', kbd: 'Shift 2', run: zoomToInk },
       { label: 'Zoom to 100%', inline: 'Zoom', short: '100%', kbd: 'Shift 0', run: () => zoomToPct(100) },
       'sep',
       { label: 'Hide interface', inline: 'Screen', short: 'Hide interface', kbd: '\\', run: toggleZen },

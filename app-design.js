@@ -1427,7 +1427,7 @@ function designMenu(e) {
     { icons: [
       { svg: cmSvg('copy'), label: `Copy ${many}`, kbd: 'Ctrl C', run: copyAny },
       { svg: cmSvg('paste'), label: 'Paste', kbd: 'Ctrl V', run: pasteMenu },
-      { svg: cmSvg('fit'), label: 'Zoom to drawing', kbd: 'Shift 2', run: zoomToInk },
+      { svg: cmSvg('fit'), label: zoomInkName(), kbd: 'Shift 2', run: zoomToInk },
     ] },
     ...layerMenuItems(true).filter(it => it.label !== 'Copy'),
     'sep',
@@ -1443,7 +1443,7 @@ function designMenu(e) {
       { svg: cmSvg('paste'), label: 'Paste', kbd: 'Ctrl V', run: pasteMenu },
       boxOk && { svg: cmSvg('flipH'), label: 'Flip horizontally', run: flip('flipX') },
       boxOk && { svg: cmSvg('flipV'), label: 'Flip vertically', run: flip('flipY') },
-      { svg: cmSvg('fit'), label: 'Zoom to drawing', kbd: 'Shift 2', disabled: empty, run: zoomToInk },
+      { svg: cmSvg('fit'), label: zoomInkName(), kbd: 'Shift 2', disabled: empty, run: zoomToInk },
       l ? { svg: cmSvg('trash'), label: `Delete “${l.name}”`, danger: true, run: () => deleteLayer(l.id) }
         : bd ? { svg: cmSvg('trash'), label: `Delete “${bd.name}”`, danger: true, run: () => deleteBoard(bd.id) }
         : { svg: cmSvg('trash'), label: `Delete “${ink.name}”`, kbd: 'Del', danger: true, run: () => deleteLayer(ink.id) },
