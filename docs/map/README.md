@@ -163,7 +163,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-mods3d.js` | 128 | [app-mods3d.md](app-mods3d.md) | Typegen app: the 3D modifiers in the Effects stack (Add modifier › 3D): Array 3D, Simple Deform 3D, Follow path, Displace 3D, Randomize (TG… |
 | `app-brushshape.js` | 61 | [app-brushshape.md](app-brushshape.md) | Typegen app: brush shapes. Any layer's outline (a shape, a drawing, a word, a picture's cut-out) saved as a brush shape (font.brushShapes =… |
 | `app-vortex.js` | 161 | [app-vortex.md](app-vortex.md) | The chrome vortex (a 3D frame plugin; spec docs/superpowers/specs/2026-12-02-rendered-look-design.md §5): File › New chrome vortex makes a … |
-| `app-chromestudio.js` | 115 | [app-chromestudio.md](app-chromestudio.md) | The 3D Render panel (design mode): a wide panel docked on the right with the rendered (PBR) settings of the selected layer, the canvas besi… |
+| `app-chromestudio.js` | 140 | [app-chromestudio.md](app-chromestudio.md) | The 3D Render panel (design mode): a wide panel docked on the right with the rendered (PBR) settings of the selected layer, the canvas besi… |
 | `app-mode3d.js` | 190 | [app-mode3d.md](app-mode3d.md) | Typegen app: the 3D mode (font.mode '3d'): a full-window 3D view of the project's own scene, font.scene3d, worked with every tool a 3D fram… |
 | `app-shapes.js` | 396 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
 | `app-wild.js` | 229 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
@@ -1220,9 +1220,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-chromestudio.js
 
-- 31–77  the panel  _(47 lines)_
-- 78–105  aiming a light on the canvas  _(28 lines)_
-- 106–115  in the app  _(10 lines)_
+- 31–100  the panel  _(70 lines)_
+- 101–128  aiming a light on the canvas  _(28 lines)_
+- 129–140  in the app  _(12 lines)_
 
 ### app-mode3d.js
 

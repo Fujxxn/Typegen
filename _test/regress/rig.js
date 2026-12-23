@@ -9801,6 +9801,12 @@
         try { openFx({ kind: 'layer', layer: l }); fxWin.shown = { kind: 'dpane', key: 'relight' }; fxRender(); await wait(500); const b = [...$('#fxDlg').querySelectorAll('button')].find(x => x.textContent === 'Cancel'); await wait(700);
           need(asked === 1 && b.isConnected && /failed/.test($('#fxDlg').textContent), 'Relight without a depth model: asked ' + asked + ' times, buttons ' + (b.isConnected ? 'kept' : 'replaced')); } finally { detectDepth = find0; }
         if (fxWin) closeFx(false); font.design.layers.splice(font.design.layers.indexOf(l), 1); T.selectLayer('W'); }
+      // the 3D Render panel slides the layer it works on out from under itself, and back when it closes
+      { T.selectLayer('W'); const b = layerBox(W()); Object.assign(view, { z: 20, x: cw - 60 - b[2] * 20, y: 200 }); view.user = true; draw(); const x0 = view.x, edge = () => cv.getBoundingClientRect().left + view.x + b[2] * view.z;
+        csOpen('look'); const left = $('#csStudio').getBoundingClientRect().left; need(edge() < left, 'the 3D Render panel covers the layer: its edge at ' + edge() + ', the panel from ' + left); csClose(); need(view.x === x0, 'closing the 3D Render panel leaves the view moved');
+        // its settings are the selected layer's as it is now, also after an undo
+        put('volume', 'render'); csOpen('look'); const rough = v => { const f = [...$('#csStudio').querySelectorAll('.ly-prow input')].find(i => /^Roughness/.test(i.title)); f.value = v; for (const t of ['input', 'change']) f.dispatchEvent(new Event(t, { bubbles: true })); return stkOf(W())[1].v.rough; };
+        rough('0.5'); T.undo(); await wait(30); need(rough('0.7') === 0.7, 'the 3D Render panel sets nothing after an undo'); csClose(); }
       if (bad.length) throw new Error('effectfinds: ' + bad.join(' | '));
       res.ok = true;
     } else if (scene === 'soakfinds') {
