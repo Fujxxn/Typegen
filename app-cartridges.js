@@ -25,7 +25,7 @@ async function cartKeep(id) {
 {
   const snap0 = essSnapshot;
   essSnapshot = async function (kind) {
-    if (!SK.rack) return snap0.apply(this, arguments);
+    if (!SK.carts) return snap0.apply(this, arguments);
     const newest = () => essSnapList().then(l => (l[0] || {}).id, () => null), was = await newest(), out = await snap0.apply(this, arguments), id = await newest();
     if (id != null && id !== was) await cartKeep(id).catch(() => {});
     return out;
@@ -107,5 +107,5 @@ async function cartDrop(id) {
 }
 {
   const menu0 = essSnapMenu;
-  essSnapMenu = function (x, y) { return SK.rack ? cartOpen() : menu0(x, y); };
+  essSnapMenu = function (x, y) { return SK.carts ? cartOpen() : menu0(x, y); };
 }

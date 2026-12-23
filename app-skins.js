@@ -12,10 +12,11 @@
 /* ---------------- the settings ---------------- */
 const SK_KEY = 'typegen.skins.v1', skRegress = /[?&]regress\b/.test(location.search), skAsked = /[?&]skins=on\b/.test(location.search);
 const SK_PANELS = ['plain', 'drive', 'deck'], SK_PLASTICS = { red: ['Red', '#e0182c'], blue: ['Blue', '#1557e6'], green: ['Green', '#17b42c'], yellow: ['Yellow', '#e2ba08'], violet: ['Violet', '#7a35e0'], smoke: ['Smoke', '#6a6f7c'] };
+// (every switch of the skins and touches lives here, app-fun.js adds its own: no two may share a name)
 // play: Playful touches, over all of the touches; drive: the export card and rack; the rest one touch each
-const SK_START = { panels: 'plain', plastic: 'red', drive: true, rack: true, play: true, sound: false, peel: true, slot: true, stamp: true, combo: true, tag: true };
+const SK_START = { panels: 'plain', plastic: 'red', drive: true, carts: true, play: true, sound: false, peel: true, slot: true, stamp: true, combo: true, tag: true };
 const SK = { ...SK_START };
-if (skRegress && !skAsked) SK.drive = SK.rack = SK.play = false;
+if (skRegress && !skAsked) SK.drive = SK.carts = SK.play = false;
 else if (!skRegress) try {
   const o = JSON.parse(localStorage.getItem(SK_KEY) || '{}');
   for (const k in SK_START) if (typeof o[k] === typeof SK_START[k]) SK[k] = o[k];
@@ -99,7 +100,8 @@ function skCells(name, x, y, s, n = 21) {
 /* What the skins are made of, for every other file. Pictures come as SVG strings or canvases, the rest is a class in skins.css
    ("the kit") put on an element of your own, so its size, place, name and keys stay yours.
      data-plastic="red | blue | green | yellow | violet | smoke | orange" on an element (or one round it): its plastic, as CSS
-                     variables --pl (body), --pl-lit, --pl-low, --pl-ink (words on it, 4.5:1), --pl-mark (a line on black)
+                     variables --pl (body), --pl-lit, --pl-low, --pl-ink (words on it, 4.5:1), --pl-mark (a line on black),
+                     --pl-fill (under white words, 4.5:1)
      .sk-shell       a glossy plastic face in that plastic (a header, a cartridge)
      .sk-window      the black label window under words and figures; .sk-window.on: the one in hand, its edge lit in the plastic
      .sk-round       a round button (--ki: its colour)
@@ -266,7 +268,7 @@ function skBuild() {
     if (b.dataset.skin) return skSet('panels', b.dataset.skin);
     if (b.dataset.plasticSet) return skSet('plastic', b.dataset.plasticSet);
     if (b.dataset.for) return $('#' + b.dataset.for).click();
-    const k = { pfDrive: 'drive', pfRack: 'rack', pfPlay: 'play', pfSound: 'sound' }[b.id] || (/^pfT_/.test(b.id) && b.id.slice(4));
+    const k = { pfDrive: 'drive', pfRack: 'carts', pfPlay: 'play', pfSound: 'sound' }[b.id] || (/^pfT_/.test(b.id) && b.id.slice(4));
     if (!k) return;
     skSet(k, !SK[k]);
     if (k === 'sound' && SK.sound) skSound('try');
@@ -281,7 +283,7 @@ function skPrefs() {
   for (const b of skPage.querySelectorAll('[data-skin]')) { const v = b.dataset.skin === SK.panels, p = b.querySelector('.sk-pic'); on(b, v); b.tabIndex = v ? 0 : -1; if (p._of !== b.dataset.skin + SK.plastic) { p._of = b.dataset.skin + SK.plastic; p.innerHTML = skPic(b.dataset.skin); } }
   for (const b of skPage.querySelectorAll('[data-plastic-set]')) { const v = b.dataset.plasticSet === SK.plastic; on(b, v); b.tabIndex = v ? 0 : -1; }
   skPage.querySelector('.sk-plastics').hidden = SK.panels !== 'drive';
-  on($('#pfDrive'), SK.drive); on($('#pfRack'), SK.rack); on($('#pfPlay'), SK.play); on($('#pfSound'), SK.sound);
+  on($('#pfDrive'), SK.drive); on($('#pfRack'), SK.carts); on($('#pfPlay'), SK.play); on($('#pfSound'), SK.sound);
   for (const [k] of SK_TOUCHES) on($('#pfT_' + k), SK[k]);
   for (const b of skPage.querySelectorAll('.sk-touches .lock-switch')) b.disabled = !SK.play;
 }
