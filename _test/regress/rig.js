@@ -9597,6 +9597,17 @@
       // the graphics card's context taken away: a Volume is still drawn
       { const s = put('volume'), was = ink(), lose = TGVolume.glContext().getExtension('WEBGL_lose_context'); need(lose && was > 500, 'no Volume to lose: ' + was);
         if (lose) { lose.loseContext(); s[0].v.turn += 5; stkChanged(); need(ink() > was * 0.7, 'a Volume after its context was lost: ' + ink() + ' px of ' + was); } }
+      // Growth grows the same parts at any zoom and in a file, none of them cut off, and on a disc too
+      { const s = put('growth'), grow = TGGrowth.grow, n = []; TGGrowth.grow = (...a) => { const r = grow(...a); n.push(JSON.stringify(r.paths.map(p => p.nodes.length))); return r; };
+        try { T.designPNG(1); T.designPNG(1.37); T.designPNG(2.2); } finally { TGGrowth.grow = grow; }
+        need(new Set(n).size === 1 && n[0] !== '[]', 'Growth grew other parts at another zoom: ' + n.map(x => x.length));
+        newShapeLayer({ x: -40, y: 10, w: 30, h: 30 }); const q = currentLayer(); stkMake(q).push(stkNew('growth', q)); stkChanged(); T.designPNG(1);
+        const c = T.designPNG(1), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let run = 0, most = 0;
+        for (let y = 0; y < c.height; y++) { const i = y * c.width * 4; run = d[i] + d[i + 1] + d[i + 2] < 700 ? run + 1 : 0; most = Math.max(most, run); }
+        need(STK_GROWN.get(String(q.id)) > 4 && most < 90, 'Growth reaches ' + STK_GROWN.get(String(q.id)) + ' and is cut along ' + most + ' px of the file\'s edge');
+        font.design.layers.splice(font.design.layers.indexOf(q), 1); T.selectLayer('W');
+        const S = 80, a = new Uint8ClampedArray(S * S); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (Math.hypot(x - 40, y - 40) < 25) a[y * S + x] = 255;
+        need(TGGrowth.grow(a, S, S, { x0: 0, y0: 0, ppu: 10 }, TGGrowth.newGrowth('bone')).paths.length > 5, 'Growth grows nothing on a disc'); }
       if (bad.length) throw new Error('effectfinds: ' + bad.join(' | '));
       res.ok = true;
     } else if (scene === 'soakfinds') {
