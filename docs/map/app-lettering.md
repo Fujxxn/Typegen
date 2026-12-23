@@ -64,7 +64,7 @@ Line numbers are as of the last map run; confirm with `grep -n "name" app-letter
 - `syncWord` :433
 - `gesture` :466 — one undo step for a whole slider gesture, however it is made (mouse, keys)
 - `letGo` :468 — a slider let go: the keyboard is the canvas's again. One moved with the arrow keys keeps it: the second press moved the drawing
-- `gestureEnd` :469
+- `gestureEnd` :469 — (back where it was: no step)
 
 ### material panel  (480–585)
 

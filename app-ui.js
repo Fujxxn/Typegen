@@ -901,7 +901,7 @@ $$('input[data-style]').forEach(el => {
     font.style[k] = el.type === 'checkbox' ? el.checked : +el.value;
     syncInputs(); fontChanged();
   });
-  el.addEventListener('change', () => { styleDirty = false; });
+  el.addEventListener('change', () => { if (styleDirty && hist.length && hist[hist.length - 1] === serialize()) dropStep(); styleDirty = false; });      // (back where it was: no step)
 });
 
 $('#pvText').addEventListener('input', drawPreview);

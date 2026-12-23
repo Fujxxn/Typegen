@@ -50,9 +50,14 @@ function endScrub() {
   s.grip.classList.remove('scrubbing');
   document.body.classList.remove('scrubbing');
   if (document.pointerLockElement) document.exitPointerLock();
-  if (s.moved && +s.input.value !== s.v0) fire(s.input, 'change');
+  if (s.moved) fire(s.input, 'change');      // (also when it was dragged back to where it was: what began with the drag ends with it)
   scrubClick = !s.moved && s.grip.matches('.fxdlg-pane output') ? s : null;
 }
+// a real slider dragged away and back: the browser says nothing at the end, so its undo step stayed open for whatever came next
+let slid = null;
+document.addEventListener('pointerdown', e => { slid = e.target.matches?.('input[type="range"]') && !scrub ? { el: e.target, v0: e.target.value, live: false } : null; }, true);
+document.addEventListener('input', e => { if (slid && e.target === slid.el) slid.live = true; }, true);
+document.addEventListener('pointerup', () => { const s = slid; slid = null; if (s && s.live) setTimeout(() => { if (s.el.value === s.v0) fire(s.el, 'change'); }); }, true);
 document.addEventListener('pointerup', endScrub, true);
 document.addEventListener('pointercancel', endScrub, true);
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement && !scrub) document.exitPointerLock(); });      // (granted only after a quick click was over: the pointer would stay caught)
