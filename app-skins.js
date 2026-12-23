@@ -37,6 +37,15 @@ function skSet(k, v) {
   if (k === 'panels' || k === 'plastic') dispatchEvent(new Event('skinchange'));
 }
 
+// all of it at once, from the top of its page or the search: plain, or playful (the skin of the windows stays, and so does
+// each touch turned off by hand)
+function skAll(on) {
+  if (!on) { skSet('panels', 'plain'); setSkin('glass'); }
+  for (const k of ['drive', 'carts', 'play']) skSet(k, on);
+  setSwitchSkin(on); skinsSync();
+  toast(on ? 'Playful touches are on. Each has its switch in Preferences › Skins' : 'Everything plain. Preferences › Skins brings the rest back');
+}
+
 /* ---------------- drawn lettering ---------------- */
 // Letters drawn as lines, so they look the same on every computer: polylines on a grid 4 tall, corners rounded except those
 // marked sharp ('!'); small letters and figures are the Arcade skin's (SW_FONT, app-switchskin.js), capitals are here.
@@ -259,12 +268,13 @@ function skBuild() {
   // the two there were (Cyberpunk, Arcade) get their picture; the new ones stand round them
   for (const [id, pic] of [['pfCyber', 'cyber'], ['pfArcade', 'arcade']]) { const row = $('#' + id).closest('.pf-opt'), b = skEl('button', { type: 'button', className: 'sk-pic', tabIndex: -1 }, skPic(pic)); b.setAttribute('aria-hidden', 'true'); b.dataset.for = id; row.prepend(b); }
   const first = $('#pfCyber').closest('.pf-opt');
-  first.insertAdjacentHTML('beforebegin', `<h5>Windows and tools</h5><div class="sk-cards" role="radiogroup" aria-label="Windows and tools">${[['plain', 'Plain'], ['drive', 'Drive'], ['deck', 'Command deck']].map(([k, n]) => `<button type="button" role="radio" data-skin="${k}"><span class="sk-pic"></span><b>${n}</b></button>`).join('')}</div>
+  first.insertAdjacentHTML('beforebegin', `<div class="sk-all"><button type="button" data-all="">Everything plain</button><button type="button" data-all="1">Everything playful</button></div><h5>Windows and tools</h5><div class="sk-cards" role="radiogroup" aria-label="Windows and tools">${[['plain', 'Plain'], ['drive', 'Drive'], ['deck', 'Command deck']].map(([k, n]) => `<button type="button" role="radio" data-skin="${k}"><span class="sk-pic"></span><b>${n}</b></button>`).join('')}</div>
     <div class="sk-plastics" role="radiogroup" aria-label="Plastic"><span>Plastic</span>${Object.entries(SK_PLASTICS).map(([k, [n, c]]) => `<button type="button" role="radio" data-plastic-set="${k}" title="${n}" aria-label="${n}" style="--c:${c}"></button>`).join('')}</div><h5>Moments</h5>${skRow('pfDrive', 'export', 'Drive', 'Exporting as a rack of drives, one for each kind of file; the drive fills while a file is written')}${skRow('pfRack', 'rack', 'Snapshot rack', 'Restore snapshot as cartridges, each with its own picture')}`);
-  skPage.insertAdjacentHTML('beforeend', `<h5>Small touches</h5>${skRow('pfPlay', '', 'Playful touches', 'Short answers to everyday actions. They never take a click and never slow anything')}<div class="sk-touches">${SK_TOUCHES.map(([k, n, t]) => skRow('pfT_' + k, '', n, t)).join('')}${skRow('pfSound', '', 'Sounds', 'A soft click with the drive and the touches')}</div>`);
+  skPage.insertAdjacentHTML('beforeend', `<h5>Small touches</h5>${skRow('pfPlay', '', 'Playful touches', 'The windows below in a dress of their own, and short answers to everyday actions. They never take a click and never slow anything')}<div class="sk-touches">${SK_TOUCHES.map(([k, n, t]) => skRow('pfT_' + k, '', n, t)).join('')}${skRow('pfSound', '', 'Sounds', 'A soft click with the drive and the touches')}</div>`);
   skPage.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
+    if ('all' in b.dataset) return skAll(!!b.dataset.all);
     if (b.dataset.skin) return skSet('panels', b.dataset.skin);
     if (b.dataset.plasticSet) return skSet('plastic', b.dataset.plasticSet);
     if (b.dataset.for) return $('#' + b.dataset.for).click();

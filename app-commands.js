@@ -103,7 +103,7 @@ const CMD_WORDS = [
   [/^Layer Style: Layer Style/, 'effects, fx, blending options'], [/^Layer Style: Stroke/, 'outline, border, edge'], [/^Layer Style: Drop Shadow/, 'shadow, elevation'], [/^Layer Style: Bevel/, 'emboss, 3d, raised'], [/^Layer Style: Outer Glow/, 'neon, light'], [/^Layer Style: Colour Overlay/, 'recolour, tint, change colour'],
   [/^Effect: Volume/, 'extrude, 3d text, make 3d, depth, thickness'], [/^Effect: 3D Model/, 'inflate, make 3d, mesh'], [/^Effect: Colour & blur/, 'gaussian blur, soften, saturation, grayscale, hue'], [/^Effect: Array/, 'repeat, pattern, tile, copies, step and repeat'],
   [/^Effect: Mirror/, 'symmetry, reflect, flip'], [/^Effect: Solidify/, 'outline, offset path, thicken'], [/^Effect: Grain/, 'noise, texture, film'], [/^Effect: ASCII/, 'halftone, text art, dither'], [/^Effect: Dot matrix/, 'halftone, dots'], [/^Effect: Material/, 'chrome, gold, metal, plastic, texture'], [/^Effect: (Displace|Wave|Warp)/, 'distort, liquify, ripple'], [/^Effect: Block shadow/, 'long shadow, extrude'], [/^Effect: Smooth/, 'round corners, soften'], [/^Effect: Fractal/, 'reeded glass, ribbed glass, blur'],
-  [/^Preferences: Interface/, 'theme, skin, dark mode, settings'], [/^Preferences: Brush AI/, 'snap brain'],
+  [/^Preferences: Interface/, 'theme, dark mode, settings'], [/^Preferences: Skins/, 'theme, skin, look, playful, fun, gimmicks, plain'], [/^Skin: Everything plain/, 'turn off fun, no gimmicks, simple, serious, boring, playful off'], [/^Skin: Everything playful/, 'fun, gimmicks on'], [/^Skin: (Plain|Drive|Command)/, 'theme, look, colours of the windows'], [/^Preferences: Brush AI/, 'snap brain'],
 ];
 // Everyday words that are in many names, and the row they mean most often: it comes first when it can be run (typed alone)
 const CMD_FIRST = [
@@ -193,7 +193,9 @@ function cmdGather() {
   for (const [m, name] of [['design', 'Design'], ['font', 'Font'], ['lettering', 'Lettering'], ['3d', '3D']]) add('Mode', name, () => setMode(m), '', font.mode === m);
   if (!in3d()) cmdMore(add);
   for (const b of font.brushes) add('Brush', b.name, () => { ui.nib = 'brush:' + b.id; setTool('brush'); nodeUI.refresh(); }, '', ui.nib === 'brush:' + b.id);
-  add('Preferences', 'Brush locks', () => openPrefs('locks')); add('Preferences', 'Interface', () => openPrefs('interface')); add('Preferences', 'Brush AI', () => openPrefs('brain'));
+  add('Preferences', 'Brush locks', () => openPrefs('locks')); add('Preferences', 'Interface', () => openPrefs('interface')); add('Preferences', 'Brush AI', () => openPrefs('brain')); add('Preferences', 'Skins', () => openPrefs('skins'));
+  for (const [k, n] of [['plain', 'Plain'], ['drive', 'Drive'], ['deck', 'Command deck']]) add('Skin', n, () => skSet('panels', k), '', SK.panels === k);
+  add('Skin', 'Everything plain (playful touches off)', () => skAll(false)); add('Skin', 'Everything playful', () => skAll(true));
   if (designing()) for (const it of adjustMenuItems()) if (it !== 'sep') add('Adjustment layer', it.label, it.run);
   if (designing()) { add('Layer Style', 'Layer Style…', () => openFx({ kind: 'layer' }), 'Shift F'); for (const t of TGLayerFx.TYPES) add('Layer Style', FX_NAMES[t] + '…', () => openFx({ kind: 'layer' }, t)); }
   else add('Layer Style', 'Typeface styles…', () => openFx({ kind: 'typeface' }), 'F');
