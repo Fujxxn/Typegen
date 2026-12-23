@@ -336,7 +336,21 @@ const groupsPlain = () => !(font.design.groups || []).some(g => g.visible && (g.
 /* ---------------- the Layers window: group rows, indents, drops ---------------- */
 const GR_CARET = '<path d="M5.5 3.5L10.5 8l-5 4.5"/>', GR_FOLDER = '<path d="M1.8 4.2a1 1 0 011-1h3.4l1.4 1.6h5.6a1 1 0 011 1v6a1 1 0 01-1 1H2.8a1 1 0 01-1-1z"/>';
 const groupOpen = l => groupChain(l).every(g => g.open);      // its row shows (no group it is in is folded)
-const lyShown = () => font.design.layers.filter(l => !l.group || groupOpen(l));
+const lyHid = l => (!!l.group && !groupOpen(l)) || !!(boardOf(l) || {}).folded;      // (in a folded group, or on a folded artboard: no row)
+const lyShown = () => font.design.layers.filter(l => !lyHid(l));
+// the row a layer is seen by: its own, or that of the outermost folded group or artboard round it
+function lyRowFor(l) {
+  const q = s => lyList.querySelector(s), b = boardOf(l);
+  if (b && b.folded) return q(`.ly-frame[data-board="${b.id}"]`);
+  const g = l.group && groupChain(l).find(x => !x.open);
+  return g ? q(`.ly-grp[data-group="${g.id}"]`) : q(`.ly-row[data-id="${l.id}"]`);
+}
+// an undo or redo leaves folded what is folded now: it is how the list is looked at, not part of the drawing
+function lyKeepFolds(was) {
+  const g0 = new Map((was.groups || []).map(g => [g.id, g.open])), b0 = new Map((was.boards || []).map(b => [b.id, b.folded]));
+  for (const g of groupList()) if (g0.has(g.id)) g.open = g0.get(g.id);
+  for (const b of font.design.boards || []) if (b0.has(b.id)) { if (b0.get(b.id)) b.folded = true; else delete b.folded; }
+}
 // renderLayers asks, going down the list: the group rows that come before layer l, given the groups shown so far
 function groupRowsFor(l, seen) {
   const out = [];
@@ -354,7 +368,8 @@ function groupRow(g) {
   if (ls[0] && boardOf(ls[0])) row.classList.add('ly-in');
   const btn = (svg, title, run, cls = '') => { const b = mk('button', { className: 'ly-btn ' + cls, type: 'button', title, innerHTML: `<svg viewBox="0 0 16 16">${svg}</svg>` }); b.setAttribute('aria-label', title); b.onclick = ev => { ev.stopPropagation(); run(ev); }; return b; };
   const fold = btn(GR_CARET, g.open ? 'Fold the group (Alt: and those in it)' : 'Unfold the group (Alt: and those in it)', ev => { const to = !g.open; for (const x of ev.altKey ? groupList().filter(x => x === g || groupChain(x).includes(g)) : [g]) x.open = to; renderLayers(); scheduleSave(); }, 'ly-fold' + (g.open ? ' open' : ''));
-  const eye = btn(LY_ICONS[g.visible ? 'eye' : 'eyeOff'], g.visible ? 'Hide group' : 'Show group', () => groupToggle(g));
+  const eye = btn(LY_ICONS[g.visible ? 'eye' : 'eyeOff'], g.visible ? 'Hide group' : 'Show group', ev => { if (!ev.detail) groupToggle(g); }, 'ly-eye');
+  lySweepOn(eye, 'visible', row);      // (a mouse press is the sweep's: app-layers.js)
   const name = mk('span', { className: 'ly-name', textContent: g.name, title: `Group of ${ls.length} (double-click to rename)`, tabIndex: 0 });
   name.setAttribute('role', 'button'); name.setAttribute('aria-pressed', on ? 'true' : 'false'); name.setAttribute('aria-label', g.name + ', group' + (g.visible ? '' : ', hidden'));
   name.ondblclick = ev => { ev.stopPropagation(); groupRename(g, name); };
@@ -362,14 +377,15 @@ function groupRow(g) {
     if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); selectGroup(g.id); }
     else if (ev.key === 'F2') { ev.preventDefault(); ev.stopPropagation(); groupRename(g, name); }
     else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { ev.preventDefault(); ev.stopPropagation(); g.open = ev.key === 'ArrowRight'; renderLayers(); lyList.querySelector(`.ly-grp[data-group="${g.id}"] .ly-name`)?.focus(); }
-    else if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') { const names = [...lyList.querySelectorAll('.ly-name')], to = names[names.indexOf(name) + (ev.key === 'ArrowDown' ? 1 : -1)]; ev.preventDefault(); ev.stopPropagation(); if (to) to.focus(); }
+    else if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') { ev.preventDefault(); ev.stopPropagation(); lyStep(name, ev.key === 'ArrowDown'); }
   });
   row.append(eye, fold, mk('span', { className: 'ly-folder', innerHTML: `<svg viewBox="0 0 16 16">${GR_FOLDER}</svg>` }));
   if (g.userMask) row.append(lmThumb(g));
   row.append(name);
   if (g.opacity < 0.995) row.append(mk('span', { className: 'ly-op set', textContent: Math.round(g.opacity * 100) + '%', title: 'Group opacity (change it at the top of Layers)' }));
   row.append(btn(LY_ICONS.dup, 'Duplicate group', () => duplicateGroup(g.id), 'ly-act'), btn(LY_ICONS.trash, 'Delete group and its layers', () => groupDelete(g), 'ly-act'),
-    btn(LY_ICONS[locked ? 'lock' : 'unlock'], locked ? 'Unlock the group’s layers' : 'Lock the group’s layers', () => groupLock(g), locked ? 'locked' : ''));
+    btn(LY_ICONS[locked ? 'lock' : 'unlock'], locked ? 'Unlock the group’s layers' : 'Lock the group’s layers', ev => { if (!ev.detail) groupLock(g); }, 'ly-lock' + (locked ? ' locked' : '')));
+  lySweepOn(row.lastChild, 'locked', row);
   row.onclick = ev => { if (ev.ctrlKey || ev.metaKey || ev.shiftKey) { msSet([...new Set([...(msIds().length ? msIds() : [currentLayer().id]), ...ls.map(l => l.id)])]); return; } selectGroup(g.id); };
   row.oncontextmenu = ev => { ev.preventDefault(); if (!(ls.length && msIds().includes(ls[0].id))) selectGroup(g.id); layerMenu(ev.clientX, ev.clientY); };
   row.addEventListener('dragstart', ev => { ev.dataTransfer.setData('text/x-typegen-layer', 'group:' + g.id); ev.dataTransfer.effectAllowed = 'move'; row.classList.add('dragging'); });
@@ -399,14 +415,18 @@ function groupRename(g, el) {
 }
 function groupDelete(g) { selectGroup(g.id); deleteLayer(currentLayer().id); }
 // What was dragged in Layers, put in group `to` (null: none) next to layer `by` (above it, or below). what: a layer id
-// (with several selected: all of them) or 'group:<id>'
-function lyDrop(what, to, by, above) {
+// (with several selected: all of them) or 'group:<id>'. board: dropped on an artboard's row. Dropped among another artboard's
+// layers they go onto that artboard, at the same place on it (as Photoshop does): the stack alone could not hold them there
+function lyDrop(what, to, by, above, board = by && boardOf(by)) {
   const all = font.design.layers, gid = what.startsWith('group:') ? what.slice(6) : null, g = gid && groupById(gid);
   if (gid && (!g || to === gid || (to && groupChain(groupById(to)).some(x => x.id === gid)))) return;      // (never into itself)
   const ids = gid ? groupLayers(gid).map(l => l.id) : msIds().includes(what) ? msIds() : [what], set = new Set(ids), ls = all.filter(l => set.has(l.id));
   if (!ls.length) return;
   const before = JSON.stringify([all.map(l => [l.id, l.group]), groupList().map(x => [x.id, x.parent])]), step = serialize();
-  let at = all.indexOf(by) + (above ? 1 : 0);
+  const away = ls.filter(l => (l.board || '') !== (board ? board.id : ''));
+  if (!board && away.length) return toast(`${ls.length > 1 ? 'These layers lie' : `“${ls[0].name}” lies`} on “${(boardOf(away[0]) || {}).name}”: drag ${ls.length > 1 ? 'them' : 'it'} off the artboard on the canvas`);
+  if (board && away.length) lyToBoard(away, board);
+  let at = by ? all.indexOf(by) + (above ? 1 : 0) : all.length;
   at -= all.slice(0, at).filter(l => set.has(l.id)).length;
   const rest = all.filter(l => !set.has(l.id));
   all.splice(0, all.length, ...rest.slice(0, at), ...ls, ...rest.slice(at));
@@ -418,11 +438,47 @@ function lyDrop(what, to, by, above) {
     ls.forEach((l, i) => { const x = whole[i] || l, k = whole[i] ? 'parent' : 'group'; if (to) x[k] = to; else delete x[k]; });
   }
   groupsTogether();
-  if (before === JSON.stringify([all.map(l => [l.id, l.group]), groupList().map(x => [x.id, x.parent])])) return;
+  if (!away.length && before === JSON.stringify([all.map(l => [l.id, l.group]), groupList().map(x => [x.id, x.parent])])) return;
   fxRev++; hist.push(step); fut.length = 0; histTrim(); syncUndo();
   if (g) grpSel = gid;
   renderLayers(); draw(); scheduleSave();
+  if (away.length) toast(`${g ? `“${g.name}”` : ls.length > 1 ? ls.length + ' layers' : `“${ls[0].name}”`} moved to “${board.name}”`);
 }
+// layers put on artboard b, each where it was on its own artboard; from none, or where that would be past b: in its middle
+function lyToBoard(ls, b) {
+  const all = font.design.layers, set = new Set(ls);
+  all.forEach((l, i) => { if (l.clip && i && set.has(all[i - 1])) set.add(l); });      // (what is clipped to them comes along)
+  const byBoard = new Map();
+  for (const l of set) { const k = l.board || ''; if (!byBoard.has(k)) byBoard.set(k, []); byBoard.get(k).push(l); }
+  for (const [k, part] of byBoard) {
+    const from = boardById(k), box = part.filter(l => isBox(l) || !isEmpty(l)).map(layerBounds).filter(Boolean);
+    if (box.length) {
+      const mx = (Math.min(...box.map(r => r[0])) + Math.max(...box.map(r => r[2]))) / 2, my = (Math.min(...box.map(r => r[1])) + Math.max(...box.map(r => r[3]))) / 2;
+      let dx = from ? b.x - from.x : 0, dy = from ? b.y - from.y : 0;
+      if (mx + dx < b.x || mx + dx > b.x + b.w) dx = b.x + b.w / 2 - mx;
+      if (my + dy < b.y || my + dy > b.y + b.h) dy = b.y + b.h / 2 - my;
+      if (dx || dy) shiftLayers(part, dx, dy);
+    }
+    for (const l of part) {
+      l.board = b.id; delete l.pin;
+      const r = isBox(l) || !isEmpty(l) ? layerBounds(l) : null, x = r && (r[0] + r[2]) / 2, y = r && (r[1] + r[3]) / 2;
+      if (r && !l.group && (x < b.x || x > b.x + b.w || y < b.y || y > b.y + b.h)) l.pin = true;      // (one of several whose own middle is past the edge: kept on it all the same)
+    }
+  }
+}
+// under the last row: at the very bottom, out of every group (a group at the bottom of the list left no other way under it)
+lyList.addEventListener('dragover', ev => {
+  if (ev.target !== lyList || ![...ev.dataTransfer.types].includes('text/x-typegen-layer')) return;
+  ev.preventDefault(); lyList.lastElementChild?.classList.add('drop-below');
+});
+lyList.addEventListener('dragleave', ev => { if (ev.target === lyList) lyList.lastElementChild?.classList.remove('drop-below'); });
+lyList.addEventListener('drop', ev => {
+  const id = ev.target === lyList && ev.dataTransfer.getData('text/x-typegen-layer');
+  if (!id) return;
+  ev.preventDefault(); lyList.lastElementChild?.classList.remove('drop-below');
+  const all = font.design.layers, l = id.startsWith('group:') ? groupLayers(id.slice(6))[0] : layerById(id), own = !boardOf(all[0]) && l && l.board && all.find(x => x.board === l.board);      // (the last row on no artboard: the bottom of its own)
+  lyDrop(id, null, own || all[0], false);
+});
 
 /* ----- the head of the Layers window: mask, adjustment, group ----- */
 {

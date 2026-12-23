@@ -627,6 +627,11 @@ dialog.ask p { margin: 0 0 6px; font-size: var(--fs-main); line-height: 1.45; }
 .ly-row.drop-below { box-shadow: inset 0 -2px 0 var(--accent); }
 .ly-frame { display: flex; align-items: center; gap: 6px; padding: 3px 4px; margin-top: 2px; border-radius: 6px; border: 1px solid transparent; user-select: none; color: var(--muted); font-size: var(--fs-main); }
 .ly-frame:hover { background: var(--panel-2); color: var(--text); }
+.ly-frame .ly-fold { width: 14px; }
+.ly-frame .ly-fold svg { width: 11px; height: 11px; }
+.ly-frame .ly-fold.open svg { transform: rotate(90deg); }
+.ly-frame .ly-rename { flex: 1; min-width: 0; }
+.ly-frame .ly-rename ~ .ly-frame-size { display: none; }
 .ly-frame.on { color: var(--accent); background: rgba(13, 153, 255, 0.12); }
 .ly-frame.tagged { background: color-mix(in srgb, var(--bc) 16%, transparent); }
 .ly-frame.tagged:hover { background: color-mix(in srgb, var(--bc) 24%, transparent); }
@@ -1670,7 +1675,7 @@ body:not(.lbl-icons) #lyProps .ly-pbody > .ly-prow:has(.vfield) { min-width: 104
 #p-layers .ly-row:not(:hover):not(:focus-within) .ly-btn:not(.locked):last-child,
 #p-layers .ly-row:not(:hover):not(:focus-within) .ly-op:not(.set) { display: none; }
 #p-layers .ly-rename ~ * { display: none; }      /* (what stands after a name being typed gives it its room: it had 44 px) */
-@container (max-width: 240px) { #p-layers .ly-row .ly-op:not(.set) { display: none; } }      /* (a narrow column: under the pointer the name shrank to a letter or two, and a row taken by its middle to drag it had its opacity changed instead; the opacity is at the top of Layers) */
+@container (max-width: 240px) { #p-layers .ly-row .ly-op:not(.set), #p-layers .ly-grp .ly-act { display: none; } }      /* (a narrow column: under the pointer the name shrank to a letter or two, and a row taken by its middle to drag it had its opacity changed instead; the opacity is at the top of Layers, a group's copy and bin in its right-click menu, on Ctrl J and Delete) */
 #p-layers .ly-row .ly-act[title="Delete"]:hover { color: #ff6b6b; }
 /* (fx and play stand at the row's end: what shows on hover comes in before them, or they slid away from the pointer and the lock was pressed) */
 #p-layers .ly-row .ly-fx, #p-layers .ly-row .ly-play { order: 1; }
@@ -2252,7 +2257,9 @@ body.cue-busy #cv { cursor: progress !important; }
 .ly-row.cue-over, .ly-grp.cue-over { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .ly-row.drop-above, .ly-grp.drop-above { box-shadow: inset 0 3px 0 var(--accent); }
 .ly-row.drop-below { box-shadow: inset 0 -3px 0 var(--accent); }
-.ly-grp.drop-in { box-shadow: inset 0 0 0 2px var(--accent); background: rgba(13, 153, 255, 0.28); }
+.ly-grp.drop-in, .ly-frame.drop-in { box-shadow: inset 0 0 0 2px var(--accent); background: rgba(13, 153, 255, 0.28); }
+.ly-grp.holds:not(.on), .ly-frame.holds { background: rgba(13, 153, 255, 0.12); }      /* (the selected layer is folded away in it) */
+.ly-frame.drop-below { box-shadow: inset 0 -3px 0 var(--accent); }
 .ly-row.dragging, .ly-grp.dragging { outline: 1px dashed rgba(255, 255, 255, 0.4); outline-offset: -1px; }
 #toolbar button:active, .ly-tog:active, .ly-btn:active, .icon-btn:active, .ps-chip:active, .rt-chip:active { filter: brightness(1.35); scale: 0.94; }
 .cue-sw { width: 14px; height: 14px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.7); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3); }

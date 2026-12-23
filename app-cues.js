@@ -58,8 +58,7 @@ function cueRows(ids, color = CUE_BLUE, shake) {
   let first = null;
   for (const id of ids.slice(0, 60)) {
     const l = layerById(id);
-    let row = lyList.querySelector(`.ly-row[data-id="${id}"], .ly-grp[data-group="${id}"]`);
-    if (!row && l && l.group) for (const g of groupChain(l)) { const q = lyList.querySelector(`.ly-grp[data-group="${g.id}"]`); if (q) row = q; }      // (in a folded group: the group's row)
+    const row = l ? lyRowFor(l) : lyList.querySelector(`.ly-grp[data-group="${id}"]`);      // (in a folded group or artboard: its row)
     if (!row) continue;
     first = first || row;
     if (cueStill() || !row.animate) continue;
@@ -282,7 +281,7 @@ function cueOverSet(id) {
   if (CUE.over === id) return;
   CUE.over = id;
   for (const r of lyList.querySelectorAll('.cue-over')) r.classList.remove('cue-over');
-  if (id) { const l = layerById(id); let row = lyList.querySelector(`.ly-row[data-id="${id}"]`); if (!row && l && l.group) for (const g of groupChain(l)) row = lyList.querySelector(`.ly-grp[data-group="${g.id}"]`) || row; if (row) row.classList.add('cue-over'); }
+  if (id) { const l = layerById(id); const row = l && lyRowFor(l); if (row) row.classList.add('cue-over'); }
   cuePaint();
 }
 // called first of all (the listener is in app-layermask.js, the first file that stops pointer moves on their way)
@@ -318,8 +317,7 @@ function menuPreview(ids) {
   ids = ids && ids.length ? ids : null;
   if (ids) for (const id of ids) {
     const l = layerById(id);
-    let row = lyList.querySelector(`.ly-row[data-id="${id}"]`);
-    if (!row && l && l.group) for (const g of groupChain(l)) row = lyList.querySelector(`.ly-grp[data-group="${g.id}"]`) || row;      // (in a folded group: the group's row)
+    const row = l && lyRowFor(l);      // (in a folded group or artboard: its row)
     if (row) row.classList.add('pre-hit');
   }
   CUE.row = ids; cuePaint();
