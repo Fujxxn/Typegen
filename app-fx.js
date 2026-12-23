@@ -343,7 +343,7 @@ function fxPaint(c, l, forExport, scopes, paintPlain, opacity = 1, fill = fxFill
       if (!cur.data) { const cc = cur.canvas.getContext('2d', { willReadFrequently: true }); cur.data = cc.getImageData(0, 0, cur.canvas.width, cur.canvas.height).data; cur.w = cur.canvas.width; cur.h = cur.canvas.height; }
       let data = cur.data, geo = look ? cur.geo || null : null;      // (geo: the pass before gave its surface's normals, a Volume: for a Material right after it)
       if (look && fillLeft < 1) data = fade();      // (fill fades the content once, before the first pass)
-      fxPassAt = { t, R, s, x0, y0, ox, oy, plain: steps.length ? null : paintPlain };      // (where this pass's pixels are on the design: a Mirror on a line of the design reads it)
+      fxPassAt = { t, R, s, x0, y0, ox, oy, plain: paintPlain, first: !steps.length, scopes, fill };      // (where this pass's pixels are on the design: a Mirror on a line of the design reads it)
       const r = look ? stkLookPass(data, cur.w, cur.h, styles[0], k * s, l, forExport, t, geo) : fxRun(data, cur.w, cur.h, styles, k * s, fillLeft, forExport, cut && [(cut[0] + t.e - R[0]) * s - x0 + ox, (cut[1] + t.f - R[1]) * s - y0 + oy, (cut[2] + t.e - R[0]) * s - x0 + ox, (cut[3] + t.f - R[1]) * s - y0 + oy]);
       if (r) { fillLeft = 1; ox += r.ox; oy += r.oy; cur = { canvas: r.canvas, data: null, geo: r.geo || null }; }
       if (r && r.later) later = true;      // (Material is being worked out in the background: a quick one is shown, kept no further)
@@ -446,6 +446,7 @@ function openFx(target, focus) {
   fxWin.snap = fxSnapshot(); fxWin.steps = hist.slice();
   if (target.kind === 'brush' || focus === 'brush') fxWin.shown = { kind: 'brush' };
   else if (focus === 'depth' && target.layer) fxWin.shown = { kind: 'depth', idle: true };      // (idle: depth is found only when asked: Find depth)
+  else if (focus === 'picture' && target.layer) fxWin.shown = { kind: 'picture' };      // (app-depthfx.js)
   else if (focus && FX_NAMES[focus]) fxWin.shown = { kind: 'style', s: fxList(true).find(x => x.type === focus) || fxAdd(focus) };
   else fxWin.shown = target.layer ? { kind: 'blend' } : null;
   const p = fxPos();
@@ -454,6 +455,7 @@ function openFx(target, focus) {
   fxRender();
   if (!fxDlg.open) fxDlg.show();
   if (!p) fxBeside(target.layer);
+  if (fxWin.shown && fxWin.shown.kind === 'picture') fxDlg.querySelector('.fxdlg-cat.shown')?.scrollIntoView({ block: 'nearest' });
   draw();
 }
 // Never moved yet: where it hides least of what it changes (at the canvas's left or right, or the window's right edge over the
@@ -622,6 +624,7 @@ function fxRender() {
   else if (sh.kind === 'sub' && sh.s && sh.s[sh.key]) pane.append(fxEl('h4', { textContent: sh.key === 'contour' ? 'Contour' : 'Texture' }), ...fxRows(sh.s[sh.key], FX_FIELDS[sh.key], sh.s));
   else if (sh.kind === 'item' && l) { const it = PROC_ITEMS.find(q => q.key === sh.key); if (it && it.has(l)) pane.append(fxEl('h4', { textContent: it.name }), ...withModifierFields(() => procSettings(it.key, l)), ...(it.key === 'lightFrom' ? [fxLightNote(l)] : [])); }
   else if ((sh.kind === 'depth' || sh.kind === 'dpane') && l && typeof fxDepthPane === 'function') fxDepthPane(pane, l, sh);
+  else if (sh.kind === 'picture' && l) fxPicPane(pane, l);
   else if (sh.kind === 'volume') withModifierFields(() => volFxPane(pane));
   else if (sh.kind === 'brush' && typeof fxBrushPane === 'function') fxBrushPane(pane);
   if (!pane.childNodes.length) pane.append(fxEl('div', { className: 'fxdlg-none', textContent: 'Tick an effect on the left to add it. Its settings show here.' }));
@@ -776,17 +779,23 @@ function fxLayerAt(p) {
   }
   return null;
 }
-// x, y: client px. shift: Shift F (a layer's styles). -> a target for openFx, or null
+// F: what is under the pointer (x, y: client px). shift: Shift F, the selected layer wherever the pointer is, as the menus' Layer
+// Style… (which name that key). -> a target for openFx, or null
 function fxTargetAt(x, y, shift) {
+  if (shift) {
+    if (!designing()) return null;
+    if (msIds().length > 1) { toast('Select one layer to give it a Layer Style'); return null; }
+    return { kind: 'layer', layer: currentLayer() };
+  }
   const el = (cmdOver && cmdOver.isConnected ? cmdOver : null) || document.elementFromPoint(x, y);
   const near = sel => !!(el && el.closest && el.closest(sel));
   const row = el && el.closest && el.closest('#layerList .ly-row');
   if (row) { const l = layerById(row.dataset.id); return l ? { kind: 'layer', layer: l } : null; }
-  if (near('#glyphList, #strip, #previewStrip, #p-preview')) return shift ? null : { kind: 'typeface' };
-  if (!designing()) return shift ? null : { kind: 'typeface' };      // (Font and Lettering: the typeface)
+  if (near('#glyphList, #strip, #previewStrip, #p-preview')) return { kind: 'typeface' };
+  if (!designing()) return { kind: 'typeface' };      // (Font and Lettering: the typeface)
   if (near('#cv')) {
     const r = $('#cv').getBoundingClientRect(), l = fxLayerAt({ x: (x - r.left - view.x) / view.z, y: (y - r.top - view.y) / view.z });
-    if (l) return { kind: shift || l.kind === 'media' ? 'layer' : 'element', layer: l };      // (a picture has no parts: its layer)
+    if (l) return { kind: l.kind === 'media' ? 'layer' : 'element', layer: l };      // (a picture has no parts: its layer)
   }
   return { kind: 'layer', layer: currentLayer() };      // (nothing under it: the layer in hand)
 }
@@ -832,7 +841,11 @@ function stylePaste(ls) {
   const to = ls.filter(l => !l.locked && !l.adjust);
   if (!styleClip || !to.length) return toast(styleClip ? 'Unlock the layer first' : 'Copy a layer’s style first');
   checkpoint();
-  for (const l of to) { for (const k of STYLE_KEYS) delete l[k]; Object.assign(l, JSON.parse(styleClip)); }
+  for (const l of to) {
+    for (const k of STYLE_KEYS) delete l[k];
+    Object.assign(l, JSON.parse(styleClip));
+    for (const s of (l.fx && l.fx.stack) || []) if (s.type === 'path3d' && s.v && s.v.layer === String(l.id)) s.v.layer = '';      // (on the drawing it follows: "This layer")
+  }
   renderLayers(); draw(); scheduleSave();
   toast(to.length === 1 ? `“${to[0].name}” has the same effects now` : `${to.length} layers have the same effects now`);
 }

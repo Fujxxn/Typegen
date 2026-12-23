@@ -840,7 +840,7 @@ function catPick(e, close) {
   const h = brushHud;
   if (!h) return;
   h.key = e.key;
-  ui.nib = e.key; setTool('brush'); if (e.brush) nodeUI.refresh();
+  ui.nib = e.key; setTool('brush'); nodeUI.refresh();
   for (const c of $('#brushHud').querySelectorAll('.bh-card')) c.classList.toggle('on', c.dataset.key === e.key);
   $('#brushHud .bh-card.on')?.scrollIntoView({ block: 'nearest' });
   if (close) brushHudClose();

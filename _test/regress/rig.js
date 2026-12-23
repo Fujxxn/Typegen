@@ -300,7 +300,7 @@
     const fxRowRun = async (l, name) => {
       closePop(); if (fxWin) closeFx(true);
       T.selectLayer(l.id); T.refresh(); await wait(30);
-      document.querySelector('#tfBar .pic-btn').click(); await wait(30);
+      openFx({ kind: 'layer', layer: selMedia() }, 'depth'); await wait(30);
       const find = () => [...document.querySelectorAll('#fxDlg .fxdlg-row')].find(x => x.querySelector('.fxdlg-name').textContent === name);
       for (let t = 0; t < 3000 && !find(); t += 50) { await wait(50); if (fxWin) fxRender(); }      // (some rows show once the depth is ready)
       const r = find();
@@ -2066,7 +2066,7 @@
         need(b && b.title && b.label && fx.length && fx.every(i => i.label && i.run) && ex.length && ex.every(i => i.label && i.run), `exports in ${m}: ` + JSON.stringify([b, fx.map(i => i.label)]));
       }
       need(modeHookIn('font', 'exportButton').run === exportFont && !modeHookIn('design', 'exportButton').run, 'the Export button runs a menu in font mode or none in design');
-      T.setMode('lettering'); need($('#exportBtn').title === 'Export PNG', 'the lettering Export button: ' + $('#exportBtn').title);
+      T.setMode('lettering'); need($('#exportBtn').title === 'Export: PNG, SVG', 'the lettering Export button: ' + $('#exportBtn').title);
       T.setMode('font'); need($('#exportBtn').title === 'Export font (.otf)' && $('#exportBtn').dataset.label === 'Export', 'the font Export button: ' + $('#exportBtn').title);
       need(Object.keys(WIN).every(m => modeHookIn(m, 'ownsPlainKeys') === (m === '3d')), 'ownsPlainKeys: ' + Object.keys(WIN).map(m => modeHookIn(m, 'ownsPlainKeys')));
       need(typeof MODES.lettering.keys === 'function' && !MODES.design.keys, 'keys hooks: lettering has none or design has one');
@@ -3565,7 +3565,7 @@
       res.ok = true;
     } else if (scene === 'color') {
       // CMYK (app-color.js, icc.js): Colour Settings page, the working profile (Coated FOGRA39, copied into passes/color/ by
-      // _test/tools/make-icc-fixtures.py: Adobe's profiles are not versioned), Proof Colors and Gamut Warning by their keys and
+      // _test/tools/make-icc-fixtures.py: Adobe's profiles are not versioned), Proof colours and Gamut warning by their keys and
       // menu rows, and a CMYK PDF: colours through the profile, pure black as K only, the profile as Output Intent
       const need = (ok, msg) => { if (!ok) throw new Error('color: ' + msg); };
       T.setMode('design'); await wait(150);
@@ -3597,17 +3597,17 @@
       const at = (x, y) => [...g.getImageData(Math.round((T.view.x + x * T.view.z) * k), Math.round((T.view.y + y * T.view.z) * k), 1, 1).data].slice(0, 3);
       const neon0 = at(u(62), u(22));
       need(neon0[1] > 240 && neon0[0] < 20, 'neon not drawn: ' + neon0);
-      // Proof Colors (Ctrl Alt Y): the neon shown as the press prints it (as icc.js's round trip says)
+      // Proof colours (Ctrl Alt Y): the neon shown as the press prints it (as icc.js's round trip says)
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'y', ctrlKey: true, altKey: true, bubbles: true, cancelable: true })); await wait(30);
-      need(COLOR.proof, 'Ctrl Alt Y did not turn Proof Colors on');
+      need(COLOR.proof, 'Ctrl Alt Y did not turn Proof colours on');
       T.refresh(); draw(); await wait(40);
       const want = colorFns().back(colorFns().to([0, 1, 0.4])).map(v => Math.round(v * 255)), got = at(u(62), u(22));
       res.proof = { got, want, gpu: !PROOF.dead && !!PROOF.gl };
       need(got.every((v, i) => Math.abs(v - want[i]) <= 4), 'the proof shows ' + got + ', the profile says ' + want);
-      need(essentialsMenu('view').some(it => it && it.label === 'Proof Colors' && it.checked), 'View › Proof Colors is not ticked');
-      // Gamut Warning (Ctrl Shift Y): the neon greyed, a mid grey left alone
+      need(essentialsMenu('view').some(it => it && it.label === 'Proof colours' && it.checked), 'View › Proof colours is not ticked');
+      // Gamut warning (Ctrl Shift Y): the neon greyed, a mid grey left alone
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Y', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true })); await wait(30);
-      need(COLOR.gamut && hist.length >= 0, 'Ctrl Shift Y did not turn Gamut Warning on');
+      need(COLOR.gamut && hist.length >= 0, 'Ctrl Shift Y did not turn Gamut warning on');
       T.refresh(); draw(); await wait(40);
       const grey = at(u(62), u(22));
       need(grey.every(v => Math.abs(v - 128) <= 3), 'the neon is not greyed: ' + grey);
@@ -4726,7 +4726,7 @@
         if (scene === 'export-later-pdf') { res.ok = true; return done(); }
         await open(); const n = got.length;
         exportPNG(4); await wait(30); said.length = 0; exportPNG(1); need(/^Still exporting/.test(said[0] || ''), 'a second export is not refused: ' + said);
-        await until(() => !card.hidden, 'no card'); need(/^Exporting… \d of \d/.test(card.textContent), 'the card: ' + card.textContent);
+        await until(() => !card.hidden, 'no card'); await until(() => /^Exporting… \d of \d/.test(card.textContent), 8000, 'the card never said how far it is');      // (it shows a moment before the first count)
         document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await until(() => !EXP, 'Esc does not stop it'); need(card.hidden && said.includes('Export cancelled'), 'stopped: ' + said);
         essCopyPicture(); await until(() => !card.hidden, 'no card for a copy'); card.click(); await until(() => !EXP, 'a click does not stop it'); await wait(300); need(got.length === n && !essGrab, 'a stopped export made a file');
         expLater = false; const was = await file(() => exportPNG(2)); expLater = true;
@@ -5789,6 +5789,17 @@
       // two smallest are the same stroke, far above the two largest; nothing breaks, nothing takes a second
       const need = (ok, msg) => { if (!ok) throw new Error('brushsizes: ' + msg); };
       setMode('design'); await wait(30);
+      // long strokes and drawings far apart (engine-fast.js, ribwork.js): a Ribcage a hundred widths long has all its bones, an
+      // Outline sketch is the same with another one far away, a stroke no brush would finish is a plain line at once
+      { const ink = ss => { font.design = newDesign(); const g = G(); g.strokes.push(...cleanStrokes(ss)); return buildContours(g, { quick: false }); };
+        const area = cs => { const c = Object.assign(document.createElement('canvas'), { width: 400, height: 300 }), g = c.getContext('2d', { willReadFrequently: true }); g.setTransform(30, 0, 0, 30, 40, 100); g.fill(new Path2D(toD(cs)), 'nonzero'); const d = g.getImageData(0, 0, 400, 300).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 127) n++; return n; };
+        const wave = (brush, w, L, x, y, seed) => ({ brush, w, seed, pts: Array.from({ length: 82 }, (_, i) => { const u = (i >> 1) / 40; return i % 2 ? y + u * L * 0.7 + Math.sin(u * 9) * 2 : x + u * L * 0.7; }) });
+        const rib = ink([wave('ribcage', 1, 100, 0, 0, 3)]).length, rib0 = ink([wave('ribcage', 1, 12, 0, 0, 3)]).length;
+        if (rib < rib0 * 2) throw new Error(`brushsizes: a Ribcage 100 widths long has ${rib} outlines, one of 12 has ${rib0}`);
+        const one = wave('outlinesketch', 0.8, 12, 0, 0, 3), a = area(ink([one])), b = area(ink([one, wave('outlinesketch', 0.8, 12, 300, 300, 4)]));
+        if (!(a > 200 && Math.abs(a - b) < a * 0.05)) throw new Error(`brushsizes: an Outline sketch of ${a} pixels is ${b} with another far away`);
+        const t0 = performance.now(), n = ink([wave('liquid', 1, 1e5, 0, 0, 3), wave('outlinesketch', 0.8, 1e4, 0, 9, 3)]).length;
+        if (n < 2 || n > 200 || performance.now() - t0 > 4000) throw new Error(`brushsizes: strokes far too long: ${n} outlines in ${Math.round(performance.now() - t0)} ms`); }
       const Wp = 600, Hp = 360, rnd = Math.random, out = {};
       const ev = (t, x, y) => { const r = cv.getBoundingClientRect(); cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', button: t === 'pointermove' ? -1 : 0, buttons: t === 'pointerup' ? 0 : 1, clientX: r.left + x, clientY: r.top + y })); };
       const pic = () => {
@@ -9333,7 +9344,7 @@
       key('Tab', { code: 'Tab' }); key('2', { code: 'Digit2' }); await wait(60); T.refresh(); await wait(60);
       res.ok = true;
     } else if (scene === 'fxkeys') {
-      // the ways into the Layer Style window (app-fx.js): a tap of F over a thing opens its element styles, Shift+F its layer's, over a
+      // the ways into the Layer Style window (app-fx.js): a tap of F over a thing opens its element styles, Shift+F the selected layer's, over a
       // Layers row that layer, over empty canvas the current layer; Shift+N the Brush group; Shift+V is the Artboard tool now; holding
       // F and drawing still draws a Body stroke with no window; the command palette lists the styles
       const need = (ok, msg) => { if (!ok) throw new Error('fxkeys: ' + msg); };
@@ -9352,8 +9363,11 @@
       hover(wx, wy, cv); tap('f'); await wait(30);
       need(win() && win().kind === 'element' && win().layer === word, 'F over the word did not open its element styles: ' + JSON.stringify(win() && { k: win().kind, l: win().layer && win().layer.name }));
       T.closeFx(false); await wait(20);
-      tap('F', { shiftKey: true }); await wait(30);
-      need(win() && win().kind === 'layer' && win().layer === word, 'Shift+F over the word did not open its layer styles');
+      // Shift F: the selected layer, whatever is under the pointer
+      T.selectLayer('Lk1'); tap('F', { shiftKey: true }); await wait(30);
+      need(win() && win().kind === 'layer' && win().layer === ink, 'Shift+F over the word did not open the selected layer’s styles');
+      T.closeFx(false); await wait(20); T.selectLayer('Tk2'); { const [ox, oy] = at(40, 40); hover(ox, oy, cv); } tap('F', { shiftKey: true }); await wait(30);
+      need(win() && win().kind === 'layer' && win().layer === word, 'Shift+F off the selected word did not open its styles');
       T.closeFx(false); await wait(20);
       T.togglePanel('layers', true); T.refresh(); await wait(80);
       const row = [...document.querySelectorAll('#layerList .ly-row')].find(r => r.dataset.id === 'Lk1');
@@ -9746,10 +9760,11 @@
       { const s = put('volume'), was = ink(), lose = TGVolume.glContext().getExtension('WEBGL_lose_context'); need(lose && was > 500, 'no Volume to lose: ' + was);
         if (lose) { lose.loseContext(); s[0].v.turn += 5; stkChanged(); need(ink() > was * 0.7, 'a Volume after its context was lost: ' + ink() + ' px of ' + was); } }
       // Growth grows the same parts at any zoom and in a file, none of them cut off, and on a disc too
-      { const s = put('growth'), grow = TGGrowth.grow, n = []; TGGrowth.grow = (...a) => { const r = grow(...a); n.push(JSON.stringify(r.paths.map(p => p.nodes.length))); return r; };
+      for (const before of [[], ['smooth', 'array'], ['explode']]) { put(...before, 'growth'); const grow = TGGrowth.grow, n = []; TGGrowth.grow = (...a) => { const r = grow(...a); n.push(JSON.stringify(r.paths.map(p => p.nodes.length))); return r; };
         try { T.designPNG(1); T.designPNG(1.37); T.designPNG(2.2); } finally { TGGrowth.grow = grow; }
-        need(new Set(n).size === 1 && n[0] !== '[]', 'Growth grew other parts at another zoom: ' + n.map(x => x.length));
-        newShapeLayer({ x: -40, y: 10, w: 30, h: 30 }); const q = currentLayer(); stkMake(q).push(stkNew('growth', q)); stkChanged(); T.designPNG(1);
+        need(new Set(n).size === 1 && n[0] !== '[]', 'Growth after ' + (before.join() || 'nothing') + ' grew other parts at another zoom: ' + n.map(x => x.length));
+        if (before.length) continue;
+        newShapeLayer({ x: -40, y: 10, w: 30, h: 30 }); const q = currentLayer(); stkMake(q).push(stkNew('growth', q)); stkOf(q)[0].g.parts.thorns.length = 2; stkChanged(); T.designPNG(1);
         const c = T.designPNG(1), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let run = 0, most = 0;
         for (let y = 0; y < c.height; y++) { const i = y * c.width * 4; run = d[i] + d[i + 1] + d[i + 2] < 700 ? run + 1 : 0; most = Math.max(most, run); }
         need(STK_GROWN.get(String(q.id)) > 4 && most < 90, 'Growth reaches ' + STK_GROWN.get(String(q.id)) + ' and is cut along ' + most + ' px of the file\'s edge');
@@ -9805,6 +9820,25 @@
         try { openFx({ kind: 'layer', layer: l }); fxWin.shown = { kind: 'dpane', key: 'relight' }; fxRender(); await wait(500); const b = [...$('#fxDlg').querySelectorAll('button')].find(x => x.textContent === 'Cancel'); await wait(700);
           need(asked === 1 && b.isConnected && /failed/.test($('#fxDlg').textContent), 'Relight without a depth model: asked ' + asked + ' times, buttons ' + (b.isConnected ? 'kept' : 'replaced')); } finally { detectDepth = find0; }
         if (fxWin) closeFx(false); font.design.layers.splice(font.design.layers.indexOf(l), 1); T.selectLayer('W'); }
+      // the 3D Render panel slides the layer it works on out from under itself, and back when it closes
+      { T.selectLayer('W'); const b = layerBox(W()); Object.assign(view, { z: 20, x: cw - 60 - b[2] * 20, y: 200 }); view.user = true; draw(); const x0 = view.x, edge = () => cv.getBoundingClientRect().left + view.x + b[2] * view.z;
+        csOpen('look'); const left = $('#csStudio').getBoundingClientRect().left; need(edge() < left, 'the 3D Render panel covers the layer: its edge at ' + edge() + ', the panel from ' + left); csClose(); need(view.x === x0, 'closing the 3D Render panel leaves the view moved');
+        // its settings are the selected layer's as it is now, also after an undo
+        put('volume', 'render'); csOpen('look'); const rough = v => { const f = [...$('#csStudio').querySelectorAll('.ly-prow input')].find(i => /^Roughness/.test(i.title)); f.value = v; for (const t of ['input', 'change']) f.dispatchEvent(new Event(t, { bubbles: true })); return stkOf(W())[1].v.rough; };
+        rough('0.5'); T.undo(); await wait(30); need(rough('0.7') === 0.7, 'the 3D Render panel sets nothing after an undo'); csClose(); }
+      // the lettering word keeps every material and all its settings in a file
+      { const was = font.piece.material, lost = [];
+        for (const k of MATERIALS) { if (k === 'none') continue; const m = { ...LT.newMaterial(), ...TGMaterial.PRESETS[k], type: k }; for (const q in m) if (typeof m[q] === 'number' && !/seed/i.test(q)) m[q] = +(m[q] * 0.9 + 0.01).toFixed(4); font.piece.material = m;
+          const b = deserialize(serialize()).piece.material; for (const q in m) if (m[q] !== false && JSON.stringify(m[q]) !== JSON.stringify(b[q])) lost.push(k + '.' + q); }
+        font.piece.material = was; need(!lost.length, 'a word loses ' + lost); }
+      // Edit > Undo past the start of Edit Mode leaves Edit Mode
+      { setMode('3d'); await wait(120); const o = font.scene3d.objects[0]; F3D.sel = new Set([o.id]); F3D.active = o.id; f3dMeEnter(); need(f3dMeOn(), 'Edit Mode did not start'); undo(); await wait(30); need(!f3dMeOn(), 'Edit > Undo leaves Edit Mode on over a plain cube'); setMode('design'); await wait(60); }
+      // the lettering word's Layer Style is as big in its PNG as on screen: an outline 0.5 units wide widens the file by 30 px at 1x
+      { setMode('lettering'); await wait(80); const P = piece(), was = [JSON.stringify(font.fx || null)]; LT.retext(P, 'I', () => 6); for (const L of P.letters) L.strokes.push({ w: 1.4, pts: [2, -1, 2, -6] }); pieceChanged(); font.fx = null; fxRev++;
+        const w0 = letteringPNG(1).width; font.fx = [{ ...TGLayerFx.make('stroke'), size: 0.5, position: 'outside' }]; fxRev++; const w1 = letteringPNG(1).width, w2 = letteringPNG(2).width; font.fx = JSON.parse(was[0]); fxRev++;
+        need(Math.abs(w1 - w0 - 30) < 4 && Math.abs(w2 - 2 * w1) < 5, 'a 0.5 unit outline round the word: ' + w0 + ' px without, ' + w1 + ' with, ' + w2 + ' at 2x'); setMode('design'); await wait(60); }
+      // Paste Layer Style: a Follow path on the drawing it follows is its own ("This layer"), not a blank choice
+      { addInkLayer(); const d = designInk(); d.strokes = [{ w: 0.5, pts: [-3, 0, 3, 1] }]; designCache.delete(d); const s = put('volume', 'path3d'); s[1].v.layer = String(d.id); styleCopy(W()); stylePaste([d]); need(stkOf(d).length === 2 && stkOf(d)[1].v.layer === '', 'a pasted Follow path follows ' + JSON.stringify(stkOf(d)[1] && stkOf(d)[1].v.layer)); font.design.layers.splice(font.design.layers.indexOf(d), 1); T.selectLayer('W'); }
       if (bad.length) throw new Error('effectfinds: ' + bad.join(' | '));
       res.ok = true;
     } else if (scene === 'soakfinds') {
@@ -10933,7 +10967,7 @@
       const wbtn = text => [...dlg.querySelectorAll('button')].find(b => b.textContent.includes(text));
       const wcheck = text => [...dlg.querySelectorAll('.fxdlg-chk')].find(c => c.textContent.includes(text))?.querySelector('input');
       const ranges = () => [...dlg.querySelectorAll('.fxdlg-pane input[type=range]')];
-      const startDepth = () => { if (fxWin) closeFx(true); dbtn().click(); };
+      const startDepth = () => { if (fxWin) closeFx(true); dbtn().click(); need(dlg.querySelector('.fxdlg-pane h4')?.textContent === 'Picture' && wbtn('Remove background'), 'the Picture button did not open Layer Style on the picture tools'); openFx({ kind: 'layer', layer: fxWin.target.layer }, 'depth'); };
       const dpart = x => x.mask && x.mask.parts.find(p => p.kind === 'depth');
       need(dbtn() && /Picture/.test(dbtn().title) && /Picture/.test(dbtn().textContent), 'no labelled Picture button on the options bar of a picture');
       window.__depthCalls = 0;
@@ -11121,7 +11155,7 @@
       need(rec.source === 'iphone' && rec.w === 768, 'the stored record lost its source');
       // the Depth row of Picture tools says where it came from and opens its menu at once
       T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
-      $('#tfBar .pic-btn').click(); await wait(50);
+      openFx({ kind: 'layer', layer: selMedia() }, 'depth'); await wait(50);
       await until(() => /iPhone Portrait/.test($('#fxDlg .fxdlg-pane').textContent), 15000, 'the Depth Map pane does not say the depth came with the photo: ' + $('#fxDlg .fxdlg-pane').textContent);
       need($$('#fxDlg button').some(b => /Cut out/.test(b.textContent)), 'the Depth Map pane did not open at once');
       closeFx(true);
@@ -11146,7 +11180,7 @@
       T.mediaFrame(l);
       await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the picture did not load');
       T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
-      $('#tfBar .pic-btn').click(); await wait(50);
+      openFx({ kind: 'layer', layer: selMedia() }, 'depth'); await wait(50);
       wbtn('Find depth').click();
       await until(() => DEPTH.get(l.media.id)?.status === 'ready' && slider('Nearest'), 15000, 'Depth Map did not show its sliders');
       const h0 = hist.length;
@@ -12336,6 +12370,65 @@
       T.selectLayer(l.id); key('c');
       await until(() => RT && RT.mode === 'crop', 5000, 'no crop frame for the screenshot');
       RT.c = { u0: 0.1, v0: 0.15, u1: 0.85, v1: 0.9 }; rtBar(); draw();      // (left on for the screenshot)
+      res.ok = true;
+    } else if (scene === 'firstuse') {
+      // what a first-time user ran into: tools and columns that moved under the pointer, values one click did not type, Esc
+      // that kept half a number, a brush size typed as the slider's place, menus without the words looked for, a lost view
+      const need = (ok, msg) => { if (!ok) throw new Error('firstuse: ' + msg); };
+      const at = (el, k = 0.5) => { const r = el.getBoundingClientRect(); return { clientX: r.left + r.width * k, clientY: r.top + r.height / 2, button: 0, bubbles: true, cancelable: true }; };
+      const click = (el, k) => { const o = at(el, k); for (const t of ['pointerdown', 'pointerup']) el.dispatchEvent(new PointerEvent(t, { ...o, pointerId: 1 })); el.dispatchEvent(new MouseEvent('click', o)); };
+      const esc = el => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })), enter = el => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      T.setMode('design'); await wait(100);
+      // the row of the options bar stays
+      const top = () => [$('#toolbar').getBoundingClientRect().top, $('#p-layers').getBoundingClientRect().top].join();
+      T.setTool('move'); await wait(60); const t0 = top();
+      for (const t of ['board', 'pen', 'brush', 'hand', 'text']) { T.setTool(t); await wait(60); need(top() === t0, 'the tools or the columns moved with the tool ' + t + ': ' + t0 + ' → ' + top()); }
+      // the brush size is typed as the size
+      T.setTool('brush'); ui.brushW = 1.2; draw(); await wait(60);
+      click($('#bbSizeOut')); let ed = $('.scrub-edit'); need(ed && ed.value === '1.20', 'one click on the brush size does not type it: ' + (ed && ed.value));
+      ed.value = '3'; enter(ed); need(Math.abs(ui.brushW - 3) < 1e-9, 'a typed brush size of 3 gave ' + ui.brushW);
+      // a shadow's distance: one click types, Esc and an unchanged value change nothing
+      const l = newTextLayer('Fair', 2, 2); insertLayer(l); T.setTool('move'); selectLayer(l.id); await wait(60);
+      const x = $$('#tfBar input')[0], x0 = l.x, h0 = hist.length;
+      x.focus(); x.value = '999'; x.dispatchEvent(new Event('input', { bubbles: true })); need(l.x !== x0, 'X does not act while typed in');
+      esc(x); await wait(30); need(Math.abs(l.x - x0) < 0.02 && document.activeElement !== x && hist.length === h0, 'Esc in X did not put it back: ' + [x0, l.x, hist.length - h0]);
+      const op = $('#p-layers .vfield > input') || $('#p-layers .row output');
+      { need(op, 'no opacity in Layers'); click(op, 0.8); ed = $('.scrub-edit'); need(ed && ed.value === '100', 'one click on the opacity does not type it'); const h1 = hist.length; ed.blur(); need(hist.length === h1, 'a value looked at and left made an undo step'); }
+      // Layer Style and Combine shapes where they are looked for
+      need(menuItems('layer').some(i => i.label === 'Layer Style…'), 'the Layer menu has no Layer Style');
+      newShapeLayer({ x: 1, y: 1, w: 4, h: 4 }); const a = currentLayer(); newShapeLayer({ x: 3, y: 3, w: 4, h: 4 }); const b = currentLayer(); T.setTool('move'); msSet([a.id, b.id]); fitView(); draw(); await wait(60);
+      const r = cv.getBoundingClientRect(), q = boxPoint(b, b.x + b.w * 0.8, b.y + b.h * 0.8);
+      designMenu({ clientX: r.left + view.x + q[0] * view.z, clientY: r.top + view.y + q[1] * view.z, preventDefault() {} }); await wait(30);
+      const labels = [...$('#pop').querySelectorAll('button')].map(k => k.textContent); need(labels.some(k => /^Combine shapes/.test(k)) && labels.some(k => /^Group layers/.test(k)), 'the canvas menu on two shapes: ' + labels.join('|')); closePop();
+      // a layer's name being typed has the row to itself
+      msSet([]); selectLayer(l.id); await wait(60); renameSel(); await wait(60); { const f = $('#p-layers .ly-rename'); need(f && f.getBoundingClientRect().width > 90, 'the name being typed has ' + (f && f.getBoundingClientRect().width) + ' px'); f.blur(); }
+      // Properties' fill and stroke on several shapes: all of them, one undo step, and the note says so
+      { setTool('move'); selectLayer(a.id); msSet([a.id, b.id]); renderProps(); await wait(60); const h = hist.length, note = $('#lyProps .ly-many'); need(note && /Fill and stroke are for the 2 shapes/.test(note.textContent), 'the note on two shapes: ' + (note && note.textContent));
+        const st = [...$$('#lyProps button')].find(x => x.dataset.label === 'Stroke' || /^Stroke/.test(x.title)); need(st, 'no Stroke switch'); st.click(); await wait(60);
+        need([a, b].every(o => layerById(o.id).stroke && layerById(o.id).stroke.on) && hist.length === h + 1, 'Stroke went to one shape, or took ' + (hist.length - h) + ' steps');
+        const c = $('#lyProps input[type="color"]'); c.value = '#00aa66'; for (const t of ['input', 'change']) c.dispatchEvent(new Event(t, { bubbles: true })); await wait(60);
+        need([a, b].every(o => layerById(o.id).color === '#00aa66') && hist.length === h + 2, 'the fill colour: ' + [a, b].map(o => layerById(o.id).color) + ', ' + (hist.length - h) + ' steps'); undo(); undo(); need(!layerById(b.id).stroke && layerById(b.id).color !== '#00aa66', 'undo left the other shape changed'); }
+      // the brush's colour in its bar: the layer's, one undo step
+      { selectLayer(designInk().id); setTool('brush'); draw(); await wait(60); const c = $('#bbColour'), h = hist.length; need(!c.hidden && c.value === (designInk().color || '#111111') && c.title.includes(designInk().name), 'the brush colour: ' + c.value + ' ' + c.title);
+        c.value = '#3366cc'; for (const t of ['input', 'change']) c.dispatchEvent(new Event(t, { bubbles: true })); need(designInk().color === '#3366cc' && hist.length === h + 1, 'the brush colour did not reach the layer'); undo(); await wait(30); need($('#bbColour').value !== '#3366cc', 'undo left the swatch');
+        T.setMode('font'); T.setTool('brush'); await wait(60); need(c.hidden, 'the brush colour shows in Font, where letters have none'); T.setMode('design'); T.setTool('move'); }
+      // the size pill: never under the status bar, a right-click opens its sizes
+      { selectLayer(b.id); setTool('move'); view.y = innerHeight - (b.y + b.h) * view.z - 2; view.x = 300 - b.x * view.z; view.user = true; draw(); await wait(60); const pill = $('#sizePill').getBoundingClientRect(), bar = $('#statusBar').getBoundingClientRect(); need(!$('#sizePill').hidden && pill.bottom <= bar.top, 'the size pill lies under the status bar: ' + pill.bottom + ' of ' + bar.top);
+        $('#sizePill .sz-corner').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); need(!$('#pop').hidden && /Square/.test($('#pop').textContent), 'a right-click on the size pill opens nothing'); closePop(); }
+      // a shape is called what it is until it is renamed; a renamed text keeps its name when its words change
+      { newShapeLayer({ x: 20, y: 20, w: 4, h: 4 }); const s1 = currentLayer(), nm = [s1.name]; s1.shape = shpClean({ n: 5, v: 0.38 }); renderLayers(); nm.push(s1.name); setLayer(s1.id, { name: 'Logo' }); s1.shape = shpClean({ n: 3, v: 0 }); renderLayers(); nm.push(s1.name); need(nm.join() === 'Square,5-point star,Logo', 'the names of a shape: ' + nm);
+        const tx = layerById(l.id); setLayer(tx.id, { name: 'Headline' }); need(!tx.autoName, 'a renamed text is still named by its words'); }
+      // the node editor with a basic brush in hand says that it has none, and whose these are
+      { ui.nib = 'ink'; setTool('brush'); togglePanel('brush', true); await wait(80); const n = $('#nodeNote'); need(!n.hidden && /^Ink brush has no nodes/.test(n.textContent), 'nothing said for a brush without nodes: ' + n.textContent); n.querySelector('button').click(); await wait(40); need(n.hidden && brushId() === $('#brushSel').value && $('#bbName').textContent === $('#brushSel').selectedOptions[0].textContent, 'its button did not take the brush'); ui.nib = 'ink'; togglePanel('brush', false); setTool('move'); }
+      // a line of text put on a circle keeps about its size and its middle; Off, and another shape, start from the line again
+      { const c = newTextLayer('FRESH ROASTED COFFEE', 2, 2); insertLayer(c); selectLayer(c.id); const q = layerBox(c), at0 = [c.x, c.y], s0 = c.size, w0 = q[2] - q[0]; textSetShape(c, 'circle'); textLayout(c); const r2 = [c.x + c.bw / 2, c.y + c.bh / 2];
+        need(c.size > s0 * 0.7 && c.size < s0 * 1.3 && Math.abs(r2[0] - (q[0] + q[2]) / 2) < w0 * 0.05, 'text on a circle: size ' + s0 + ' → ' + c.size + ', middle ' + r2); textSetShape(c, 'arch'); need(Math.abs(c.bw - w0) < w0 * 0.1, 'an arch after a circle took the circle’s box: ' + c.bw + ' of ' + w0);
+        textSetShape(c, ''); need(!c.bw && c.size === s0 && Math.hypot(c.x - at0[0], c.y - at0[1]) < 1e-6, 'Off did not give the line back: ' + [c.x, c.y, c.size]); deleteLayer(c.id); }
+      // clipped to an empty drawing a layer goes out of sight: said
+      { addInkLayer(); const e = currentLayer(), c = newTextLayer('In', 2, 2); insertLayer(c); selectLayer(c.id); $('#toast').textContent = ''; clipSel(); need(c.clip && /and that is empty/.test($('#toast').textContent), 'clipped to an empty layer, nothing said: ' + $('#toast').textContent); clipSel(); deleteLayer(c.id); deleteLayer(e.id); }
+      // the view of a mode is kept; the Export button opens a menu with the PDF in it
+      Object.assign(view, { x: 123, y: 77, z: 44, user: true }); T.setMode('font'); need(!view.user, 'Font did not start with its own fit'); T.setMode('design'); need(view.x === 123 && view.y === 77 && view.z === 44, 'Design forgot where it was: ' + JSON.stringify(view));
+      need($('#exportBtn').dataset.label === 'Export' && modeHook('exportItems').some(i => /PDF/.test(i.label || '')), 'the Export button: ' + $('#exportBtn').dataset.label);
       res.ok = true;
     } else throw new Error('unknown ui scene ' + scene);
     done();

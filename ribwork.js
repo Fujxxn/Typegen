@@ -539,16 +539,18 @@ function parts(pts, pr, w, opt) {
 // signed field (+ ink): a joint sets every cell it touches to (pen - distance to its nearest edge) outside it and to
 // -(distance) inside it, so the zero line runs exactly along its edges and the pen's outer side. The cover field (the
 // whole silhouette) is the union of every joint's reach.
-function paint(list, cell, lineK) {
+// box: only this window of it ([x0, y0, x1, y1]), its rim left empty so that what is traced in it closes (tiled)
+function paint(list, cell, lineK, box) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, lwMax = 0;
-  for (const b of list) { lwMax = Math.max(lwMax, b.ink * lineK); for (const P of b.polygons) for (const q of P) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1]; } }
+  for (const b of list) { lwMax = Math.max(lwMax, b.ink * lineK, box && QUICK ? cell * 0.8 : 0); for (const P of b.polygons) for (const q of P) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1]; } }
   if (!(x1 > x0) || !(y1 > y0)) return null;
   const pad = lwMax + 2 * cell;
   x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+  if (box) [x0, y0, x1, y1] = box;
   const W = Math.ceil((x1 - x0) / cell) + 1, H = Math.ceil((y1 - y0) / cell) + 1, N = W * H;
   const F = new Float32Array(N).fill(-lwMax), C = new Float32Array(N).fill(-lwMax);
   for (const b of list) {
-    const lw = b.ink * lineK, reach = lw + cell * 1.5;
+    const lw = Math.max(b.ink * lineK, box && QUICK ? cell * 0.8 : 0), reach = lw + cell * 1.5;      // (a long stroke in hand, on coarse squares: its lines a little heavier, or they would be dots)
     let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
     for (const P of b.polygons) for (const q of P) { if (q[0] < bx0) bx0 = q[0]; if (q[0] > bx1) bx1 = q[0]; if (q[1] < by0) by0 = q[1]; if (q[1] > by1) by1 = q[1]; }
     const i0 = Math.max(0, Math.floor((bx0 - reach - x0) / cell)), i1 = Math.min(W - 1, Math.ceil((bx1 + reach - x0) / cell));
@@ -598,6 +600,25 @@ function paint(list, cell, lineK) {
     }
   }
   return { F, C, W, H, x0, y0, cell };
+}
+const emptyRim = (f, W, H) => { for (let i = 0; i < W; i++) { f[i] = Math.min(f[i], -1e-3); f[(H - 1) * W + i] = Math.min(f[(H - 1) * W + i], -1e-3); } for (let j = 0; j < H; j++) { f[j * W] = Math.min(f[j * W], -1e-3); f[j * W + W - 1] = Math.min(f[j * W + W - 1], -1e-3); } };
+// A long stroke: one field over all of it would be so coarse that the pen's lines fall between its squares (a stroke a few
+// hundred widths long came out thinner and thinner, then not at all). It is painted in square windows along the stroke
+// instead, each fine enough, those with nothing in them left out; they overlap by a few squares, so their ink joins.
+const TILE = 360, TILE_LAP = 4;
+function tiled(list, cell, lineK, each) {
+  const span = (TILE - TILE_LAP) * cell, at = new Map();
+  for (const b of list) {
+    const m = b.ink * lineK + 3 * cell;
+    let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+    for (const P of b.polygons) for (const q of P) { if (q[0] < bx0) bx0 = q[0]; if (q[0] > bx1) bx1 = q[0]; if (q[1] < by0) by0 = q[1]; if (q[1] > by1) by1 = q[1]; }
+    if (!(bx1 >= bx0)) continue;
+    for (let j = Math.floor((by0 - m) / span) - 1; j <= Math.floor((by1 + m) / span); j++) for (let i = Math.floor((bx0 - m) / span) - 1; i <= Math.floor((bx1 + m) / span); i++) {
+      if ((i + 1) * span + TILE_LAP * cell < bx0 - m || (j + 1) * span + TILE_LAP * cell < by0 - m) continue;
+      const k = i + ',' + j; let t = at.get(k); if (!t) at.set(k, t = { i, j, list: [] }); t.list.push(b);
+    }
+  }
+  for (const t of at.values()) { const g = paint(t.list, cell, lineK, [t.i * span, t.j * span, t.i * span + (TILE - 1) * cell, t.j * span + (TILE - 1) * cell]); if (g) each(g); }
 }
 // where each grid row j0..j1 crosses the edges of `polys`: row -> [[x, up 1 / down -1], ...] in the edges' order. (Edge by
 // edge over the rows it spans; every row used to walk every edge of the joint, 10 million looks for a long stroke)
@@ -743,6 +764,21 @@ function strokeInk(pts, pr, w, opt, under) {
     // a cell about a third of Ribwork's usual visible line, coarser only when the stroke is very long
     let cell = Math.max(QUICK ? 0.45 : 0.3, Math.sqrt(((x1 - x0) + 20) * ((y1 - y0) + 20) / (QUICK ? Math.min(MAX_CELLS, 3e5) : MAX_CELLS)));
     if (QUICK) { if (had) cell = had.cell; else { const c0 = cell; while (cell < c0 * 2.2 && paintCost(out, cell, lineK) > QUICK_COST) cell *= 1.15; } }
+    // (cells: about what the windows of a long stroke hold together, a band two and a half body widths broad)
+    const coarse = QUICK ? 4 : 1, long = cell > coarse && !had ? (cells => Math.max(coarse * 0.8, Math.sqrt(cells / (QUICK ? 5e5 : 2.5e7))))(out.reduce((n, b, i) => { const c = b.polygons[0][0], a = i ? out[i - 1].polygons[0][0] : c; return n + Math.hypot(c[0] - a[0], c[1] - a[1]); }, 100) * 2.5 * RW_WIDTH) : 0;
+    if (long && long < cell * 0.8) {
+      const back = L => toContour(L.map(c => [c[0] / k, c[1] / k])), pen = [], cover = [], us = ups.map(u => u.cover.map(c => c.map(q => [q[1] * k, q[2] * k])));
+      tiled(out, long, lineK, g => {
+        for (const u of us) erase(g, u);
+        emptyRim(g.F, g.W, g.H); emptyRim(g.C, g.W, g.H);
+        for (const L of trace(g.F, g.W, g.H, g.x0, g.y0, long, long * 0.12)) if (Math.abs(loopArea(L)) > long * long * 0.6) pen.push(back(L));
+        for (const L of trace(g.C, g.W, g.H, g.x0, g.y0, long, long * 0.2)) if (loopArea(L) > long * long * 4) cover.push(back(L));
+      });
+      res = { pen, cover, cell: long / k, key };
+      while (inkCache.size >= 120) inkCache.delete(inkCache.keys().next().value);
+      inkCache.set(key, res);
+      return res;
+    }
     const kept = had && had.cell === cell ? had : null, g0 = kept ? kept.g : paint(out, cell, lineK);
     if (bare) {
       quickField.delete(bare); quickField.set(bare, kept || { out, k, cell, g: g0, cover: null });
@@ -783,7 +819,7 @@ const NODE_DEFS = {
         if (!q || !q.pts || q.pts.length < 2) return;
         const under = (UNDER && UNDER.get(ptsHash(q.pts, q.pr))) || null;
         const r = strokeInk(q.pts, q.pr, Math.max(1e-4, w * p.size), { ...p, seed: (seed || 1) + i * 17 }, under);
-        contours.push(...r.pen);
+        for (const c of r.pen) contours.push(c);      // (one by one: a long stroke has more than a call can take)
       });
       return { contours, blobs: [] };
     },

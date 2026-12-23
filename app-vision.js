@@ -153,12 +153,12 @@ function picButton(l) {
   const e = DEPTH.get(l.media.id);
   if (!e || !e.checked) depthOf(l.media.id).then(m => { if (m) layersSoon(); });
   const busy = picBusy(l);
-  const title = busy ? busy.what + ': click to cancel' : 'Picture: depth, relight, surfaces, background, select, mask (opens Layer Style)';
+  const title = busy ? busy.what + ': click to cancel' : 'Picture: background, select, erase, crop, depth, relight (opens Layer Style)';
   const b = mk('button', { className: 'ly-tog pic-btn', title, innerHTML: picSvg(busy ? 'cancel' : 'pic') + (busy ? `<span class="pic-p">${Math.round((busy.p || 0) * 100)}%</span>` : '<span class="pic-l">Picture</span>') });
   b.setAttribute('aria-label', title);
   b.onclick = () => {
     if (busy) return busy.cancel();
-    openFx({ kind: 'layer', layer: l }, 'depth');
+    openFx({ kind: 'layer', layer: l }, 'picture');
   };
   return b;
 }

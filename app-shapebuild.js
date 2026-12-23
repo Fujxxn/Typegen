@@ -54,8 +54,8 @@ const sbOne = subs => subs.map((s, i) => ({ ...s, op: 'add', ...(i ? { same: tru
 function sbNew(src, subs) {
   const u = TGVec.fromUnits(sbOne(subs));
   if (!u) return null;
-  const n = { ...src, id: layerId('V'), kind: 'vec', name: src.name, color: vecColor(src), ...u.box, vec: u.v };
-  delete n.shape; delete n.userMask; delete n.group;
+  const n = { ...src, id: layerId('V'), kind: 'vec', name: src.autoName ? 'Shape' : src.name, color: vecColor(src), ...u.box, vec: u.v };
+  delete n.shape; delete n.autoName; delete n.userMask; delete n.group;
   for (const k of SB_DROP) delete n[k];
   lookCopy(src, n);
   for (const k of ['paint', 'stroke']) if (src[k]) n[k] = JSON.parse(JSON.stringify(src[k]));

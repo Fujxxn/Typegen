@@ -1330,6 +1330,7 @@ function setLayer(id, props, undoable = true) {
   if (!l) return;
   if (undoable) checkpoint();
   Object.assign(l, props);
+  if ('name' in props) delete l.autoName;      // (a name given by hand stays: a renamed text was called by its words again at the next edit)
   if ('paused' in props) mediaPlayState(l);
   renderLayers(); draw(); scheduleSave();
 }
@@ -1390,6 +1391,19 @@ function designMenu(e) {
   const x = e.clientX, y = e.clientY, sub = items => Object.assign(() => openPop(items.filter(Boolean), x, y), { items });
   if (tool === 'board') { const b = boardLabelAt(at) || boardAt(at); if (b) { selectBoard(b.id); return openPop(boardRows(b, x, y).filter(Boolean), x, y); } }      // (the Artboard tool: the artboard's, not a layer's that lies on it)
   const pick = () => { setTool('move'); selectLayer(l.id); };
+  // on one of several selected layers: what can be done with all of them, as in Layers (it was the pressed one's own menu, so
+  // Group and Combine shapes were not there, and Convert to path took only the one)
+  const sel = msIds().length > 1 || currentGroup() ? selLayers() : [], hit = sel.length && pickStack(at)[0], many = sel.length === 1 ? 'layer' : `${sel.length} layers`;
+  if (hit && sel.includes(hit)) return openPop([
+    { icons: [
+      { svg: cmSvg('copy'), label: `Copy ${many}`, kbd: 'Ctrl C', run: copyAny },
+      { svg: cmSvg('paste'), label: 'Paste', kbd: 'Ctrl V', run: pasteMenu },
+      { svg: cmSvg('fit'), label: 'Zoom to drawing', kbd: 'Shift 2', run: zoomToInk },
+    ] },
+    ...layerMenuItems(true).filter(it => it.label !== 'Copy'),
+    'sep',
+    { svg: cmSvg('export'), label: sel.length > 1 ? `Export ${many} as one PNG` : 'Export layer as PNG', run: () => exportLayersPNG(sel) },
+  ], x, y);
   const flip = k => () => { checkpoint(); if (l[k]) delete l[k]; else l[k] = true; draw(); scheduleSave(); };
   const boxOk = l && isBox(l) && !l.locked;
   const tf = boxOk ? tfMenuItems(l).filter(it => it !== 'sep' && !/^Flip/.test(it.label)) : [];
@@ -1411,6 +1425,7 @@ function designMenu(e) {
     ...(!l && typeof tzMenuRows === 'function' ? tzMenuRows(e) : []),      // (Tatreez brush in hand: Build motif…, app-tatreez.js)
     ...(!l && typeof tzChartRows === 'function' ? tzChartRows(ink, 'Export ') : []),      // (its stitch chart: app-tatreez-chart.js)
     depthIsPic(l) && !l.locked && { svg: picSvg('cutout'), label: 'Picture tools', more: true, run: sub(PIC_ROWS.map(p => p.row(l, x, y)).filter(Boolean).map(it => ({ ...it, run: () => { pick(); it.run(x, y); } }))) },      // (Remove background, Select object, Erase, Crop…: the Layer Style window's Picture list)
+    (l || !empty) && !msIds().length && { label: 'Layer Style…', kbd: 'Shift F', run: () => { if (l) pick(); openFx({ kind: 'layer', layer: l || currentLayer() }); } },      // (shadow, stroke, glow…: it was only in the row's menu in Layers)
     (depthIsPic(l) || fxPicBelow(l)) && { svg: picSvg('pic'), label: 'Depth Map & picture…', run: () => { pick(); openFx({ kind: 'layer', layer: l }, 'depth'); } },
     seeThruPic(l) && { svg: `<svg viewBox="0 0 16 16">${SEETHRU_ICON}</svg>`, label: seeThruLabel(l), run: () => { pick(); seeThru(l, x, y); } },
     pmPicItem(l),      // (app-frame3d-match.js)

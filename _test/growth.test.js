@@ -183,3 +183,11 @@ test('presets name their material', () => {
 });
 
 module.exports = { raster, empty, dot, bar, T, ring, barWithBumps, sMask };
+
+test('a centre line of one pixel is no bone: nothing runs off to the corner', () => {
+  const W = 200, a = new Uint8ClampedArray(W * W);
+  for (const [cx, cy, r] of [[150, 150, 9], [120, 60, 6], [60, 140, 3]]) for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) if (Math.hypot(x - cx, y - cy) < r) a[y * W + x] = 255;
+  a[80 * W + 80] = 255;
+  const r = S.grow(a, W, W, { x0: 0, y0: 0, ppu: 1 }, S.newGrowth('bone', 3));
+  for (const p of r.paths) for (const n of p.nodes) assert.ok(n.x > 40 && n.y > 40, p.grow.kind + ' reaches ' + n.x.toFixed(1) + ', ' + n.y.toFixed(1));
+});

@@ -35,10 +35,28 @@ function csOpen(tab) {
     CS.el = mk('div', { id: 'csStudio', role: 'dialog', 'aria-label': '3D Render' });
     document.body.append(CS.el);
   }
+  const was = CS.open;
   CS.open = true;
   csGo(tab || CS.tab || 'look');
+  if (!was) csReveal();
 }
-function csClose() { CS.open = false; if (CS.el) { CS.el.remove(); CS.el = null; } }
+function csClose() {
+  CS.open = false; if (CS.el) { CS.el.remove(); CS.el = null; }
+  if (CS.moved && view.x === CS.moved.to) view.x = CS.moved.from;      // (looked at the same place still: back where it was)
+  CS.moved = null;
+  if (designing()) draw();
+}
+// the canvas is the panel's picture: a selected layer under the panel is slid out from under it (the zoom stays)
+function csReveal() {
+  const l = csSel(), b = l && layerBox(l), s = insets();
+  if (b && b.every(Number.isFinite)) {
+    const x0 = view.x + b[0] * view.z, x1 = view.x + b[2] * view.z, left = s.l + 24, right = cw - s.r - 24;
+    if (x1 > right) { const from = view.x; view.x -= x1 - x0 > right - left ? (x0 + x1 - left - right) / 2 : x1 - right; CS.moved = { from, to: view.x }; }
+  }
+  draw();
+}
+// the room on the canvas ends at the panel while it is open (new layers, the zoom to fit, the bars)
+{ const insets0 = insets; insets = function () { const s = insets0.apply(this, arguments); if (CS.open && CS.el) s.r = Math.max(s.r, cv.getBoundingClientRect().right - CS.el.getBoundingClientRect().left + 12); return s; }; }
 function csGo(tab) { CS.tab = tab; csRender(); }
 const csTab = csGo;
 const csRefresh = () => { if (CS.open) csRender(); };
@@ -58,7 +76,12 @@ function csRender() {
   else body.append(...({ look: csPageLook, lights: csPageLights, shape: csPageShape, picture: csPagePicture }[CS.tab] || csPageLook)(l));
   el.replaceChildren(head, tabs, body);
   body.scrollTop = scroll;
+  CS.on = csOn();
 }
+// what the controls on show are bound to; another layer selected, or a step back or forward (the settings are other objects
+// then), and they are made again: they went on setting the layer from before
+const csOn = () => { const l = csLayer(), d = font.design || {}; return [csSel(), l && csVol(l).v, l && csRen(l).v, d.world, d.render]; };
+const csFollow = () => { if (CS.open && !CS.aim && (!CS.on || csOn().some((x, i) => x !== CS.on[i]))) csRender(); };
 const csRedo = () => { fxRev++; draw(); csRefresh(); renderProps(); };
 function csPageLook(l) { const s = csRen(l); s.v = rmClean(s.v); return volMatRows(s.v, checkpoint, csRedo); }
 function csPageLights() {
@@ -111,5 +134,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if (designing()) list.splice(Math.max(0, list.indexOf('sep')), 0, { label: '3D Render', checked: CS.open, run: () => (CS.open ? csClose() : csOpen()) });
     return list;
   };
+  const props0 = renderProps;
+  renderProps = function () { const r = props0.apply(this, arguments); csFollow(); return r; };
   syncMode = function () { const r = mode0.apply(this, arguments); if (CS.open && !designing()) csClose(); return r; };
 });

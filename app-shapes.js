@@ -11,8 +11,8 @@
 
 /* ---------------- the layer ---------------- */
 defineKind('shape', { noun: 'Shape', base: 'Shape', letter: 'S', box: true,
-  read: (l, { num }) => ({ shape: TGLiveShape.clean(l.shape), x: num(l.x, 0), y: num(l.y, 0), w: Math.max(0.01, num(l.w, 10)), h: Math.max(0.01, num(l.h, 10)) }),
-  write: l => ({ x: l.x, y: l.y, w: l.w, h: l.h, shape: l.shape }),
+  read: (l, { num }) => ({ ...(l.autoName === true ? { autoName: true } : {}), shape: TGLiveShape.clean(l.shape), x: num(l.x, 0), y: num(l.y, 0), w: Math.max(0.01, num(l.w, 10)), h: Math.max(0.01, num(l.h, 10)) }),
+  write: l => ({ ...(l.autoName ? { autoName: true } : {}), x: l.x, y: l.y, w: l.w, h: l.h, shape: l.shape }),
   copy: l => ({ shape: JSON.parse(JSON.stringify(l.shape)) }),
   paint(l, c, { noLayerFx, sh, shadowOn }) { shpPaint(c, l, noLayerFx ? null : layerOutline(l), sh.on ? shadowOn : null); },
   texture: (l, k) => vecImage(l, Math.max(k, 1), g => shpPaint(g, l, null, null)),
@@ -26,6 +26,9 @@ const SHP_COLOR = '#e86a4a';
 const shpBox = l => ({ cx: l.x + l.w / 2, cy: l.y + l.h / 2, w: l.w / 2, h: l.h / 2 });
 const shpClean = s => TGLiveShape.clean(s);
 const shpName = l => TGLiveShape.name(shpBox(l), l.shape);
+// a shape not renamed is called what it is (Circle, 5-point star, Pill…), and follows its settings: three rows named Shape
+// could not be told apart (asked by renderLayers, before the rows)
+const shpNames = () => { for (const l of font.design.layers) if (l.autoName && l.kind === 'shape') l.name = shpName(l); };
 const shpUpright = l => !tfOn(l) && !warpOf(l) && !(typeof meshOf === 'function' && meshOf(l)) && !l.flipX && !l.flipY;
 const shpAt = p => { const ls = font.design.layers; for (let i = ls.length - 1; i >= 0; i--) { const l = ls[i]; if (l.visible && l.kind === 'shape' && shpHits(l, p.x, p.y)) return l; } return null; };
 // box: { x, y, w, h } in units; none: a 160 px square in the middle of the view (or centred on at)
@@ -36,7 +39,7 @@ function newShapeLayer(box, at) {
     box = { x: c[0] - s / 2, y: c[1] - s / 2, w: s, h: s };
   }
   checkpoint();
-  const l = { id: layerId('S'), kind: 'shape', name: 'Shape', visible: true, locked: false, opacity: 1, x: box.x, y: box.y, w: box.w, h: box.h, color: SHP_COLOR, shape: shpClean({}) };
+  const l = { id: layerId('S'), kind: 'shape', name: 'Shape', autoName: true, visible: true, locked: false, opacity: 1, x: box.x, y: box.y, w: box.w, h: box.h, color: SHP_COLOR, shape: shpClean({}) };
   insertLayer(l); placeInSight([l], null, true);      // (never under a picture: app-pick.js)
   selectLayer(l.id);
   renderLayers(); scheduleSave(); draw();

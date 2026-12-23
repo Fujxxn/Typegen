@@ -410,8 +410,8 @@ function vecCombine(op) {
   const order = all.filter(l => ls.includes(l)), base = order[0], subs = order.flatMap((l, i) => vecUnits(l).map(s => (i ? { ...s, op: s.same ? s.op : op } : s))), u = TGVec.fromUnits(subs);
   if (!u) return null;
   checkpoint();
-  const n = { ...base, id: layerId('V'), kind: 'vec', name: base.name, color: vecColor(base), ...u.box, vec: u.v };
-  delete n.shape;
+  const n = { ...base, id: layerId('V'), kind: 'vec', name: base.autoName ? 'Shape' : base.name, color: vecColor(base), ...u.box, vec: u.v };
+  delete n.shape; delete n.autoName;
   for (const k of ['rot', 'skx', 'sky', 'warp', 'mesh', 'flipX', 'flipY', 'userMask']) delete n[k];
   vecPaintsMoved(n, base, u.box);
   if (base.userMask) lmCarry(base, n);
@@ -779,20 +779,22 @@ function paintRows(get, set, label, out) {
   }
   if (kind === 'pattern') out.push(pSelect('fx', 'Pattern', fxPatternChoices(), () => p.pattern, v => set(TGPaint.clean({ ...get(), pattern: v }))), pSlider('canvas', 'Scale', 5, 800, 1, () => Math.round(p.scale * 100), v => set(TGPaint.clean({ ...get(), scale: v / 100 })), pct), pSlider('angle', 'Angle', -180, 180, 1, () => Math.round(p.angle), v => set(TGPaint.clean({ ...get(), angle: v })), v => v + '°'));
 }
+// the shapes the fill and the stroke in Properties are given to: every selected one (not a locked one), the current one first
+const vecAll = l => [l, ...msLayers().filter(o => o !== l && ['vec', 'shape'].includes(o.kind) && !o.locked)];
 function vecProps(l) {
-  const out = [], px = v => v + 'px';
+  const out = [], all = vecAll(l), px = v => v + 'px';
   if (l.kind === 'vec' && l.vec.t === 'rect') {
-    const all = l.vec.r.every(v => Math.abs(v - l.vec.r[0]) < 1e-6), name = ['top left', 'top right', 'bottom right', 'bottom left'];
-    out.push(pSlider('corner', all ? 'Corners' : 'Corners (all four)', 0, Math.max(1, Math.round(Math.min(l.w, l.h) / 2 * Z100)), 1, () => Math.round(Math.max(...l.vec.r) * Z100), v => { l.vec = { ...l.vec, r: [0, 1, 2, 3].map(() => v / Z100) }; }, px));
-    if (!all) name.forEach((n, i) => out.push(pSlider('corner', 'Corner, ' + n, 0, Math.max(1, Math.round(Math.min(l.w, l.h) / 2 * Z100)), 1, () => Math.round(l.vec.r[i] * Z100), v => { l.vec = { ...l.vec, r: l.vec.r.map((x, k) => (k === i ? v / Z100 : x)) }; }, px)));
+    const even = l.vec.r.every(v => Math.abs(v - l.vec.r[0]) < 1e-6), name = ['top left', 'top right', 'bottom right', 'bottom left'];
+    out.push(pSlider('corner', even ? 'Corners' : 'Corners (all four)', 0, Math.max(1, Math.round(Math.min(l.w, l.h) / 2 * Z100)), 1, () => Math.round(Math.max(...l.vec.r) * Z100), v => { l.vec = { ...l.vec, r: [0, 1, 2, 3].map(() => v / Z100) }; }, px));
+    if (!even) name.forEach((n, i) => out.push(pSlider('corner', 'Corner, ' + n, 0, Math.max(1, Math.round(Math.min(l.w, l.h) / 2 * Z100)), 1, () => Math.round(l.vec.r[i] * Z100), v => { l.vec = { ...l.vec, r: l.vec.r.map((x, k) => (k === i ? v / Z100 : x)) }; }, px)));
   }
-  const fill = () => l.paint; fill.color = () => vecColor(l); fill.setColor = v => { l.color = v; vecLast = v; };
-  if (!(l.kind === 'vec' && l.vec.t === 'line')) paintRows(fill, v => { if (v) l.paint = v; else delete l.paint; }, 'Fill', out);      // (a line has nothing to fill)
-  out.push(tools(pToggle('outline', 'Stroke', () => !!(l.stroke && l.stroke.on), v => { l.stroke = strokeClean({ ...STROKE_DEF, ...(l.stroke || {}), on: v }); if (v && !l.stroke.w) l.stroke.w = STROKE_DEF.w; })));
+  const fill = () => l.paint; fill.color = () => vecColor(l); fill.setColor = v => { for (const o of all) o.color = v; vecLast = v; };
+  if (!(l.kind === 'vec' && l.vec.t === 'line')) paintRows(fill, v => { for (const o of all) if (!v) delete o.paint; else o.paint = o === l ? v : TGPaint.clean(v); }, 'Fill', out);      // (a line has nothing to fill)
+  out.push(tools(pToggle('outline', 'Stroke', () => !!(l.stroke && l.stroke.on), v => { for (const o of all) { o.stroke = strokeClean({ ...STROKE_DEF, ...(o.stroke || {}), on: v }); if (v && !o.stroke.w) o.stroke.w = STROKE_DEF.w; } })));
   if (l.stroke && l.stroke.on) {
-    const s = l.stroke, put = o => { l.stroke = strokeClean({ ...l.stroke, ...o }); }, sp = () => l.stroke.paint; sp.color = () => l.stroke.color; sp.setColor = v => put({ color: v });
+    const s = l.stroke, put = o => { for (const x of all) x.stroke = strokeClean({ ...STROKE_DEF, ...(x.stroke || {}), on: true, ...o }); }, sp = () => l.stroke.paint; sp.color = () => l.stroke.color; sp.setColor = v => put({ color: v });
     out.push(pSlider('strokew', 'Width of the stroke', 0, 200, 1, () => Math.round(s.w * Z100), v => put({ w: v / Z100 }), px));
-    paintRows(sp, v => { const n = { ...l.stroke }; if (v) n.paint = v; else delete n.paint; l.stroke = strokeClean(n); }, 'Stroke paint', out);
+    paintRows(sp, v => { for (const o of all) { const n = { ...STROKE_DEF, ...(o.stroke || {}), on: true }; if (v) n.paint = v; else delete n.paint; o.stroke = strokeClean(n); } }, 'Stroke paint', out);
     const pick = (k, list) => tools(...list.map(([v, icon, t]) => pToggle(icon, t, () => l.stroke[k] === v, () => put({ [k]: v }))));
     out.push(pick('align', [['inside', 'strin', 'Stroke inside'], ['center', 'strmid', 'Stroke on the outline'], ['outside', 'strout', 'Stroke outside']]), pick('cap', [['butt', 'capbutt', 'Ends cut'], ['round', 'capround', 'Ends round'], ['square', 'capsquare', 'Ends square']]), pick('join', [['miter', 'joinmiter', 'Corners sharp'], ['round', 'joinround', 'Corners round'], ['bevel', 'joinbevel', 'Corners cut']]),
       pSlider('dash', 'Dash (in widths; 0: none)', 0, 20, 0.5, () => s.dash[0] || 0, v => put({ dash: v ? [v, s.dash[1] === undefined ? v : s.dash[1]] : [] }), v => String(v)), ...(s.dash.length ? [pSlider('dash', 'Gap (in widths)', 0, 20, 0.5, () => s.dash[1] === undefined ? s.dash[0] : s.dash[1], v => put({ dash: [s.dash[0], v] }), v => String(v))] : []),

@@ -51,12 +51,10 @@ function volMesh(data, w, h, v, size, sig = stkSig(data)) {
   return volKept(VOL_MESH, [tk, d.bev, d.steps, d.ext > 0 ? 1 : 0, size].join('|'), () => TGVolume.solid(tr, v, size), volMost());
 }
 // one pass (stkLookPass): RGBA crop -> { canvas, ox, oy }, or null (nothing to extrude, or no WebGL2: the layer as it was)
-// (the typeface's: 100 % is its em at this zoom; VOL_UNIT: device px per unit when the run is drawn without a scale, as
-// Lettering's PNG draws the word's own picture)
-let VOL_UNIT = 1;
+// (the typeface's: 100 % is its em at this zoom)
 function volPass(data, w, h, s, k, l, forExport = false) {
   // (a text layer's: 100 % is its font size, so a long word and a short one, or one repeated by an Array, are as deep)
-  const size = l === FX_TYPEFACE ? volEm() * k * VOL_UNIT : l && l.kind === 'text' && +l.size > 0 ? +l.size * k : 0, v = TGVolume.clean(s.v), sig = stkSig(data);
+  const size = l === FX_TYPEFACE ? volEm() * k : l && l.kind === 'text' && +l.size > 0 ? +l.size * k : 0, v = TGVolume.clean(s.v), sig = stkSig(data);
   // (Pieces: By stroke / By part, a solid each, placed and merged: app-pieces.js; Whole: one solid, as always)
   const pc = l && l !== FX_TYPEFACE && l.id && s.v && ((s.v.pieces && s.v.pieces !== 'whole') || (s.run && s.run.mods && s.run.mods.length)) && typeof pcBuild === 'function' ? pcBuild(l, s, data, w, h, k, v, size) : null;
   const m = pc || volMesh(data, w, h, v, size, sig);
