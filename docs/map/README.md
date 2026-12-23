@@ -175,7 +175,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-console-gl.js` | 378 | [app-console-gl.md](app-console-gl.md) | Typegen app: the pictures of the Modifier console (app-console.js), drawn in WebGL2: a modifier's card, after references/misc/modifier-card… |
 | `app-console.js` | 580 | [app-console.md](app-console.md) | Typegen app: the Modifier console (design mode; Window › Modifier console, Ctrl Alt M, the button beside Add modifier). The current layer's… |
 | `app-multisel.js` | 318 | [app-multisel.md](app-multisel.md) | Typegen app: several layers selected at once, in design mode. In the Layers window: Ctrl + click a row adds it or takes it away, Shift + cl… |
-| `app-groups.js` | 982 | [app-groups.md](app-groups.md) | Typegen app: layer groups and the layer commands that work on whole layers, in design mode (Photoshop's Layer menu). Groups (layerSection):… |
+| `app-groups.js` | 989 | [app-groups.md](app-groups.md) | Typegen app: layer groups and the layer commands that work on whole layers, in design mode (Photoshop's Layer menu). Groups (layerSection):… |
 | `app-strokegroups.js` | 421 | [app-strokegroups.md](app-strokegroups.md) | Typegen app: groups of strokes, the box that selects strokes, and their order in the stack, as Illustrator's, in design mode with the Move … |
 | `app-raster.js` | 187 | [app-raster.md](app-raster.md) | Typegen app: Rasterize, as Photoshop's Layer › Rasterize, for everything in design mode (and a glyph, the lettering word or the 3D scene in… |
 | `app-bucket.js` | 284 | [app-bucket.md](app-bucket.md) | Typegen app: the Paint bucket (G, design mode), as Photoshop's. What a press fills: - a picture's pixels: every pixel like the one pressed,… |
@@ -187,7 +187,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-typeholo.js` | 877 | [app-typeholo.md](app-typeholo.md) | Typegen app: the Text window (design mode), a slim upright window over the canvas that holds every setting a text layer has, all of them sc… |
 | `app-typeholo-look.js` | 280 | [app-typeholo-look.md](app-typeholo-look.md) | Typegen app: how the Text window (app-typeholo.js) looks: the symbols of its rows, which move with their value, and the pictures of its sta… |
 | `app-vector.js` | 819 | [app-vector.md](app-vector.md) | Typegen app: vector shapes, fills and strokes, fill layers and the Gradient tool (design mode). A vector shape is a box layer (kind 'vec'):… |
-| `app-alphalock.js` | 178 | [app-alphalock.md](app-alphalock.md) | Typegen app: Lock transparent pixels (Photoshop's alpha lock, `l.lockAlpha`, saved) and Photoshop's Alt + click between two rows of Layers … |
+| `app-alphalock.js` | 182 | [app-alphalock.md](app-alphalock.md) | Typegen app: Lock transparent pixels (Photoshop's alpha lock, `l.lockAlpha`, saved) and Photoshop's Alt + click between two rows of Layers … |
 | `app-gradtool.js` | 361 | [app-gradtool.md](app-gradtool.md) | Typegen app: the Gradient tool's settings, set before dragging, as Photoshop's (design mode). - The options bar (#gradToolBar, while the to… |
 | `app-shapebuild.js` | 279 | [app-shapebuild.md](app-shapebuild.md) | Typegen app: the Shape Builder tool (Illustrator's Shift M), design mode, in the Shape layer button's list (Shift U steps to it). It works … |
 | `app-smart.js` | 653 | [app-smart.md](app-smart.md) | Typegen app: smart objects (design mode). A layer (kind 'smart', a box layer) that shows a whole design of its own; its copies share it, an… |
@@ -1339,7 +1339,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 624–741  move, align, distribute  _(118 lines)_
   - 701–741  a click on a grouped layer takes its group (Illustrator's Selection tool)  _(41 lines)_
 - 742–899  Free Transform of several layers (Ctrl T)  _(158 lines)_
-- 900–982  the Layer menu, and its keys  _(83 lines)_
+- 900–989  the Layer menu, and its keys  _(90 lines)_
 
 ### app-strokegroups.js
 
@@ -1444,9 +1444,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 35–46  Layers: the lock row at the top, the row's half lock  _(12 lines)_
   - 47–74  a drawing, text or shape with its pixels locked: strokes on a drawing layer clipped to it  _(28 lines)_
   - 75–91  a picture's retouching keeps its see-through-ness; the Eraser leaves it  _(17 lines)_
-  - 92–131  Alt + click on the line between two rows: a clipping mask  _(40 lines)_
-  - 132–170  one click away: a clip and a lock button on every row, rows in both right-click menus  _(39 lines)_
-  - 171–178  the key: / (Photoshop's Lock transparent pixels)  _(8 lines)_
+  - 92–133  Alt + click on the line between two rows: a clipping mask  _(42 lines)_
+  - 134–174  one click away: a clip and a lock button on every row, rows in both right-click menus  _(41 lines)_
+  - 175–182  the key: / (Photoshop's Lock transparent pixels)  _(8 lines)_
 
 ### app-gradtool.js
 

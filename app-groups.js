@@ -445,7 +445,7 @@ renderLyTop = function () {
   lyTop.replaceChildren(
     pSelect('blend', 'Blend mode', BLENDS, () => l.blend || 'source-over', v => { for (const x of all()) if (v === 'source-over') delete x.blend; else x.blend = v; }),
     pSlider('opacity', 'Opacity', 0, 100, 1, () => Math.round(l.opacity * 100), v => { for (const x of all()) x.opacity = v / 100; }, pct),
-    pToggle('clip', 'Clip to the layer below: show only inside it (a picture, GIF or video inside your lettering)', () => !!l.clip, v => { for (const x of all()) if (v) x.clip = true; else delete x.clip; }, bottom));
+    pToggle('clip', 'Clip to the layer below: show only inside it (a picture, GIF or video inside your lettering)', () => !!l.clip, v => { for (const x of all()) if (v) x.clip = true; else delete x.clip; clipSaid(); }, bottom));
 };
 
 /* ---------------- merge, stamp, rasterize ---------------- */
@@ -941,11 +941,18 @@ function layerMenuItems(short) {
 function selectAllLayers() { const ls = font.design.layers.filter(l => l.visible && !l.locked && (!boardHere() || l.board === boardHere())); if (ls.length) { msSet(ls.map(l => l.id)); moveToolFor(); } }
 function hideSel() { const g = currentGroup(), ls = selLayers(); if (g) return groupToggle(g); setLayer(ls[0].id, { visible: ls.every(l => !l.visible) }); }
 function lockSel() { const g = currentGroup(), ls = selLayers(); if (g) return groupLock(g); setLayer(ls[0].id, { locked: !ls.every(l => l.locked) }); }
+// clipped to a drawing with nothing on it, a layer is gone from sight: said, with what brings it back
+function clipSaid(l = currentLayer()) {
+  const b = l.clip && clipBases().get(l.id);
+  if (b && isInk(b) && isEmpty(b)) toast(`“${l.name}” now shows only inside “${b.name}”, and that is empty: draw on it, or put a shape or a text right below “${l.name}”`, 6000);
+  else if (!l.clip && !$('#toast').hidden && /and that is empty/.test($('#toast').textContent)) toast(`“${l.name}” shows whole again`);
+}
 function clipSel() {
   const ls = selLayers(), off = ls.every(l => l.clip);
   if (currentGroup() || layerIndex(ls[0].id) <= 0) return;
   checkpoint();
   for (const l of ls) if (off) delete l.clip; else l.clip = true;
+  clipSaid();
   renderLayers(); draw(); scheduleSave();
 }
 // Photoshop's keys (Default Keyboard Shortcuts), where Typegen had nothing on them. Ctrl E merges only with several layers

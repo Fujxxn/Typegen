@@ -12406,6 +12406,8 @@
       { const c = newTextLayer('FRESH ROASTED COFFEE', 2, 2); insertLayer(c); selectLayer(c.id); const q = layerBox(c), at0 = [c.x, c.y], s0 = c.size, w0 = q[2] - q[0]; textSetShape(c, 'circle'); textLayout(c); const r2 = [c.x + c.bw / 2, c.y + c.bh / 2];
         need(c.size > s0 * 0.7 && c.size < s0 * 1.3 && Math.abs(r2[0] - (q[0] + q[2]) / 2) < w0 * 0.05, 'text on a circle: size ' + s0 + ' → ' + c.size + ', middle ' + r2); textSetShape(c, 'arch'); need(Math.abs(c.bw - w0) < w0 * 0.1, 'an arch after a circle took the circle’s box: ' + c.bw + ' of ' + w0);
         textSetShape(c, ''); need(!c.bw && c.size === s0 && Math.hypot(c.x - at0[0], c.y - at0[1]) < 1e-6, 'Off did not give the line back: ' + [c.x, c.y, c.size]); deleteLayer(c.id); }
+      // clipped to an empty drawing a layer goes out of sight: said
+      { addInkLayer(); const e = currentLayer(), c = newTextLayer('In', 2, 2); insertLayer(c); selectLayer(c.id); $('#toast').textContent = ''; clipSel(); need(c.clip && /and that is empty/.test($('#toast').textContent), 'clipped to an empty layer, nothing said: ' + $('#toast').textContent); clipSel(); deleteLayer(c.id); deleteLayer(e.id); }
       // the view of a mode is kept; the Export button opens a menu with the PDF in it
       Object.assign(view, { x: 123, y: 77, z: 44, user: true }); T.setMode('font'); need(!view.user, 'Font did not start with its own fit'); T.setMode('design'); need(view.x === 123 && view.y === 77 && view.z === 44, 'Design forgot where it was: ' + JSON.stringify(view));
       need($('#exportBtn').dataset.label === 'Export' && modeHook('exportItems').some(i => /PDF/.test(i.label || '')), 'the Export button: ' + $('#exportBtn').dataset.label);

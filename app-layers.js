@@ -748,7 +748,7 @@ function renderLyTop() {
   lyTop.replaceChildren(
     pSelect('blend', 'Blend mode', BLENDS, () => l.blend || 'source-over', v => { if (v === 'source-over') delete l.blend; else l.blend = v; }),
     pSlider('opacity', 'Opacity', 0, 100, 1, () => Math.round(l.opacity * 100), v => { l.opacity = v / 100; }, pct),
-    pToggle('clip', 'Clip to the layer below: show only inside it (a picture, GIF or video inside your lettering)', () => !!l.clip, v => { if (v) l.clip = true; else delete l.clip; }, layerIndex(l.id) === 0));
+    pToggle('clip', 'Clip to the layer below: show only inside it (a picture, GIF or video inside your lettering)', () => !!l.clip, v => { if (v) l.clip = true; else delete l.clip; clipSaid(); }, layerIndex(l.id) === 0));
 }
 
 /* ----- position, size, flip: in the options bar while a picture is selected with the Move tool ----- */

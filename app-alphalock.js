@@ -123,7 +123,9 @@ lyList.addEventListener('pointerdown', e => {
   const l = hit.up;
   checkpoint();
   if (l.clip) delete l.clip; else l.clip = true;
+  clipSaid();
   toast(l.clip ? `“${l.name}” clipped to the layer below` : `“${l.name}” released from its clipping mask`);
+  if (l.clip) clipSaid(l);
   alLight(null);
   renderLayers(); draw(); scheduleSave();
 }, true);
@@ -134,7 +136,9 @@ function clipToggle(l) {
   if (!l || layerIndex(l.id) <= 0) return toast('The bottom layer has nothing below it to clip to');
   checkpoint();
   if (l.clip) delete l.clip; else l.clip = true;
+  clipSaid();
   toast(l.clip ? `“${l.name}” clipped to the layer below` : `“${l.name}” released from its clipping mask`);
+  if (l.clip) clipSaid(l);
   renderLayers(); draw(); scheduleSave();
 }
 function alphaToggle(l) {
