@@ -632,7 +632,7 @@ cv.addEventListener('pointermove', e => {
   if (!drag && (tool === 'sweep' || tool === 'shape')) sweepHover(p);
   if (!drag) {
     cv.style.cursor = canvasCursor(p, e);      // (app-cursors.js)
-    drawSoon();
+    hoverSoon();
     return;
   }
   switch (drag.k) {

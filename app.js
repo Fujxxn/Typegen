@@ -1174,11 +1174,13 @@ const slantTan = () => Math.tan(font.style.slant * Math.PI / 180);
 let frameReq = 0, sideAt = 0, previewDirty = false, saveDirty = false;
 let drawDefer = false;      // (true while a value field's input event is handled: its draw() waits for the next frame, app-fx.js)
 const tilesDirty = new Set(), SIDE_MS = 100;
-function drawSoon() {
-  if (frameReq) return;
+let frameHover = false;     // (the paint waiting is only for the pointer having moved: hoverDraw, app-canvas.js)
+function drawSoon() { frameHover = false; if (!frameReq) frameNext(); }
+function hoverSoon() { if (!frameReq) { frameHover = true; frameNext(); } }
+function frameNext() {
   frameReq = requestAnimationFrame(() => {
     frameReq = 0;
-    draw();
+    if (frameHover) hoverDraw(); else draw();
     if ((tilesDirty.size || previewDirty) && performance.now() - sideAt >= SIDE_MS) flushSide();
   });
 }

@@ -714,6 +714,7 @@ addEventListener('pointerdown', e => {
 /* ----- the Brush group: the brush in hand's Processor nodes (processor.js), session only ----- */
 const fxBrushSnap = () => { const id = brushId(); return JSON.stringify(id ? { id, list: BR.processorOf(id) } : null); };
 function fxBrushRestore(s) {
+  if (fxBrushSnap() === s) return;      // (the Processor was not touched: Cancel and Preview made every drawing be traced again, seconds with a slow brush)
   const o = JSON.parse(s);
   if (o) BR.setProcessor(o.id, o.list);
   processor.render(); cache.clear(); fontChanged();

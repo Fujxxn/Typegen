@@ -131,7 +131,8 @@ function renderPiece(ppu, pad, maxPx) {
   }
   const det = gr && piece().growth.parts && piece().growth.parts.detail;
   const extra = ops ? { heightOps: ops, detail: det ? (det.on ? det : null) : piece().material.detail || null } : undefined;
-  const px = TGMaterial.shade(alpha, w, h, ppu, piece().material, extra);
+  const px = matShade(alpha, w, h, ppu, piece().material, extra);
+  if (!px) return null;                 // (a file's, still being shaded: app-export.js)
   g.putImageData(new ImageData(px, w, h), 0, 0);
   return { canvas: c, x0: b[0] - pad, y0: b[1] - pad, ppu, refract: px.refract || null };
 }
@@ -606,13 +607,13 @@ function trimmed(c) {
 }
 function exportPNG(scale) {
   if (designing()) return boardToExport() ? exportBoardPNG(boardToExport(), scale) : exportDesignPNG(scale);      // (a design with artboards: one artboard alone, boardToExport)
-  const out = letteringPNG(scale);
-  if (!out) return toast('Draw something before exporting');
-  const got = out.ppu / 30;
-  out.toBlob(blob => {
-    download(blob, fileBase() + '.png', 'image/png');
-    toast(got < scale - 0.01 ? `Exported at ${got.toFixed(1)}× to stay within size limits` : `Exported ${out.width} × ${out.height} px to ${fileBase()}.png`);
-  }, 'image/png');
+  return expRun(function* () {
+    const name = fileBase() + '.png', out = yield () => letteringPNG(scale);
+    if (!out) return expSay('Draw something before exporting');
+    const got = out.ppu / 30, blob = yield expBlob(out);
+    expSave(blob, name, 'image/png');
+    expSay(got < scale - 0.01 ? `Exported at ${got.toFixed(1)}× to stay within size limits` : `Exported ${out.width} × ${out.height} px to ${name}`);
+  });
 }
 // what each mode exports (app-modes.js): the top bar's Export button (exportButton: a run means no menu), its menu
 // (exportItems) and the File menu's rows (fileExports); 3D's in app-mode3d.js

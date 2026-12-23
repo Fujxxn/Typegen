@@ -40,25 +40,33 @@ async function pdfDeflate(bytes) {
 
 // bd: the artboard, or null: the whole canvas, cropped as its PNG and SVG are (1 px = 1 pt).
 // o: { trim: cut at the board's edge (no bleed), marks: trim marks outside the bleed }
-async function exportBoardPDF(bd, o = {}) {
+function exportBoardPDF(bd, o = {}) { return expRun(job => boardPDF(bd, o, job)); }      // (job: app-export.js, one file at a time, Esc stops it)
+async function boardPDF(bd, o, job) {
   if (typeof CompressionStream !== 'function') return toast('This browser cannot write PDF files');
   if (await mediaAllReady() < 0) return toast('Not exported: some pictures are still loading, try again in a moment');
   const pr = boardPrint(bd), dpi = pr ? pr.dpi : 72, ptPerUnit = Z100 / dpi * 72;
-  const pic = bd ? null : designBox() && designPNG(1);
+  expSnap(job);
+  const pic = bd ? null : await job.steps(designPNGSteps(1));
   if (!bd && !pic) return toast('Draw something before exporting');
   const e = !bd || o.trim ? 0 : boardBleed(bd), r = bd ? boardCut(bd, o.trim) : [pic.x0, pic.y0, pic.width / pic.ppu, pic.height / pic.ppu], area = [r[0], r[1], r[0] + r[2], r[1] + r[3]], defs = [];
   toast('Writing PDF…');
   adoptLayers();
-  const on = bd ? svgOnBoard(bd) : null, vt = await vtPrepare(font.design.layers.filter(on || (() => true)));      // (text as outlines where it can be)
-  const { body, lost } = svgDesignBody(area, on, defs, { board: bd, flat: true, ppu: Z100 * PDF_DPI / dpi, vec: vt.vec });
-  if (!bd) body.unshift(...boardSheets().map(b => `<rect x="${svgN(b[0])}" y="${svgN(b[1])}" width="${svgN(b[2])}" height="${svgN(b[3])}" fill="#ffffff"/>`));
-  const bg = bd ? '#ffffff' : font.design.bg && font.design.bg !== 'transparent' ? font.design.bg : null, svg = svgDoc(r[0], r[1], r[2], r[3], body, defs, bg);
+  const on = bd ? svgOnBoard(bd) : null, vt = await vtPrepare((job.snap ? job.snap.d : font.design).layers.filter(on || (() => true)));      // (text as outlines where it can be)
+  if (job.stop) return;
+  const { body, lost, bg } = await job.draw(() => {
+    defs.length = 0;
+    const out = svgDesignBody(area, on, defs, { board: bd && expBoard(bd), flat: true, ppu: Z100 * PDF_DPI / dpi, vec: vt.vec });
+    if (!bd) out.body.unshift(...boardSheets().map(b => `<rect x="${svgN(b[0])}" y="${svgN(b[1])}" width="${svgN(b[2])}" height="${svgN(b[3])}" fill="#ffffff"/>`));
+    return { ...out, bg: bd ? '#ffffff' : font.design.bg && font.design.bg !== 'transparent' ? font.design.bg : null };
+  });
+  const svg = svgDoc(r[0], r[1], r[2], r[3], body, defs, bg);
   try {
     const cm = typeof colorPdf === 'function' ? await colorPdf() : null;      // (CMYK: app-color.js; null: RGB)
     const page = TGPdf.pageFromSvg(svg, { ptPerUnit, bleed: e, marks: !!o.marks, ink: cm && cm.ink });
     page.images = await Promise.all(page.images.map(h => pdfPixels(h, cm)));
     const bytes = await TGPdf.build({ title: (font.name.trim() || 'Typegen') + (bd ? ' – ' + bd.name : ''), cmyk: cm && { icc: cm.icc, name: cm.name }, pages: [page] }, pdfDeflate);
     const name = (bd ? boardFileName(bd, o.trim) : fileBase()) + (o.marks ? '-marks' : '') + '.pdf';
+    if (job.stop) return;
     download(bytes, name, 'application/pdf');
     const size = pr && pr.unit !== 'px' ? boardPhys(bd).split(' · ')[0] : `${(bd ? boardPx(bd) : [pic.width, pic.height]).join(' × ')} pt`;
     const txt = vt.vec.size || vt.why.length ? `; text: ${vt.vec.size} as outlines${vt.why.length ? `, ${vt.why.length} as pictures (${vt.why[0]}${vt.why.length > 1 ? ', …' : ''})` : ''}` : '';

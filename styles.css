@@ -1743,6 +1743,13 @@ body:has(#visBar:not([hidden])) #toast { top: calc(var(--top-h) + 64px); }      
 #modelCard .mc-again { align-self: flex-start; height: 22px; padding: 0 10px; border-radius: 6px; background: #0d99ff; color: #fff; font-weight: 600; }
 #modelCard .mc-again:hover { background: #2aa6ff; }
 
+/* a file being written (app-export.js): how far it is, at the foot of the canvas; a click stops it */
+#exportCard { position: fixed; z-index: 46; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; height: 32px; padding: 0 8px 0 12px; border-radius: 10px; cursor: pointer; white-space: nowrap;
+  background: rgba(28, 30, 37, 0.94); color: #fff; border: 1px solid rgba(255, 255, 255, 0.22); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.28); font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
+#exportCard[hidden] { display: none; }
+#exportCard:hover { background: rgba(48, 51, 60, 0.96); }
+#exportCard kbd { color: #fff; background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.28); font-size: var(--fs-tiny); }
+
 /* guides: layout grid and extract layout dialogs (app-guides.js) */
 #layoutDlg select, #extractDlg select { width: 100%; margin-bottom: 8px; }
 #layoutDlg .lg-grid { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 6px 8px; align-items: center; font-size: var(--fs-body); }

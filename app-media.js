@@ -194,6 +194,7 @@ function mediaDrop(e) {
 // After another project opens: decoded files it does not use are let go. Only those kept in the store (they load again
 // from it when undo brings the old project back, as at startup); one that could not be stored stays, it is the only copy.
 function mediaForget() {
+  if (EXP) return;                      // (a file of the project before is still being written: app-export.js)
   const used = new Set(mediaIds());
   for (const [id, e] of MEDIA) if (!used.has(id) && (e.stored || e.status === 'error')) { mediaDrop(e); MEDIA.delete(id); }
 }

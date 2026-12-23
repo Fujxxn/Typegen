@@ -219,6 +219,11 @@ function stkLookPass(data, w, h, s, k, l, forExport, t, geo) {
     const r = stkMatLater(key, data, w, h, s.m, k);
     if (r) return r;
   }
+  if (s.type === 'material' && EXP && EXP.draws && w * h > 0.15e6 && !STK_MEMO.has(key)) {      // (a file's: shaded in a worker, kept till the file is done: app-export.js)
+    let r = EXP.stk.get(key);
+    if (!r && !matShadeFull() && (r = stkMaterial(data, w, h, s.m, k, undefined, nrm))) EXP.stk.set(key, r);
+    return r || null;
+  }
   return stkMemo(key, () => (s.type === 'material' ? stkMaterial(data, w, h, s.m, k, undefined, nrm) : stkGrowth(data, w, h, s, k, l)));
 }
 // Material: everything above it is the shape it shades (its colours give way to the material's). Split in three so the
@@ -249,7 +254,8 @@ function stkMatPut(p, px) {
 }
 function stkMaterial(data, w, h, m, k, most, nrm) {
   const p = stkMatPlan(data, w, h, m, k, most, nrm);
-  return stkMatPut(p, TGMaterial.shade(p.alpha, p.sw, p.sh, p.k, m, p.normals ? { normals: p.normals } : undefined));
+  const px = matShade(p.alpha, p.sw, p.sh, p.k, m, p.normals ? { normals: p.normals } : undefined);
+  return px && stkMatPut(p, px);      // (null: a file's, still being shaded)
 }
 // a big Material on screen: shaded in a worker (built from TGMaterialFactory's source); meanwhile a quick one on a few
 // pixels is shown. When the worker is done the result is kept (STK_MEMO) and the canvas painted again. null: no worker

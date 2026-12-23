@@ -39,6 +39,10 @@ const svgBlend = l => (l.blend && l.blend !== 'source-over' ? ` style="mix-blend
 // One layer (or a clip group, when `group` is given) drawn alone at ppu, cropped to the pixels it covers: an <image>.
 // area: [x0, y0, x1, y1] in units that surely holds it. '': nothing showed; null: a picture blocks reading the canvas.
 function svgRaster(area, paint, ppu) {
+  return expRaster(() => svgRasterNow(area, paint, ppu), () => { const g = svgTiny.getContext('2d'); g.setTransform(1e-3, 0, 0, 1e-3, 0, 0); paint(g); });      // (a big file's: one after another, app-export.js)
+}
+const svgTiny = document.createElement('canvas');
+function svgRasterNow(area, paint, ppu) {
   const w = area[2] - area[0], h = area[3] - area[1];
   ppu = Math.min(ppu, Math.sqrt(16e6 / Math.max(w * h, 1e-6)));
   const c = document.createElement('canvas');
@@ -152,24 +156,26 @@ function svgLayers(area, only, defs, o) {
 }
 const svgLostNote = lost => (lost ? ` (${lost} layer${lost > 1 ? 's' : ''} left out: a picture there blocks reading it)` : '');
 
-function exportDesignSVG() {
-  const b = designBox();
-  if (!b) return toast('Draw something before exporting');
-  const pic = designPNG(1), area = [pic.x0, pic.y0, pic.x0 + pic.width / pic.ppu, pic.y0 + pic.height / pic.ppu], defs = [];      // (the same box as the PNG: no frame of background round it)
-  const { body, lost } = svgDesignBody(area, null, defs);
-  const bg = font.design.bg && font.design.bg !== 'transparent' ? font.design.bg : null;
-  body.unshift(...boardSheets().map(r => `<rect x="${svgN(r[0])}" y="${svgN(r[1])}" width="${svgN(r[2])}" height="${svgN(r[3])}" fill="#ffffff"/>`));
-  svgSave(svgDoc(area[0], area[1], area[2] - area[0], area[3] - area[1], body, defs, bg), fileBase() + '.svg', 'the canvas' + svgLostNote(lost));
-}
+function exportDesignSVG() { return expRun(function* () {
+  const name = fileBase() + '.svg', pic = yield* designPNGSteps(1);
+  if (!pic) return expSay('Draw something before exporting');
+  const area = [pic.x0, pic.y0, pic.x0 + pic.width / pic.ppu, pic.y0 + pic.height / pic.ppu];      // (the same box as the PNG: no frame of background round it)
+  const { svg, lost } = yield () => {
+    const defs = [], { body, lost } = svgDesignBody(area, null, defs), bg = font.design.bg && font.design.bg !== 'transparent' ? font.design.bg : null;
+    body.unshift(...boardSheets().map(r => `<rect x="${svgN(r[0])}" y="${svgN(r[1])}" width="${svgN(r[2])}" height="${svgN(r[3])}" fill="#ffffff"/>`));
+    return { svg: svgDoc(area[0], area[1], area[2] - area[0], area[3] - area[1], body, defs, bg), lost };
+  };
+  svgSave(svg, name, 'the canvas' + svgLostNote(lost));
+}); }
 // With a print size: the bleed round it (trim: cut at the board's edge) and width / height in its unit, so Illustrator
 // opens it at its size on paper (pt, mm, cm, in as they are; px as points at its dpi).
 const svgOnBoard = bd => { adoptLayers(); const on = boardShown(bd); return l => on.has(l.id); };
-function exportBoardSVG(bd, trim = false) {
-  const defs = [], r = boardCut(bd, trim), area = [r[0], r[1], r[0] + r[2], r[1] + r[3]], pr = boardPrint(bd);
-  const { body, lost } = svgDesignBody(area, svgOnBoard(bd), defs, { board: bd });
+function exportBoardSVG(bd, trim = false) { return expRun(function* () {
+  const r = boardCut(bd, trim), area = [r[0], r[1], r[0] + r[2], r[1] + r[3]], pr = boardPrint(bd), name = boardFileName(bd, trim) + '.svg', of = `“${bd.name}”`, sheet = boardSheet(bd);
+  const { body, lost, defs } = yield () => { const defs = [], b = expBoard(bd); return { ...svgDesignBody(area, svgOnBoard(b), defs, { board: b }), defs }; };
   const u = pr && (pr.unit === 'px' ? 'pt' : pr.unit), paper = pr && [r[2], r[3]].map(v => TGPrintMeta.fmt(TGPrintMeta.fromPx(v * Z100, u, pr.dpi), 4) + u);
-  svgSave(svgDoc(r[0], r[1], r[2], r[3], body, defs, boardSheet(bd), paper), boardFileName(bd, trim) + '.svg', `“${bd.name}”` + svgLostNote(lost));
-}
+  svgSave(svgDoc(r[0], r[1], r[2], r[3], body, defs, sheet, paper), name, of + svgLostNote(lost));
+}); }
 
 /* ----- Copy as SVG: one layer (with the layers clipped to it), or the whole drawing, onto the clipboard ----- */
 // Illustrator, Figma and Inkscape take SVG markup pasted as text, as editable shapes. No background: it lands on theirs.
@@ -187,29 +193,29 @@ function svgGroupBase(l) {
   while (i > 0 && ls[i].clip) i--;
   return ls[i];
 }
-async function copySVG(l) {
+function copySVG(l) { return expRun(function* () {
   let b, pick = null, what;
   if (l) {
     const base = svgGroupBase(l);
     b = svgLayerBox(base);
     if (!b || !base.visible) return toast(base.visible ? 'This layer is empty' : 'Show the layer to copy it');
-    pick = x => x === base; what = `“${base.name}”`;
+    pick = x => x.id === base.id; what = `“${base.name}”`;
   } else {
     b = designBox();
     if (!b) return toast('Draw something before copying');
     what = 'the drawing';
   }
-  const pad = 0.5 + strokeReachAll(), area = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad], defs = [];
-  const { body, lost } = svgDesignBody(area, pick, defs);
+  const pad = 0.5 + strokeReachAll(), area = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad];
+  const { body, lost, defs } = yield () => { const defs = []; return { ...svgDesignBody(area, pick, defs), defs }; };
   if (!body.length) return toast('Nothing to copy there');
   const svg = svgDoc(area[0], area[1], area[2] - area[0], area[3] - area[1], body, defs, null);
   try {
     if (window.ClipboardItem && ClipboardItem.supports && ClipboardItem.supports('image/svg+xml'))
-      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob([svg], { type: 'text/plain' }), 'image/svg+xml': new Blob([svg], { type: 'image/svg+xml' }) })]);
-    else await navigator.clipboard.writeText(svg);
+      yield navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob([svg], { type: 'text/plain' }), 'image/svg+xml': new Blob([svg], { type: 'image/svg+xml' }) })]);
+    else yield navigator.clipboard.writeText(svg);
   } catch (err) { return toast('The clipboard is not available here: use Export SVG'); }
   toast(`Copied ${what} as SVG: paste it into Illustrator, Figma or Inkscape` + svgLostNote(lost), 3500);
-}
+}); }
 
 /* ----- lettering mode: the word ----- */
 function exportLetteringSVG() {

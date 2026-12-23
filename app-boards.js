@@ -683,24 +683,27 @@ function boardShown(b) {
 }
 // With a print size: the bleed round it (trim: cut at the board's edge), the file saying its dpi (times the scale, so it
 // prints at the same size), named after the board (+ "-bleed" / "-trim").
-async function exportBoardPNG(b, scale = 1, trim = false) {
-  if (await mediaAllReady() < 0) return toast('Not exported: some pictures are still loading, try again in a moment');      // (none left out)
-  const r = boardCut(b, trim), [pw, ph] = boardOutPx(b, trim), out = document.createElement('canvas');
-  if (pw * ph * scale * scale > 64e6) scale = Math.sqrt(64e6 / (pw * ph));      // (a canvas this browser can still make)
-  [out.width, out.height] = boardOutPx(b, trim, scale);
-  const g = out.getContext('2d'), ppu = Z100 * scale, pr = boardPrint(b), dpi = pr ? pr.dpi * scale : 0;
-  if (boardSheet(b)) { g.fillStyle = boardSheet(b); g.fillRect(0, 0, out.width, out.height); }
-  g.setTransform(ppu, 0, 0, ppu, -r[0] * ppu, -r[1] * ppu);
-  adoptLayers();
-  matAt(ppu, () => drawDesignLayers(g, true, boardShown(b)));
-  const name = boardFileName(b, trim) + '.png';
-  out.toBlob(async blob => {
-    if (!blob) return toast('Could not export: a picture on the canvas blocks it');
-    if (dpi) blob = new Blob([TGPrintMeta.pngDpi(new Uint8Array(await blob.arrayBuffer()), dpi)], { type: 'image/png' });
-    download(blob, name, 'image/png');
-    toast(`Exported ${out.width} × ${out.height} px${dpi ? ` at ${TGPrintMeta.fmt(dpi, 1)} dpi` : ''} to ${name}`);
-  }, 'image/png');
-}
+function exportBoardPNG(b, scale = 1, trim = false) { return expRun(function* () {      // (app-export.js)
+  const r = boardCut(b, trim), [pw, ph] = boardOutPx(b, trim), name = boardFileName(b, trim) + '.png', sheet = boardSheet(b);
+  const [w, h] = boardOutPx(b, trim, scale), ppu = Z100 * scale, pr = boardPrint(b), dpi = pr ? pr.dpi * scale : 0;
+  if ((yield mediaAllReady()) < 0) return expSay('Not exported: some pictures are still loading, try again in a moment');      // (none left out)
+  const paint = (w, h, k) => {
+    const out = document.createElement('canvas'), g = out.getContext('2d');
+    out.width = w; out.height = h;
+    if (sheet) { g.fillStyle = sheet; g.fillRect(0, 0, w, h); }
+    g.setTransform(k, 0, 0, k, -r[0] * k, -r[1] * k);
+    adoptLayers();
+    matAt(ppu, () => drawDesignLayers(g, true, boardShown(expBoard(b))));
+    return out;
+  };
+  if (EXP.later && font.design.layers.some(matOn)) yield () => paint(8, 8, 8 / Math.max(r[2], r[3]));      // (tiny: only to see which materials it lacks)
+  const out = yield () => paint(w, h, ppu);
+  let blob = yield expBlob(out);
+  if (!blob) return expSay('Could not export: a picture on the canvas blocks it');
+  if (dpi) blob = new Blob([TGPrintMeta.pngDpi(new Uint8Array(yield blob.arrayBuffer()), dpi)], { type: 'image/png' });
+  expSave(blob, name, 'image/png');
+  expSay(`Exported ${w} × ${h} px${dpi ? ` at ${TGPrintMeta.fmt(dpi, 1)} dpi` : ''} to ${name}`);
+}); }
 function boardFileName(b, trim) {
   return fileBase() + '-' + fileWords(b.name, 'Artboard') + (boardBleed(b) ? trim ? '-trim' : '-bleed' : '');
 }

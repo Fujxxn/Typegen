@@ -88,8 +88,7 @@ function layerPath(l) {
 }
 // [x0, y0, x1, y1] round a drawing layer's ink (curve handles included, so never too small), or null when empty.
 // Kept with its contours, so it is worked out once per change, not once per frame.
-function inkBounds(l) {
-  const e = layerPath(l);
+function pathBox(e) {
   if (e.bb === undefined) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const c of e.cs) for (const s of c) for (let i = 1; i + 1 < s.length; i += 2) {
@@ -98,6 +97,11 @@ function inkBounds(l) {
     }
     e.bb = x0 <= x1 ? [x0, y0, x1, y1] : null;
   }
+  return e.bb;
+}
+function inkBounds(l) {
+  const e = layerPath(l);
+  pathBox(e);
   if (tzOn(l)) { const t = tzShownBounds(l); if (t) return e.bb ? [Math.min(e.bb[0], t[0]), Math.min(e.bb[1], t[1]), Math.max(e.bb[2], t[2]), Math.max(e.bb[3], t[3])] : t; }      // (a Tatreez piece: its cells, and the Stitched look's cloth round them, app-tatreez.js)
   if (wildLookOn(l)) { const w = wildLookBounds(l); if (w) return e.bb ? [Math.min(e.bb[0], w[0]), Math.min(e.bb[1], w[1]), Math.max(e.bb[2], w[2]), Math.max(e.bb[3], w[3])] : w; }      // (the Wildstyle look reaches past the strokes: spikes, rim, block)
   return e.bb;
@@ -147,13 +151,24 @@ const inkKey = l => JSON.stringify([[...l.cells].sort(), cleanStrokes(l.strokes)
 const inkWorld = () => JSON.stringify([font.style, font.brushes.map(rawBrush), font.metrics, font.locks]);
 function designKeep() {
   if (!font.design) return null;
-  const map = new Map();
-  for (const l of font.design.layers) if (l.kind === 'ink') { const e = designCache.get(l); if (e) map.set(inkKey(l), e); }
-  return map.size ? { world: inkWorld(), map } : null;
+  const map = new Map(), made = new Map();
+  for (const l of font.design.layers) {
+    if (l.kind === 'ink') { const e = designCache.get(l); if (e) map.set(inkKey(l), e); }
+    const m = matCache.get(l), g = growCache.get(l);
+    if (m || g) made.set(l.id, { m, g });
+  }
+  return map.size || made.size ? { world: inkWorld(), map, made } : null;
 }
+// Its shaded material and grown parts go with it (seconds of chrome after every undo): both say what they were made from
+// (matKeyOf, growKeyOf), so on a layer that did change they are not used.
 function designReuse(keep) {
   if (!keep || !font.design || inkWorld() !== keep.world) return;
-  for (const l of font.design.layers) if (l.kind === 'ink') { const e = keep.map.get(inkKey(l)); if (e) designCache.set(l, e); }
+  for (const l of font.design.layers) {
+    if (l.kind === 'ink') { const e = keep.map.get(inkKey(l)); if (e) designCache.set(l, e); }
+    const o = keep.made.get(l.id);
+    if (o && o.m) matCache.set(l, o.m);
+    if (o && o.g) growCache.set(l, o.g);
+  }
 }
 // all: every layer's ink is stale (a brush or the style changed), not just the layer being drawn on
 /* ----- a drawing layer moved whole: its traced contours shifted, not traced again ----- */
@@ -293,6 +308,9 @@ function paintDesignBackground() {
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (bgCvs.width && bgCvs.height) ctx.drawImage(bgCvs, 0, 0);      // (a canvas of no size yet, at boot in a hidden window, cannot be copied)
+  designPen();
+}
+function designPen() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#fff';
   ctx.font = '11px Inter, "Segoe UI", system-ui, sans-serif';
@@ -526,14 +544,20 @@ const matKeyOf = l => (isBox(l) ? kindHook(l, 'shapeKey') : tokenOf(layerPath(l)
 // screen's picture, an export made while zoomed out was that small picture blown up, and one made right after a change had none.
 let matFile = null;      // { ppu, made: Map(layer → its picture) } while a file is being drawn
 function matAt(ppu, paint) {
-  const was = matFile; matFile = { ppu, made: was && was.ppu === ppu ? was.made : new Map() };
+  const was = matFile; matFile = { ppu, made: was && was.ppu === ppu ? was.made : new Map(), jobs: EXP && EXP.draws ? EXP.made : null };      // (jobs: a file under way keeps them from one drawing of it to the next: app-export.js)
   try { return paint(); } finally { matFile = was; }
 }
 function matImage(l) {
   if (!matOn(l)) return null;
   if (matFile) {
     const k = matKeyOf(l); let e = matFile.made.get(l);
-    if (!e || e.key !== k) matFile.made.set(l, e = renderLayerMat(l, matFile.ppu));
+    if (!e || e.key !== k) {
+      const kept = matFile.jobs, id = kept && [matPpu(l, matFile.ppu), l.id, layerBox(l), k].join('|');
+      e = (kept && kept.get(id)) || (kept && matShadeFull() ? null : renderLayerMat(l, matFile.ppu));
+      if (!e) return null;                             // (being shaded: this drawing is only to see what it lacks)
+      if (kept) kept.set(id, e);
+      matFile.made.set(l, e);
+    }
     return e.canvas ? e : null;
   }
   const want = Math.min(view.z * dpr, 90), key = matKeyOf(l), e = matCache.get(l);
@@ -548,18 +572,26 @@ function runDesignMat() {
   matQueue.clear();
   draw();
 }
+// (padFor: 1.2 units for the old materials, more for a glow; grown parts are already inside layerBox)
+const matPad = l => TGMaterial.padFor(l.material, 0) + (l.kind === 'text' ? textLayout(l).pad || 0 : 0);
+function matPpu(l, want) {
+  const b = layerBox(l);
+  if (!b) return 0;
+  const pad = matPad(l), wu = b[2] - b[0] + 2 * pad, hu = b[3] - b[1] + 2 * pad;
+  return Math.min(want, Math.sqrt(5e6 / (wu * hu)), 16000 / Math.max(wu, hu));
+}
+// (null: a file's, still being shaded: matShade, app-export.js)
 function renderLayerMat(l, want = Math.min(view.z * dpr, 90)) {
   const key = matKeyOf(l), b = layerBox(l);
   if (!b) return { key, want, canvas: null };
-  // (padFor: 1.2 units for the old materials, more for a glow; grown parts are already inside b)
-  const pad = TGMaterial.padFor(l.material, 0) + (l.kind === 'text' ? textLayout(l).pad || 0 : 0), wu = b[2] - b[0] + 2 * pad, hu = b[3] - b[1] + 2 * pad;
-  const ppu = Math.min(want, Math.sqrt(5e6 / (wu * hu)), 16000 / Math.max(wu, hu));
+  const pad = matPad(l), ppu = matPpu(l, want);
   const m = layerMask(l, b, pad, ppu, true), gr = growResult(l), det = gr && l.growth.parts && l.growth.parts.detail;
   // (live parts from Growth, or parts baked into the ink: their tags carry the height profiles; app-growth.js)
   const baked = !gr && l.kind === 'ink' && l.paths.some(p => p.grow) ? l.paths.filter(p => p.grow) : null;
   const extra = gr ? { heightOps: growOpsPx(gr.paths, m.x0, m.y0, ppu), detail: det && det.on ? det : null }
     : baked ? { heightOps: growOpsPx(baked, m.x0, m.y0, ppu), detail: l.material.detail || null } : undefined;
-  const px = TGMaterial.shade(m.alpha, m.w, m.h, ppu, l.material, extra);
+  const px = matShade(m.alpha, m.w, m.h, ppu, l.material, extra);
+  if (!px) return null;
   m.g.putImageData(new ImageData(px, m.w, m.h), 0, 0);
   return { key, want, canvas: m.canvas, x0: m.x0, y0: m.y0, ppu, refract: px.refract || null };
 }
@@ -839,9 +871,8 @@ function drawRulers() {
 // Alt held, or View > Snap off: no snapping. Candidates are worked out once, when the drag starts.
 function layerBox(l) {
   if (isBox(l)) return growOn(l) ? growBox(l, quadBounds(l)) : quadBounds(l);      // (grown parts reach past the layer: app-growth.js)
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const c of layerPath(l).cs) for (const s of c) for (let i = 1; i + 1 < s.length; i += 2) { x0 = Math.min(x0, s[i]); x1 = Math.max(x1, s[i]); y0 = Math.min(y0, s[i + 1]); y1 = Math.max(y1, s[i + 1]); }
-  let b = x0 <= x1 ? [x0, y0, x1, y1] : null;
+  let b = pathBox(layerPath(l));        // (kept with the contours: the pointer asks for every layer's at each move)
+  if (b) b = b.slice();
   if (tzOn(l)) { const t = tzShownBounds(l); if (t) b = b ? [Math.min(b[0], t[0]), Math.min(b[1], t[1]), Math.max(b[2], t[2]), Math.max(b[3], t[3])] : t; }      // (the Stitched look's cloth is hit too: app-tatreez.js)
   return growOn(l) ? growBox(l, b) : b;
 }
@@ -1273,21 +1304,23 @@ function designMenu(e) {
 // when the background is set so), cropped to
 // the pixels it paints. scale 1 = 100% zoom.
 // the canvas as a PNG-ready picture at scale (null: nothing drawn); room is left for styles that reach out (Layer Style)
-function designPNG(scale) {
-  const b = designBox();
+function designPNG(scale) { return matAt(Z100 * scale, () => expNow(designPNGSteps(scale))); }
+// (step by step, each a drawing that can be made again: a file's waits for its materials between them, app-export.js)
+function* designPNGSteps(scale) {
+  const b = yield () => designBox();
   if (!b) return null;
-  const c = matAt(Z100 * scale, () => designPicture(b, scale));
+  const c = yield* designPicture(b, scale);
   // (what counts as drawn may lie far past what shows, hidden by a mask, clipped away, an empty artboard: when that room made
   // the picture smaller, it is drawn again on what shows)
   const full = Z100 * scale, m = 1.5 / c.ppu, on = (v, o) => o + Math.floor((v - m - o) * full) / full;      // (a pixel of the small one more on each side; b's corner stays on a whole pixel)
   const t = [on(c.x0, b[0]), on(c.y0, b[1]), c.x0 + c.width / c.ppu + m, c.y0 + c.height / c.ppu + m];
-  return c.ppu < full - 1e-6 && c.width * c.height < 12e6 ? matAt(full, () => designPicture(t, scale, true)) : c;
+  return c.ppu < full - 1e-6 && c.width * c.height < 12e6 ? yield* designPicture(t, scale, true) : c;
 }
-function designPicture(b, scale, shown) {
+function* designPicture(b, scale, shown) {
   // The room styles might reach (fxReachAll: the design's widest, a Volume or a long shadow) is only where to look: a small
   // paint first finds where the pixels really are, and the picture is that box. Padding every side by it made a frame far
   // bigger than the drawing, and past the size limit the whole picture, drawing too, was made smaller.
-  const pad = 1 + fxReachAll(), R = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad], seen = shown ? null : designSeen(R);
+  const seen = shown ? null : yield () => { const pad = 1 + fxReachAll(); return matAt(Z100 * scale, () => designSeen([b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad])); };
   let x0 = Math.min(b[0], seen ? seen[0] : b[0]), y0 = Math.min(b[1], seen ? seen[1] : b[1]);
   const x1 = Math.max(b[2], seen ? seen[2] : b[2]), y1 = Math.max(b[3], seen ? seen[3] : b[3]);
   let ppu = Z100 * scale;
@@ -1296,8 +1329,11 @@ function designPicture(b, scale, shown) {
   // That box has a spare pixel of the small paint on each side, several of the picture's: cut to the pixels really painted,
   // or the background shows as a frame round a picture that fills the canvas. The drawing's own edge lies on a whole pixel.
   x0 = b[0] - Math.ceil((b[0] - x0) * ppu - 1e-6) / ppu; y0 = b[1] - Math.ceil((b[1] - y0) * ppu - 1e-6) / ppu;
-  const E = designEdges(x0, y0, Math.max(1, Math.ceil((x1 - x0) * ppu - 1e-6)), Math.max(1, Math.ceil((y1 - y0) * ppu - 1e-6)), ppu);
+  const E = yield () => matAt(Z100 * scale, () => designEdges(x0, y0, Math.max(1, Math.ceil((x1 - x0) * ppu - 1e-6)), Math.max(1, Math.ceil((y1 - y0) * ppu - 1e-6)), ppu));
   x0 += E[0] / ppu; y0 += E[1] / ppu;
+  return yield () => matAt(Z100 * scale, () => designPaint(x0, y0, E, ppu));
+}
+function designPaint(x0, y0, E, ppu) {
   const out = document.createElement('canvas');
   out.width = E[2] - E[0]; out.height = E[3] - E[1];
   const g = out.getContext('2d');
@@ -1348,25 +1384,23 @@ function designSeen(R) {
   return [R[0] + (x0 - 1) / ppu, R[1] + (y0 - 1) / ppu, R[0] + (x1 + 2) / ppu, R[1] + (y1 + 2) / ppu];
 }
 // these layers alone, cropped to what they show, with their styles; no background
-async function exportLayersPNG(ls) {
-  if (await mediaAllReady() < 0) return toast('Not exported: some pictures are still loading, try again in a moment');
-  const pic = layersPicture(ls.map(l => l.id), { flat: true, uncut: true });
-  if (!pic) return toast('Nothing to export: it is hidden or empty');
-  const name = (ls.length === 1 ? ls[0].name || 'Layer' : fileBase()).replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.png';
-  const blob = await new Promise(r => pic.canvas.toBlob(r, 'image/png'));
-  if (!blob) return toast('Could not export: a picture on the canvas blocks it');
-  download(blob, name, 'image/png');
-  toast(`Exported ${pic.canvas.width} × ${pic.canvas.height} px to ${name}`);
-}
-async function exportDesignPNG(scale) {
-  const unread = await mediaAllReady();      // (a picture still loading would be left out of the file)
-  if (unread < 0) return toast('Not exported: some pictures are still loading, try again in a moment');
-  const out = designPNG(scale);
-  if (!out) return toast('Draw something before exporting');
-  const got = out.ppu / Z100;
-  out.toBlob(blob => {
-    if (!blob) return toast('Could not export: a picture on the canvas blocks it');
-    download(blob, fileBase() + '.png', 'image/png');
-    toast(got < scale - 0.01 ? `Exported at ${got.toFixed(1)}× to stay within size limits` : `Exported ${out.width} × ${out.height} px to ${fileBase()}.png`);
-  }, 'image/png');
-}
+function exportLayersPNG(ls) { return expRun(function* () {
+  const ids = ls.map(l => l.id), name = (ls.length === 1 ? ls[0].name || 'Layer' : fileBase()).replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.png';
+  if ((yield mediaAllReady()) < 0) return expSay('Not exported: some pictures are still loading, try again in a moment');
+  const pic = yield () => layersPicture(ids, { flat: true, uncut: true });
+  if (!pic) return expSay('Nothing to export: it is hidden or empty');
+  const blob = yield expBlob(pic.canvas);
+  if (!blob) return expSay('Could not export: a picture on the canvas blocks it');
+  expSave(blob, name, 'image/png');
+  expSay(`Exported ${pic.canvas.width} × ${pic.canvas.height} px to ${name}`);
+}); }
+function exportDesignPNG(scale) { return expRun(function* () {
+  const name = fileBase() + '.png', unread = yield mediaAllReady();      // (a picture still loading would be left out of the file)
+  if (unread < 0) return expSay('Not exported: some pictures are still loading, try again in a moment');
+  const out = yield* designPNGSteps(scale);
+  if (!out) return expSay('Draw something before exporting');
+  const got = out.ppu / Z100, blob = yield expBlob(out);
+  if (!blob) return expSay('Could not export: a picture on the canvas blocks it');
+  expSave(blob, name, 'image/png');
+  expSay(got < scale - 0.01 ? `Exported at ${got.toFixed(1)}× to stay within size limits` : `Exported ${out.width} × ${out.height} px to ${name}`);
+}); }

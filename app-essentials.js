@@ -38,12 +38,12 @@ let essGrab = null;                    // { resolve, reject } while a picture is
 {
   const dl0 = download, toast0 = toast;
   download = function (data, filename, type) {
-    if (essGrab && type === 'image/png' && data instanceof Blob) { const g = essGrab; essGrab = null; g.resolve(data); return; }
+    if (essGrab && expEnding && type === 'image/png' && data instanceof Blob) { const g = essGrab; essGrab = null; g.resolve(data); return; }
     return dl0.call(this, data, filename, type);
   };
   toast = function (msg) {
-    if (essGrab && /^Exported/.test(msg)) return;
-    if (essGrab && /before exporting|^(Not|Could not) export/.test(msg)) { const g = essGrab; essGrab = null; g.reject(new Error(msg)); return; }      // (no file is coming: said once, and the next real export is not caught)
+    if (essGrab && expEnding && /^Exported/.test(msg)) return;
+    if (essGrab && expEnding && /before exporting|^(Not|Could not) export/.test(msg)) { const g = essGrab; essGrab = null; g.reject(new Error(msg)); return; }      // (no file is coming: said once, and the next real export is not caught)
     return toast0.apply(this, arguments);
   };
 }
@@ -53,17 +53,19 @@ const essCanvasBlob = (c, empty) => c ? new Promise(r => c.toBlob(r, 'image/png'
 function essGrabPNG(scale) {      // exportPNG's download caught as a blob
   return new Promise((resolve, reject) => {
     const mine = essGrab = { resolve, reject };
-    try { exportPNG(scale); } catch (err) { essGrab = null; return reject(err); }
-    setTimeout(() => { if (essGrab === mine) { essGrab = null; reject(new Error('Nothing to export')); } }, 8000);
+    const none = err => { if (essGrab === mine) { essGrab = null; reject(err || new Error('Nothing to export')); } };
+    expInside = !!EXP;                  // (the PNG is a step of this file: app-export.js)
+    Promise.resolve(exportPNG(scale)).then(() => none(), none);
   });
 }
 defineMode('font', { picture: () => essCanvasBlob(essGlyphSheet(), 'Draw at least one glyph first'), quickExport: () => exportFont() });
 defineMode('design', { picture: scale => essGrabPNG(boardToExport() ? 1 : scale), quickExport: () => exportPNG(boardToExport() ? 1 : 2) });      // (an artboard: at its own pixel size)
 defineMode('lettering', { picture: scale => essGrabPNG(scale), quickExport: () => exportPNG(2) });
-async function essPicture(scale = 2) {
-  if (designing() && await mediaAllReady() < 0) throw new Error('Some pictures are still loading: try again in a moment');      // (none left out of the picture)
-  return modeHook('picture', scale);
+function* essPictureSteps(scale = 2) {
+  if (designing() && (yield mediaAllReady()) < 0) throw new Error('Some pictures are still loading: try again in a moment');      // (none left out of the picture)
+  return yield modeHook('picture', scale);
 }
+function essPicture(scale) { return expRun(() => essPictureSteps(scale)); }
 const essBlobImage = blob => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(blob); });
 
 /* ----- 3 Save as ----- */
@@ -76,36 +78,36 @@ function essSaveAs() {
 
 /* ----- 6-8 exports ----- */
 function essQuickExport() { return modeHook('quickExport'); }      // Ctrl E: each mode's `quickExport` hook
-async function essExportAs(type, ext) {
+function essExportAs(type, ext) { return expRun(function* () {
   try {
     const bd = designing() && boardToExport(), name = (bd ? boardFileName(bd) : fileBase()) + '.' + ext;      // (an artboard's file has its name, as its PNG)
-    const img = await essBlobImage(await essPicture(2));
+    const white = designing() && font.design.bg && font.design.bg !== 'transparent' ? font.design.bg : '#ffffff', img = yield essBlobImage(yield* essPictureSteps(2));
     const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
     const g = c.getContext('2d');
-    if (type === 'image/jpeg') { g.fillStyle = (designing() && font.design.bg && font.design.bg !== 'transparent') ? font.design.bg : '#ffffff'; g.fillRect(0, 0, c.width, c.height); }
+    if (type === 'image/jpeg') { g.fillStyle = white; g.fillRect(0, 0, c.width, c.height); }
     g.drawImage(img, 0, 0);
     URL.revokeObjectURL(img.src);
-    const b = await new Promise(r => c.toBlob(r, type, 0.92));
+    const b = yield expBlob(c, type, 0.92);
     if (!b) return toast('Could not export: a picture on the canvas blocks it');
     if (b.type !== type) return toast(`This browser cannot write ${ext.toUpperCase()} files`);
     const pb = bd && boardPrint(bd);      // (an artboard with a print size: its dpi in the JFIF header, app-boards.js)
-    if (pb && type === 'image/jpeg') return download(new Blob([TGPrintMeta.jpegDpi(new Uint8Array(await b.arrayBuffer()), pb.dpi)], { type }), name, type), toast(`Exported ${c.width} × ${c.height} px at ${pb.dpi} dpi to ${name}`);
+    if (pb && type === 'image/jpeg') return download(new Blob([TGPrintMeta.jpegDpi(new Uint8Array(yield b.arrayBuffer()), pb.dpi)], { type }), name, type), toast(`Exported ${c.width} × ${c.height} px at ${pb.dpi} dpi to ${name}`);
     download(b, name, type);
     toast(`Exported ${c.width} × ${c.height} px to ${name}`);
   } catch (err) { toast(err && err.message || 'Draw something before exporting'); }
-}
+}); }
 
 /* ----- 9 copy picture, 10 print ----- */
-async function essCopyPicture() {
+function essCopyPicture() { return expRun(function* () {
   try {
-    const blob = await essPicture(2);
-    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    const blob = yield* essPictureSteps(2);
+    yield navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
     toast('Picture copied to the clipboard');
   } catch (err) { toast(err && err.message ? 'Could not copy: ' + err.message : 'Could not copy the picture'); }
-}
-async function essPrint() {
+}); }
+function essPrint() { return expRun(function* () {
   try {
-    const blob = await essPicture(2), url = URL.createObjectURL(blob), dpi = TGPrintMeta.pngReadDpi(new Uint8Array(await blob.arrayBuffer()));      // (dpi: an artboard with a print size comes out that size on paper)
+    const blob = yield* essPictureSteps(2), url = URL.createObjectURL(blob), dpi = TGPrintMeta.pngReadDpi(new Uint8Array(yield blob.arrayBuffer()));      // (dpi: an artboard with a print size comes out that size on paper)
     const f = document.createElement('iframe');
     f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
     document.body.append(f);
@@ -118,7 +120,7 @@ async function essPrint() {
     };
     img.src = url;
   } catch (err) { toast(err && err.message || 'Nothing to print'); }
-}
+}); }
 
 /* ----- 11 full screen ----- */
 function essFullscreen() {

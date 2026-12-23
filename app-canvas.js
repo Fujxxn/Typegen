@@ -196,8 +196,30 @@ function paintBackground(g, m, z, fx, fy, fw, fh) {
   ctx.textAlign = 'left';
 }
 
+// The pointer moves over a design at rest: the nib, the rulers' marks and the outlines follow it, the artwork does not change.
+// It was painted whole for each move, 15 ms and more with some hundreds of layers. The first move keeps a picture of it and the
+// next ones start from that; any other paint (draw) drops it, and it is made again after ART_MS whatever happens.
+const ART_MS = 500;
+let artCv = null, artKey = '', artAt = 0, artKeep = false;
+const artNow = () => [cv.width, cv.height, dpr, view.x, view.y, view.z, fxRev, hist.length, designSel, font.design.active, font.design.layers.length, tool, tokenOf(font.design)].join('|');
+function hoverDraw() {
+  if (!designing() || drag || !booted || TZB) return draw();
+  if (artKey && artKey === artNow() && performance.now() - artAt < ART_MS) { statusSoon(); return drawEditor(true); }
+  artKeep = true;
+  try { return draw(); } finally { artKeep = false; }
+}
+function artTake() {
+  if (!cv.width || !cv.height) return;
+  if (!artCv) artCv = document.createElement('canvas');
+  if (artCv.width !== cv.width || artCv.height !== cv.height) { artCv.width = cv.width; artCv.height = cv.height; }
+  const c = artCv.getContext('2d');
+  c.globalCompositeOperation = 'copy'; c.drawImage(cv, 0, 0);
+  artKey = artNow(); artAt = performance.now();
+}
+
 function draw() {
   if (!booted) return;
+  artKey = '';
   if (drawDefer) return drawSoon();                 // (a dragged value: one paint per screen frame, however many input events arrive)
   cancelFrame();                                   // (a paint waiting for its frame is replaced by this one)
   if (typeof statusSoon === 'function') statusSoon();      // (status bar and window counts, at most ten times a second)
@@ -212,12 +234,15 @@ defineMode('font', { draw: () => drawEditor() });
 defineMode('design', { draw: () => drawEditor() });
 defineMode('lettering', { draw: () => drawLettering() });
 // the glyph editor (Font) or the design canvas (Design): one paint, design mode's layers where it differs
-function drawEditor() {
+// (still: over the picture of the artwork just kept, hoverDraw)
+function drawEditor(still) {
   const g = G(), m = font.metrics, z = view.z, des = designing();
   const fx = view.x, fy = view.y - m.ascent * z, fw = g.adv * z, fh = rows() * z;
-  if (des) paintDesignBackground(); else paintBackground(g, m, z, fx, fy, fw, fh);
+  if (still) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(artCv, 0, 0); designPen(); }
+  else if (des) paintDesignBackground(); else paintBackground(g, m, z, fx, fy, fw, fh);
 
   // ink
+  if (!still) {
   ctx.save();
   ctx.translate(view.x, view.y);
   ctx.scale(z, z);
@@ -233,6 +258,8 @@ function drawEditor() {
   }
   ctx.restore();
   if (des) boardFocusMask();                       // View › Focus artboards: grey over the canvas round the boards (app-boards.js)
+  if (des && artKeep) artTake();
+  }
 
   if (tool === 'pen' || tool === 'node') drawVectorOverlay(g);
   if (tool === 'shape') { drawShapeGuides(g); drawSweepGuides(g); drawPaintGuides(g); }

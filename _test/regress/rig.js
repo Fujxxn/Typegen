@@ -557,6 +557,28 @@
         need(traced.length && !traced.includes('A'), 'undo of a stroke on B traced A again: ' + traced);
         need(T.design.layers.find(l => l.id === b.id).strokes.length === 6, 'undo did not take the stroke away');
         res.tracedForStroke = traced.join(',');
+        // a layer the step did not touch keeps its material (not shaded again), and is read back as a new object all the same: a command
+        // still holding the old one must not change this one
+        const lay = id => T.design.layers.find(l => l.id === id); let shaded = 0; const sh0 = TGMaterial.shade; TGMaterial.shade = function () { shaded++; return sh0.apply(this, arguments); };
+        try {
+          lay(b.id).material = { ...window.TGLettering.newMaterial(), ...TGMaterial.PRESETS.chrome, type: 'chrome' }; draw(); await wait(400); need(shaded === 1, 'the material was shaded ' + shaded + ' times');
+          T.checkpoint(); T.undo(); await wait(400);      // (once read back, its settings are in the loader's own words)
+          T.checkpoint(); lay(txt.id).opacity = 0.4; draw(); const A = lay(a.id), B = lay(b.id), X = lay(txt.id); shaded = 0; T.undo(); await wait(400);
+          need(lay(a.id) !== A && lay(b.id) !== B && lay(txt.id) !== X && lay(txt.id).opacity === 0.5, 'undo left a layer object of before in the design'); need(!shaded, 'undo of a text change shaded a material again');
+          T.checkpoint(); lay(a.id).strokes.forEach(s => { s.sg = 'g1'; }); T.undo(); need(lay(a.id).strokes.every(s => !s.sg), 'undo of grouping strokes left them grouped');
+          T.checkpoint(); const B2 = lay(b.id); B2.material.type = 'gel'; T.refresh(); await wait(400); shaded = 0; T.undo(); need(lay(b.id).material.type === 'chrome', 'undo of a material left it'); await wait(400); need(shaded === 1, 'the material undo brought back is not shaded: ' + shaded); redo(); need(lay(b.id).material.type === 'gel', 'redo of a material');
+          // Cancel in Layer Style with the Processor untouched: no drawing is traced again
+          draw(); await wait(500); traced = []; openFx({ kind: 'layer', layer: lay(a.id) }); await wait(60); closeFx(false); await wait(60); need(!traced.length, 'Cancel in Layer Style traced drawing layers again: ' + traced);
+        } finally { TGMaterial.shade = sh0; }
+        // the pointer moving over a design at rest: painted from the kept picture, the same pixels, dropped by any change
+        let whole = 0; const dl0 = drawDesignLayers; drawDesignLayers = function (c) { if (c === ctx) whole++; return dl0.apply(this, arguments); };
+        try {
+          T.setTool('brush'); draw(); await wait(700); whole = 0; const r = cv.getBoundingClientRect(), at = async i => { cv.dispatchEvent(new PointerEvent('pointermove', { clientX: r.left + 300 + i * 9, clientY: r.top + 200 + i * 3, bubbles: true, pointerId: 1 })); await new Promise(q => requestAnimationFrame(() => setTimeout(q))); };
+          const t0 = performance.now(), pn = performance.now; performance.now = () => t0; try { for (let i = 0; i < 8; i++) await at(i); } finally { performance.now = pn; }      // (virtual time runs ahead of the frames)
+          need(whole === 1, 'eight pointer moves painted the design ' + whole + ' times');
+          const px = () => ctx.getImageData(0, 0, cv.width, cv.height).data; await at(8); await at(9); const p0 = px(); draw(); const p1 = px(); need(p0.every((v, i) => v === p1[i]), 'a pointer move paints other pixels than a whole paint');
+          await at(10); await at(11); lay(a.id).visible = false; draw(); const n = whole; await at(12); need(whole === n + 1, 'a change is not in the picture kept for the pointer');
+        } finally { drawDesignLayers = dl0; }
       } finally { buildContours = bc0; }
       res.ok = true; done();
     } else if (scene === 'cues-tools') {
@@ -4603,6 +4625,51 @@
         const L = font.piece.letters[0]; need(L, 'no letter'); L.paths = [{ closed: true, nodes: [[0, -6], [4, -6], [4, 0], [0, 0]].map(([x, y]) => ({ x, y, ix: x, iy: y, ox: x, oy: y })) }]; T.pieceChanged(L);
         { const c = letteringPNG(1), d = c.getContext('2d'), b = pieceBounds(); need(Math.abs(c.width - (b[2] - b[0]) * 30) <= 2 && d.getImageData(0, c.height >> 1, 1, 1).data[3] && d.getImageData(c.width - 1, c.height >> 1, 1, 1).data[3], 'a blank frame round the word: ' + c.width + ' for ' + (b[2] - b[0]) * 30); }
       } finally { window.download = dl; }
+      res.ok = true;
+    } else if (scene === 'export-later' || scene === 'export-later-pdf') {
+      // a file whose materials take a while (app-export.js): shaded in workers while the page goes on, the same bytes as on the page;
+      // the design as it was when asked for, whatever is done meanwhile; one at a time; Esc or a click stops it
+      const need = (ok, msg) => { if (!ok) throw new Error('export-later: ' + msg); };
+      const mat = t => ({ ...window.TGLettering.newMaterial(), ...TGMaterial.PRESETS[t], type: t }), st = m => ({ element: [], layer: [], stack: [{ type: 'material', on: true, m: mat(m) }] });
+      const base = (id, kind, o) => ({ id, kind, name: id, visible: true, locked: false, opacity: 1, color: '#c03020', ...o }), ink = (id, x, o) => base(id, 'ink', { cells: [], paths: [], strokes: [{ w: 2, pts: [x, 0, x + 3, 5, x + 6, 0] }], ...o });
+      const open = async (boards = []) => { await T.openProject(JSON.stringify({ app: 'typegen', version: 1, name: 'later', brushes: T.font.brushes, brushVersion: 53, mode: 'design', glyphs: {}, design: { active: 'La', bg: boards.length ? 'transparent' : '#ffffff', boards, layers: [
+        ink('La', 0, { material: mat('chrome') }), ink('Lb', 8, { material: mat('gel') }), ink('Lc', 5, { material: mat('liquid') }), base('Ld', 'text', { text: 'Ty', family: 'Arial, sans-serif', size: 5, weight: 700, x: 16, y: 0, material: mat('balloon') }),
+        ink('Le', 24, { fx: st('chrome') }), ink('Lf', 32, { growth: TGGrowth.newGrowth('bone', 7) })].filter((l, i) => scene === 'export-later' || i < 4) } })); await wait(1200); };      // (600 dpi pictures: fewer of them)
+      const got = [], dl = window.download, tl = window.toast, said = []; let ticks = 0, tick = setInterval(() => ticks++, 10);
+      window.download = (d, n, type) => { if (essGrab) return dl(d, n, type); got.push(new Blob([d])); return Promise.resolve('started'); };
+      window.toast = (m, ...a) => { said.push(m); return tl(m, ...a); };
+      const until = async (f, msg) => { for (let i = 0; i < 1500 && !f(); i++) await wait(20); need(f(), msg); };
+      const file = async (run, during) => { const n = got.length; run(); if (during) await during(); await until(() => got.length > n || !EXP, 'no end to ' + run); await wait(20); need(got.length === n + 1, 'no file from ' + run + ': ' + said.slice(-2)); let b = new Uint8Array(await got[n].arrayBuffer()); if (b[0] === 37) b = new TextEncoder().encode(new TextDecoder('latin1').decode(b).replace(/\(D:[^)]*\)/g, ''));      // (a PDF: not its date)
+        let h = 2166136261; for (const v of b) h = Math.imul(h ^ v, 16777619); return b.length + ':' + (h >>> 0); };
+      const card = document.querySelector('#exportCard');
+      try {
+        const jobs = [['PNG', () => exportPNG(2)], ['SVG', () => exportSVG()], ['JPEG', () => essExportAs('image/jpeg', 'jpg')], ['board PNG', () => exportPNG(2), 1], ['board SVG', () => exportSVG(), 1], ['board PDF', () => exportBoardPDF(font.design.boards[0]), 1], ['canvas PDF', () => exportBoardPDF(null)], ['two layers as PNG', () => exportLayersPNG(T.design.layers.filter(l => l.id === 'La' || l.id === 'Lc'))]];
+        for (const [what, run, boards] of scene === 'export-later' ? jobs.slice(0, 5) : jobs.slice(5)) {
+          await open(boards ? [{ id: 'B1', name: 'B', x: -2, y: -2, w: 30, h: 9, ...(what === 'board PDF' ? { print: TGPrintMeta.clean({ unit: 'px', dpi: 300 }) } : {}) }] : []);
+          expLater = false; const was = await file(run); expLater = true;
+          ticks = 0; if (what !== 'canvas PDF') { const now = await file(run); need(now === was, what + ' is not the file it was: ' + now + ' for ' + was); need(ticks > 5, what + ' held the page: ' + ticks); }
+          // changed, taken back, another mode, all while it is made
+          const busy = await file(run, async () => { await until(() => EXP && EXP.of, 'no material was shaded apart'); const l = T.design.layers.find(x => x.id === 'La'); T.checkpoint(); l.material.type = 'tar'; l.strokes[0].pts[0] -= 9; T.refresh(); T.deleteLayer('Lb'); designCache = new WeakMap(); await wait(30); T.undo(); T.deleteLayer('Ld'); font.design.bg = '#00ff00'; if (boards) font.design.boards[0].x += 5; T.refresh(); T.setMode('font'); });
+          need(busy === was, what + ' made while the design was changed is another file: ' + busy + ' for ' + was); need(font.design.layers.every(l => l.id !== 'Ld') && font.design.bg === '#00ff00' && font.mode === 'font', 'the changes made meanwhile are gone');
+          T.setMode('design'); await wait(60);
+        }
+        if (scene === 'export-later-pdf') { res.ok = true; return done(); }
+        await open(); const n = got.length;
+        exportPNG(4); await wait(30); said.length = 0; exportPNG(1); need(/^Still exporting/.test(said[0] || ''), 'a second export is not refused: ' + said);
+        await until(() => !card.hidden, 'no card'); need(/^Exporting… \d of \d/.test(card.textContent), 'the card: ' + card.textContent);
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await until(() => !EXP, 'Esc does not stop it'); need(card.hidden && said.includes('Export cancelled'), 'stopped: ' + said);
+        essCopyPicture(); await until(() => !card.hidden, 'no card for a copy'); card.click(); await until(() => !EXP, 'a click does not stop it'); await wait(300); need(got.length === n && !essGrab, 'a stopped export made a file');
+        expLater = false; const was = await file(() => exportPNG(2)); expLater = true;
+        need(await file(() => exportPNG(2)) === was, 'the export after a stopped one');
+        // workers that fail: shaded here
+        const W = window.Worker; matPoolStop(); try { window.Worker = function () { return { postMessage() { setTimeout(() => this.onerror({}), 5); }, terminate() {} }; }; need(await file(() => exportPNG(2)) === was, 'with failing workers'); window.Worker = function () { throw new Error('none'); }; matPoolStop(); need(await file(() => exportPNG(2)) === was, 'with no workers'); } finally { window.Worker = W; matPoolStop(); }
+        // Lettering: the word, changed meanwhile
+        T.setMode('lettering'); await wait(100); const inp = document.querySelector('input[placeholder="Type a word"]'); inp.value = 'AB'; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); await wait(200);
+        const sq = (x, y) => ({ x, y, ix: x, iy: y, ox: x, oy: y }); for (const L of font.piece.letters) L.paths = [{ closed: true, nodes: [sq(0, -6), sq(4, -6), sq(4, 0), sq(0, 0)] }]; font.piece.material = mat('chrome'); T.pieceChanged(); await wait(300);
+        expLater = false; const word = await file(() => exportPNG(4)); expLater = true;
+        need(await file(() => exportPNG(4), async () => { await until(() => EXP && EXP.of, 'the word was not shaded apart'); T.checkpoint(); font.piece.letters.pop(); font.piece.letters[0].paths[0].nodes[0].x -= 3; font.piece.material.type = 'gel'; T.pieceChanged(); }) === word, 'the word changed while it was made is another file'); need(font.piece.letters.length === 1 && font.piece.material.type === 'gel', 'the changes to the word are gone');
+        T.setMode('design'); await wait(60); exportPNG(4); await until(() => !card.hidden, 'no card for the picture');
+      } finally { window.download = dl; window.toast = tl; clearInterval(tick); }
       res.ok = true;
     } else if (scene === 'strokes') {
       // the strokes of a drawing layer as objects (app-strokes.js): with the Move tool a press on a stroke selects it and a

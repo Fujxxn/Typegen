@@ -25,6 +25,7 @@ function layersSoon() { clearTimeout(lyTimer); lyTimer = setTimeout(renderLayers
 // Photoshop slows down with many layers partly because it draws and updates a thumbnail for every one. Here a row is
 // built once and kept while its layer looks the same, and its thumbnail is painted the first time it is on screen.
 const rowOf = new WeakMap();           // layer -> its row in the panel
+const LY_LATER = / (?:sel|clip|clip-base|clip-set|clip-top|ly-in)(?= |$)/g;
 const LY_CHUNK = 300, lySpacer = document.createElement('div');      // (rows made per go; the room of the rows still to come: renderLayers)
 let lyMore = false;                    // (true while renderLayers adds the next rows of a long list)
 let inkStamp = 0;
@@ -89,13 +90,17 @@ function renderLayers() {
       row = layerRow(l); rowOf.set(l, row); built++;      // (a row whose layer did not change is kept, thumbnail and all)
     }
     if (!hid) {
-    row.className = 'ly-row' + (l.clip ? ' clip' : '') + (l === cur ? ' on' : '') + (l.visible ? '' : ' off') + (l.kind === 'ink' && l.id === font.design.active && l !== cur ? ' ink-active' : '');
-    row.querySelector('.ly-name')?.setAttribute('aria-pressed', l === cur ? 'true' : 'false');
-    row.style.setProperty('--gd', l.group ? groupDepth(l) : 0);
+    // (set only when it says something else: each row touched is laid out again, thousands of them for one that changed.
+    // LY_LATER: what lyClipMarks, msRows and the artboard below put on or take off themselves)
+    const cls = 'ly-row' + (l === cur ? ' on' : '') + (l.visible ? '' : ' off') + (l.kind === 'ink' && l.id === font.design.active && l !== cur ? ' ink-active' : ''), gd = l.group ? groupDepth(l) : 0;
+    if (row.className.replace(LY_LATER, '') !== cls) row.className = cls;
+    if (row._on !== (l === cur)) { row._on = l === cur; row.querySelector('.ly-name')?.setAttribute('aria-pressed', l === cur ? 'true' : 'false'); }
+    if (row._gd !== gd) row.style.setProperty('--gd', row._gd = gd);
     }
     const bd = typeof boardOf === 'function' ? boardOf(l) : null;      // an artboard's layers: under its row, indented
     if (bd && bd.id !== inBoard) rows.push(boardRow(bd));
-    if (bd) { if (!hid) row.classList.add('ly-in'); shown.add(bd.id); }
+    if (!hid) row.classList.toggle('ly-in', !!bd);
+    if (bd) shown.add(bd.id);
     inBoard = bd ? bd.id : null;
     if (l.group) rows.push(...groupRowsFor(l, groupsSeen));      // the rows of the groups it is in (app-groups.js)
     if (!hid) rows.push(row);
@@ -110,8 +115,10 @@ function renderLayers() {
   if (now.length !== rows.length || rows.some((r, k) => now[k] !== r)) {      // (nothing moved: the rows stay put)
     const keep = new Set(rows);
     if (thumbIO) for (const r of now) if (!keep.has(r)) { const t = r.querySelector('.ly-thumb'); if (t && t._paint) thumbIO.unobserve(t); }      // (rows gone: stop watching their thumbnails)
-    const was = new Set(now);
-    lyList.replaceChildren(...rows);
+    const was = new Set(now), diff = now.length === rows.length ? rows.map((r, k) => k).filter(k => now[k] !== rows[k]) : null;
+    // (a few rows made anew in their places: only those are put in, or thousands are taken out and laid out again for one)
+    if (diff && diff.length <= LY_CHUNK && diff.every(k => !was.has(rows[k]))) for (const k of diff) now[k].replaceWith(rows[k]);
+    else lyList.replaceChildren(...rows);
     // (a kept row put back, a long list built in parts: its thumbnail, if not painted yet, is watched again)
     if (thumbIO) for (const r of rows) if (!was.has(r)) { const t = r.querySelector && r.querySelector('.ly-thumb'); if (t && t._paint) thumbIO.observe(t); }
   }
@@ -157,7 +164,7 @@ const clipHue = key => { let h = 0; for (const c of key) h = (h * 31 + c.charCod
 function lyClipMarks(rows, cur) {
   const of = clipBases(), ls = font.design.layers, count = new Map(), hue = new Map();
   let lastHue = -1;
-  lyList.dataset.cliphover = '';      // (rows rebuilt: the next pointer move lights them again)
+  if (lyList.dataset.cliphover !== '') lyList.dataset.cliphover = '';      // (rows rebuilt: the next pointer move lights them again)
   for (const b of of.values()) count.set(clipKey(b), (count.get(clipKey(b)) || 0) + 1);
   const g = typeof currentGroup === 'function' && currentGroup();
   const curKey = g ? (count.has('g' + g.id) ? 'g' + g.id : null) : cur && (of.has(cur.id) ? clipKey(of.get(cur.id)) : count.has(cur.id) ? cur.id : null);
@@ -174,7 +181,8 @@ function lyClipMarks(rows, cur) {
     const name = row.querySelector(':scope > .ly-name'), baseName = base && (base.items ? base.g.name : base.name);
     if (name) {
       if (name.dataset.t === undefined) name.dataset.t = name.title;
-      name.title = n ? `Clipping base: the ${n} layer${n > 1 ? 's' : ''} above with the arrow show${n > 1 ? '' : 's'} only inside it · ${name.dataset.t}` : base ? `Clipped to “${baseName}”: shows only inside it (Ctrl Alt G releases) · ${name.dataset.t}` : name.dataset.t;
+      const t = n ? `Clipping base: the ${n} layer${n > 1 ? 's' : ''} above with the arrow show${n > 1 ? '' : 's'} only inside it · ${name.dataset.t}` : base ? `Clipped to “${baseName}”: shows only inside it (Ctrl Alt G releases) · ${name.dataset.t}` : name.dataset.t;
+      if (name.title !== t) name.title = t;
     }
     let cm = row.querySelector(':scope > .ly-cm');
     row.classList.remove('clip-top');
