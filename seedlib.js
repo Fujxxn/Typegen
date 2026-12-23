@@ -178,14 +178,14 @@
   // ----- the panel -----
   const STYLE = `
   .seedlib { position: fixed; inset: 40px; z-index: 900; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border);
-    border-radius: 10px; box-shadow: var(--shadow); color: var(--text); overflow: hidden; }
+    border-radius: 12px; box-shadow: var(--shadow); color: var(--text); overflow: hidden; }
   .seedlib-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
   .seedlib-head h2 { margin: 0; font-size: 13px; font-weight: 600; }
   .seedlib-head .sum { color: var(--muted); }
   .seedlib-head .grow { flex: 1; }
   .seedlib-head label { display: flex; align-items: center; gap: 5px; color: var(--muted); cursor: pointer; }
   .seedlib-body { display: flex; flex: 1; min-height: 0; position: relative; }
-  .seedlib-head .search { flex: 0 1 240px; min-width: 120px; background: var(--canvas); border: 1px solid var(--border); border-radius: var(--radius); padding: 5px 8px; }
+  .seedlib-head .search { flex: 0 1 240px; min-width: 120px; height: 24px; background: var(--field); border: 1px solid var(--line-2); border-radius: 5px; padding: 0 8px; }
   .seedlib-head .search:focus { border-color: var(--accent); outline: none; }
   .seedlib-head .brushpick { display: none; background: var(--canvas); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 6px; }
   .seedlib-nav { width: 220px; flex: none; overflow: auto; padding: 8px; border-right: 1px solid var(--border); }
