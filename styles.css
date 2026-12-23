@@ -1670,6 +1670,8 @@ body:not(.lbl-icons) #lyProps .ly-pbody > .ly-prow:has(.vfield) { min-width: 104
 #p-layers .ly-row:not(:hover):not(:focus-within) .ly-btn:not(.locked):last-child,
 #p-layers .ly-row:not(:hover):not(:focus-within) .ly-op:not(.set) { display: none; }
 #p-layers .ly-row .ly-act[title="Delete"]:hover { color: #ff6b6b; }
+/* (fx and play stand at the row's end: what shows on hover comes in before them, or they slid away from the pointer and the lock was pressed) */
+#p-layers .ly-row .ly-fx, #p-layers .ly-row .ly-play { order: 1; }
 /* Colours: what is coloured as four small icons; the picture's main colours; the recent row under a hairline */
 #colourBody .col-targets { display: flex; width: max-content; gap: 1px; margin-bottom: 6px; }
 #colourBody .col-targets button { flex: none; width: 26px; min-width: 0; height: 22px; min-height: 0; padding: 0; display: grid; place-items: center; }

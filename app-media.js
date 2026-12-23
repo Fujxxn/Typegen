@@ -16,10 +16,10 @@ defineKind('media', { noun: 'Picture', base: 'Picture', letter: 'M', box: true,
   read(l, { num, txt }) {
     const m = l.media || {};
     if (typeof m.id !== 'string' || !/^[\w-]{1,40}$/.test(m.id) || !['image', 'anim', 'video'].includes(m.type)) return null;
-    return { paused: !!l.paused, media: { id: m.id, type: m.type, name: txt(m.name, 'media'), pw: Math.max(1, num(m.pw, 100)), ph: Math.max(1, num(m.ph, 100)) }, x: num(l.x, 0), y: num(l.y, 0), w: Math.max(0.01, num(l.w, 10)), h: Math.max(0.01, num(l.h, 10)) };
+    return { paused: !!l.paused, ...(l.paused && Number.isFinite(l.at) ? { at: Math.max(0, Math.round(l.at)) } : {}), media: { id: m.id, type: m.type, name: txt(m.name, 'media'), pw: Math.max(1, num(m.pw, 100)), ph: Math.max(1, num(m.ph, 100)) }, x: num(l.x, 0), y: num(l.y, 0), w: Math.max(0.01, num(l.w, 10)), h: Math.max(0.01, num(l.h, 10)) };
   },
-  write: l => ({ paused: !!l.paused, media: l.media, x: l.x, y: l.y, w: l.w, h: l.h }),
-  copy: l => ({ media: { ...l.media } }),
+  write: l => ({ paused: !!l.paused, ...(l.paused && l.at !== undefined ? { at: l.at } : {}), media: l.media, x: l.x, y: l.y, w: l.w, h: l.h }),
+  copy: l => ({ media: { ...l.media }, ...(l.at !== undefined ? { at: l.at } : {}) }),
   paint(l, c, { forExport, k, sh, shadowOn }) {
     let moving = false;
     const src = mediaFrame(l, forExport);
@@ -47,7 +47,7 @@ defineKind('media', { noun: 'Picture', base: 'Picture', letter: 'M', box: true,
   menu: l => [mediaReplaceRow(l), ...(l.media.type === 'image' ? [] : [{ svg: cmSvg(l.paused ? 'play' : 'pause'), label: l.paused ? 'Play' : 'Pause', run: () => setLayer(l.id, { paused: !l.paused }, false) }])].filter(Boolean),
   rasterName: l => (l.media.type === 'image' ? 'Picture' : l.media.type === 'video' ? 'Video (this frame)' : 'Animation (this frame)'),
   thumb(l, g) { const src = mediaFrame(l); if (src) g.drawImage(src, l.x, l.y, l.w, l.h); return src ? 'ok' : 'missing'; },
-  fxKey: l => { const f = mediaFrame(l, false); return [f ? tokenOf(f) : 'none']; },
+  fxKey: l => { const f = mediaFrame(l, false); return [(f ? tokenOf(f) : 'none') + (l.paused ? '@' + (l.at || 0) : '')]; },
 });
 const MEDIA = new Map();                // media id -> { status: 'loading' | 'ready' | 'error', type, img | frames + total | video, pw, ph, blob, dataUrl }
 const VIDEO_EXT = /\.(mp4|m4v|webm|ogv|ogg|mov|mkv|avi|3gp|mpe?g)$/i;
@@ -167,7 +167,7 @@ function mediaFrame(l, forExport) {
   if (!forExport && typeof retouchFrame === 'function') { const w = retouchFrame(l); if (w) return w; }      // (a retouch step's working copy: app-retouch.js)
   if (e.type === 'image') return maskSource(l, e.img, forExport);      // (relit, through its mask, or as its depth view: app-vision.js)
   if (e.type === 'video') return e.video.readyState >= 2 ? e.video : null;
-  const t = (l.paused ? (l._pt || 0) : performance.now()) % e.total, fs = e.frames;
+  const t = (l.paused ? (l.at || 0) : performance.now()) % e.total, fs = e.frames;
   let lo = 0, hi = fs.length - 1;
   while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (fs[mid].at <= t) lo = mid; else hi = mid - 1; }
   return fs[lo].bmp;
@@ -180,7 +180,7 @@ async function mediaAllReady(ms = 20000) {
   for (;;) {
     const ids = mediaIds();
     for (const id of ids) if (!MEDIA.has(id)) mediaLoad(id);
-    if (!ids.some(id => MEDIA.get(id).status === 'loading')) return ids.filter(id => MEDIA.get(id).status === 'error').length;
+    if (!ids.some(id => MEDIA.get(id).status === 'loading' || (MEDIA.get(id).video && MEDIA.get(id).video.seeking))) return ids.filter(id => MEDIA.get(id).status === 'error').length;
     if (Date.now() - t0 > ms) return -1;
     await new Promise(r => setTimeout(r, 40));
   }
@@ -207,14 +207,21 @@ function mediaAnimate() {               // one more paint at the next frame; dra
   if (!mediaRaf) mediaRaf = requestAnimationFrame(() => { mediaRaf = 0; if (designing() && !document.hidden) drawSoon(); });
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && designing()) draw(); });
-// play / pause follows the layer (a GIF keeps the moment it was paused; a video's element is shared by its copies)
+// play / pause follows the layer (it keeps the moment it was paused, l.at in ms, saved with it: an undo or opening the file again showed
+// another frame; a video's element is shared by its copies)
 function mediaPlayState(l) {
   const e = MEDIA.get(l.media.id);
-  if (l.kind === 'media' && l.paused) l._pt = performance.now(); else if (l.kind === 'media') delete l._pt;
+  if (l.kind === 'media' && l.paused && l.at === undefined && e && e.status === 'ready' && e.type !== 'image') l.at = Math.round(e.type === 'video' ? e.video.currentTime * 1000 : performance.now() % e.total);
+  if (l.kind === 'media' && !l.paused) delete l.at;
   if (!e || e.type !== 'video' || e.status !== 'ready') return;
   const users = font.design.layers.filter(x => x.kind === 'media' && x.media.id === l.media.id);
-  if (users.some(x => !x.paused)) e.video.play().catch(() => {}); else e.video.pause();
+  if (users.some(x => !x.paused)) { if (e.video.paused) e.video.play().catch(() => {}); return; }
+  if (!e.video.paused) e.video.pause();
+  const at = users[0] && users[0].at !== undefined ? users[0].at / 1000 : null;
+  if (at !== null && Math.abs(e.video.currentTime - at) > 0.02) { e.video.onseeked = () => { fxRev++; draw(); layersSoon(); }; e.video.currentTime = at; }
 }
+// after an undo or another project: each video plays or stands as its layers say
+function mediaPlaySync() { for (const [id, e] of MEDIA) if (e.type === 'video' && e.status === 'ready' && font.design.layers.some(l => l.kind === 'media' && l.media.id === id)) mediaPlayState({ media: { id } }); }      // (one inside a smart object only: left as it is)
 
 /* ----- placing files ----- */
 // at: the canvas point (units) to centre the first file on; null = the middle of the view
