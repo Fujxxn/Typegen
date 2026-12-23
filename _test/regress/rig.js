@@ -5470,6 +5470,14 @@
         gpath = c => (c === cp('Z') ? { cs } : own(c));
         try { const { otf } = buildOpenType(), buf = otf.toArrayBuffer(); await new FontFace('TGBig', buf).load(); ck(otf.unitsPerEm === 4000, 'hairlines written on the coarse grid'); }
         catch (e) { ck(false, 'a font with a very detailed letter is not one a browser opens: ' + e.message); } finally { gpath = own; T.G().strokes = []; } }
+      // a font exported and imported: letters whose parts overlap keep their ink, characters past the usual set come along
+      { T.setMode('font'); const was = font.glyphs, inkOf = c => { const k = document.createElement('canvas').getContext('2d'); k.translate(40, 250); k.scale(20, 20); k.fill(gpath(c).p, 'nonzero'); const d = k.getImageData(0, 0, 300, 150).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 127) n++; return n; };
+        font.glyphs = {}; for (const c of ['A', 'é']) { font.glyphs[cp(c)] = newGlyph(cp(c)); font.glyphs[cp(c)].strokes = [{ w: 1.4, pts: [2, -1, 4, -9] }, { w: 1.4, pts: [4, -9, 6, -1] }, { w: 1.4, pts: [1, -4, 7, -4] }]; }
+        fontChanged(); const a = inkOf(65), buf = buildOpenType().otf.toArrayBuffer(); font.glyphs = {}; fontChanged(); T.setMode('design'); importFont(buf, 'x.otf'); const b = inkOf(65);
+        ck(inFont(), 'a font imported from Design stayed out of sight'); ck(Math.abs(a - b) < a * 0.02, `overlapping parts became holes: ${a} -> ${b}`); ck(!!font.glyphs[cp('é')], 'é was left out of the import');
+        runAct('flipH'); ck(Math.abs(inkOf(65) - b) < b * 0.03, 'flipped, its holes came back'); font.glyphs = was; fontChanged(); }
+      // Add character: Enter in the symbol's name makes the symbol
+      { $('#addBtn').click(); $('#addLabel').value = 'star'; $('#addLabel').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await wait(60); ck(isPUA(curCp) && font.glyphs[curCp].label === 'star', 'Enter in the name of a symbol made nothing'); delete font.glyphs[curCp]; T.selectGlyph(65); }
       // Lettering: what was cut is what Ctrl V puts down
       { T.setMode('lettering'); await wait(100); const ls = T.piece.letters; letterClip = { strokes: [{ w: 9, pts: [1, -1, 2, -2] }], paths: [] }; ls[0].strokes = [{ w: 1, pts: [1, -1, 3, -9] }]; ls[1].strokes = []; T.pieceChanged();
         const press = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, ctrlKey: true, bubbles: true, cancelable: true }));

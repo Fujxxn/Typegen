@@ -216,6 +216,7 @@ function cleanPaths(arr) {
         ...(pt.cut ? { cut: true } : {}),
         ...(pt.guide ? { guide: true, ext: Number.isFinite(+pt.ext) ? +pt.ext : 0.3 } : {}),
         ...(pt.fill ? { fill: true } : {}),
+        ...(pt.dir ? { dir: true } : {}),      // (from a font whose outlines overlap: its own direction says ink or hole)
         ...(typeof pt.sg === 'string' && SG_OK.test(pt.sg) ? { sg: pt.sg } : {}),
         ...(cleanGrowTag(pt.grow) ? { grow: cleanGrowTag(pt.grow) } : {}),      // (a part baked from Growth: its kind and height profile)
         ...(pt.paintGroup ? { paintGroup: String(pt.paintGroup).slice(0, 24) } : {}),
@@ -993,7 +994,7 @@ const mapPath = (path, fx, fy) => ({
   ...(path.grow ? { grow: growTagMap(path.grow, (x, y) => [fx(x), fy(y)]) } : {}),
   ...(path.seed ? { seed: [fx(path.seed[0]), fy(path.seed[1])] } : {}),
   ...(path.paint ? { paint: path.paint.map(st => ({ ...st, pts: st.pts.map(q => [fx(q[0]), fy(q[1])]) })) } : {}),
-  nodes: path.nodes.map(n => ({ ...n, x: fx(n.x), ix: fx(n.ix), ox: fx(n.ox), y: fy(n.y), iy: fy(n.iy), oy: fy(n.oy) })),
+  nodes: (path.dir && (fx(1) < fx(0)) !== (fy(1) < fy(0)) ? reversedNodes : a => a)(path.nodes.map(n => ({ ...n, x: fx(n.x), ix: fx(n.ix), ox: fx(n.ox), y: fy(n.y), iy: fy(n.iy), oy: fy(n.oy) }))),      // (mirrored, an outline that keeps its direction runs the other way)
 });
 
 // Counters (the hole in an O) are worked out from nesting, so drawing direction never matters.
@@ -1036,6 +1037,7 @@ function vectorContours(g, out) {
       continue;
     }
     flushCuts();
+    if (p.dir) { out.push(pathContour(p.nodes)); continue; }      // (an imported outline that overlaps others, as a font fills it: importFont)
     const i = adds.indexOf(p), [x, y] = polys[i][0];
     let depth = 0;      // (a part baked from Growth is always ink, and never makes another path a hole: it overlaps on purpose)
     if (!p.grow) polys.forEach((q, j) => { if (j !== i && !adds[j].grow && inPoly(q, x, y)) depth++; });
