@@ -118,7 +118,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-status.js` | 274 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
 | `app-media.js` | 534 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
 | `app-depth.js` | 136 | [app-depth.md](app-depth.md) | Typegen app: depth for pictures. Each still picture file (media id) can get one depth map (TGDepth in depth.js: how near each pixel is, 1 =… |
-| `app-vision.js` | 1139 | [app-vision.md](app-vision.md) | Typegen app: picture vision. What the picture models (vision.js) and their maths (vision-math.js) do for picture layers: - one layer mask p… |
+| `app-vision.js` | 1156 | [app-vision.md](app-vision.md) | Typegen app: picture vision. What the picture models (vision.js) and their maths (vision-math.js) do for picture layers: - one layer mask p… |
 | `app-depthfx.js` | 322 | [app-depthfx.md](app-depthfx.md) | Typegen app: what the Layer Style window's Depth Map does to layers (spec docs/superpowers/specs/2026-11-23-layer-style-depth-design.md). S… |
 | `app-guides.js` | 464 | [app-guides.md](app-guides.md) | Typegen app: guides, snapping and layout grids in design mode. Shares one scope with the other app files (classic scripts, loaded in order … |
 | `app-boards.js` | 858 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
@@ -126,7 +126,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-pdf.js` | 235 | [app-pdf.md](app-pdf.md) | Typegen app: PDF export for print (design mode, an artboard at a time, or the whole canvas). The board is exported as SVG first (app-svg.js… |
 | `app-color.js` | 244 | [app-color.md](app-color.md) | Typegen app: colour management for print (design mode), as Photoshop's Color Settings and Proof Colors. COLOR (kept in this browser): the w… |
 | `app-import.js` | 246 | [app-import.md](app-import.md) | Typegen app: SVG and PDF files dropped or placed (design mode). SVG: read by svgimport.js into shapes and placed as vector layers (kind 've… |
-| `app-retouch.js` | 835 | [app-retouch.md](app-retouch.md) | Typegen app: retouching pictures (design mode), from Picture tools: Clone stamp, Healing brush, Spot healing, Content-aware fill, Content-a… |
+| `app-retouch.js` | 837 | [app-retouch.md](app-retouch.md) | Typegen app: retouching pictures (design mode), from Picture tools: Clone stamp, Healing brush, Spot healing, Content-aware fill, Content-a… |
 | `app-seethru.js` | 211 | [app-seethru.md](app-seethru.md) | Typegen app: see-through background removal. One click on a picture of glass, a plastic bag, cling film, ice or smoke: the backdrop goes an… |
 | `app-commands.js` | 366 | [app-commands.md](app-commands.md) | Typegen app: ways to reach things that take no room on screen until they are wanted. - the command palette (Ctrl P): type a few letters of … |
 | `app-growth.js` | 368 | [app-growth.md](app-growth.md) | Typegen app: Growth on ink and text layers (design mode). The layer's own shape is read as a mask, growth.js grows parts from its skeleton … |
@@ -886,18 +886,18 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-vision.js
 
-- 11–134  layer masks  _(124 lines)_
+- 11–135  layer masks  _(125 lines)_
   - 65–95  what the canvas draws  _(31 lines)_
-  - 96–134  the three endings  _(39 lines)_
-- 135–167  the Picture tools button and menu  _(33 lines)_
-- 168–171  depth  _(4 lines)_
-- 172–277  background removal  _(106 lines)_
-- 278–500  select object  _(223 lines)_
-  - 389–500  the step's bar and what it draws  _(112 lines)_
-- 501–701  relight  _(201 lines)_
-- 702–815  text on a surface  _(114 lines)_
-- 816–1070  erase  _(255 lines)_
-- 1071–1139  project files  _(69 lines)_
+  - 96–135  the three endings  _(40 lines)_
+- 136–168  the Picture tools button and menu  _(33 lines)_
+- 169–172  depth  _(4 lines)_
+- 173–278  background removal  _(106 lines)_
+- 279–502  select object  _(224 lines)_
+  - 390–502  the step's bar and what it draws  _(113 lines)_
+- 503–703  relight  _(201 lines)_
+- 704–817  text on a surface  _(114 lines)_
+- 818–1087  erase  _(270 lines)_
+- 1088–1156  project files  _(69 lines)_
 
 ### app-depthfx.js
 
@@ -971,8 +971,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 495–568  content-aware scale  _(74 lines)_
 - 569–643  what the canvas shows  _(75 lines)_
 - 644–734  the Eraser and Crop tools on a picture  _(91 lines)_
-- 735–827  pointer and keys  _(93 lines)_
-- 828–835  Picture tools rows  _(8 lines)_
+- 735–829  pointer and keys  _(95 lines)_
+- 830–837  Picture tools rows  _(8 lines)_
 
 ### app-seethru.js
 

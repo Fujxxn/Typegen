@@ -109,13 +109,14 @@ function maskEnding(l, part, ending = 'mask') {
   if (ending === 'mask') { maskAddPart(l, part); propDone(); announce(MASK_NAMES[part.kind] + ': mask added'); return l; }
   const copy = JSON.parse(JSON.stringify(l, (k, v) => k[0] === '_' ? undefined : v));      // (its own shadow, adjustments, warp: nothing shared)
   Object.assign(copy, { id: layerId('M'), name: l.name.replace(/ \(cut out\)$/, '') + ' (cut out)', mask: { ...newMask(), parts: [{ ...part, op: 'add' }] } });
-  const ls = font.design.layers, i = layerIndex(l.id);
+  const ls = font.design.layers;
+  let i = layerIndex(l.id), moved = null;
+  if (!l.clip) while (ls[i + 1] && ls[i + 1].clip) i++;      // (over what is clipped to the picture, which stays its own)
   ls.splice(i + 1, 0, copy);
-  let moved = null;
   if (ending === 'behind') {
-    moved = ls.slice(i + 2).find(x => x.kind === 'text' || x.kind === 'ink');
+    moved = ls.slice(i + 2).find(x => x.visible && (x.kind === 'text' || (isInk(x) && !isEmpty(x))));      // (never an adjustment or an empty layer)
     if (moved) { ls.splice(ls.indexOf(moved), 1); ls.splice(i + 1, 0, moved); }
-    else toast('No text or drawing above the picture to put behind it');
+    else toast(`No text or drawing is above the picture yet: put one under “${copy.name}” in Layers and it goes behind`, 5000);
   }
   designSel = copy.id;
   renderLayers(); draw(); scheduleSave();
@@ -368,7 +369,7 @@ async function selUpdate() {
 function selUndoPoint() {
   const st = SEL;
   if (!st) return;
-  if (st.points.length) st.points.pop(); else st.box = null;
+  if (st.points.length) (st.gone = st.gone || []).push(st.points.pop()); else st.box = null;
   selUpdate();
 }
 // end the step: ending 'mask' | 'layer' | 'behind' (see maskEnding), or null to cancel. Returns the layer with the mask.
@@ -479,7 +480,7 @@ addEventListener('pointerup', e => {
   const d = st.drag;
   st.drag = null;
   if (d.moved && d.box && d.box[2] - d.box[0] > 0.005 && d.box[3] - d.box[1] > 0.005) st.box = d.box;
-  else st.points.push({ x: d.p0.u, y: d.p0.v, on: !d.alt });
+  else { st.points.push({ x: d.p0.u, y: d.p0.v, on: !d.alt }); st.gone = []; }
   selUpdate(); draw();
 }, true);
 // a key typed into a field (Properties, a menu's value) belongs to the field, not to a picture tool's step
@@ -489,6 +490,7 @@ addEventListener('keydown', e => {
   const k = e.key;
   if (k === 'Enter') selEnd('mask');
   else if (k === 'Escape') selEnd(null);
+  else if ((e.ctrlKey || e.metaKey) && (k.toLowerCase() === 'y' || (e.shiftKey && k.toLowerCase() === 'z'))) { if (SEL.gone && SEL.gone.length) { SEL.points.push(SEL.gone.pop()); selUpdate(); } }      // (a point taken back put on again; never the drawing's own redo under an open step)
   else if (k === 'Backspace' || k === 'Delete' || ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'z')) selUndoPoint();
   else return;
   e.preventDefault(); e.stopImmediatePropagation();
@@ -807,7 +809,7 @@ addEventListener('pointerdown', e => {
   })();
 }, true);
 addEventListener('keydown', e => {
-  if (!SURF || e.key !== 'Escape' || typingIn(e)) return;
+  if (!SURF || !(e.key === 'Escape' || ((e.ctrlKey || e.metaKey) && /^[zy]$/i.test(e.key))) || typingIn(e)) return;
   SURF = null; draw();
   e.preventDefault(); e.stopImmediatePropagation();
 }, true);
@@ -860,6 +862,18 @@ function erasePainted(st) {
 }
 // a dab or a line of the brush on the paint, at a picture point (0..1)
 // (the brush is round on the screen: on a picture stretched unevenly that is an ellipse on the picture itself)
+// what is painted of what should go, stroke by stroke: Ctrl Z takes the last one back, Ctrl Y puts it on again (Erase, and
+// Content-aware fill and move: app-retouch.js). true: there was one
+const paintGet = st => st.paint.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, st.paint.width, st.paint.height);
+function paintMark(st) { (st.pBack = st.pBack || []).push(paintGet(st)); st.pFwd = []; if (st.pBack.length > 20) st.pBack.shift(); }
+function paintStep(st, fwd) {
+  const from = (fwd ? st.pFwd : st.pBack) || [];
+  if (!from.length) return false;
+  (fwd ? st.pBack : st.pFwd).push(paintGet(st));
+  st.paint.getContext('2d').putImageData(from.pop(), 0, 0);
+  st.paintVer = (st.paintVer || 0) + 1;
+  return true;
+}
 function eraseDab(st, q, from, back) {
   const pm = st.paint, g = pm.getContext('2d'), F = picFrame(st.layer);
   const rx = st.size * pm.width / (Math.hypot(F.ex[0], F.ex[1]) || 1), ry = st.size * pm.height / (Math.hypot(F.ey[0], F.ey[1]) || 1), k = ry / rx;
@@ -887,6 +901,7 @@ async function eraseObject(st, q) {
     const g = c.getContext('2d'), im = g.createImageData(a.w, a.h);
     for (let i = 0; i < a.data.length; i++) { im.data[i * 4] = 255; im.data[i * 4 + 1] = 45; im.data[i * 4 + 2] = 85; im.data[i * 4 + 3] = a.data[i]; }
     g.putImageData(im, 0, 0);
+    paintMark(st);
     st.paint.getContext('2d').drawImage(c, 0, 0, st.paint.width, st.paint.height);
   } catch (err) {
     if (ERASE === st) toast('Could not find that thing: ' + String(err && err.message || err).replace(/^vision:\s*/, ''), 4000);
@@ -1024,6 +1039,7 @@ addEventListener('pointerdown', e => {
   const g = gpos(e), q = picPoint(st.layer, g.x, g.y);
   if (!q) return;
   if (st.object) { eraseObject(st, q); return; }
+  paintMark(st);
   st.stroke = { last: q, back: e.altKey };
   eraseDab(st, q, null, e.altKey); draw();
 }, true);
@@ -1054,6 +1070,7 @@ addEventListener('keydown', e => {
   else if (k === 'Escape') eraseEnd();
   else if (k === ']') { st.size = Math.min(300, st.size * 1.25); draw(); }
   else if (k === '[') { st.size = Math.max(3, st.size / 1.25); draw(); }
+  else if ((e.ctrlKey || e.metaKey) && !e.altKey && /^[zy]$/i.test(k)) { if (!st.busy && !st.stroke) { paintStep(st, e.shiftKey || k.toLowerCase() === 'y'); eraseBar(); draw(); } }      // (never the drawing's own undo under an open step)
   else return;
   e.preventDefault(); e.stopImmediatePropagation();
 }, true);

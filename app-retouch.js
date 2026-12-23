@@ -200,7 +200,7 @@ function rtPainted(st) {
   st._paintedVer = st.paintVer; st._painted = any;
   return any;
 }
-const rtClearPaint = st => { rtCtx(st.paint).clearRect(0, 0, st.paint.width, st.paint.height); st.paintVer = (st.paintVer || 0) + 1; };
+const rtClearPaint = st => { st.pBack = []; st.pFwd = []; rtCtx(st.paint).clearRect(0, 0, st.paint.width, st.paint.height); st.paintVer = (st.paintVer || 0) + 1; };
 // undo: a group of { x, y, w, h, data } taken before a change
 const rtGrab = (st, x, y, w, h) => { x = Math.max(0, Math.floor(x)); y = Math.max(0, Math.floor(y)); w = Math.min(st.W - x, Math.ceil(w)); h = Math.min(st.H - y, Math.ceil(h)); return w > 0 && h > 0 ? { x, y, data: rtCtx(st.work).getImageData(x, y, w, h) } : null; };
 function rtPush(st, group) { group = group.filter(Boolean); if (!group.length) return; st.undo.push(group); st.redo = []; if (st.undo.length > 30) st.undo.shift(); st.edits++; }
@@ -773,6 +773,7 @@ addEventListener('pointerdown', e => {
     if (on) { const piece = movePiece(st); if (piece) { st.moving = { piece, p0: p, d: [0, 0] }; draw(); return; } }
   }
   const q = { u: Math.max(0, Math.min(1, p.u)), v: Math.max(0, Math.min(1, p.v)) };
+  if (st.mode !== 'spot') paintMark(st);
   st.pstroke = { last: q, back: e.altKey };
   eraseDab(st, q, null, e.altKey); st.paintVer = (st.paintVer || 0) + 1; draw();
 }, true);
@@ -818,7 +819,8 @@ addEventListener('keydown', e => {
   else if (k === 'Escape') rtEnd();
   else if (mod && !e.altKey && /^[zy]$/i.test(k)) {      // (never the drawing's own undo under an open step: crop and scale have no strokes, there it ends the step)
     const back = k.toLowerCase() === 'y' || e.shiftKey;
-    if (st.edits !== undefined) rtUndo(st, back); else if (!back && !st.busy) rtEnd();
+    if ((st.mode === 'fill' || st.mode === 'move') && !st.busy && !st.pstroke && paintStep(st, back)) { rtBar(); draw(); }      // (what is painted first, then what was filled)
+    else if (st.edits !== undefined) rtUndo(st, back); else if (!back && !st.busy) rtEnd();
   }
   else if ((k === ']' || k === '[') && RT_PAINT_MODES.includes(st.mode)) rtResize(k === ']' ? 2 : -2);
   else return;
