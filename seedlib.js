@@ -189,7 +189,7 @@
   .seedlib-head .search:focus { border-color: var(--accent); outline: none; }
   .seedlib-head .brushpick { display: none; background: var(--canvas); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 6px; }
   .seedlib-nav { width: 220px; flex: none; overflow: auto; padding: 8px; border-right: 1px solid var(--border); }
-  .seedlib-nav .cap { color: var(--muted); padding: 2px 6px 6px; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; }
+  .seedlib-nav .cap { color: var(--muted); padding: 2px 6px 6px; font-size: var(--fs-small); font-weight: 600; }
   .seedlib-nav .b { display: block; width: 100%; text-align: left; padding: 7px 8px; margin-bottom: 2px; }
   .seedlib-nav .b.on { background: var(--panel-2); }
   .seedlib-nav .b .nm { display: flex; justify-content: space-between; font-weight: 600; }
