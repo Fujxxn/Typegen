@@ -96,9 +96,9 @@ function volMatRows(v, touch = checkpoint, redo = () => { stkChanged(); stkFill(
   if (v.surface !== undefined || v.metal === undefined) { const m = rmClean(v); delete v.surface; delete v.tint; Object.assign(v, m); }      // (an older named surface: its settings)
   const live = () => { fxRev++; }, f2 = x => (+x).toFixed(2);
   return [
-    pRow('colour', 'Layer colours: the front shows the layer’s own colours (off: one base colour)',
-      pToggle('fx', 'Layer colours: the front shows the layer’s own colours (off: one base colour)', () => !!v.face, x => { if (!undoable) touch(); v.face = x; fxRev++; redo(); }, false, undoable),
-      ...(v.face ? [] : [pColor(() => v.color, x => { v.color = x; live(); }, 'Base colour')])),
+    // (a row each: the name stood twice beside the tick, and the colour had none)
+    tools(pToggle('fx', 'Layer colours: the front shows the layer’s own colours (off: one base colour)', () => !!v.face, x => { if (!undoable) touch(); v.face = x; fxRev++; redo(); }, false, undoable)),
+    ...(v.face ? [] : [pRow('colour', 'Base colour', pColor(() => v.color, x => { v.color = x; live(); }, 'Base colour'))]),
     pSlider('f3dmetal', 'Metallic: 1 a metal (reflects in its own colour), 0 a plastic or paint', 0, 1, 0.01, () => v.metal, x => { v.metal = x; live(); }, f2),
     pSlider('f3drough', 'Roughness: 0 a sharp mirror, 1 fully matt', 0, 1, 0.01, () => v.rough, x => { v.rough = x; live(); }, f2),
     pSlider('f3dstrength', 'Emission: the surface gives off its colour as light (0 off)', 0, 50, 0.1, () => v.emit, x => { v.emit = x; live(); }, x => (+x).toFixed(1)),

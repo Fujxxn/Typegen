@@ -38,18 +38,27 @@ body.sk-drive { --fn-tape: var(--pl); --fn-tape-ink: var(--pl-ink); }
 .fun-chips .fn-stickers .col-sw:is(:hover, :focus-visible) { transform: translateY(-2px) scale(1.1); z-index: 2; }
 .fun-chips .fn-stickers .col-sw:is(:hover, :focus-visible)::after { translate: -7px -7px; }
 .fun-chips .fn-stickers .col-sw.on { outline: 2px solid #0a63b8; outline-offset: 0; z-index: 1; }
+/* a short window (a laptop's): lower chips, so the colours used lately are in sight */
+@media (max-height: 820px) {
+  .fun-chips .fn-chips { gap: 4px 5px; margin-top: 0; padding: 5px 5px 7px; }
+  .fun-chips .fn-chips:not(.small) .col-sw { height: 39px; background: linear-gradient(157deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.05) 34%, transparent 35%) 0 0 / 100% 15px no-repeat, linear-gradient(var(--c) 0 15px, #f3f2ee 15px); }
+  .fun-chips .fn-name { top: 15px; padding-top: 1px; } .fun-chips .fn-name :is(b, small) { line-height: 11px; }
+  .fun-chips .fn-stickers { margin-top: 5px; padding: 2px 4px; }
+  .fun-chips .fn-stickers .col-sw { width: 24px; height: 24px; }
+  .fun-chips .fn-chips:not(.small) .col-sw.on::after { top: 4px; }
+}
 @media (prefers-reduced-motion: reduce) { .fn-chips *, .fn-stickers * { animation: none !important; transition: none !important; } }
 
 /* ---------------- Glyphs: a sticker album (app-fun-font.js) ---------------- */
-.fun-album #p-glyphs .set-title { display: flex; align-items: center; gap: 6px; padding: 8px 8px 4px; }
+.fun-album #p-glyphs .set-title { display: flex; align-items: center; gap: 6px; padding: 5px 8px 3px; }
 .fn-count { display: flex; align-items: baseline; margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 600; color: rgba(255, 255, 255, 0.66); }
 .fn-count b { color: #fff; } .fn-count small { font-size: inherit; font-weight: 500; }
 .fn-count i, #fnPv i { align-self: center; position: relative; width: 48px; height: 7px; margin-right: 7px; border-radius: 2px; background: #0b0b0d; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16); overflow: hidden; }
 .fn-count i::before, #fnPv i::before { content: ''; position: absolute; inset: 1.5px; right: auto; width: calc((100% - 3px) * var(--k)); background: repeating-linear-gradient(90deg, var(--fn-lamp, #2f97ff) 0 4px, transparent 4px 5px); }
 .sk-drive { --fn-lamp: var(--pl-mark); } .sk-deck { --fn-lamp: #9bd61a; }
 .fun-album #p-glyphs .set-title.fn-full { color: #ffd34d; } .fn-full .fn-count b, .fn-full .fn-count small { color: #ffd34d; } .fn-full { --fn-lamp: #ffc21a; }
-.fun-album #p-glyphs:not(.peek) .tiles { grid-template-columns: repeat(auto-fill, minmax(32px, 1fr)); gap: 3px; }
-.fun-album #p-glyphs .tiles { padding: 4px; margin: 0 5px; border-radius: 6px; background: #1a1a1d; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05); }
+.fun-album #p-glyphs:not(.peek) .tiles { grid-template-columns: repeat(auto-fill, minmax(26px, 1fr)); gap: 2px; }
+.fun-album #p-glyphs .tiles { padding: 3px; margin: 0 4px; border-radius: 6px; background: #1a1a1d; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05); }
 .fun-album #p-glyphs .set-title.fn-full + .tiles { box-shadow: inset 0 0 0 1px #c9961a, 0 0 9px rgba(255, 194, 26, 0.24); }
 .fun-album #p-glyphs .tile { padding: 0; border-radius: 5px; overflow: visible; background: none; }
 .fun-album #p-glyphs .tile.fn-slot { background: #111113; border: 1px dashed rgba(255, 255, 255, 0.2); box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.6); }
@@ -82,6 +91,7 @@ body.sk-drive { --fn-tape: var(--pl); --fn-tape-ink: var(--pl-ink); }
 .fun-rack #matSeg button::after { position: relative; color: rgba(255, 255, 255, 0.72); line-height: 14px; }
 .fun-rack #matSeg button:hover::after, .fun-rack #matSeg button.on::after { color: #fff; }
 .fun-rack #matSeg button:hover .mat-thumb { rotate: -4deg; }
+@media (max-height: 820px) { .fun-rack #matSeg button { height: 56px; padding-bottom: 1px; } .fun-rack #matSeg button::before { top: 8px; height: 4px; } .fun-rack #matSeg .mat-thumb { width: 42px; height: 42px; margin-bottom: -2px; } .fun-rack #matSeg .mat-thumb:not(.fn-tag) { padding: 10px; } }
 /* the lamp's sheen */
 .fun-rack #matSeg button { background: radial-gradient(circle 34px at var(--px, 50%) var(--py, 50%), rgba(255, 255, 255, calc(var(--lit, 0) * 0.13)), transparent); }
 /* the one in use: on a lit plate */
@@ -95,7 +105,7 @@ body.sk-drive { --fn-tape: var(--pl); --fn-tape-ink: var(--pl-ink); }
 .ht-deck svg { display: block; width: 100%; stroke: none; stroke-width: 1; stroke-linecap: round; stroke-linejoin: miter; }
 .ht-pack { fill: #4a2c1d; stroke: #2a170e; stroke-width: 1; } .ht-reel { rotate: var(--turn, 0deg); transition: rotate 0.2s var(--ease); } .ht-screw { fill: #c9cbd3; stroke: #55575f; }
 .ht-num { position: absolute; left: 42%; width: 16%; top: 47.3%; height: 23.2%; display: grid; place-items: center; font-size: var(--fs-body); font-weight: 600; font-variant-numeric: tabular-nums; color: #fff; white-space: nowrap; }
-.ht-list { position: relative; height: min(312px, calc(100vh - 260px)); margin: 8px 0 6px; padding: 3px 4px; overflow: auto; border-radius: 6px; background: #0c0b0e; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); scrollbar-width: thin; }
+.ht-list { position: relative; max-height: min(312px, calc(100vh - 260px)); min-height: 90px; margin: 8px 0 6px; padding: 3px 4px; overflow: auto; border-radius: 6px; background: #0c0b0e; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); scrollbar-width: thin; }
 .ht-list:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .ht-list [role="option"] { position: relative; display: flex; align-items: center; gap: 8px; height: 26px; margin: 3px 0; padding: 0 10px 0 0; color: #17161a; cursor: pointer; background: radial-gradient(circle at 0 50%, #0c0b0e 3.500px, transparent 4px), radial-gradient(circle at 100% 50%, #0c0b0e 3.500px, transparent 4px), linear-gradient(90deg, transparent 33px, rgba(0, 0, 0, 0.25) 33px 34px, transparent 34px), #f0eddf; }
 .ht-list small { flex: none; width: 33px; text-align: center; font-size: var(--fs-small); font-weight: 700; font-variant-numeric: tabular-nums; color: #57534a; }

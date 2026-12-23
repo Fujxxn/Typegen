@@ -9,6 +9,15 @@
 const ALBUM_INKS = ['#e0182c', '#1557e6', '#12912a', '#c8328f', '#6b2ad0', '#d1560f', '#0b7f86'];      // (each dark enough on the white edge of its sticker)
 const ALBUM_HEAVY = 60000;                           // a letter of more path data than this keeps its plain picture: a white edge round it costs too much
 const ALBUM = { wait: false, had: new Map(), said: new Set(), list: null };
+// the square round a letter's own ink, so it fills its slot (the plain tile keeps the whole line's height, and a letter is half of
+// it); nothing smaller than most of a capital: a full stop stays a full stop
+function albumBox(d) {
+  const s = font.style, tan = slantTan(), n = d.match(/-?\d*\.?\d+(?:e-?\d+)?/g) || [];
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i + 1 < n.length; i += 2) { const y = +n[i + 1], x = +n[i] * s.width - tan * y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const side = Math.max(x1 - x0, y1 - y0, font.metrics.cap * 0.8);
+  return [(x0 + x1 - side) / 2, (y0 + y1 - side) / 2, side];
+}
 const albumInk = cp => ALBUM_INKS[Math.floor(skRand('g' + cp)() * ALBUM_INKS.length)];
 function albumTile(cp) {
   const el = tiles.get(cp);
@@ -16,10 +25,11 @@ function albumTile(cp) {
   const svg = el.querySelector('svg'), was = el.classList.contains('fn-in');
   el.classList.toggle('fn-in', !!svg); el.classList.toggle('fn-slot', !svg);
   if (svg) {
-    const p = svg.querySelector('path'), d = p.getAttribute('d'), [x, y, w, h] = svg.getAttribute('viewBox').split(' ').map(Number), g = w * 0.075;
+    const p = svg.querySelector('path'), d = p.getAttribute('d');
     svg.style.setProperty('--ink', albumInk(cp)); el.style.setProperty('--r', (skRand('r' + cp)() * 9 - 4.5).toFixed(1) + 'deg');
     if (d.length < ALBUM_HEAVY) {
-      svg.setAttribute('viewBox', `${x - g * 1.6} ${y - g * 1.6} ${w + g * 3.2} ${h + g * 3.2}`);
+      const [x, y, w] = albumBox(d), g = w * 0.07;
+      svg.setAttribute('viewBox', `${x - g * 1.5} ${y - g * 1.5} ${w + g * 3} ${w + g * 3}`);
       const edge = (cls, by, w2) => { const e = p.cloneNode(); e.setAttribute('class', cls); e.setAttribute('stroke-width', w2.toFixed(3)); e.setAttribute('transform', `translate(0 ${by.toFixed(3)}) ${p.getAttribute('transform')}`); return e; };
       p.before(edge('fn-shade', g * 0.55, g * 2.3), edge('fn-edge', 0, g * 2));
       p.setAttribute('class', 'fn-print');
@@ -68,6 +78,7 @@ FUN_ON.album = on => {
 };
 
 /* ---------------- Preview: empty slots, and how many letters of the text are there ---------------- */
+// (drawPreview's last line asks for it: a resize and the text field call that function directly)
 function albumPreview() {
   if (!skOn('album') || !pvAt || !$('.pv-scroll').clientWidth) return;
   const { items, k, pad, lh, size } = pvAt, base = pad + font.metrics.ascent * k, w = 4.5 * k, h = font.metrics.cap * k;
@@ -92,8 +103,6 @@ function albumHit(e) {
   return it && x < it.x + Math.max(6 * pvAt.k, ((font.glyphs[it.cp] || {}).adv || 5) * font.style.width * pvAt.k) ? it : null;
 }
 {
-  const draw0 = drawPreview;
-  drawPreview = function () { const r = draw0.apply(this, arguments); try { albumPreview(); } catch (e) { /* the text is there all the same */ } return r; };
   pv.addEventListener('pointermove', e => { if (skOn('album')) pv.style.cursor = albumHit(e) ? 'pointer' : ''; });
   pv.addEventListener('click', e => { const it = skOn('album') && inFont() && albumHit(e); if (it && tiles.has(it.cp)) selectGlyph(it.cp); });
 }
