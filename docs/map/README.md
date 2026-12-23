@@ -171,7 +171,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-tatreez-chart.js` | 367 | [app-tatreez-chart.md](app-tatreez-chart.md) | Typegen app: the stitch chart of a Tatreez piece (the deliverable a stitcher works from), as a PDF and a PNG. The chart is made from the sa… |
 | `app-tatreez-stitch.js` | 757 | [app-tatreez-stitch.md](app-tatreez-stitch.md) | app-tatreez-stitch.js: the Stitched look of a Tatreez layer (l.tzLook.look === 'stitched'): every stitch as floss on cloth. tzLookOf / tzLo… |
 | `app-strokes.js` | 231 | [app-strokes.md](app-strokes.md) | Typegen app: the strokes of a drawing layer as objects of their own, in design mode. With the Move tool a press on a stroke (a brush stroke… |
-| `app-procmods.js` | 155 | [app-procmods.md](app-procmods.md) | Typegen app: the brush's shape nodes as modifiers. Every brush node that takes a shape and gives a shape (Dot matrix, Compress, and the sha… |
+| `app-procmods.js` | 159 | [app-procmods.md](app-procmods.md) | Typegen app: the brush's shape nodes as modifiers. Every brush node that takes a shape and gives a shape (Dot matrix, Compress, and the sha… |
 | `app-console-gl.js` | 378 | [app-console-gl.md](app-console-gl.md) | Typegen app: the pictures of the Modifier console (app-console.js), drawn in WebGL2: a modifier's card, after references/misc/modifier-card… |
 | `app-console.js` | 580 | [app-console.md](app-console.md) | Typegen app: the Modifier console (design mode; Window › Modifier console, Ctrl Alt M, the button beside Add modifier). The current layer's… |
 | `app-multisel.js` | 312 | [app-multisel.md](app-multisel.md) | Typegen app: several layers selected at once, in design mode. In the Layers window: Ctrl + click a row adds it or takes it away, Shift + cl… |
@@ -1290,8 +1290,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-procmods.js
 
-- 16–155  brush nodes as modifiers  _(140 lines)_
-  - 81–155  Compress: the picture as a low-quality JPEG  _(75 lines)_
+- 16–159  brush nodes as modifiers  _(144 lines)_
+  - 85–159  Compress: the picture as a low-quality JPEG  _(75 lines)_
 
 ### app-console-gl.js
 

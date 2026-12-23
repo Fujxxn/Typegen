@@ -44,7 +44,11 @@ function pmPass(def, data, w, h, v, k) {
     r += data[i] * a; g += data[i + 1] * a; b += data[i + 2] * a; n += a;
   }
   if (!n) return null;
-  const paths = TGGrowth.outline(alpha, tw, th, { x0: 0, y0: 0, ppu: k / step });
+  // (the outline runs where the cover crosses half, evened out, as a Volume's: along the pixels' own steps a slanted edge
+  // came out as teeth, and a Wildstyle block hatched every one of them, other ones at every zoom)
+  const tr = TGVolume.trace(alpha, tw, th, 1e5);
+  if (!tr) return null;
+  const q = step / k, paths = tr.even.map(r => ({ closed: true, nodes: TGVolume.thin(r, 0.1).map(([x, y]) => ({ x: x * q, y: y * q, ix: x * q, iy: y * q, ox: x * q, oy: y * q, c: true })) })).filter(p => p.nodes.length >= 3);
   if (!paths.length) return null;
   const cs = [];
   vectorContours({ paths, cells: new Set(), strokes: [] }, cs);
