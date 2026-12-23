@@ -69,8 +69,8 @@ defineMode('design', { status() {
   sel += `  (${i} of ${ls.length})`;
   if (typeof selBoard === 'function' && selBoard()) sel = selBoard().name + ' · artboard';
   const k = {};
-  for (const x of ls) { const w = kindHook(x.adjust ? { kind: 'ink' } : x, 'count'); k[w] = (k[w] || 0) + 1; }
-  const count = [...new Set(['drawing', 'text', 'media', ...Object.keys(k)])].filter(w => k[w]).map(w => k[w] + ' ' + w + (k[w] === 1 || /^(media|unknown|wildstyle)$/.test(w) ? '' : 's')).join(' · ');
+  for (const x of ls) { const w = x.kind === 'media' ? { image: 'picture', gif: 'GIF', video: 'video' }[x.media && x.media.type] || 'media' : kindHook(x, 'count'); k[w] = (k[w] || 0) + 1; }
+  const count = [...new Set(['drawing', 'text', 'picture', ...Object.keys(k)])].filter(w => k[w]).map(w => k[w] + ' ' + w + (k[w] === 1 || /^(media|unknown|wildstyle)$/.test(w) ? '' : 's')).join(' · ');
   const u = statusUnits();
   return { sel, count, countTip: 'Layers on the canvas', pos: u ? `x ${Math.round(u[0] * Z100)}  y ${Math.round(u[1] * Z100)}` : '', posTip: 'Pointer position (px at 100%)' };
 } });

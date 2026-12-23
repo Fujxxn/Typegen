@@ -71,7 +71,11 @@ function paintThumb(c, l, row, W, H, d) {
   row._thumb = kindHook(l, 'thumb', g, k, d, row);
 }
 
-let lyInView = null;                    // the layer whose row was last brought into view
+let lyInView = null;                    // the layer (its id: an undo makes every layer anew) whose row was last brought into view
+function lyScrollTo(cur) {
+  const bd = selBoard(), id = bd ? bd.id : cur.id, row = lyInView === id ? null : bd ? lyList.querySelector(`.ly-frame[data-board="${id}"]`) : lyHid(cur) ? lyRowFor(cur) : rowOf.get(cur);      // (out of sight in a folded group or artboard: that row)
+  if (row && row.isConnected) { lyInView = id; if (!lyList.matches(':hover')) row.scrollIntoView({ block: 'nearest' }); }
+}
 function renderLayers() {
   clearTimeout(lyTimer);
   syncTfBar();
@@ -93,7 +97,7 @@ function renderLayers() {
   for (let i = ls.length - 1; i >= 0; i--) {
     const l = ls[i];
     let row = rowOf.get(l);
-    const hid = !!l.group && !groupOpen(l);      // (in a folded group: no row)
+    const hid = lyHid(l);      // (in a folded group or artboard: no row)
     if (!hid && !rowFresh(row, l)) {
       if (built >= 60 && built >= (most = most || Math.min(LY_CHUNK, 40 + Math.ceil((lyList.scrollTop + lyList.clientHeight) / 26)))) { left = i + 1; break; }
       row = layerRow(l); rowOf.set(l, row); built++;      // (a row whose layer did not change is kept, thumbnail and all)
@@ -101,7 +105,7 @@ function renderLayers() {
     if (!hid) {
     // (set only when it says something else: each row touched is laid out again, thousands of them for one that changed.
     // LY_LATER: what lyClipMarks, msRows and the artboard below put on or take off themselves)
-    const cls = 'ly-row' + (l === cur ? ' on' : '') + (l.visible ? '' : ' off') + (l.kind === 'ink' && l.id === font.design.active && l !== cur ? ' ink-active' : ''), gd = l.group ? groupDepth(l) : 0;
+    const cls = 'ly-row' + (l === cur ? ' on' : '') + (l.visible ? '' : ' off') + (l.kind === 'ink' && !l.adjust && l.id === font.design.active && l !== cur ? ' ink-active' : ''), gd = l.group ? groupDepth(l) : 0;
     if (row.className.replace(LY_LATER, '') !== cls) row.className = cls;
     if (row._on !== (l === cur)) { row._on = l === cur; row.querySelector('.ly-name')?.setAttribute('aria-pressed', l === cur ? 'true' : 'false'); }
     if (row._gd !== gd) row.style.setProperty('--gd', row._gd = gd);
@@ -111,7 +115,7 @@ function renderLayers() {
     if (!hid) row.classList.toggle('ly-in', !!bd);
     if (bd) shown.add(bd.id);
     inBoard = bd ? bd.id : null;
-    if (l.group) rows.push(...groupRowsFor(l, groupsSeen));      // the rows of the groups it is in (app-groups.js)
+    if (l.group && !(bd && bd.folded)) rows.push(...groupRowsFor(l, groupsSeen));      // the rows of the groups it is in (app-groups.js)
     if (!hid) rows.push(row);
   }
   if (!left) for (const b of font.design.boards || []) if (!shown.has(b.id)) rows.push(boardRow(b));      // (artboards with nothing on them yet)
@@ -137,8 +141,7 @@ function renderLayers() {
     if (thumbIO) for (const r of rows) if (!was.has(r)) { const t = r.querySelector && r.querySelector('.ly-thumb'); if (t && t._paint) thumbIO.observe(t); }
   }
   // the layer in hand changed (picked on the canvas, made, pasted): its row is brought into view, once
-  const curRow = rowOf.get(cur);
-  if (lyInView !== cur && curRow && curRow.isConnected) { lyInView = cur; if (!lyList.matches(':hover')) curRow.scrollIntoView({ block: 'nearest' }); }
+  lyHolds(cur); lyScrollTo(cur);
   if (lyMore) return;      // (more rows of the same list: everything else was drawn with the first of them)
   renderLyTop();
   const i = layerIndex(cur.id);
@@ -229,10 +232,10 @@ function layerRow(l) {
   row.dataset.id = l.id;
   row.draggable = true;
   const eye = document.createElement('button');
-  eye.className = 'ly-btn'; eye.innerHTML = lyIcon(l.visible ? 'eye' : 'eyeOff'); eye.title = (l.visible ? 'Hide' : 'Show') + ' (Ctrl: zoom to it)';
+  eye.className = 'ly-btn ly-eye'; eye.innerHTML = lyIcon(l.visible ? 'eye' : 'eyeOff'); eye.title = (l.visible ? 'Hide' : 'Show') + ' (Ctrl: zoom to it)';
   // a press on an eye starts a sweep: every row the pointer then crosses is shown or hidden like the first (one undo step);
   // Ctrl + click (or Ctrl + Enter on it) brings the layer into view instead
-  eye.addEventListener('pointerdown', ev => { if (ev.button) return; ev.preventDefault(); ev.stopPropagation(); if (ev.ctrlKey || ev.metaKey) return zoomToLayer(layerById(l.id)); eyeSweep(l); });
+  eye.addEventListener('pointerdown', ev => { if (ev.button) return; ev.preventDefault(); ev.stopPropagation(); if (ev.ctrlKey || ev.metaKey) return zoomToLayer(layerById(l.id)); lySweep('visible', row); });
   eye.onclick = ev => { ev.stopPropagation(); if (ev.detail) return; if (ev.ctrlKey || ev.metaKey) return zoomToLayer(layerById(l.id)); setLayer(l.id, { visible: !l.visible }); };      // (from the keyboard; a mouse press is the sweep's)
   const name = document.createElement('span');
   name.className = 'ly-name'; name.textContent = l.name;
@@ -245,9 +248,7 @@ function layerRow(l) {
     if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); row.click(); }
     else if (ev.key === 'F2') { ev.preventDefault(); ev.stopPropagation(); renameLayer(l, name); }
     else if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
-      const names = [...lyList.querySelectorAll('.ly-name')], to = names[names.indexOf(name) + (ev.key === 'ArrowDown' ? 1 : -1)];
-      ev.preventDefault(); ev.stopPropagation();
-      if (to) to.focus();
+      ev.preventDefault(); ev.stopPropagation(); lyStep(name, ev.key === 'ArrowDown');
     }
   });
   const thumb = layerThumb(l, row);
@@ -298,7 +299,8 @@ function layerRow(l) {
   // (no duplicate / delete buttons on the row: Delete deletes the selected layer, Duplicate is in its right-click menu)
   const lock = document.createElement('button');
   lock.className = 'ly-btn ly-lock' + (l.locked ? ' locked' : ''); lock.innerHTML = lyIcon(l.locked ? 'lock' : 'unlock'); lock.title = l.locked ? 'Unlock' : 'Lock';
-  lock.onclick = ev => { ev.stopPropagation(); setLayer(l.id, { locked: !l.locked }); };
+  lock.onclick = ev => { ev.stopPropagation(); if (!ev.detail) setLayer(l.id, { locked: !l.locked }); };
+  lySweepOn(lock, 'locked', row);
   row.append(lock);
   row.onclick = () => {
     if (isBox(l)) moveToolFor();
@@ -331,23 +333,75 @@ function layerRow(l) {
 const boardRowsUsed = new Set();      // (rows handed out in this render)
 const boardRowOf = new WeakMap();      // artboard -> its row, kept while its name, size and selection stay
 function boardRow(b) {
-  const [pw0, ph0] = boardPx(b), key = [b.name, pw0, ph0, selBoard() === b, b.color || ''].join(''), had = boardRowOf.get(b);
+  const [pw0, ph0] = boardPx(b), key = [b.name, pw0, ph0, selBoard() === b, b.color || '', !!b.folded, boardKids(b.id).length > 0].join(''), had = boardRowOf.get(b);
   if (had && had._key === key && !boardRowsUsed.has(had)) { boardRowsUsed.add(had); return had; }      // (a row is handed out once a render; boardsTogether keeps a board's layers in one run)
   const row = boardRowBuild(b);
   row._key = key; boardRowOf.set(b, row); boardRowsUsed.add(row);
   return row;
 }
 function boardRowBuild(b) {
-  const [pw, ph] = boardPx(b), row = mk('div', { className: 'ly-frame' + (selBoard() === b ? ' on' : ''), title: b.name + ': artboard (click to select it)', tabIndex: 0 });
+  const [pw, ph] = boardPx(b), row = mk('div', { className: 'ly-frame' + (selBoard() === b ? ' on' : ''), title: b.name + ': artboard (click to select it, double-click to rename)', tabIndex: 0 });
   row.dataset.board = b.id; row.setAttribute('role', 'button');
   if (boardColor(b)) { row.classList.add('tagged'); row.style.setProperty('--bc', boardColor(b)); }
-  row.append(mk('span', { className: 'ly-frame-ico', innerHTML: '<svg viewBox="0 0 16 16"><path d="M4.5 1.5v13M11.5 1.5v13M1.5 4.5h13M1.5 11.5h13"/></svg>' }),
-    mk('span', { className: 'ly-frame-name', textContent: b.name }), mk('span', { className: 'ly-frame-size', textContent: pw + ' × ' + ph }));
+  // its layers folded away and back, as a group's (Alt: every artboard)
+  const has = boardKids(b.id).length > 0, fold = mk('button', { className: 'ly-btn ly-fold' + (b.folded ? '' : ' open'), type: 'button', title: (b.folded ? 'Unfold' : 'Fold') + ' the artboard (Alt: all of them)', innerHTML: `<svg viewBox="0 0 16 16">${GR_CARET}</svg>` });
+  fold.style.visibility = has ? '' : 'hidden';
+  fold.onclick = ev => { ev.stopPropagation(); boardFold(b, !b.folded, ev.altKey); };
+  const name = mk('span', { className: 'ly-frame-name', textContent: b.name });
+  row.append(fold, mk('span', { className: 'ly-frame-ico', innerHTML: '<svg viewBox="0 0 16 16"><path d="M4.5 1.5v13M11.5 1.5v13M1.5 4.5h13M1.5 11.5h13"/></svg>' }),
+    name, mk('span', { className: 'ly-frame-size', textContent: pw + ' × ' + ph }));
   const pick = () => { if (tool !== 'board' && tool !== 'move') setTool('move'); selectBoard(b.id); renderLayers(); };
   row.onclick = pick;
+  row.ondblclick = ev => { if (ev.target.closest('button')) return; ev.stopPropagation(); boardRename(b); };
   row.oncontextmenu = ev => { ev.preventDefault(); pick(); boardColorMenu(b, ev.clientX, ev.clientY); };      // (right-click: its colour label)
-  row.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); pick(); } });
+  row.addEventListener('keydown', ev => {
+    if (ev.target !== row) return;
+    const k = ev.key;
+    if (!['Enter', ' ', 'F2', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) return;
+    ev.preventDefault(); ev.stopPropagation();
+    if (k === 'F2') boardRename(b);
+    else if (k === 'ArrowUp' || k === 'ArrowDown') lyStep(row, k === 'ArrowDown');
+    else if (k === 'ArrowLeft' || k === 'ArrowRight') { boardFold(b, k === 'ArrowLeft'); lyList.querySelector(`.ly-frame[data-board="${b.id}"]`)?.focus(); }
+    else pick();
+  });
+  // a layer or a group dropped on it: onto the artboard, over what is there (app-groups.js)
+  row.addEventListener('dragover', ev => { if (![...ev.dataTransfer.types].includes('text/x-typegen-layer')) return; ev.preventDefault(); row.classList.add('drop-in'); });
+  row.addEventListener('dragleave', () => row.classList.remove('drop-in'));
+  row.addEventListener('drop', ev => {
+    const id = ev.dataTransfer.getData('text/x-typegen-layer'), bd = boardById(b.id);
+    row.classList.remove('drop-in');
+    if (!id || !bd) return;
+    ev.preventDefault(); ev.stopPropagation();
+    lyDrop(id, null, boardKids(bd.id).pop() || null, true, bd);
+  });
   return row;
+}
+function boardFold(b, to, all) { for (const x of all ? boardList() : [b]) if (to) x.folded = true; else delete x.folded; renderLayers(); scheduleSave(); }
+function boardRename(b) {
+  if (!layout.layers.open) togglePanel('layers', true);
+  renderLayers();
+  const row = lyList.querySelector(`.ly-frame[data-board="${b.id}"]`), el = row && row.querySelector('.ly-frame-name');
+  if (!el) return;
+  row.scrollIntoView({ block: 'nearest' });
+  const input = mk('input', { className: 'ly-rename', value: b.name, maxLength: 40 });
+  input.setAttribute('aria-label', 'Artboard name');
+  el.replaceWith(input); input.focus(); input.select();
+  let done = false;
+  const finish = keep => { if (done) return; done = true; const v = input.value.trim(), now = boardById(b.id); if (input.isConnected) input.replaceWith(el); if (keep && v && now && v !== now.name) setBoard(now, { name: v }); renderLayers(); };
+  input.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') finish(true); if (ev.key === 'Escape') finish(false); });
+  input.addEventListener('blur', () => finish(true));
+  for (const t of ['click', 'dblclick']) input.addEventListener(t, ev => ev.stopPropagation());
+}
+// Up / Down from a row's name to the next: layers, groups and artboards
+function lyStep(from, down) {
+  const all = [...lyList.querySelectorAll('.ly-name, .ly-frame')], to = all[all.indexOf(from) + (down ? 1 : -1)];
+  if (to) to.focus();
+}
+// the selected layer is out of sight in a folded group or artboard: that row says so
+function lyHolds(cur) {
+  const row = cur && !selBoard() && lyHid(cur) ? lyRowFor(cur) : null;
+  for (const r of lyList.querySelectorAll('.holds')) if (r !== row) r.classList.remove('holds');
+  if (row) row.classList.add('holds');
 }
 
 // the selection changed, the layers did not: move the highlight on the rows that are there, refresh what follows the
@@ -364,31 +418,40 @@ function syncLayerSelection() {
     const l = layerById(r.dataset.id);
     r.classList.toggle('on', l === cur);
     r.querySelector('.ly-name')?.setAttribute('aria-pressed', l === cur ? 'true' : 'false');
-    r.classList.toggle('ink-active', l.kind === 'ink' && l.id === font.design.active && l !== cur);
+    r.classList.toggle('ink-active', l.kind === 'ink' && !l.adjust && l.id === font.design.active && l !== cur);
   }
+  lyHolds(cur); lyScrollTo(cur);
   if (layout.props.open) renderProps();
   renderColours(); syncTextBar();
   if (layout.material.open) syncMaterial();
   return true;
 }
-// Eyes in one stroke: press an eye and drag over the other rows; each one crossed is shown or hidden like the first.
-function eyeSweep(first) {
-  const want = !first.visible, done = new Set();
+// Eyes or locks in one stroke: press one and drag over the other rows; each one crossed, a layer or a group, is shown or
+// hidden, locked or unlocked like the first. key: 'visible' | 'locked'
+function lySweep(key, row0) {
+  const val = o => (o.kind || key === 'visible' ? !!o[key] : groupLayers(o.id).every(l => l.locked)), of = row => (row.dataset.id ? layerById(row.dataset.id) : groupById(row.dataset.group));
+  const first = of(row0);
+  if (!first) return;
+  const want = !val(first), done = new Set(), many = key === 'locked' && first.kind && msIds().includes(first.id) ? msLayers() : null;      // (one of several selected: the lock is for all of them)
   checkpoint();
-  const put = l => {
-    if (done.has(l.id)) return;
-    done.add(l.id);
-    if (l.visible === want) return;
-    l.visible = want;
-    const row = [...lyList.children].find(r => r.dataset.id === l.id);
-    if (row) { row.classList.toggle('off', !want); const eye = row.querySelector('.ly-btn'); if (eye) { eye.innerHTML = lyIcon(want ? 'eye' : 'eyeOff'); eye.title = (want ? 'Hide' : 'Show') + ' (Ctrl: zoom to it)'; } }
+  const put = (o, row) => {
+    if (done.has(o.id)) return;
+    done.add(o.id);
+    if (val(o) === want) return;
+    if (!o.kind) { if (key === 'visible') groupShow(o, want); else for (const l of groupLayers(o.id)) l.locked = want; }
+    else o[key] = want;
+    if (!o.kind || many) { renderLayers(); draw(); return; }      // (its layers' rows change too)
+    if (row && key === 'visible') { row.classList.toggle('off', !want); const eye = row.querySelector('.ly-eye'); if (eye) { eye.innerHTML = lyIcon(want ? 'eye' : 'eyeOff'); eye.title = (want ? 'Hide' : 'Show') + ' (Ctrl: zoom to it)'; } }
+    if (row && key === 'locked') { const b = row.querySelector('.ly-lock'); if (b) { b.innerHTML = lyIcon(want ? 'lock' : 'unlock'); b.title = want ? 'Unlock' : 'Lock'; b.classList.toggle('locked', want); } }
     draw();
   };
-  put(first);
-  const move = e => { const row = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('#layerList .ly-row'); const l = row && layerById(row.dataset.id); if (l) put(l); };
+  if (many) for (const l of many) { l.locked = want; done.add(l.id); }
+  if (many) { renderLayers(); draw(); } else put(first, row0);
+  const move = e => { const row = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('#layerList .ly-row, #layerList .ly-grp'), o = row && of(row); if (o) put(o, row); };
   const up = () => { removeEventListener('pointermove', move, true); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true); renderLayers(); scheduleSave(); };
   addEventListener('pointermove', move, true); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
 }
+function lySweepOn(b, key, row) { b.addEventListener('pointerdown', ev => { if (ev.button) return; ev.preventDefault(); ev.stopPropagation(); lySweep(key, row); }); }
 function renameLayer(l, el) {
   const input = document.createElement('input');
   input.className = 'ly-rename'; input.value = l.name; input.maxLength = 40; input.setAttribute('aria-label', 'Layer name');
@@ -412,8 +475,10 @@ function renameLayer(l, el) {
 }
 // Rename from a menu, or F2: the selected layer's or group's name in its row, the Layers window and the groups round it opened for it
 function renameSel() {
-  const g = currentGroup(), l = currentLayer(), up = groupById(g ? g.parent : l.group);
+  if (selBoard()) return boardRename(selBoard());
+  const g = currentGroup(), l = currentLayer(), up = groupById(g ? g.parent : l.group), bd = boardOf(l);
   if (!layout.layers.open) togglePanel('layers', true);
+  if (bd) delete bd.folded;
   if (up) for (const x of groupChain(up)) x.open = true;
   renderLayers();
   const row = [...lyList.querySelectorAll('.ly-row, .ly-grp')].find(r => g ? r.dataset.group === g.id : r.dataset.id === l.id), name = row && row.querySelector('.ly-name');
@@ -425,36 +490,25 @@ function renameSel() {
 $('#lyAdd').onclick = addInkLayer;
 $('#lyPlace').onclick = () => $('#mediaIn').click();
 // what is used now and then sits one step away: the ⋯ button and a right-click on a row
+// One layer has the rows several have, in the same order (name and copy, group, show and lock, mask, arrange, style), then what
+// only it can do, then the new ones. (It had a list of its own: 22 rows with New on top, Hide and Lock far apart, no Group, no mask)
 function layerMenu(x, y) {
-  const l = currentLayer(), i = layerIndex(l.id), n = font.design.layers.length;
+  const l = currentLayer(), bd = boardOf(l), have = new Set(), rows = layerMenuItems(true);
+  for (const it of rows) if (it.label) have.add(it.label);
+  if (bd) rows.splice(rows.findIndex(it => /clipping mask$/.test(it.label)) + 1, 0, { label: `Keep on “${bd.name}”`, checked: !!l.pin, run: () => setLayer(l.id, { pin: l.pin ? undefined : true }) });      // (wherever its middle is: app-boards.js)
   openPop([
-    { label: 'New drawing layer', run: addInkLayer },
-    { label: 'New text', kbd: 'T', run: () => setTool('text') },
-    { label: 'Place image, GIF or video…', run: () => $('#mediaIn').click() },
+    ...rows,
+    ...[mediaReplaceRow(l),             // (another picture in its place: app-media.js)
+      ...inkVecRow(l), pathRow([l]),    // (Convert to vector shape, to path: app-vector.js)
+      { label: 'Copy as SVG', run: () => copySVG(l) },
+      ...bsRows(l).map(it => it && { ...it, fold: 'Brush shape' }),      // (Save as brush shape, Make a brush from this shape: app-brushshape.js)
+      ...(typeof tzLookRows === 'function' ? tzLookRows(l) : []),      // (a Tatreez piece's look: Chart / Stitched, app-tatreez.js)
+      ...(typeof tzChartRows === 'function' ? tzChartRows(l, 'Export ') : []),      // (a Tatreez piece's stitch chart: app-tatreez-chart.js)
+    ].filter(it => it && !have.has(it.label)),
     'sep',
-    { label: 'Move up', disabled: i >= n - 1, run: () => moveLayer(l.id, i + 1) },
-    { label: 'Move down', disabled: i <= 0, run: () => moveLayer(l.id, i - 1) },
-    { label: 'Duplicate', kbd: 'Ctrl J', run: () => duplicateLayer(l.id) },
-    { label: 'Rename', kbd: 'F2', run: () => setTimeout(renameSel) },      // (once the menu has gone: it takes the focus with it)
-    { label: 'Layer Style…', kbd: 'Shift F', run: () => openFx({ kind: 'layer', layer: l }) },
-    ...styleRows([l]),                  // (Copy / Paste Layer Style: app-fx.js)
-    { label: 'Copy as SVG', run: () => copySVG(l) },
-    ...inkVecRow(l),                    // (Convert to vector shape: app-vector.js)
-    mediaReplaceRow(l),                 // (another picture in its place: app-media.js)
-    pathRow([l]),                       // (Convert to path: app-vector.js)
-    rasterRow(),                        // (app-raster.js)
-    ...bsRows(l),      // (Save as brush shape, Make a brush from this shape: app-brushshape.js)
-    ...(typeof tzLookRows === 'function' ? tzLookRows(l) : []),      // (a Tatreez piece's look: Chart / Stitched, app-tatreez.js)
-    ...(typeof tzChartRows === 'function' ? tzChartRows(l, 'Export ') : []),      // (a Tatreez piece's stitch chart: app-tatreez-chart.js)
-    (depthIsPic(l) || fxPicBelow(l)) && { svg: picSvg('pic'), label: 'Depth Map & picture…', run: () => openFx({ kind: 'layer', layer: l }, 'depth') },
-    seeThruPic(l) && { svg: `<svg viewBox="0 0 16 16">${SEETHRU_ICON}</svg>`, label: seeThruLabel(l), run: () => seeThru(l, x, y) },
-    pmPicItem(l),      // (app-frame3d-match.js)
-    { label: l.locked ? 'Unlock' : 'Lock', run: () => setLayer(l.id, { locked: !l.locked }) },
-    ...clipAlphaItems(l),      // (clip to the layer below, Lock transparent pixels: app-alphalock.js)
-    ...(boardOf(l) ? [{ label: `Keep on “${boardOf(l).name}”`, checked: !!l.pin, run: () => setLayer(l.id, { pin: l.pin ? undefined : true }) }] : []),      // (wherever its middle is: app-boards.js)
-    { label: l.visible ? 'Hide' : 'Show', run: () => setLayer(l.id, { visible: !l.visible }) },
-    'sep',
-    { label: `Delete “${l.name}”`, kbd: 'Del', run: () => deleteLayer(l.id) },
+    { label: 'New drawing layer', fold: 'New', run: addInkLayer },
+    { label: 'New text', fold: 'New', kbd: 'T', run: () => setTool('text') },
+    { label: 'Place image, GIF or video…', fold: 'New', run: () => $('#mediaIn').click() },
   ].filter(Boolean), x, y, false, 'layerMenu');
 }
 $('#lyMore').onclick = e => { if (justClosed('layerMenu')) return; const r = e.currentTarget.getBoundingClientRect(); layerMenu(r.right - 220, r.bottom + 4); };
@@ -542,7 +596,16 @@ function holdTo(now, kept) {
   }
   return hit;
 }
-function pSlider(icon, title, min, max, step, get, set, fmt = v => String(v)) {
+// what a double-click on a setting's name puts it back to (app-scrub.js): a number of its own, or, for the settings of a
+// modifier or a style, what it was added with: s is given those numbers for a moment and asked (its choices stay as they are)
+let settingStart = null;
+function withStart(s, fresh, build) {
+  const put = (o, from) => { for (const k of Object.keys({ ...o, ...from })) { const a = o[k], b = from[k]; if (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a)) put(a, b); else if (typeof a === 'number' || (a === undefined && typeof b === 'number')) { if (typeof b === 'number') o[k] = b; else delete o[k]; } } };
+  const was = settingStart;
+  settingStart = get => { const kept = JSON.parse(JSON.stringify(s)); put(s, fresh()); try { return get(); } finally { put(s, kept); } };
+  try { return build(); } finally { settingStart = was; }
+}
+function pSlider(icon, title, min, max, step, get, set, fmt = v => String(v), start) {
   // Modifier controls use a number input so the old slider's maximum never limits entry or scrubbing.
   const numeric = modifierFields, limit = numeric && modifierLimit;
   const input = mk('input', { type: numeric ? 'number' : 'range', step, title }), out = mk('output', { textContent: fmt(get()) });
@@ -550,9 +613,10 @@ function pSlider(icon, title, min, max, step, get, set, fmt = v => String(v)) {
   if (!numeric) input.max = max;
   input.value = get();
   const field = mk('div', { className: 'vfield' }, input, out);
+  if (start !== undefined) input.resetTo = () => start; else if (settingStart) { const f = settingStart; input.resetTo = () => f(get); }
   if (numeric) {
     input.dataset.scrubNumber = '';
-    input.setAttribute('aria-description', 'Drag to adjust. Alt-drag for finer steps. Double-click or press Enter to type.');
+    input.setAttribute('aria-description', 'Drag to adjust. Alt-drag for finer steps. Click the value or press Enter to type.' + (input.resetTo ? ' Double-click the name to reset.' : ''));
   }
   // typed values are in the units shown on the field, the few settings kept in other units too
   if (fmt === pxOf) input.dataset.scrubScale = Z100;
@@ -561,6 +625,7 @@ function pSlider(icon, title, min, max, step, get, set, fmt = v => String(v)) {
   field.dataset.name = tinyName(shortName(title));      // (the name beside the box; the full one is the tooltip)
   field.toggleAttribute('data-long', field.dataset.name.length > 8);      // (a long name: the field takes a whole row, styles.css)
   field.title = title;
+  if (input.resetTo && icon !== 'opacity') input.title += ' · double-click the name: back to its start';
   const sync = () => { if (!numeric) field.style.setProperty('--p', clamp((+input.value - min) / ((max - min) || 1) * 100, 0, 100) + '%'); out.textContent = fmt(+input.value); input.setAttribute('aria-valuetext', out.textContent); };
   input.setAttribute('aria-label', title);
   const apply = () => {
@@ -624,6 +689,13 @@ const tbWord = (sign, title) => { const s = mk('span', { textContent: sign }); s
 const pxOf = v => Math.round(v * Z100) + 'px';
 const pct = v => v + '%';
 
+// a section's head: a press folds it
+function propHead(k, title, icon) {
+  const folded = lyFolded.has(k), head = mk('button', { className: 'ly-sechead' + (folded ? ' folded' : ''), title, type: 'button', innerHTML: `<svg viewBox="0 0 16 16">${PI[icon]}</svg>` });
+  head.dataset.label = shortName(title); head.setAttribute('aria-expanded', folded ? 'false' : 'true');
+  head.onclick = () => { if (lyFolded.has(k)) lyFolded.delete(k); else lyFolded.add(k); renderProps(); };
+  return head;
+}
 function renderProps() {
   if (in3d()) return m3dProps();      // (the 3D mode: only its scene's sections, app-mode3d.js)
   const l = currentLayer(), ink = l.kind === 'ink';
@@ -632,13 +704,11 @@ function renderProps() {
   const many = bd ? 0 : msIds().length, grp = many && typeof currentGroup === 'function' && currentGroup();
   const shapes = many && ['vec', 'shape'].includes(l.kind) ? vecAll(l).length : 0;
   if (many) out.push(mk('div', { className: 'ly-many', textContent: `${grp ? `“${grp.name}”, ${many}` : many} layers selected. ${shapes > 1 ? `Fill and stroke are for the ${shapes} shapes, the rest` : 'These settings are'} for “${l.name}” only.` }));
+  if (bd) out.push(boardProps(bd));      // (app-boards.js)
   if (l.adjust && !bd) out.push(adjProps(l));      // an adjustment layer: its settings only (app-adjust.js)
   for (const [k, title] of l.adjust || bd ? [] : LY_SECTIONS) {
-    if ((k === 'vec' && !['vec', 'shape'].includes(l.kind)) || (k === 'tf' && l.kind !== 'media') || ((k === 'type' || k === 'letters') && l.kind !== 'text') || (k === 'stack' && !stkKind(l)) || (k === 'tatreez' && !(typeof tzOn === 'function' && tzOn(l)))) continue;
-    const folded = lyFolded.has(k);
-    const head = mk('button', { className: 'ly-sechead' + (folded ? ' folded' : ''), title, type: 'button', innerHTML: `<svg viewBox="0 0 16 16">${PI[k]}</svg>` });
-    head.dataset.label = shortName(title); head.setAttribute('aria-expanded', folded ? 'false' : 'true');
-    head.onclick = () => { if (lyFolded.has(k)) lyFolded.delete(k); else lyFolded.add(k); renderProps(); };
+    if ((k === 'vec' && !['vec', 'shape'].includes(l.kind)) || (k === 'wild' && (l.kind !== 'wild' || l.locked)) || (k === 'tf' && l.kind !== 'media') || ((k === 'type' || k === 'letters') && l.kind !== 'text') || (k === 'stack' && !stkKind(l)) || (k === 'tatreez' && !(typeof tzOn === 'function' && tzOn(l)))) continue;
+    const folded = lyFolded.has(k), head = propHead(k, title, k);
     out.push(mk('section', { className: 'ly-sec2' }, head, ...(folded ? [] : [mk('div', { className: 'ly-pbody' + (k === 'stack' ? ' stk-list' : '') }, ...(k === 'stack' ? stackRows(l) : sectionRows(k, l, ink)))])));
   }
   if (typeof f3dPropSections === 'function' && !bd) out.push(...f3dPropSections(l));      // (a 3D frame's own sections: app-frame3d-props.js)
@@ -657,14 +727,14 @@ function sectionRows(key, l, ink) {
     const bare = row => { row.classList.add('ly-bare'); return row; };
     const pair = (...rows) => mk('div', { className: 'ly-pair' }, ...rows.filter(Boolean));
     const dyn = textDyn(l), curve = textCurve(l), block = dyn === 'block', warp = dyn === 'warp', box = !!l.bw;
-    const px = (icon, title, k, min, max) => pSlider(icon, title, min, max, 1, () => Math.round((l[k] || 0) * Z100), v => { if (v) l[k] = v / Z100; else delete l[k]; }, v => v + 'px');
+    const px = (icon, title, k, min, max) => pSlider(icon, title, min, max, 1, () => Math.round((l[k] || 0) * Z100), v => { if (v) l[k] = v / Z100; else delete l[k]; }, v => v + 'px', 0);
     const flag = (icon, title, k) => pToggle(icon, title, () => !!l[k], v => { if (v) l[k] = true; else delete l[k]; live(); });
-    const wordGap = pSlider('wordgap', 'Word gap: extra space between words', -20, 200, 1, () => Math.round((l.wordGap || 0) * 100), v => { if (v) l.wordGap = v / 100; else delete l.wordGap; }, pct);
+    const wordGap = pSlider('wordgap', 'Word gap: extra space between words', -20, 200, 1, () => Math.round((l.wordGap || 0) * 100), v => { if (v) l.wordGap = v / 100; else delete l.wordGap; }, pct, 0);
     // Font, style, size, italic, colour and left / centre / right are on the options bar, which shows whenever a text
     // layer is selected; shape, its main settings and spacing are on the Dynamic text bar while it shows (dynBarOn).
     // Here: what neither bar has.
     const bar = dynBarOn();
-    if (!bar) body.push(pair(pSlider('leading', 'Line height', 60, 300, 1, () => Math.round(l.leading * 100), v => { l.leading = v / 100; }, pct), pSlider('tracking', 'Letter spacing', -20, 100, 1, () => Math.round(textPart(l).tracking * 100), v => { textPart(l).tracking = v / 100; }, pct)));
+    if (!bar) body.push(pair(pSlider('leading', 'Line height', 60, 300, 1, () => Math.round(l.leading * 100), v => { l.leading = v / 100; }, pct, 120), pSlider('tracking', 'Letter spacing', -20, 100, 1, () => Math.round(textPart(l).tracking * 100), v => { textPart(l).tracking = v / 100; }, pct, 0)));
     const align = (a, title) => pToggle(a === 'left' || a === 'center' || a === 'right' ? 'align' + a : a.replace('-', ''), title, () => l.align === a, () => { l.align = a; live(); });
     const just = curve ? [align('justify', 'Justify: spread every line over its whole curve')]
         : box && !block && !warp ? [align('justify', 'Justify, last line left'), align('justify-center', 'Justify, last line centred'), align('justify-right', 'Justify, last line right'), align('justify-all', 'Justify all lines')] : [];
@@ -703,7 +773,7 @@ function sectionRows(key, l, ink) {
     // text over and over (texture), and the layer above shown only inside the letters (mask)
     const live = () => { if (textEd && textEd.l === l) placeTextEditor(); };
     const pair = (...rows) => mk('div', { className: 'ly-pair' }, ...rows.filter(Boolean));
-    const val = (icon, title, k, min, max, mul, fmt, def = 0) => pSlider(icon, title, min, max, 1, () => Math.round((l[k] == null ? def : l[k]) * mul), v => { if (v || def) l[k] = v / mul; else delete l[k]; }, fmt);
+    const val = (icon, title, k, min, max, mul, fmt, def = 0) => pSlider(icon, title, min, max, 1, () => Math.round((l[k] == null ? def : l[k]) * mul), v => { if (v || def) l[k] = v / mul; else delete l[k]; }, fmt, def * mul);
     body.push(pair(val('jitrot', 'Scatter turn: each letter turned by chance, up to this many degrees', 'jitRot', 0, 90, 1, v => v + '°'), val('jitshift', 'Scatter shift: each letter moved off its line by chance', 'jitShift', 0, 100, 100, pct)));
     body.push(pair(val('jitsize', 'Scatter size: each letter larger or smaller by chance', 'jitSize', 0, 90, 100, pct),
       textJit(l) ? tools(pAction('shuffle', 'Shuffle: scatter the letters another way', () => { checkpoint(); l.jitSeed = ((l.jitSeed | 0) + 1) % 99999; live(); propDone(); })) : null));
@@ -724,7 +794,7 @@ function sectionRows(key, l, ink) {
       if (!v) { delete l.echoN; return; }
       if (!l.echoN && l.echoX == null && l.echoY == null) { l.echoX = 0; l.echoY = Math.round(l.size * 0.35 * 100) / 100; }      // (the first time: a step down the page)
       l.echoN = v;
-    }), l.echoN ? val('echofade', 'Echo fade: how opaque each copy is against the one before', 'echoFade', 0, 100, 100, pct, 0.75) : null));
+    }, String, 0), l.echoN ? val('echofade', 'Echo fade: how opaque each copy is against the one before', 'echoFade', 0, 100, 100, pct, 0.75) : null));
     if (l.echoN) {
       body.push(pair(pSlider('echox', 'Echo step across', -300, 300, 1, () => Math.round((l.echoX || 0) * Z100), v => { l.echoX = v / Z100; }, v => v + 'px'), pSlider('echoy', 'Echo step down', -300, 300, 1, () => Math.round((l.echoY || 0) * Z100), v => { l.echoY = v / Z100; }, v => v + 'px')));
     }
@@ -755,9 +825,10 @@ function renderLyTop() {
 const tfBar = mk('div', { id: 'tfBar', hidden: true });
 $('#optBar').append(tfBar);
 // one number field of the bar: scrubbed or typed, one undo step for the whole change
-function tfNum(label, title, get, set) {
+function tfNum(label, title, get, set, start) {
   const input = mk('input', { type: 'number', step: 1, value: get(), title });
   input.setAttribute('aria-label', title);
+  if (start !== undefined) input.resetTo = () => start;
   input.addEventListener('input', () => { const v = +input.value; if (input.value === '' || !Number.isFinite(v)) return; propStart(); set(clamp(v, -1e8, 1e8)); draw(); });      // (typed on and on, a number went past what a file keeps)
   input.addEventListener('change', propEnd);
   input.addEventListener('keydown', ev => { if (ev.key === 'Enter') input.blur(); });
@@ -794,14 +865,14 @@ function syncTfBar() {
     tfBar.hidden = false;
     if (tfBar.contains(document.activeElement) && document.activeElement.matches('input')) return;
     tfBar.replaceChildren(
-      tfNum('∠', 'Turn the drawing (degrees, clockwise)', () => Math.round((ink._rot || 0) * 10) / 10, v => turnInk(ink, v, ink._skx || 0)),
-      tfNum('▱', 'Slant the drawing sideways (degrees)', () => Math.round((ink._skx || 0) * 10) / 10, v => turnInk(ink, ink._rot || 0, clamp(v, -80, 80))));
+      tfNum('∠', 'Turn the drawing (degrees, clockwise)', () => Math.round((ink._rot || 0) * 10) / 10, v => turnInk(ink, v, ink._skx || 0), 0),
+      tfNum('▱', 'Slant the drawing sideways (degrees)', () => Math.round((ink._skx || 0) * 10) / 10, v => turnInk(ink, ink._rot || 0, clamp(v, -80, 80)), 0));
     return;
   }
   tfBar.hidden = !on;
   if (!on || (tfBar.contains(document.activeElement) && document.activeElement.matches('input'))) return;      // (never rebuilt under a number being typed)
   const m = l.media, pic = l.kind === 'media', sized = isBox(l) && l.kind !== 'text', linked = sized && !['vec', 'shape'].includes(l.kind), keep = () => linked && ui.keepAspect !== false;      // (shapes: each side alone)
-  const deg = (label, title, key, lo, hi) => num(label, title, () => Math.round((l[key] || 0) * 10) / 10, v => { const d = key === 'rot' ? ((v % 360) + 360) % 360 : clamp(v, lo, hi); if (d) l[key] = d; else delete l[key]; });
+  const deg = (label, title, key, lo, hi) => num(label, title, () => Math.round((l[key] || 0) * 10) / 10, v => { const d = key === 'rot' ? ((v % 360) + 360) % 360 : clamp(v, lo, hi); if (d) l[key] = d; else delete l[key]; }, 0);
   const num = tfNum;
   const parts = [num('X', 'X position (px)', () => Math.round(l.x * Z100), v => { l.x = v / Z100; }), num('Y', 'Y position (px)', () => Math.round(l.y * Z100), v => { l.y = v / Z100; })];
   if (sized) parts.push(num('W', 'Width (px)', () => Math.round(l.w * Z100), v => { const w = Math.max(1, v) / Z100; if (keep()) l.h *= w / l.w; l.w = w; }),

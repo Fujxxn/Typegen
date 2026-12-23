@@ -451,7 +451,7 @@ function newFillLayer(kind, at) {
 /* ---------------- the tools ---------------- */
 const VEC_TOOLS = { vrect: 'rect', vellipse: 'ellipse', vline: 'line' };
 Object.assign(ICONS, { vrect: '<rect x="2.5" y="3.5" width="11" height="9" rx="1.6"/>', vellipse: '<ellipse cx="8" cy="8" rx="6" ry="5"/>', vline: '<path d="M3 13L13 3"/>', gradient: '<rect x="2.5" y="3.5" width="11" height="9" rx="1.2"/><path d="M5 3.5v9M7 3.5v9M9.5 3.5v9" opacity=".55"/><path d="M4 8h8M4 8l1.8-1.6M4 8l1.8 1.6" stroke-width="1.2"/>' });
-Object.assign(TOOL_INFO, { vrect: ['Rectangle', 'Shift U'], vellipse: ['Ellipse', 'Shift U'], vline: ['Line shape', 'Shift U'], gradient: ['Gradient', 'Shift G'] });
+Object.assign(TOOL_INFO, { vrect: ['Rectangle — drag a box (Shift: square)', 'Shift U'], vellipse: ['Ellipse — drag a box (Shift: circle)', 'Shift U'], vline: ['Line shape — drag a line you can restyle later', 'Shift U'], gradient: ['Gradient — drag the way it runs', 'Shift G'] });
 Object.assign(TOOL_CURSOR, { vrect: 'shapes', vellipse: 'shapes', vline: 'shapes', gradient: 'shapes' });
 Object.assign(AUTO_SELECT, { node: [...AUTO_SELECT.node, 'vec'] });
 // a new one: drag its box (Shift: square, or a line at 45°; Alt: from the middle), or click for 100 px
@@ -469,7 +469,8 @@ function vecNewBox(d) {
 function vecNewEnd(d) {
   let b = vecNewBox(d);
   if (Math.max(b.w, b.h) * view.z < 5 && textPress.n > 1) return draw();      // (the second press of a double-click: one shape, not two in one place)
-  if (Math.max(b.w, b.h) * view.z < 5 || (d.t !== 'line' && Math.min(b.w, b.h) * view.z < 3)) { const s = 100 / view.z; b = d.t === 'line' ? { x: d.at[0], y: d.at[1], w: s, h: 0.001, a: 0 } : { x: d.at[0] - s / 2, y: d.at[1] - s / 2, w: s, h: s }; }
+  if (d.t !== 'line') for (const k of ['w', 'h']) b[k] = Math.max(b[k], 1 / Math.max(view.z, Z100));      // (a thin bar is a bar, a pixel thick at least; a line has no thickness)
+  if (Math.max(b.w, b.h) * view.z < 5) { const s = 100 / view.z; b = d.t === 'line' ? { x: d.at[0], y: d.at[1], w: s, h: 0.001, a: 0 } : { x: d.at[0] - s / 2, y: d.at[1] - s / 2, w: s, h: s }; }
   newVecLayer(d.t, b);
 }
 // corner dots of the selected upright rectangle

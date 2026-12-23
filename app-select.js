@@ -5,7 +5,7 @@
      object    Object selection (hover lights a thing, click takes it; or a box or lasso round it), Quick selection,
                Magic wand, Selection brush (Shift W)
    Each: new, add (Shift), take away (Alt), keep the overlap (Shift Alt). Select menu: All, Deselect, Reselect, Inverse,
-   Subject, Color range, Modify, Grow, Similar, Transform selection, Select and mask, Save / Load selection, hide the edges.
+   Subject, Colour range, Modify, Grow, Similar, Transform selection, Select and mask, Save / Load selection, hide the edges.
    What it is for: a layer mask (the mask button), an adjustment layer's mask, Layer via copy / cut (Ctrl J, Ctrl Shift J),
    copy / cut / paste of pixels, Delete (hides them on any kind of layer: a mask, never destroyed), Fill, Stroke,
    Content-aware fill, and mask painting kept inside it.
@@ -885,7 +885,7 @@ async function pselAware() {
   await rtFillRun(RT);
 }
 
-/* ---------------- Color range ---------------- */
+/* ---------------- Colour range ---------------- */
 // PCR: { src, plus, minus, fuzz, was: the selection before }
 let PCR = null;
 function pcrStart() {
@@ -1110,7 +1110,7 @@ function selectMenuItems() {
     { label: 'All layers', inline: 'Select', short: 'Layers', kbd: 'Ctrl Alt A', run: selectAllLayers },
     'sep',
     { label: 'Subject', run: pselSubject },
-    { label: 'Color range…', run: pcrStart },
+    { label: 'Colour range…', run: pcrStart },
     { label: 'This layer’s pixels', run: () => pselFromLayer(currentLayer()) },
     'sep',
     { label: 'Select and mask…', kbd: 'Ctrl Alt R', disabled: !s, run: psmStart },
@@ -1136,7 +1136,7 @@ addEventListener('contextmenu', e => {
   if (e.target !== cv || !pselTool() || pselBusy()) return;
   e.preventDefault(); e.stopImmediatePropagation();
   if (PLY) return plyDone();
-  const s = pselNow(), keep = s ? /^(Deselect|Inverse|Select and mask|Modify|Transform selection|Layer via|Layer mask|Hide selected|Fill|Stroke|Content-aware|Save selection)/ : /^(All$|Reselect|Subject|Color range|This layer|Load selection)/;
+  const s = pselNow(), keep = s ? /^(Deselect|Inverse|Select and mask|Modify|Transform selection|Layer via|Layer mask|Hide selected|Fill|Stroke|Content-aware|Save selection)/ : /^(All$|Reselect|Subject|Colour range|This layer|Load selection)/;
   openPop(selectMenuItems().filter(i => i !== 'sep' && keep.test(i.label)), e.clientX, e.clientY);
 }, true);
 // the next tool of a slot when one of it is in hand (Photoshop's Shift + letter), else the one last used

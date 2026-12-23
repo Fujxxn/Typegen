@@ -222,7 +222,7 @@ let layoutDlg = null;
 const enterIsOk = dlg => dlg.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); dlg.close('ok'); } });
 function openLayoutDlg(b) {
   b = b || layoutBoard();
-  if (!b) return toast('Make an artboard first (F), then give it a layout grid');
+  if (!b) return toast('Make an artboard first (Shift V), then give it a layout grid');
   const px = 1 / Z100, was = b.layout ? JSON.parse(JSON.stringify(b.layout)) : null;
   checkpoint();
   if (!layoutDlg) {
@@ -260,8 +260,9 @@ function openLayoutDlg(b) {
     return L;
   };
   layoutDlg.querySelector('#lgTitle').textContent = `Layout grid: ${b.name}`;
-  $l('lgPreset').value = '';
-  show(b.layout);
+  // (none yet: 12 columns to start from; one column with nothing round it was a grid nobody could see)
+  $l('lgPreset').value = was ? '' : 'cols12';
+  show(was || TGLayout.PRESETS.cols12(b.w, b.h, px));
   $l('lgRemove').disabled = !was;
   const live = () => { b.layout = read(); if (ui.showGuides === false) ui.showGuides = true; draw(); };
   layoutDlg.oninput = e => { if (e.target.id === 'lgPreset') { if (!e.target.value) return; show(TGLayout.PRESETS[e.target.value](b.w, b.h, px)); } else $l('lgPreset').value = ''; live(); };
@@ -449,7 +450,7 @@ function guideMenuItems() {
     ...SNAP_KINDS.map(([k, name]) => ({ label: 'Snap to ' + name.toLowerCase(), fold: 'Snap', checked: ui.snap !== false && ui.snapTo[k], disabled: ui.snap === false, run: () => setDesignUI({ snapTo: { ...ui.snapTo, [k]: !ui.snapTo[k] } }) })),
     { label: 'Snap labels', fold: 'Snap', checked: ui.snapTo.labels !== false, disabled: ui.snap === false, run: () => setDesignUI({ snapTo: { ...ui.snapTo, labels: !ui.snapTo.labels } }) },
     { label: 'New guide…', fold: 'Guides', run: () => promptGuide(null) },
-    { label: 'Layout grid…', fold: 'Guides', disabled: !(font.design.boards || []).length, run: () => openLayoutDlg() },
+    { label: 'Layout grid…', fold: 'Guides', disabled: !(font.design.boards || []).length, why: 'An artboard has one: make one first (Shift V)', run: () => openLayoutDlg() },
     { label: 'Clear guides', fold: 'Guides', disabled: !guideList().length, run: clearGuides },
   ];
 }

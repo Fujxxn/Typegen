@@ -37,14 +37,14 @@ const CMD_WORDS = [
   [/^File: New (blank|pixel)/, 'make a font, create font, typeface, my own font'],
   [/^File: Open project/, 'load, recent, my work, file'],
   [/^File: Open Photoshop/, 'psd, psb, adobe'],
-  [/^File: Save project/, 'save my work, download project, keep'],
+  [/^File: Save project/, 'save my work, download project, keep, share, send'],
   [/^File: Take snapshot/, 'version, backup, checkpoint'],
   [/^File: Restore snapshot/, 'backup, recover, version history, lost work, autosave, go back'],
-  [/^(File|Export): .*(PNG)/, 'save as png, transparent png, download, save image, save for web, export as'],
-  [/^(File|Export): .*PNG at [24]/, 'high resolution, high res, bigger, larger, retina, scale up'],
+  [/^(File|Export): .*(PNG)/, 'save as png, transparent png, share, download, save image, save for web, export as'],
+  [/^(File|Export): .*PNG at [24]/, 'high resolution, high res, quality, bigger, larger, retina, scale up'],
   [/^Export: Selected layer/, 'export selection, export only this, save one layer, export selected'],
   [/^(File|Export): .*SVG/, 'vector, illustrator, figma, download'],
-  [/^(File|Export): .*PDF/, 'print, vector, press, printer, print shop'],
+  [/^(File|Export): .*PDF/, 'print, vector, press, printer, print shop, save as pdf'],
   [/^(File|Export): .*(JPEG|WebP)/, 'jpg, save as jpg, save image, download, photo'],
   [/^File: Copy picture/, 'copy as png, clipboard'],
   [/^File: Export font/, 'otf, install my font, save font, download font'],
@@ -52,7 +52,7 @@ const CMD_WORDS = [
   [/^Edit: Redo/, 'step forward'],
   [/^Edit: History/, 'undo history, recover, steps, go back, deleted'],
   [/^Edit: Scale design/, 'resize everything, image size, resize all, document size, enlarge'],
-  [/^Edit: Colour Settings/, 'cmyk, icc profile, colour management, print colours'],
+  [/^Edit: Colour settings/, 'cmyk, icc profile, colour management, print colours'],
   [/^Edit: Preferences/, 'settings, options, theme, skin, interface, config'],
   [/^Edit: Cut/, 'clipboard'], [/^Edit: Paste/, 'clipboard, insert'],
   [/^(Edit|Transform): Free transform/, 'resize, scale, rotate, turn, stretch, size, bigger, smaller, enlarge, stretch text, bigger text, bigger picture'],
@@ -70,8 +70,8 @@ const CMD_WORDS = [
   [/^Layer: Merge/, 'flatten, combine, join'], [/^Layer: Stamp/, 'flatten copy'], [/^Layer: Rasterize/, 'convert to picture, flatten, pixels, bitmap'],
   [/^Layer: Copy Layer Style/, 'copy effects, copy style, copy appearance, same style, format painter'], [/^Layer: Paste Layer Style/, 'paste effects, paste style, paste appearance, same style, format painter'],
   [/^Layer: Convert to path/, 'outline, vector, create outlines, outline text, text to outlines, text to shape, convert to shape, expand, expand appearance, vectorize text, curves, convert to curves'], [/^Layer: Convert to vector shape/, 'outline, path, expand, trace, create outlines, vectorise'], [/^Layer: Smart object/, 'component, symbol, convert to smart object'],
-  [/^Select: All$/, 'select everything'], [/^Select: Inverse/, 'invert selection'], [/^Select: Subject/, 'cut out, person, remove background, ai'],
-  [/^Select: Select and mask/, 'refine edge, hair'], [/^Select: Color range/, 'by colour, similar colour'],
+  [/^Select: All$/, 'select everything'], [/^Select: Inverse/, 'invert selection'], [/^Select: Subject/, 'cut out, cutout, person, remove background, ai'],
+  [/^Select: Select and mask/, 'refine edge, hair'], [/^Select: Colour range/, 'color range, by colour, similar colour'],
   [/^View: Show grid/, 'gridlines, hide grid, squares, lines on the background'], [/^View: Show rulers/, 'measure, units'],
   [/^View: Snap/, 'smart guides, magnet, stick'], [/^View: New guide/, 'margin, line'], [/^View: Layout grid/, 'columns, margins, baseline'],
   [/^View: Zoom to (fit|drawing)/, 'fit to screen, see everything, centre view, find my drawing, lost, show all'], [/^View: Zoom to 100/, 'actual size, real size'],
@@ -85,7 +85,7 @@ const CMD_WORDS = [
   [/^Window: 3D Render/, 'chrome, realistic, light, metal'], [/^Window: Material/, 'chrome, gold, texture, gel'],
   [/^Help: Shortcuts/, 'keyboard, hotkeys, keys, help, how to, tutorial, guide, manual'],
   [/^Tool: Move/, 'select, selection tool, arrow, pointer, drag'], [/^Tool: Hand/, 'pan, scroll'], [/^Tool: Text/, 'type tool, add text, write, words, label, heading, font'],
-  [/^Tool: Artboard/, 'canvas size, page size, document size, image size, frame, a4, letter, instagram, story, poster, banner, new page, second page, duplicate page, copy artboard, business card, dimensions, landscape, portrait, millimetres, inches, units, bleed'],
+  [/^Tool: Artboard/, 'canvas size, page size, document size, image size, frame, a4, letter, instagram, story, poster, banner, new page, second page, duplicate page, copy artboard, business card, dimensions, landscape, portrait, millimetres, inches, units, bleed, dpi, resolution'],
   [/^Tool: Shape layer/, 'star, polygon, triangle, arrow, speech bubble, badge, heart, custom shape, circle, square'],
   [/^Tool: Rectangle$/, 'square, box, draw a rectangle, button, rounded corners, frame for a photo'], [/^Tool: Ellipse$/, 'circle, oval, round, ring'], [/^Tool: Line shape/, 'straight line, arrow, rule, divider, dashed line, dotted line'],
   [/^Tool: Shape builder/, 'pathfinder, unite, subtract, intersect, exclude, boolean, union, merge shapes, combine shapes, cut out'],
@@ -96,15 +96,32 @@ const CMD_WORDS = [
   [/^Tool: Magic wand/, 'select by colour, background'], [/^Tool: (Quick|Object) selection/, 'cut out, select subject, remove background'], [/^Tool: .*[Ll]asso/, 'freehand selection, cut out'],
   [/^Tool: Rectangular marquee/, 'select area, box selection'], [/^Tool: Selection brush/, 'mask, paint selection'], [/^Tool: 3D frame/, 'cube, 3d object, model, import 3d, obj, glb'],
   [/^Mode: Font/, 'make a font, create a typeface, glyph editor, otf'], [/^Mode: Lettering/, 'logo, wordmark, draw a word'], [/^Mode: 3D/, 'blender, model, scene'], [/^Mode: Design/, 'canvas, photoshop, layers'],
-  [/^Picture: Remove background/, 'cut out, background remover, transparent background, isolate, knock out, delete background'], [/^Picture: Erase/, 'remove object, magic eraser, inpaint, generative fill, clean up, remove text'],
+  [/^Picture: Remove background/, 'cut out, cutout, background remover, transparent background, isolate, knock out, delete background'], [/^Picture: Erase/, 'remove object, magic eraser, inpaint, generative fill, clean up, remove text'],
   [/^Picture: Select object/, 'cut out, isolate, segment'], [/^Picture: Remove backdrop/, 'remove background, glass, transparent, cut out'], [/^Picture: (Content-aware fill|Spot)/, 'remove object, inpaint, fix'], [/^Picture: Depth/, '3d photo, relight, blur background, text behind subject'],
   [/^Adjustment layer: Brightness/, 'lighten, darken, exposure, brighter, lighter photo, darker photo, brighten picture'], [/^Adjustment layer: Black/, 'grayscale, greyscale, monochrome, desaturate, remove colour'],
-  [/^Adjustment layer: Hue/, 'recolour, change colour, desaturate, tint'], [/^Adjustment layer: Invert/, 'negative'], [/^Adjustment layer: Gradient Map/, 'duotone'], [/^Adjustment layer: Vibrance/, 'more colour'], [/^Adjustment layer: Color Balance/, 'white balance, warmth, temperature'],
+  [/^Adjustment layer: Hue/, 'recolour, change colour, desaturate, tint'], [/^Adjustment layer: Invert/, 'negative'], [/^Adjustment layer: Gradient Map/, 'duotone'], [/^Adjustment layer: Vibrance/, 'more colour'], [/^Adjustment layer: Colour Balance/, 'white balance, warmth, temperature'],
   [/^Layer Style: Layer Style/, 'effects, fx, blending options'], [/^Layer Style: Stroke/, 'outline, border, edge'], [/^Layer Style: Drop Shadow/, 'shadow, elevation'], [/^Layer Style: Bevel/, 'emboss, 3d, raised'], [/^Layer Style: Outer Glow/, 'neon, light'], [/^Layer Style: Colour Overlay/, 'recolour, tint, change colour'],
   [/^Effect: Volume/, 'extrude, 3d text, make 3d, depth, thickness'], [/^Effect: 3D Model/, 'inflate, make 3d, mesh'], [/^Effect: Colour & blur/, 'gaussian blur, soften, saturation, grayscale, hue'], [/^Effect: Array/, 'repeat, pattern, tile, copies, step and repeat'],
   [/^Effect: Mirror/, 'symmetry, reflect, flip'], [/^Effect: Solidify/, 'outline, offset path, thicken'], [/^Effect: Grain/, 'noise, texture, film'], [/^Effect: ASCII/, 'halftone, text art, dither'], [/^Effect: Dot matrix/, 'halftone, dots'], [/^Effect: Material/, 'chrome, gold, metal, plastic, texture'], [/^Effect: (Displace|Wave|Warp)/, 'distort, liquify, ripple'], [/^Effect: Block shadow/, 'long shadow, extrude'], [/^Effect: Smooth/, 'round corners, soften'], [/^Effect: Fractal/, 'reeded glass, ribbed glass, blur'],
   [/^Preferences: Interface/, 'theme, skin, dark mode, settings'], [/^Preferences: Brush AI/, 'snap brain'],
 ];
+// Everyday words that are in many names, and the row they mean most often: it comes first when it can be run (typed alone)
+const CMD_FIRST = [
+  [/^(color|recolor)$/, /^Colour: Fill colour/], [/^background$/, /^Colour: Background colour/], [/^(photo|picture|image|import|insert|place)$/, /^File: Place image/], [/^(outline|border)$/, /^Layer Style: Stroke/],
+  [/^circle$/, /^Tool: Ellipse/], [/^(square|box)$/, /^Tool: Rectangle$/], [/^arrow$/, /^Tool: Line shape/], [/^(frame|canvas size|page)$/, /^Tool: Artboard/], [/^select(ion)?$/, /^Tool: (Move|Rectangular marquee)/],
+  [/^(mirror|reflect)$/, /^Edit: Flip horizontally/], [/^grid$/, /^View: Show grid/], [/^guides?$/, /^View: Show guides/], [/^layer$/, /^Layer: New layer$/], [/^text$/, /^Tool: Text$/], [/^(font|typeface)$/, /^Text: Font…/],
+  [/^(jpg|jpeg)$/, /^File: Export JPEG/], [/^(settings|options)$/, /^Edit: Preferences/], [/^clear$/, /^(Edit: Clear glyph|File: New design canvas)/], [/^align$/, /^Layer: Align/], [/^(size|scale)$/, /^Edit: Free transform/],
+  [/^(hue|saturation)$/, /^Adjustment layer: Hue/], [/^contrast$/, /^Adjustment layer: Brightness/], [/^(subtract|union)$/, /^Tool: Shape builder/], [/^(black|white)$/, /^Colour: Fill colour/], [/^material$/, /^Window: Material/],
+];
+// the commands used last, newest first, kept in this browser: they stand first when nothing is typed yet
+const CMD_RECENT_KEY = 'typegen.commands.recent.v1';
+let cmdRecent = [];
+try { cmdRecent = (JSON.parse(localStorage.getItem(CMD_RECENT_KEY)) || []).filter(x => typeof x === 'string').slice(0, 8); } catch (e) { /* private mode, or not a list */ }
+const cmdId = it => it.group + ': ' + it.label;
+function cmdUsed(it) {
+  cmdRecent = [cmdId(it), ...cmdRecent.filter(x => x !== cmdId(it))].slice(0, 8);
+  try { localStorage.setItem(CMD_RECENT_KEY, JSON.stringify(cmdRecent)); } catch (e) { /* private mode */ }
+}
 // Rows for what else lives in a panel or on a bar: the layer in hand's own (transform, picture tools, text shapes, effects), the
 // colours, the sizes. [group, label, run, kbd, on, why]: with a why the row is shown greyed and says it.
 function cmdMore(add) {
@@ -134,10 +151,11 @@ function cmdMore(add) {
   if (!pathRow(selLayers())) add('Layer', 'Convert to path (outlines)', null, '', false, l.locked ? `“${l.name}” is locked` : 'Select a text or a shape first', 'create outlines, outline text, convert to shape, expand, convert to curves');
   const setT = (label, props, words) => add('Text', label, txt && !l.locked ? () => setText(props) : null, '', false, 'Select a text first', words);
   add('Text', 'Font…', txt && !l.locked ? () => { setTool('text'); selectLayer(l.id); setTool('text'); setTimeout(() => $('#textBar .font-pick')?.click(), 0); } : null, '', false, 'Select a text first', 'change font, typeface, font family, choose a font');
-  setT('Bold', { weight: 700 }, 'heavy, strong, font weight'); setT('Regular weight', { weight: 400 }, 'not bold, normal'); setT('Italic', { italic: !(txt && l.italic) }, 'slanted, oblique');
+  setT('Bold', { weight: 700, style: undefined }, 'heavy, strong, font weight'); setT('Regular weight', { weight: 400, style: undefined }, 'not bold, normal'); setT('Italic', { italic: !(txt && l.italic), style: undefined }, 'slanted, oblique');
   setT('Align left', { align: 'left' }, 'left align'); setT('Align centre', { align: 'center' }, 'center text'); setT('Align right', { align: 'right' }, 'right align');
+  setT('Capitals', { caps: txt && l.caps === 'all' ? undefined : 'all' }, 'uppercase, all caps, upper case'); setT('Underline', { under: !(txt && l.under) }, 'underlined, line under text'); setT('Strikethrough', { strike: !(txt && l.strike) }, 'crossed out, line through');
   const each = f => (l.locked ? null : f), locked = `“${l.name}” is locked`;
-  for (const v of [100, 75, 50, 25]) add('Layer', `Opacity ${v}%`, each(() => setLayer(l.id, { opacity: v / 100 })), '', Math.round(l.opacity * 100) === v, locked, 'transparency, see-through, fade, transparent layer');
+  for (const v of [75, 50, 25, 100]) add('Layer', `Opacity ${v}%`, each(() => setLayer(l.id, { opacity: v / 100 })), '', Math.round(l.opacity * 100) === v, locked, 'transparency, see-through, fade, transparent layer');
   for (const b of BLENDS) if (b) add('Blend mode', b[1], each(() => setLayer(l.id, { blend: b[0] === 'source-over' ? undefined : b[0] })), '', (l.blend || 'source-over') === b[0], locked, 'blending mode, layer mode');
   const fit = !l.locked && (l.kind !== 'ink' && isBox(l) || ink || txt);
   for (const [, ids] of STK_SHELVES) for (const id of ids) {
@@ -188,8 +206,13 @@ const cmdNorm = s => s.toLowerCase().replace(/×/g, 'x').replace(/colou?r/g, 'co
 const cmdStem = w => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w);
 function cmdFilter(q) {
   const typed = cmdNorm(q).split(/[\s,/]+/).filter(Boolean);
-  if (!typed.length) { for (const it of cmdItems) it.via = ''; return cmdItems.filter(it => it.run).slice(0, 80); }
-  const main = typed.filter(w => !CMD_SMALL.has(w)), words = (main.length ? main : typed).map(cmdStem), first = typed.join(' ');
+  if (!typed.length) {
+    for (const it of cmdItems) it.via = '';
+    const last = cmdRecent.map(id => cmdItems.find(it => it.run && cmdId(it) === id)).filter(Boolean);
+    for (const it of last) it.via = 'recent';
+    return [...last, ...cmdItems.filter(it => it.run && !last.includes(it)).slice(0, 80)];
+  }
+  const main = typed.filter(w => !CMD_SMALL.has(w)), words = (main.length ? main : typed).map(cmdStem), first = typed.join(' '), means = (CMD_FIRST.find(f => f[0].test(first)) || [])[1];
   const score = it => {
     const label = cmdNorm(it.label), group = cmdNorm(it.group), known = it.words ? cmdNorm(it.words) : '', starts = (s, w) => (' ' + s.replace(/[^\p{L}\p{N}%+]+/gu, ' ')).includes(' ' + w);
     let sum = 0, n = 0, via = '';
@@ -199,6 +222,7 @@ function cmdFilter(q) {
       if (v) n++; sum += v;
     }
     if (label === first) sum += 20; else if (label.startsWith(first)) sum += 12; else if (label.includes(first)) sum += 6;
+    if (means && it.run && means.test(cmdId(it))) { sum += 40; n = words.length; } else if (it.run && cmdRecent.includes(cmdId(it))) sum += 1;      // (used lately: before its equals)
     const all = known.split(', '), k = all.findIndex(p => p === first), k2 = k >= 0 ? k : all.findIndex(p => p.startsWith(first) || words.every(w => starts(p, w)));      // (the whole phrase is what it is known by)
     if (k >= 0) sum += 8; else if (k2 >= 0) sum += 4;
     it.via = via && it.words ? it.words.split(', ')[k2 >= 0 ? k2 : all.findIndex(p => starts(p, via))] || '' : '';
@@ -251,7 +275,7 @@ function cmdClose() {
   if (cmdFrom && cmdFrom.isConnected && kbdMode()) cmdFrom.focus();
   cmdFrom = null;
 }
-function cmdRun(it) { if (!it.run) return toast(it.why); cmdClose(); try { it.run(); } catch (e) { toast('That did not work: ' + (e && e.message || e)); } }
+function cmdRun(it) { if (!it.run) return toast(it.why); cmdUsed(it); cmdClose(); try { it.run(); } catch (e) { toast('That did not work: ' + (e && e.message || e)); } }
 cmdIn.addEventListener('input', () => { cmdSel = 0; cmdRender(); });
 cmdIn.addEventListener('keydown', e => {
   e.stopPropagation();

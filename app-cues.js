@@ -58,8 +58,7 @@ function cueRows(ids, color = CUE_BLUE, shake) {
   let first = null;
   for (const id of ids.slice(0, 60)) {
     const l = layerById(id);
-    let row = lyList.querySelector(`.ly-row[data-id="${id}"], .ly-grp[data-group="${id}"]`);
-    if (!row && l && l.group) for (const g of groupChain(l)) { const q = lyList.querySelector(`.ly-grp[data-group="${g.id}"]`); if (q) row = q; }      // (in a folded group: the group's row)
+    const row = l ? lyRowFor(l) : lyList.querySelector(`.ly-grp[data-group="${id}"]`);      // (in a folded group or artboard: its row)
     if (!row) continue;
     first = first || row;
     if (cueStill() || !row.animate) continue;
@@ -106,10 +105,11 @@ function cuePaint() {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const X = x => view.x + x * view.z, Y = y => view.y + y * view.z, still = cueStill(), now = performance.now();
   const outline = (l, color, width, dash) => {
-    g.strokeStyle = color; g.lineWidth = width; g.setLineDash(dash || []);
-    if (isBox(l)) { g.beginPath(); worldOutline(l).forEach((q, i) => (i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1])))); g.closePath(); g.stroke(); }
-    else { const b = layerBounds(l); if (b) g.strokeRect(X(b[0]), Y(b[1]), (b[2] - b[0]) * view.z, (b[3] - b[1]) * view.z); }
-    g.setLineDash([]);
+    g.beginPath();
+    if (isBox(l)) { worldOutline(l).forEach((q, i) => (i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1])))); g.closePath(); }
+    else { const b = layerBounds(l); if (!b) return; g.rect(X(b[0]), Y(b[1]), (b[2] - b[0]) * view.z, (b[3] - b[1]) * view.z); }
+    if (!dash) { g.strokeStyle = 'rgba(255, 255, 255, 0.7)'; g.lineWidth = width + 1.5; g.stroke(); }      // (a pale edge: it shows on blue and busy pictures too, as the selection's does)
+    g.strokeStyle = color; g.lineWidth = width; g.setLineDash(dash || []); g.stroke(); g.setLineDash([]);
   };
   // under the pointer: the layer a press would take; a row's layers
   const over = CUE.over && layerById(CUE.over);
@@ -228,7 +228,7 @@ function cueFrameNow() {
   const name = id => { const o = lmOwner(id); return o ? ' · ' + o.name : ''; };
   if (LM) return ['mask', 'Layer mask' + name(LM.id)];
   if (PSM) return ['sel', 'Select and mask'];
-  if (PCR) return ['sel', 'Color range'];
+  if (PCR) return ['sel', 'Colour range'];
   if (PST) return ['sel', 'Transform selection'];
   if (MT) return ['tf', 'Free transform · ' + MT.ids.length + (MT.ids.length > 1 ? ' layers' : ' layer')];
   if (typeof RT !== 'undefined' && RT) return ['edit', (RT_NAMES[RT.mode] || 'Retouch') + ' · ' + RT.layer.name];
@@ -282,7 +282,7 @@ function cueOverSet(id) {
   if (CUE.over === id) return;
   CUE.over = id;
   for (const r of lyList.querySelectorAll('.cue-over')) r.classList.remove('cue-over');
-  if (id) { const l = layerById(id); let row = lyList.querySelector(`.ly-row[data-id="${id}"]`); if (!row && l && l.group) for (const g of groupChain(l)) row = lyList.querySelector(`.ly-grp[data-group="${g.id}"]`) || row; if (row) row.classList.add('cue-over'); }
+  if (id) { const l = layerById(id); const row = l && lyRowFor(l); if (row) row.classList.add('cue-over'); }
   cuePaint();
 }
 // called first of all (the listener is in app-layermask.js, the first file that stops pointer moves on their way)
@@ -318,8 +318,7 @@ function menuPreview(ids) {
   ids = ids && ids.length ? ids : null;
   if (ids) for (const id of ids) {
     const l = layerById(id);
-    let row = lyList.querySelector(`.ly-row[data-id="${id}"]`);
-    if (!row && l && l.group) for (const g of groupChain(l)) row = lyList.querySelector(`.ly-grp[data-group="${g.id}"]`) || row;      // (in a folded group: the group's row)
+    const row = l && lyRowFor(l);      // (in a folded group or artboard: its row)
     if (row) row.classList.add('pre-hit');
   }
   CUE.row = ids; cuePaint();

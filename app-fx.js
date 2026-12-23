@@ -453,7 +453,9 @@ function openFx(target, focus) {
   if (p) Object.assign(fxDlg.style, { left: clamp(p.x, 0, innerWidth - 120) + 'px', top: clamp(p.y, 0, innerHeight - 60) + 'px', margin: '0' });
   if (p && p.w) Object.assign(fxDlg.style, { width: Math.min(p.w, innerWidth - 8) + 'px', height: Math.min(p.h, innerHeight - 8) + 'px' });
   fxRender();
+  const had = document.activeElement;
   if (!fxDlg.open) fxDlg.show();
+  fxFocus.opened(had);
   if (!p) fxBeside(target.layer);
   if (fxWin.shown && fxWin.shown.kind === 'picture') fxDlg.querySelector('.fxdlg-cat.shown')?.scrollIntoView({ block: 'nearest' });
   draw();
@@ -620,7 +622,7 @@ function fxRender() {
   const side = fxEl('div', { className: 'fxdlg-side' }, fxEl('div', { className: 'fxdlg-find' }, q), nav);
   const pane = fxEl('div', { className: 'fxdlg-pane' });
   if (sh.kind === 'blend' && l) pane.append(fxEl('h4', { textContent: 'Blending Options' }), ...fxBlendRows(l));
-  else if (sh.kind === 'style' && sh.s) pane.append(fxEl('h4', { textContent: FX_NAMES[sh.s.type] }), ...fxRows(sh.s, FX_FIELDS[sh.s.type]));
+  else if (sh.kind === 'style' && sh.s) pane.append(fxEl('h4', { textContent: FX_NAMES[sh.s.type] }), ...withStart(sh.s, () => TGLayerFx.make(sh.s.type), () => fxRows(sh.s, FX_FIELDS[sh.s.type])));
   else if (sh.kind === 'sub' && sh.s && sh.s[sh.key]) pane.append(fxEl('h4', { textContent: sh.key === 'contour' ? 'Contour' : 'Texture' }), ...fxRows(sh.s[sh.key], FX_FIELDS[sh.key], sh.s));
   else if (sh.kind === 'item' && l) { const it = PROC_ITEMS.find(q => q.key === sh.key); if (it && it.has(l)) pane.append(fxEl('h4', { textContent: it.name }), ...withModifierFields(() => procSettings(it.key, l)), ...(it.key === 'lightFrom' ? [fxLightNote(l)] : [])); }
   else if ((sh.kind === 'depth' || sh.kind === 'dpane') && l && typeof fxDepthPane === 'function') fxDepthPane(pane, l, sh);
@@ -631,7 +633,7 @@ function fxRender() {
   const ok = fxEl('button', { type: 'button', className: 'primary', textContent: 'OK', title: 'Keep the changes (Enter)' }); ok.onclick = () => closeFx(true);
   const cancel = fxEl('button', { type: 'button', textContent: 'Cancel', title: 'Put everything back as it was (Esc)' }); cancel.onclick = () => closeFx(false);
   const pv = fxEl('input', { type: 'checkbox', checked: fxWin.preview }); pv.onchange = e => { e.stopPropagation(); fxPreview(pv.checked); };
-  const foot = fxEl('div', { className: 'fxdlg-foot' }, ok, cancel, fxEl('label', { className: 'fxdlg-pv' }, pv, ' Preview'));
+  const foot = fxEl('div', { className: 'fxdlg-foot' }, fxEl('label', { className: 'fxdlg-pv' }, pv, ' Preview'), cancel, ok);
   const old = fxDlg.querySelector('.fxdlg-nav'), navTop = old ? old.scrollTop : 0;
   fxDlg.replaceChildren(head, fxEl('div', { className: 'fxdlg-body' + (fxWin.preview ? '' : ' pvoff') }, side, fxEl('div', { className: 'fxdlg-right' }, pane, foot)));
   fxFilter(nav); nav.scrollTop = navTop;
@@ -692,8 +694,8 @@ function fxRows(s, fields, owner) {
 function fxBlendRows(l) {
   const live = () => { fxRev++; draw(); };
   return [pSelect('blend', 'Blend mode', BLENDS, () => l.blend || 'source-over', v => { if (v === 'source-over') delete l.blend; else l.blend = v; }),
-    pSlider('opacity', 'Opacity: the layer and its styles', 0, 100, 1, () => Math.round(l.opacity * 100), v => { l.opacity = v / 100; live(); }, v => v + '%'),
-    pSlider('opacity', 'Fill: the content only, not its styles', 0, 100, 1, () => Math.round((l.fill == null ? 1 : l.fill) * 100), v => { if (v >= 100) { delete l.fill; delete l.fillPs; } else { l.fill = v / 100; l.fillPs = true; } live(); }, v => v + '%')];
+    pSlider('opacity', 'Opacity: the layer and its styles', 0, 100, 1, () => Math.round(l.opacity * 100), v => { l.opacity = v / 100; live(); }, v => v + '%', 100),
+    pSlider('opacity', 'Fill: the content only, not its styles', 0, 100, 1, () => Math.round((l.fill == null ? 1 : l.fill) * 100), v => { if (v >= 100) { delete l.fill; delete l.fillPs; } else { l.fill = v / 100; l.fillPs = true; } live(); }, v => v + '%', 100)];
 }
 // patterns to pick: the built-in ones and every picture in the project
 function fxPatternChoices() {
@@ -711,6 +713,7 @@ function fxDragHeader(head) {
     head.onpointerup = () => { head.onpointermove = head.onpointerup = null; const b = fxDlg.getBoundingClientRect(); try { localStorage.setItem('typegen.fxdlg', JSON.stringify({ ...(fxPos() || {}), x: Math.round(b.left), y: Math.round(b.top) })); } catch (er) { /* storage off */ } };
   };
 }
+const fxFocus = dialogKeys(fxDlg);          // (app-ui.js)
 fxDlg.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); e.stopPropagation(); const q = fxDlg.querySelector('.fxdlg-search'); if (q) { q.focus(); q.select(); } return; }
   if (e.target.matches('input[type=text], input[type=number], textarea')) return;

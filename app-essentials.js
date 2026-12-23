@@ -276,12 +276,61 @@ let essBackedAt = 0;
 setInterval(() => { if (essChanges !== essBackedAt && !/[?&]regress/.test(location.search)) { essBackedAt = essChanges; essSnapshot('auto', true); } }, 5 * 60e3);
 
 /* ----- 15 undo history ----- */
+// What a step did, told by the two states it lies between (what serialize kept): nothing is noted while working. a, b: before
+// and after, parsed. → 'Moved “Square”', 'Drew on “Layer 1”', 'Drew “A”'…
+const STEP_WORDS = [      // the first of these that changed names the step
+  [['userMask'], 'Mask of'], [['fx', 'shadow', 'outline', 'material', 'growth', 'adj', 'relight', 'plane', 'behind', 'depthOff'], 'Effects of'], [['text'], 'Typed in'], [['spans', 'family', 'style', 'weight', 'italic', 'size', 'tracking', 'leading', 'align', 'fit'], 'Type of'],
+  [['adjust'], 'Settings of'], [['media', 'smart'], 'Contents of'], [['shape', 'vec', 'wild', 'scene', 'tzLook', 'tzThreads'], 'Changed'], [['w', 'h', 'bw', 'bh'], 'Resized'], [['rot', 'skx', 'sky', 'warp', 'mesh', 'flipX', 'flipY'], 'Transformed'],
+  [['color', 'paint', 'fill'], 'Coloured'], [['stroke'], 'Stroke of'], [['x', 'y'], 'Moved'], [['opacity'], 'Opacity of'], [['blend'], 'Blend mode of'], [['clip'], 'Clipping of'], [['group'], 'Grouped'], [['name'], 'Renamed']];
+function essStepName(a, b) {
+  const same = (x, y) => JSON.stringify(x) === JSON.stringify(y), q = l => `“${l.name || 'Layer'}”`, some = (word, ls) => (ls.length === 1 ? `${word} ${q(ls[0])}` : `${word} ${ls.length} layers`);
+  const A = (a.design && a.design.layers) || [], B = (b.design && b.design.layers) || [], was = new Map(A.map(l => [l.id, l])), now = new Map(B.map(l => [l.id, l]));
+  const more = B.filter(l => !was.has(l.id)), less = A.filter(l => !now.has(l.id));
+  if (more.length && !less.length) return more.some(l => (l.strokes || []).length) && more.length === 1 ? some('Drew on', more) : some('New', more);
+  if (less.length && !more.length) return some('Deleted', less);
+  if (more.length) return some('Changed', more);
+  const word = (x, y) => {
+    const n = l => (l.strokes || []).length + (l.paths || []).length;
+    if (!same([x.strokes, x.paths], [y.strokes, y.paths])) return n(y) > n(x) ? 'Drew on' : n(y) < n(x) ? 'Erased on' : 'Changed';
+    if (x.visible !== y.visible) return y.visible ? 'Showed' : 'Hid';
+    if (x.locked !== y.locked) return y.locked ? 'Locked' : 'Unlocked';
+    const w = STEP_WORDS.find(([keys]) => keys.some(k => !same(x[k], y[k])));
+    return w ? w[1] : 'Changed';
+  };
+  const ch = B.filter(l => !same(was.get(l.id), l));
+  if (ch.length) { const ws = new Set(ch.map(l => word(was.get(l.id), l))); return some(ws.size === 1 ? [...ws][0] : 'Changed', ch); }
+  const D = a.design || {}, E = b.design || {}, nb = d => (d.boards || []).length;
+  if (nb(D) !== nb(E)) return nb(E) > nb(D) ? 'New artboard' : 'Deleted an artboard';
+  for (const [k, t] of [['boards', 'Artboard'], ['groups', 'Layer groups'], ['guides', 'Guides'], ['bg', 'Background'], ['swatches', 'Swatches'], ['world', '3D light']]) if (!same(D[k], E[k])) return t;
+  if (!same(A.map(l => l.id), B.map(l => l.id))) return 'Order of layers';
+  const cps = [...new Set([...Object.keys(a.glyphs || {}), ...Object.keys(b.glyphs || {})])].filter(c => !same((a.glyphs || {})[c], (b.glyphs || {})[c]));
+  if (cps.length === 1) {
+    const x = (a.glyphs || {})[cps[0]] || {}, y = (b.glyphs || {})[cps[0]] || {}, n = g => (g.strokes || []).length + (g.paths || []).length + (g.cells || []).length, t = '“' + (y.label || x.label || String.fromCodePoint(+cps[0])) + '”';
+    return (n(y) > n(x) ? 'Drew ' : n(y) < n(x) ? 'Erased ' : 'Changed ') + t;
+  }
+  if (cps.length) return `Changed ${cps.length} glyphs`;
+  for (const [k, t] of [['piece', 'Lettering'], ['scene3d', '3D scene'], ['style', 'Typeface style'], ['metrics', 'Font lines'], ['brushes', 'Brush'], ['name', 'Project name'], ['fx', 'Typeface effects'], ['volume', 'Typeface effects']]) if (!same(a[k], b[k])) return t;
+  return 'Change';
+}
+// the names of the steps back from now (list: states, the nearest first; the first is now), or forward; of big work as many as
+// are read in a moment, the rest 'Change'
+function essStepNames(list, back) {
+  const out = []; let room = 3e7, a = null;
+  for (let i = 0; i < list.length; i++) {
+    room -= list[i].length;
+    let s = null; try { s = room > 0 ? JSON.parse(list[i]) : null; } catch (e) { /* no name for it */ }
+    if (i) out.push(a && s ? (back ? essStepName(s, a) : essStepName(a, s)) : 'Change');
+    a = s;
+  }
+  return out;
+}
 function essHistoryMenu(x, y) {
   if (!hist.length && !fut.length) return toast('Nothing in the history yet');
-  const items = [];
-  for (let i = Math.min(fut.length, 15); i >= 1; i--) items.push({ label: `Redo ${i} step${i > 1 ? 's' : ''}`, run: () => { for (let k = 0; k < i; k++) redo(); } });
+  const items = [], here = serialize(), on = essStepNames([here, ...fut.slice(-15).reverse()], false), off = essStepNames([here, ...hist.slice(-30).reverse()], true);
+  // (each by what it did, with how far a click on it goes: 'Undo 2 steps' said nothing about where that was)
+  for (let i = Math.min(fut.length, 15); i >= 1; i--) items.push({ label: on[i - 1], kbd: `redo ${i}`, run: () => { for (let k = 0; k < i; k++) redo(); } });
   items.push({ label: 'Now', checked: true, disabled: true, run: () => {} });
-  for (let i = 1; i <= Math.min(hist.length, 30); i++) items.push({ label: `Undo ${i} step${i > 1 ? 's' : ''}`, run: () => { for (let k = 0; k < i; k++) undo(); } });
+  for (let i = 1; i <= Math.min(hist.length, 30); i++) items.push({ label: off[i - 1], kbd: `undo ${i}`, run: () => { for (let k = 0; k < i; k++) undo(); } });
   if (hist.length > 30) items.push({ label: `Back to the oldest step (${hist.length})`, run: () => { for (let k = hist.length; k > 0; k--) undo(); } });
   openPop(items, x, y);
 }
@@ -378,13 +427,19 @@ function essStats() {
     `Project: ${(font.name || 'Untitled').trim()}`,
     `Font: ${gs.length} drawn glyphs, ${strokes} strokes and outlines`,
     `Design: ${ls.length} layers (${ls.filter(l => l.kind === 'ink').length} ink, ${ls.filter(l => l.kind === 'media').length} pictures, ${ls.filter(l => l.kind === 'text').length} text), ${(font.design.boards || []).length} artboards`,
-    `Lettering: "${font.piece.text || ''}"`,
+    `Lettering: ${font.piece.text ? '“' + font.piece.text + '”' : 'no word yet'}`,
     `Brushes: ${font.brushes.length}`,
     `Undo steps: ${hist.length} back, ${fut.length} forward`,
     `Size: ${kb(serialize().length)}`,
     essDirty ? 'Changed since the last project save' : 'No changes since the last project save',
   ];
-  alert(lines.join('\n'));
+  const d = document.createElement('dialog');
+  d.className = 'ask psd-report';
+  d.innerHTML = '<form method="dialog"><p>Project statistics</p><ul></ul><div class="dlg-actions"><button class="primary">Close</button></div></form>';
+  for (const t of lines) d.querySelector('ul').append(Object.assign(document.createElement('li'), { textContent: t }));
+  d.addEventListener('close', () => d.remove());
+  document.body.append(d);
+  d.showModal();
 }
 
 /* ----- Scale design: every layer, artboard and guide made bigger or smaller together ----- */

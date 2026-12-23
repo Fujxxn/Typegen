@@ -118,11 +118,15 @@ function shpHandles(l) {
     hole: s.hole ? scr([g.b.cx + d.u[0] * d.r * s.hole, g.b.cy + d.u[1] * d.r * s.hole]) : c,
   };
 }
+// which of them there is room for: on a shape small on screen the ones inside it would cover it (it could not be moved, nor
+// seen); they are back a zoom step closer, and Sides, outside it, still opens the panel
+const SHP_ROOM = 48;
+const shpShown = l => { const a = l.w * view.z, b = l.h * view.z; return SHP_HANDLE_ORDER.filter(id => (id === 'hole' ? Math.min(a, b) >= SHP_ROOM : id === 'corners' ? Math.max(a, b) >= SHP_ROOM : true)); };
 function shpHandleAt(p) {
   const l = shpTarget();
   if (!l) return null;
   const hs = shpHandles(l);
-  for (const id of SHP_HANDLE_ORDER) if (Math.hypot(p.sx - hs[id][0], p.sy - hs[id][1]) <= SHP_R + 2) return { l, id };
+  for (const id of shpShown(l)) if (Math.hypot(p.sx - hs[id][0], p.sy - hs[id][1]) <= SHP_R + 2) return { l, id };
   return null;
 }
 function shpHover(p) {
@@ -203,7 +207,8 @@ function shpNewMove(p, e) {
   draw();
 }
 const shpNewBox = d => ({ x: Math.min(d.at[0], d.to[0]), y: Math.min(d.at[1], d.to[1]), w: Math.abs(d.to[0] - d.at[0]), h: Math.abs(d.to[1] - d.at[1]) });
-function shpNewEnd(d) { const b = shpNewBox(d), small = b.w * view.z < 6 || b.h * view.z < 6; if (small && textPress.n > 1) return draw(); /* (the second press of a double-click: one shape, not two in one place) */ newShapeLayer(small ? null : b, small ? d.at : null); }
+// (a thin bar is a bar: only a press that hardly moved either way is a click)
+function shpNewEnd(d) { const b = shpNewBox(d), small = Math.max(b.w, b.h) * view.z < 6; for (const k of ['w', 'h']) b[k] = Math.max(b[k], 1 / Math.max(view.z, Z100)); if (small && textPress.n > 1) return draw(); /* (the second press of a double-click: one shape, not two in one place) */ newShapeLayer(small ? null : b, small ? d.at : null); }
 
 /* ---------------- on screen: the handles, a hovered handle's hint, the drag's guides and readout ---------------- */
 function shpOverlay() {
@@ -221,7 +226,7 @@ function shpOverlay() {
   ctx.save();
   if (dragging && drag.moved) shpGuides(l, hs);
   // a thin line ties the tail and hole handles to the shape while they rest outside / in the middle
-  for (const id of SHP_HANDLE_ORDER.slice().reverse()) {
+  for (const id of dragging ? SHP_HANDLE_ORDER.slice().reverse() : shpShown(l).reverse()) {
     if (dragging && drag.moved && drag.job !== id) continue;            // (while dragging: only the handle in hand)
     const on = (dragging && drag.job === id) || shpHot === id, idle = (id === 'tail' && !s.tail) || (id === 'hole' && !s.hole);
     shpDrawHandle(hs[id], id, on, idle);
@@ -310,7 +315,7 @@ function shpPanelBuild() {
   P.id = 'shpPanel';
   const row = (id, title, ctl, more) => `<div class="sp-row" data-c="${id}"><div class="sp-t"><span class="sp-ic">${shpSvgIcon(id)}</span><b>${title}</b><i data-r="${id}Name"></i>${ctl.inline || ''}</div>${ctl.below || ''}${more ? `<div class="sp-more">${more}</div>` : ''}</div>`;
   const stepper = (m, v, p) => `<span class="sp-step"><button data-r="${m}" title="Fewer">−</button><span data-r="${v}"></span><button data-r="${p}" title="More">+</button></span>`;
-  P.innerHTML = `<div class="sp-hd"><b data-r="name"></b><button data-r="close" title="Close (Esc)">×</button></div><div class="sp-presets" data-r="presets"></div>` +
+  P.innerHTML = `<div class="sp-hd"><b data-r="name"></b><button data-r="close" class="sp-x" title="Close (Esc)">×</button></div><div class="sp-presets" data-r="presets"></div>` +
     row('corners', 'Corners', { below: `<input type="range" data-r="v" min="-1.3" max="1" step="0.01">` }, `<div class="sp-chips" data-r="cV"></div>`) +
     row('sides', 'Sides', { inline: stepper('nM', 'n', 'nP') }) +
     row('edge', 'Edge', { below: `<input type="range" data-r="ea" min="0" max="1" step="0.01">` }, `<div class="sp-chips" data-r="cE"></div><div class="sp-sub"><span>Waves</span>${stepper('eM', 'ec', 'eP')}</div>`) +

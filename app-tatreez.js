@@ -209,7 +209,7 @@ function tzLookSet(l, o) {
 function tzLookRows(l) {
   if (!tzOn(l) || l.locked) return [];
   const cur = tzLookOf(l).look;
-  return TZ_LOOKS.map(([id, name]) => ({ label: name, checked: cur === id, run: () => { if (cur === id) return; checkpoint(); tzLookSet(l, { look: id }); glyphChanged(); scheduleSave(); renderProps(); } }));
+  return TZ_LOOKS.map(([id, name]) => ({ label: 'Look: ' + name.toLowerCase(), checked: cur === id, run: () => { if (cur === id) return; checkpoint(); tzLookSet(l, { look: id }); glyphChanged(); scheduleSave(); renderProps(); } }));
 }
 // Properties › Tatreez: the look and its cloth and thread settings (compact: a row each, the stitched ones only in that look)
 function tzLookProps(l) {
@@ -554,7 +554,7 @@ function tzThreadsEl() {
     box.append(row);
   });
   const add = document.createElement('button');
-  add.className = 'tz-add'; add.textContent = '+'; add.title = 'Add a thread'; add.disabled = !l;
+  add.className = 'tz-add'; add.textContent = '+ Add a thread'; add.disabled = !l;
   add.onclick = () => { const L = tzLayer(); if (!L) return; TZ.thread = tzThreadAdd(L, {}); tzHandChanged(); };
   box.append(add);
   return box;
@@ -688,6 +688,7 @@ function tzBuildStart(size = 15, sym = 'four') {
   TZB = { box: [i0, j0, n, n], sym: TZB_SYMS.some(s => s[0] === sym) ? sym : 'four', layer: l.id, stroke: null, sid: null, id, ids: new Set([id]), saveId: null, name: '', base: [], src: [], srcKey: '', repeat: null };
   tzbBar();
   zoomToBox([i0 * w, j0 * w, (i0 + n) * w, (j0 + n) * w]);
+  toast(TZB.sym === 'none' ? 'Stitch inside the frame, then Save to library' : 'Stitch in the white part of the frame: the grey part is mirrored from it. Then Save to library', 6000);
   return true;
 }
 // where a place stroke's motif (its turned cells mc) was laid: from the cells compose gave it (a motif snapped to a fill's

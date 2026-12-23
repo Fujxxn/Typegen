@@ -1,6 +1,7 @@
 /* Typegen app: scrubbable values. Drag a setting's name (or icon) or its value left / right to change it, in every
    panel: Shift moves 10x faster, Alt 10x finer. The pointer is locked while dragging, so a long drag never runs into the
-   screen edge. Click a value (or double-click its name) to type it. Works on any range or number input in a labelled row, including rows
+   screen edge. Click a value to type it; double-click its name to put it back to
+   what it starts as (where that is known: input.resetTo; else that types it too). Works on any range or number input in a labelled row, including rows
    built later (one delegated listener).
    Shares one scope with the other app files: classic scripts, loaded in order by index.html (see app.js).
 */
@@ -55,9 +56,10 @@ function endScrub() {
 }
 // pressed on the value itself, the small box: not on the name, which the unseen slider of a row in a window lies over too
 function onValue(s) {
-  if (s.grip.matches('output, input[data-scrub-number]')) return true;
+  if (s.grip.matches('output')) return true;
   const out = s.grip.matches('.vfield > input') && s.grip.parentElement.querySelector('output');
-  return !!out && s.sx >= out.getBoundingClientRect().left;
+  if (!out) return s.grip.matches('input[data-scrub-number]');
+  return s.sx >= out.getBoundingClientRect().left;
 }
 // a real slider dragged away and back: the browser says nothing at the end, so its undo step stayed open for whatever came next
 let slid = null;
@@ -120,7 +122,17 @@ function scrubEdit(input, grip, firstKey) {
   });
   ed.addEventListener('blur', () => finish(true));
 }
+// pressed twice on a setting's name (the word in its row, or left of the box in the same field)
+function scrubReset(e) {
+  const row = e.target.closest(SCRUB_BOX), ico = e.target.closest('.ly-ico, .tb-num > span'), field = e.target.closest('.vfield'), out = field && field.querySelector('output');
+  if (!row || !(ico || (out && !field.closest('.fxdlg-pane') && e.clientX >= field.getBoundingClientRect().left && e.clientX < out.getBoundingClientRect().left))) return false;
+  const input = scrubInput(row.firstElementChild || row), to = input && input.resetTo && input.resetTo();
+  if (typeof to !== 'number' || !Number.isFinite(to)) return false;
+  if (+input.value !== to) { input.value = String(to); fire(input, 'input'); fire(input, 'change'); }
+  return true;
+}
 document.addEventListener('dblclick', e => {
+  if (scrubReset(e)) return e.preventDefault();
   const grip = e.target.closest(SCRUB_GRIP), input = grip && scrubInput(grip);
   if (input && (input.type === 'range' || input.hasAttribute('data-scrub-number'))) scrubEdit(input, grip);
 }, true);
@@ -134,6 +146,10 @@ document.addEventListener('keydown', e => {
 
 // Esc in a number of the options bar or the Colours window (or an object's name) puts back what stood there and leaves it, as it does in every window: these are plain
 // number fields that act while they are typed in, and Esc kept half a number (typing 1200 over 60 left 12)
+// a click into one takes the whole number, as a click on a value in a window does: 30 typed over 0 gave 300. (A second click sets the caret)
+let numPress = null;
+document.addEventListener('pointerdown', e => { const i = e.target.closest?.('#optBar .tb-num')?.querySelector('input'); numPress = i && document.activeElement !== i ? i : null; }, true);
+document.addEventListener('click', e => { if (numPress && document.activeElement === numPress && (e.target === numPress)) numPress.select(); }, true);
 let typedFrom = null;
 const typedNumber = e => (e.target.matches?.('#optBar input[type="number"], .col-nums input, .col-hex, .f3p-name') ? e.target : null);
 document.addEventListener('focusin', e => { const el = typedNumber(e); typedFrom = el && { el, v: el.value }; }, true);
