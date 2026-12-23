@@ -71,7 +71,7 @@ function paintThumb(c, l, row, W, H, d) {
   row._thumb = kindHook(l, 'thumb', g, k, d, row);
 }
 
-let lyInView = null;                    // the layer whose row was last brought into view
+let lyInView = null;                    // the layer (its id: an undo makes every layer anew) whose row was last brought into view
 function renderLayers() {
   clearTimeout(lyTimer);
   syncTfBar();
@@ -138,7 +138,7 @@ function renderLayers() {
   }
   // the layer in hand changed (picked on the canvas, made, pasted): its row is brought into view, once
   const curRow = rowOf.get(cur);
-  if (lyInView !== cur && curRow && curRow.isConnected) { lyInView = cur; if (!lyList.matches(':hover')) curRow.scrollIntoView({ block: 'nearest' }); }
+  if (lyInView !== cur.id && curRow && curRow.isConnected) { lyInView = cur.id; if (!lyList.matches(':hover')) curRow.scrollIntoView({ block: 'nearest' }); }
   if (lyMore) return;      // (more rows of the same list: everything else was drawn with the first of them)
   renderLyTop();
   const i = layerIndex(cur.id);
