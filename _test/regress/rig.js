@@ -10443,6 +10443,19 @@
       need(/^40%Metallic/.test(fig()), 'the gauges: ' + fig()); for (const [t, w] of [['lights', /Lights?/], ['shape', /Depth/], ['picture', /Exposure/]]) { csGo(t); need(w.test(fig()), t + ': ' + fig()); }
       skSet('play', false); csRefresh(); need(!$('#fnGauge'), 'not the plain panel again'); csClose();
       res.fun3d = 'ok';
+    } else if (scene === 'fun-packs') {
+      // Packs and sticker sheets (app-fun-packs.js): the Wildstyle slaps pick what the settings pick; Seed library and Tatreez only look different
+      const need = (ok, msg) => { if (!ok) throw new Error('fun-packs: ' + msg); }, slaps = () => $$('.fn-slaps button');
+      T.setMode('design'); newWildLayer('GEM'); const id = currentLayer().id, w = () => layerById(id).wild; renderProps(); need(!slaps().length, 'on under ?regress without being asked for');
+      const rows = $$('#lyProps button, #lyProps input, #lyProps select').length; skSet('play', true); await wait(60);
+      need(slaps().length === 6 && $$('#lyProps button, #lyProps input, #lyProps select').length === rows + 6 && slaps().every(b => b.title), 'the sheet, or a setting is gone');
+      await until(() => $$('.fn-slaps canvas').length === 6, 15000, 'not every slap is drawn');
+      const n = T.hist.length, pal = w().palette, seed = w().seed; click(slaps().find(b => !b.classList.contains('on'))); need(w().palette !== pal && T.hist.length === n + 1, 'a slap does not take its colours');
+      await wait(60); click(slaps()[4]); need(w().seed !== seed && w().text === 'GEM' && T.hist.length === n + 2, 'a slap does not take its variation'); T.undo(); T.undo(); need(w().seed === seed && w().palette === pal, 'undo');
+      need(WILD_KEPT.size <= 2, 'pictures of the sheet are kept among the pieces');
+      SeedLib.open(); await wait(100); const bg = getComputedStyle($('.seedlib-nav .b.on')).backgroundImage; need(/gradient/.test(bg), 'the pack in hand has no foil'); skSet('play', false); need(getComputedStyle($('.seedlib-nav .b.on')).backgroundImage === 'none', 'the plain library is not back'); SeedLib.close();
+      need(!slaps().length, 'not the plain window again');
+      res.funPacks = 'ok';
     } else if (scene === 'switchskin') {
       // the Arcade skin of the Switcher and the Variant Switcher (app-switchskin.js): the same card, keys, wheel and clicks
       const need = (ok, msg) => { if (!ok) throw new Error('switchskin: ' + msg); };
