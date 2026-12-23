@@ -162,7 +162,7 @@ async function essSnapMenu(x, y) {
   let list = [];
   try { list = await essSnapList(); } catch (err) { return toast('Snapshots are unavailable: storage is off'); }
   if (!list.length) return toast('No snapshots yet: File › Take snapshot (Ctrl Alt S)');
-  const when = t => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const when = t => new Date(t).toLocaleString(undefined, { ...(new Date(t).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }), month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   openPop([
     ...list.map(sn => ({ label: `${when(sn.t)}  ·  ${sn.name}  ·  ${sn.mode}${sn.kind === 'auto' ? '  (auto)' : ''}`, run: () => {
       try { openProject(sn.data, {}); toast('Snapshot restored (Undo brings the previous state back)'); } catch (err) { toast('That snapshot could not be read'); }

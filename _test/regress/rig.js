@@ -9988,6 +9988,13 @@
         setTool('brush'); ui.nib = 'round'; $('#toast').textContent = ''; document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', code: 'KeyF', bubbles: true, cancelable: true })); need(!/node brush/.test($('#toast').textContent), 'F: ' + $('#toast').textContent); document.body.dispatchEvent(new KeyboardEvent('keyup', { key: 'f', code: 'KeyF', bubbles: true })); if (fxWin) closeFx(false);
         undo(); setMode('design'); await wait(60);
       }
+      // Extract layout grid: a picture with nothing on it says so; with a layout the Enter key applies it. In the search
+      {
+        fresh(); const pic = f => { const c = Object.assign(document.createElement('canvas'), { width: 300, height: 400 }), g = c.getContext('2d'); g.fillStyle = '#ddd'; g.fillRect(0, 0, 300, 400); f(g); return new Promise(ok => c.toBlob(b => ok(new File([b], 'flat.png', { type: 'image/png' })))); };
+        await addMediaFiles([await pic(() => {})], [0, 0]); await extractLayout(font.design.layers.at(-1)); need(!document.querySelector('#extractDlg[open]') && /No layout/.test($('#toast').textContent), 'a flat picture has a layout: ' + $('#toast').textContent);
+        fresh(); await addMediaFiles([await pic(g => { g.fillStyle = '#000'; g.font = '16px sans-serif'; for (let i = 0; i < 10; i++) for (const x of [20, 160]) g.fillText('Lorem ipsum', x, 60 + i * 24); })], [0, 0]); await extractLayout(font.design.layers.at(-1)); const d = document.querySelector('#extractDlg[open]'); need(d && document.activeElement.classList.contains('primary'), 'the layout found: Enter does not apply it'); if (d) d.close();
+      }
+      need(/2024/.test(cartDay(Date.UTC(2024, 5, 5))), 'a snapshot of another year does not say which: ' + cartDay(Date.UTC(2024, 5, 5)));
       need(!errs.length, 'errors: ' + errs.slice(0, 3).join(' | '));
       if (bad.length) throw new Error('corners: ' + bad.join(' || '));
     } else if (scene === 'soakfinds') {
