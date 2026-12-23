@@ -1787,6 +1787,7 @@ body:not(.lbl-icons) #optBar .tb-num > span[data-word] + input { width: 48px; pa
 .vis-bar { top: calc(var(--top-h) + 8px); }
 body.has-rulers .vis-bar { top: calc(var(--top-h) + 26px); }
 body:has(#visBar:not([hidden])) #toast { top: calc(var(--top-h) + 64px); }      /* (a message goes under a step's bar, not over it) */
+body:has(#tzBuildBar:not([hidden]), #tzTextBar:not([hidden])) #toast { top: 168px; }      /* (Tatreez's two bars stand lower, and one unfolds a row) */
 .vis-bar .vis-msg { color: var(--muted); margin-right: 6px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }      /* (in a narrow window the hint gives way, never the buttons) */
 .vis-bar > :not(.vis-msg) { flex: none; }
 .vis-bar button:disabled { opacity: .35; }

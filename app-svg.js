@@ -251,9 +251,16 @@ function exportLetteringSVG() {
 }
 
 /* ----- font mode: the preview text (one line per line of text), or one glyph ----- */
+// b grown to take in glyph cp's ink set down at x, y: a swash, a slant or a deep tail past the glyph's own box was cut off
+function svgGlyphBox(b, cp, x, y) {
+  for (const c of gpath(cp).cs) for (const s of c) for (let i = 1; i + 1 < s.length; i += 2) {
+    const px = x + s[i] * font.style.width - s[i + 1] * slantTan(), py = y + s[i + 1];
+    b[0] = Math.min(b[0], px); b[1] = Math.min(b[1], py); b[2] = Math.max(b[2], px); b[3] = Math.max(b[3], py);
+  }
+}
 const svgGlyphTf = () => `matrix(${svgN(font.style.width)} 0 ${svgN(-slantTan())} 1 0 0)`;
 function exportFontSVG() {
-  const s = font.style, m = font.metrics, lh = rows() * 1.12, body = [];
+  const s = font.style, m = font.metrics, lh = rows() * 1.12, body = [], b = [0, 0, 0, 0];
   let x1 = 0, y = m.ascent, any = false;
   for (const line of $('#pvText').value.split('\n')) {
     let x = 0;
@@ -261,7 +268,7 @@ function exportFontSVG() {
       const cp = ch.codePointAt(0), g = font.glyphs[cp], has = g && !isEmpty(g);
       if (has && cp !== 32) {
         const d = gpath(cp).d;
-        if (d) { body.push(`<path transform="translate(${svgN(x)} ${svgN(y)}) ${svgGlyphTf()}" d="${d}" fill="#111111" fill-rule="nonzero"/>`); any = true; }
+        if (d) { body.push(`<path transform="translate(${svgN(x)} ${svgN(y)}) ${svgGlyphTf()}" d="${d}" fill="#111111" fill-rule="nonzero"/>`); svgGlyphBox(b, cp, x, y); any = true; }
       }
       x += Math.max(0, (g && (has || cp === 32) ? g.adv : cp === 32 ? 4 : 6) * s.width + s.tracking);
     }
@@ -269,16 +276,17 @@ function exportFontSVG() {
     y += lh;
   }
   if (!any) return toast('Type text the font has glyphs for in the preview before exporting');
-  const pad = 1, h = y - lh + m.descent;
-  svgSave(svgDoc(-pad, -pad, x1 + 2 * pad, h + 2 * pad, body, [], null), fileBase() + '.svg', 'the preview text', svgPlain());
+  const pad = 1; b[2] = Math.max(b[2], x1); b[3] = Math.max(b[3], y - lh + m.descent);
+  svgSave(svgDoc(b[0] - pad, b[1] - pad, b[2] - b[0] + 2 * pad, b[3] - b[1] + 2 * pad, body, [], null), fileBase() + '.svg', 'the preview text', svgPlain());
 }
 function exportGlyphSVG() {
   const g = font.glyphs[curCp], m = font.metrics;
   if (!g || isEmpty(g)) return toast('Draw this glyph before exporting it');
-  const d = gpath(curCp).d, w = Math.max(0, g.adv * font.style.width + font.style.tracking), pad = 1;
+  const d = gpath(curCp).d, w = Math.max(0, g.adv * font.style.width + font.style.tracking), pad = 1, b = [0, 0, w, m.ascent + m.descent];
+  svgGlyphBox(b, curCp, 0, m.ascent);
   const body = [`<path transform="translate(0 ${svgN(m.ascent)}) ${svgGlyphTf()}" d="${d}" fill="#111111" fill-rule="nonzero"/>`];
   const name = fileBase() + '-' + (String.fromCodePoint(curCp).match(/[\w]/) ? String.fromCodePoint(curCp) : 'U+' + curCp.toString(16).toUpperCase().padStart(4, '0')) + '.svg';
-  svgSave(svgDoc(-pad, -pad, w + 2 * pad, m.ascent + m.descent + 2 * pad, body, [], null), name, 'the glyph', svgPlain());
+  svgSave(svgDoc(b[0] - pad, b[1] - pad, b[2] - b[0] + 2 * pad, b[3] - b[1] + 2 * pad, body, [], null), name, 'the glyph', svgPlain());
 }
 
 // SVG export: each mode's `svg` hook (app-modes.js): the design, the word, Font's preview text; 3D has none (PNG / .glb)

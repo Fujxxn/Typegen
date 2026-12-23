@@ -9979,6 +9979,15 @@
         const em = [...document.querySelectorAll('#lyProps .ly-tog')].find(b => /^Emission/.test(b.title)); need(em && getComputedStyle(em, '::before').content !== 'none', 'Emission shows no tick');
         f3dLeave();
       }
+      // Font: a glyph's ink past its own box is whole in an SVG and on the glyph sheet; F with a plain brush says nothing of node brushes
+      {
+        setMode('font'); await wait(80); selectGlyph(65); const g0 = G(); g0.strokes.length = 0; g0.strokes.push({ w: 0.6, pts: [-6, -4, 14, 5] }); glyphChanged();
+        const save0 = svgSave, got = []; svgSave = svg => got.push(svg); try { exportGlyphSVG(); $('#pvText').value = 'A'; exportFontSVG(); } finally { svgSave = save0; }
+        for (const [i, svg] of got.entries()) { const v = /viewBox="([^"]+)"/.exec(svg)[1].split(' ').map(Number); need(v[0] < -6 && v[0] + v[2] > 14, 'SVG ' + i + ' cuts the ink: ' + v); }
+        const c = essGlyphSheet(), px = c.getContext('2d').getImageData(0, 60, c.width, c.height - 90).data; let l = 1e9, r = 0; for (let i = 0; i < px.length; i += 4) if (px[i] < 60) { const x = i / 4 % c.width; l = Math.min(l, x); r = Math.max(r, x); } need(r - l > 19 * 8, 'the glyph sheet cuts the ink: ' + [l, r, c.width]);
+        setTool('brush'); ui.nib = 'round'; $('#toast').textContent = ''; document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', code: 'KeyF', bubbles: true, cancelable: true })); need(!/node brush/.test($('#toast').textContent), 'F: ' + $('#toast').textContent); document.body.dispatchEvent(new KeyboardEvent('keyup', { key: 'f', code: 'KeyF', bubbles: true })); if (fxWin) closeFx(false);
+        undo(); setMode('design'); await wait(60);
+      }
       need(!errs.length, 'errors: ' + errs.slice(0, 3).join(' | '));
       if (bad.length) throw new Error('corners: ' + bad.join(' || '));
     } else if (scene === 'soakfinds') {

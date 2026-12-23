@@ -398,21 +398,26 @@ function essCentreGlyph() {
 function essGlyphSheet() {
   const cps = Object.keys(font.glyphs).map(Number).filter(cp => cp !== 32 && !isEmpty(font.glyphs[cp])).sort((a, b) => a - b);
   if (!cps.length) return null;
-  const m = font.metrics, s = font.style, tan = slantTan(), ppu = 8, pad = 14, lab = 16;
-  const cellW = Math.ceil((Math.max(...cps.map(cp => font.glyphs[cp].adv)) * s.width + rows() * Math.abs(tan)) * ppu) + pad * 2;
-  const cellH = Math.ceil(rows() * ppu) + pad * 2 + lab, cols = Math.min(cps.length, Math.max(4, Math.floor(1600 / cellW))), head = 48;
+  const m = font.metrics, s = font.style, tan = slantTan(), ppu = 8, pad = 14, lab = 16, most = rows() * 1.5;
+  // a cell takes in the ink of every glyph, not its box alone (a swash was cut off at the cell's edge)
+  const b = [0, -m.ascent, Math.max(...cps.map(cp => font.glyphs[cp].adv)) * s.width, m.descent];
+  for (const cp of cps) svgGlyphBox(b, cp, 0, 0);
+  b[0] = Math.max(b[0], -most); b[1] = Math.max(b[1], -m.ascent - most); b[2] = Math.min(b[2], most * 3); b[3] = Math.min(b[3], m.descent + most);
+  const cellW = Math.ceil((b[2] - b[0]) * ppu) + pad * 2, base = pad - b[1] * ppu;
+  const cellH = Math.ceil((b[3] - b[1]) * ppu) + pad * 2 + lab, cols = Math.min(cps.length, Math.max(4, Math.floor(1600 / cellW))), head = 48;
   const c = document.createElement('canvas');
-  c.width = cols * cellW; c.height = head + Math.ceil(cps.length / cols) * cellH;
-  const g = c.getContext('2d');
+  const g = c.getContext('2d'), title = (font.name || 'Untitled').trim(), titleFont = '600 20px system-ui, sans-serif';
+  g.font = titleFont;
+  c.width = Math.max(cols * cellW, Math.ceil(Math.min(1600, g.measureText(title).width)) + pad * 2); c.height = head + Math.ceil(cps.length / cols) * cellH;      // (the name is not cut off when there are few glyphs)
   g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
-  g.fillStyle = '#111'; g.font = '600 20px system-ui, sans-serif'; g.fillText((font.name || 'Untitled').trim(), pad, 30);
-  g.fillStyle = '#888'; g.font = '12px system-ui, sans-serif'; g.fillText(`${cps.length} glyphs`, pad, 44);
+  g.fillStyle = '#111'; g.font = titleFont; g.fillText(title, pad, 30);
+  g.fillStyle = '#888'; g.font = '12px system-ui, sans-serif'; g.fillText(`${cps.length} glyph${cps.length > 1 ? 's' : ''}`, pad, 44);
   cps.forEach((cp, i) => {
     const x = (i % cols) * cellW, y = head + Math.floor(i / cols) * cellH;
     g.strokeStyle = '#e6e6e6'; g.strokeRect(x + 0.5, y + 0.5, cellW - 1, cellH - 1);
-    g.strokeStyle = '#f0c0c0'; g.beginPath(); g.moveTo(x + 4, y + pad + m.ascent * ppu + 0.5); g.lineTo(x + cellW - 4, y + pad + m.ascent * ppu + 0.5); g.stroke();
+    g.strokeStyle = '#f0c0c0'; g.beginPath(); g.moveTo(x + 4, Math.round(y + base) + 0.5); g.lineTo(x + cellW - 4, Math.round(y + base) + 0.5); g.stroke();
     g.save();
-    g.translate(x + pad + (m.descent * Math.abs(tan)) * ppu, y + pad + m.ascent * ppu);
+    g.translate(x + pad - b[0] * ppu, y + base);
     g.scale(ppu, ppu); g.transform(s.width, 0, -tan, 1, 0, 0);
     g.fillStyle = '#111'; g.fill(gpath(cp).p, 'nonzero');
     g.restore();
@@ -435,7 +440,7 @@ function essStats() {
   const ls = font.design.layers || [];
   const lines = [
     `Project: ${(font.name || 'Untitled').trim()}`,
-    `Font: ${gs.length} drawn glyphs, ${strokes} strokes and outlines`,
+    `Font: ${gs.length} drawn glyph${gs.length === 1 ? '' : 's'}, ${strokes} strokes and outlines`,
     `Design: ${ls.length} layers (${ls.filter(l => l.kind === 'ink').length} ink, ${ls.filter(l => l.kind === 'media').length} pictures, ${ls.filter(l => l.kind === 'text').length} text), ${(font.design.boards || []).length} artboards`,
     `Lettering: ${font.piece.text ? '“' + font.piece.text + '”' : 'no word yet'}`,
     `Brushes: ${font.brushes.length}`,
