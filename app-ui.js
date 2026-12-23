@@ -8,12 +8,14 @@
 // and panels that stay closed until asked for. Settings live behind interactions:
 // hold a tool, right-click the glyph, hold Tab, drag the frame's edges and guides.
 
+// a name in a sentence keeps to itself: an Arabic or Hebrew one turned round the figures and words after it (“שלום” · 72 px)
+const nameApart = (s, name) => (/[\u0590-\u08ff\ufb1d-\ufefc]/.test(s) ? (name && s.includes(name) && !s.includes('“') ? s.replace(name, () => '\u2068' + name + '\u2069') : s.replace(/“[^”]*”?/g, m => '\u2068' + m + '\u2069')) : s);
 let toastTimer = 0;
 // tip: said at the foot of the canvas, clear of the bars and windows, and gone with the first press on the canvas
 function toast(msg, ms = 2600, tip = false) {
   const t = $('#toast');
   t.classList.toggle('tip', tip);
-  t.textContent = msg; t.hidden = false;
+  t.textContent = nameApart(String(msg)); t.hidden = false;
   toastAway();
   announce(msg);                        // (read out by screen readers: a11y.js)
   clearTimeout(toastTimer);
@@ -1317,9 +1319,10 @@ document.addEventListener('keydown', e => {
   if (designing() && k === 'r' && e.shiftKey) { setDesignUI({ rulers: !ui.rulers }); return renderLayers(); }      // (before R picks a tool)
   if (k === 'v' && e.shiftKey) return setTool('board');      // Artboard: Shift V (Photoshop's place, with Move)
   // F: Layer Style (app-fx.js). Shift F: the styles of the selected layer. A tap of F opens the styles of the thing under
-  // the pointer; with the brush in hand F is also the held Body stroke (HOLD_KEYS), so a tap is told from a hold on key-up.
+  // the pointer; with the Cyber sigil brush in hand F is also the held Body stroke (HOLD_KEYS), so a tap is told from a hold on key-up
+  // (with another brush the tap said Body needs a node brush over the window it opened).
   if (k === 'f' && e.shiftKey) { const t = fxTargetAt(cmdAt[0], cmdAt[1], true); if (t) openFx(t); return; }
-  if (k === 'f' && tool !== 'brush') { if (!e.repeat) fxTapAt = performance.now(); return; }
+  if (k === 'f' && (tool !== 'brush' || !flowBrush())) { if (!e.repeat) fxTapAt = performance.now(); return; }
   if (k === 'c' && designing()) return setTool('crop');      // (design mode: C crops a picture, as in Photoshop; the font's grid pencil elsewhere)
   if (k === 'g' && designing()) return setTool('bucket');      // (design mode: G is the Paint bucket, as in Photoshop; the font's grid fill elsewhere)
   if (k === 's' && designing() && !e.shiftKey) return setTool('stamp');      // (design mode: S and J as in Photoshop; elsewhere the typeface style, the Shape brush)
@@ -1374,7 +1377,7 @@ document.addEventListener('keydown', e => {
   }
 });
 
-let fxTapAt = 0;                        // F went down with no brush in hand: on key-up it opens Layer Style
+let fxTapAt = 0;                        // F went down with no Cyber sigil brush in hand: on key-up it opens Layer Style
 document.addEventListener('keyup', e => {
   const kk = e.key.toLowerCase();
   if (kk === 'f' && fxTapAt) { fxTapAt = 0; const t = fxTargetAt(cmdAt[0], cmdAt[1]); if (t) openFx(t); return; }

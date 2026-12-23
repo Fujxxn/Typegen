@@ -397,6 +397,8 @@ async function extractLayout(l) {
   }
   const g = TGLayout.readPicture(data, W, H, lines ? { lines } : {});
   g.ocr = !!lines; g.scale = W0 / W;
+  if (!font.design.layers.includes(l)) return;      // (deleted, or another project opened, while the text was read)
+  if (!g.blocks.length) return toast(`No layout found in “${l.name}”: it needs text or shapes on a plain background`, 5000);      // ("Layout found: 1 column, margins 0" on a plain picture)
   openExtractDlg(l, g);
 }
 // image pixel (x, y) -> canvas units on the picture as it stands (turned, slanted, distorted)
@@ -448,6 +450,7 @@ function openExtractDlg(l, g) {
   };
   extractDlg.returnValue = '';
   extractDlg.showModal();
+  extractDlg.querySelector('.primary').focus();      // (Enter applies; it opened the list of places)
 }
 // the layout g (picture pixels) placed onto the picture, an artboard ('b:<id>') or a new artboard beside the picture
 function applyExtract(l, g, where, o) {

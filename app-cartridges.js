@@ -44,7 +44,7 @@ const cartWhat = sn => {                             // what is in it, counted
 };
 
 /* ----- the rack ----- */
-const cartDay = t => { const d = new Date(t), n = new Date(), days = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5); return days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
+const cartDay = t => { const d = new Date(t), n = new Date(), days = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5); return days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : d.toLocaleDateString(undefined, { ...(d.getFullYear() === n.getFullYear() ? {} : { year: 'numeric' }), month: 'short', day: 'numeric' }); };
 const cartTime = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 async function cartOpen() {
   let list = [];
@@ -76,7 +76,7 @@ function cartFill(list) {
   cartEl.innerHTML = `<header><svg width="${Math.ceil(T.w + 6)}" height="24" aria-hidden="true"><path d="${T.d}" fill="none" stroke="#fff" stroke-width="2.200"/></svg><p>Pick one to go back to it. Undo brings back what you have now.</p><button type="button" class="dv-x" data-do="close" title="Close (Esc)" aria-label="Close"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></header>
     <div class="ct-shelf">${list.map(sn => { const auto = sn.kind === 'auto', mode = CART_NAMES[sn.mode] || 'Project'; return `<div class="ct" data-id="${sn.id}"><div class="ct-out">${skCart({ plastic: CART_PLASTIC[sn.mode] || 'smoke', seed: sn.id + sn.name, label: cartTime(sn.t), sub: mode, foot: auto ? 'AUTO' : 'TYPEGEN' })}<span class="ct-pic">${sn.pic ? `<img alt="" src="${skEsc(sn.pic)}">` : ''}</span></div>
       <button type="button" class="ct-go" data-id="${sn.id}" title="${skEsc(sn.name)}" aria-label="${skEsc(`${cartDay(sn.t)} ${cartTime(sn.t)}, ${sn.name}, ${mode}${auto ? ', automatic' : ''}`)}"></button><div class="ct-bay" aria-hidden="true"></div>
-      <p><b>${skEsc(sn.name)}</b><span class="ct-what">${cartDay(sn.t)}${auto ? ', automatic' : ''}</span></p><button type="button" class="ct-x" data-noarrow data-del="${sn.id}" title="Delete this snapshot (Del)" aria-label="Delete the snapshot of ${cartDay(sn.t)} ${cartTime(sn.t)}"><svg viewBox="0 0 16 16" width="12" height="12"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>`; }).join('')}</div>
+      <p><b dir="auto">${skEsc(sn.name)}</b><span class="ct-what">${cartDay(sn.t)}${auto ? ', automatic' : ''}</span></p><button type="button" class="ct-x" data-noarrow data-del="${sn.id}" title="Delete this snapshot (Del)" aria-label="Delete the snapshot of ${cartDay(sn.t)} ${cartTime(sn.t)}"><svg viewBox="0 0 16 16" width="12" height="12"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>`; }).join('')}</div>
     <footer><button type="button" data-do="take" title="Ctrl Alt S">Take a snapshot now</button><button type="button" data-do="all">Delete all…</button></footer>`;
   for (const b of cartEl.querySelectorAll('button')) b.onclick = async () => {
     if (b.dataset.do === 'close') return cartEl.close();

@@ -146,6 +146,7 @@ function cmdMore(add) {
   else for (const t of was) add('Picture', t, null, '', false, 'Select a picture first (File › Place image)');
   add('Picture', 'Replace picture…', l.kind === 'media' && !l.locked ? () => mediaReplacePick(l) : null, '', false, 'Select a picture first (File › Place image)', 'swap image, change photo, relink, replace contents, new picture same size');
   if (pic) add('Picture', 'Depth Map & picture…', () => openFx({ kind: 'layer', layer: l }, 'depth'));
+  if (pic) add('Picture', 'Extract layout grid…', () => extractLayout(l), '', false, null, 'columns, margins, guides from a picture, read a layout, trace a layout');
   if (pic && seeThruPic(l)) add('Picture', seeThruLabel(l), () => seeThru(l, innerWidth / 2 - 120, 160));
   for (const [v, name] of TEXT_SHAPES.slice(1)) add('Text', name === 'Warp' ? 'Shape: Warp' : 'Shape: ' + name, txt && !l.locked ? () => { checkpoint(); textSetShape(l, v); draw(); renderLayers(); scheduleSave(); } : null, '', txt && textDyn(l) === v, 'Select a text first', 'dynamic text' + (['circle', 'arch', 'bow', 'wave', 'spiral'].includes(v) ? ', curve text, bend text, text on a path, type on a path' : v === 'warp' ? ', warp text, bend text, distort text' : '') + (v === 'arch' || v === 'bow' ? ', arc text' : ''));
   if (!pathRow(selLayers())) add('Layer', 'Convert to path (outlines)', null, '', false, l.locked ? `“${l.name}” is locked` : 'Select a text or a shape first', 'create outlines, outline text, convert to shape, expand, convert to curves');

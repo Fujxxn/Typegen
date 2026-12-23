@@ -6,7 +6,7 @@
 // From the keyboard:
 //   F6 / Shift F6     step through the parts of the interface: menu bar, options bar, tools, each open window, canvas
 //   Tab / Shift Tab   move between controls once focus is in the interface (the app leaves these keys alone there)
-//   arrows            step between the buttons of one toolbar, tab row or set of choices
+//   arrows            step between the buttons of one toolbar, tab row or set of choices, or the glyphs (Up and Down: a row)
 //   Enter / Space     press the control
 //   Esc               back to the canvas
 (function () {
@@ -57,7 +57,15 @@
   }
 
   /* ----- arrows inside one group of buttons ----- */
-  const GROUPS = '[role="toolbar"], [role="tablist"], [role="radiogroup"], [role="group"], .seg, .pf-seg, .el-grid, .p-tabs, .ly-tools, .ly-foot, .col-grid, #bbKinds';
+  const GROUPS = '[role="toolbar"], [role="tablist"], [role="radiogroup"], [role="group"], .seg, .pf-seg, .el-grid, .p-tabs, .ly-tools, .ly-foot, .col-grid, #glyphList, #bbKinds';
+  // Up and Down in rows of several (Glyphs, Material): the one above or below. -1: none there; null: one row or one column, where they step along
+  function rowStep(list, i, dir) {
+    const at = list.map(b => { const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height }; }), a = at[i], half = a.h / 2;
+    if (at.every(q => Math.abs(q.y - a.y) < half) || at.every(q => Math.abs(q.x - a.x) < half)) return null;
+    let best = -1;
+    at.forEach((q, n) => { const d = (q.y - a.y) * dir; if (d < half) return; const b = at[best]; if (!b || d < (b.y - a.y) * dir - half || (d < (b.y - a.y) * dir + half && Math.abs(q.x - a.x) < Math.abs(b.x - a.x) - 1)) best = n; });
+    return best;
+  }
   function stepInGroup(e) {
     const t = e.target;
     if (!t.matches || !t.matches('button, [role="button"], [role="tab"]')) return false;
@@ -66,7 +74,9 @@
     if (!box) return false;
     const list = focusables(box).filter(b => b.matches('button, [role="button"], [role="tab"]')), i = list.indexOf(t);
     if (i < 0 || list.length < 2) return false;
-    const k = e.key, n = k === 'Home' ? 0 : k === 'End' ? list.length - 1 : (i + (k === 'ArrowLeft' || k === 'ArrowUp' ? -1 : 1) + list.length) % list.length;
+    const k = e.key, row = k === 'ArrowUp' || k === 'ArrowDown' ? rowStep(list, i, k === 'ArrowUp' ? -1 : 1) : null;
+    if (row !== null) { list[row]?.focus(); return true; }
+    const n = k === 'Home' ? 0 : k === 'End' ? list.length - 1 : (i + (k === 'ArrowLeft' || k === 'ArrowUp' ? -1 : 1) + list.length) % list.length;
     list[n].focus();
     return true;
   }
@@ -101,6 +111,7 @@
     const i = focusables(box).indexOf(el), key = nameKey(el), boxId = box.id;
     const back = () => {
       if (document.activeElement !== document.body && document.activeElement && document.activeElement.isConnected) return;
+      if (el.dataset.tabId) return document.querySelector(`#p-${el.dataset.tabId} .p-tab.on`)?.focus();      // (a window's tab: on the window it brought to the front. Focus was lost, and the next keys went to the drawing)
       const now = document.getElementById(boxId);
       if (!now || !shown(now)) return;
       const list = focusables(now), same = list.filter(x => nameKey(x) === key);

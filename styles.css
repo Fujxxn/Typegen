@@ -647,11 +647,11 @@ dialog.ask p { margin: 0 0 6px; font-size: var(--fs-main); line-height: 1.45; }
 .ly-frame.tagged.on { background: rgba(13, 153, 255, 0.12); }
 .ly-frame.tagged .ly-frame-ico { color: var(--bc); }
 .ly-frame-ico svg { width: 14px; height: 14px; display: block; fill: none; stroke: currentColor; stroke-width: 1.2; }
-.ly-frame-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.ly-frame-name { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .ly-frame-size { font-size: var(--fs-body); opacity: 0.7; white-space: nowrap; }
 .ly-row.ly-in { margin-left: 12px; }
 .ly-thumb { width: 34px; height: 24px; flex: none; border-radius: 3px; background: #fff; }
-.ly-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-main); }
+.ly-name { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-main); }
 .ly-rename { flex: 1; min-width: 0; height: 22px; padding: 0 5px; font: inherit; font-size: var(--fs-main); color: var(--text); background: var(--canvas); border: 1px solid var(--accent); border-radius: 4px; outline: none; user-select: text; }
 .ly-btn { width: 22px; height: 22px; padding: 0; display: grid; place-items: center; flex: none; color: var(--muted); border-radius: 4px; }
 .ly-btn:hover { color: var(--text); }
@@ -1030,7 +1030,9 @@ body.win-dragging .dock-zone { display: block; }
 /* a docked window fills its place: no window's own height cap (an id rule, e.g. #p-layers) shortens it */
 .panel.dock-left, .panel.dock-right { max-height: none !important; }
 @media (max-width: 820px) { #menuBar #fontName { display: none; } #menuBar .mb-mid { gap: 0; } }
-@media (max-width: 640px) { #menuBar #modeSeg button { padding: 0 6px; } #optTool span { display: none; } }
+@media (max-width: 712px) { body #menuBar #modeSeg button.on, body #menuBar #modeSeg button, body:not(.lbl-icons) #menuBar #modeSeg button { padding: 0 3px; } #menuBar .mb-mid { margin-left: 0; } }      /* (1366 px at 200 % browser zoom: 3D lay under the zoom figure) */
+@media (max-width: 660px) { #menuBar .mb-right > :not(#exportBtn) { display: none; } }
+@media (max-width: 640px) { #optTool span { display: none; } }
 #dockGhost { position: fixed; z-index: 9; pointer-events: none; border: 1px dashed rgba(13, 153, 255, 0.5); background: rgba(13, 153, 255, 0.05); }
 #dockGhost[hidden] { display: none; }
 #dockHint.home { border-style: dotted; background: rgba(255, 255, 255, 0.04); }
@@ -1797,6 +1799,7 @@ body:not(.lbl-icons) #optBar .tb-num > span[data-word] + input { width: 48px; pa
 .vis-bar { top: calc(var(--top-h) + 8px); }
 body.has-rulers .vis-bar { top: calc(var(--top-h) + 26px); }
 body:has(#visBar:not([hidden])) #toast { top: calc(var(--top-h) + 64px); }      /* (a message goes under a step's bar, not over it) */
+body:has(#tzBuildBar:not([hidden]), #tzTextBar:not([hidden])) #toast { top: 168px; }      /* (Tatreez's two bars stand lower, and one unfolds a row) */
 .vis-bar .vis-msg { color: var(--muted); margin-right: 6px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }      /* (in a narrow window the hint gives way, never the buttons) */
 .vis-bar > :not(.vis-msg) { flex: none; }
 .vis-bar button:disabled { opacity: .35; }
@@ -2295,6 +2298,7 @@ body:not(.design) #menuBar [data-menu="layer"], body:not(.design) #menuBar [data
 .cue-chip { position: fixed; left: 0; top: 0; z-index: 70; pointer-events: none; display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px 0 7px; border-radius: 8px; white-space: nowrap; color: #fff; font-size: var(--fs-body); font-weight: 600; font-variant-numeric: tabular-nums;
   background: linear-gradient(145deg, rgba(40, 44, 52, 0.72), rgba(20, 22, 28, 0.58)); border: 1px solid rgba(255, 255, 255, 0.22); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.28); -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
 .cue-chip[hidden] { display: none; }
+body:has(#wingHud:not([hidden]), #brushHud:not([hidden])) .cue-chip { display: none; }      /* (it lay on the Switcher and on the brush picker) */
 .cue-chip svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .cue-chip.no { background: linear-gradient(145deg, rgba(214, 62, 50, 0.85), rgba(160, 40, 32, 0.78)); }
 .cue-chip.ok { background: linear-gradient(145deg, rgba(34, 150, 84, 0.85), rgba(22, 110, 62, 0.78)); }

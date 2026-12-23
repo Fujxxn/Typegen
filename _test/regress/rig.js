@@ -10109,6 +10109,35 @@
         const em = [...document.querySelectorAll('#lyProps .ly-tog')].find(b => /^Emission/.test(b.title)); need(em && getComputedStyle(em, '::before').content !== 'none', 'Emission shows no tick');
         f3dLeave();
       }
+      // Font: a glyph's ink past its own box is whole in an SVG and on the glyph sheet; F with a plain brush says nothing of node brushes
+      {
+        setMode('font'); await wait(80); selectGlyph(65); const g0 = G(); g0.strokes.length = 0; g0.strokes.push({ w: 0.6, pts: [-6, -4, 14, 5] }); glyphChanged();
+        const save0 = svgSave, got = []; svgSave = svg => got.push(svg); try { exportGlyphSVG(); $('#pvText').value = 'A'; exportFontSVG(); } finally { svgSave = save0; }
+        for (const [i, svg] of got.entries()) { const v = /viewBox="([^"]+)"/.exec(svg)[1].split(' ').map(Number); need(v[0] < -6 && v[0] + v[2] > 14, 'SVG ' + i + ' cuts the ink: ' + v); }
+        const c = essGlyphSheet(), px = c.getContext('2d').getImageData(0, 60, c.width, c.height - 90).data; let l = 1e9, r = 0; for (let i = 0; i < px.length; i += 4) if (px[i] < 60) { const x = i / 4 % c.width; l = Math.min(l, x); r = Math.max(r, x); } need(r - l > 19 * 8, 'the glyph sheet cuts the ink: ' + [l, r, c.width]);
+        setTool('brush'); ui.nib = 'round'; $('#toast').textContent = ''; document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', code: 'KeyF', bubbles: true, cancelable: true })); need(!/node brush/.test($('#toast').textContent), 'F: ' + $('#toast').textContent); document.body.dispatchEvent(new KeyboardEvent('keyup', { key: 'f', code: 'KeyF', bubbles: true })); if (fxWin) closeFx(false);
+        undo(); setMode('design'); await wait(60);
+      }
+      // Extract layout grid: a picture with nothing on it says so; with a layout the Enter key applies it. In the search
+      {
+        fresh(); const pic = f => { const c = Object.assign(document.createElement('canvas'), { width: 300, height: 400 }), g = c.getContext('2d'); g.fillStyle = '#ddd'; g.fillRect(0, 0, 300, 400); f(g); return new Promise(ok => c.toBlob(b => ok(new File([b], 'flat.png', { type: 'image/png' })))); };
+        await addMediaFiles([await pic(() => {})], [0, 0]); await extractLayout(font.design.layers.at(-1)); need(!document.querySelector('#extractDlg[open]') && /No layout/.test($('#toast').textContent), 'a flat picture has a layout: ' + $('#toast').textContent);
+        fresh(); await addMediaFiles([await pic(g => { g.fillStyle = '#000'; g.font = '16px sans-serif'; for (let i = 0; i < 10; i++) for (const x of [20, 160]) g.fillText('Lorem ipsum', x, 60 + i * 24); })], [0, 0]); await extractLayout(font.design.layers.at(-1)); const d = document.querySelector('#extractDlg[open]'); need(d && document.activeElement.classList.contains('primary'), 'the layout found: Enter does not apply it'); if (d) d.close();
+      }
+      need(/2024/.test(cartDay(Date.UTC(2024, 5, 5))), 'a snapshot of another year does not say which: ' + cartDay(Date.UTC(2024, 5, 5)));
+      // Print and Copy picture catch the PNG: no message of a file that was never saved
+      { fresh(); insertLayer({ id: layerId('S'), kind: 'shape', name: 'Rectangle', visible: true, locked: false, opacity: 1, x: -2, y: -2, w: 4, h: 4, color: '#ff0000', shape: TGLiveShape.clean({}) }); $('#toast').textContent = ''; await modeHook('picture', 2); await wait(30); need(!/Exported/.test($('#toast').textContent), 'a caught picture says: ' + $('#toast').textContent); }
+      // names of any script: an Arabic one is cut at its end in Layers and keeps to itself in a sentence; files keep a dot as a dash, never a mark alone
+      { fresh(); const l = designInk(); l.name = 'مرحبا بالعالم'; togglePanel('layers', true); renderLayers(); await wait(80); const n = document.querySelector('.ly-name'); need(getComputedStyle(n).direction === 'rtl', 'an Arabic name reads from the left'); need(/\u2068مرحبا بالعالم\u2069/.test(modeHook('status').sel), 'status: ' + modeHook('status').sel); toast('“مرحبا” · 72'); need($('#toast').textContent.includes('\u2068“مرحبا”\u2069'), 'toast'); need(fileWords('Logo v1.2') === 'Logo-v1-2' && fileWords('🏳️', 'font') === 'font', 'file names: ' + fileWords('Logo v1.2') + ' ' + escape(fileWords('🏳️', 'font'))); }
+      // a short window (200 % browser zoom): Layers keeps its list under Properties, whatever tab is behind it
+      { const p = { slot: { ids: ['props', 'colours'], active: 'props', f: 1 }, vis: ['props', 'colours'] }, l = { slot: { ids: ['layers'], active: 'layers', f: 1.5 }, vis: ['layers'] }; for (const id of ['props', 'colours', 'layers']) togglePanel(id, true); emptyPanels.clear(); const r = slotHeights([p, l], 380, 232); need(r.open.every(Boolean) && r.hs[1] >= 130, 'a short column folds Layers away: ' + r.hs); }
+      // by keyboard: a window's tab keeps the focus on the window it opens; Down in Glyphs goes a row down
+      {
+        const key = (el, k) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true }));
+        fresh(); togglePanel('colours', true); togglePanel('props', true); await wait(60); const tab = [...document.querySelectorAll('#p-props .p-tab')].find(b => b.dataset.tabId === 'colours');
+        if (tab) { tab.focus(); key(tab, 'Enter'); tab.click(); await wait(320); need(document.activeElement.dataset.tabId === 'colours' && document.activeElement.closest('#p-colours'), 'a tab pressed from the keyboard loses the focus: ' + document.activeElement.className); } else need(false, 'no Colours tab');
+        setMode('font'); togglePanel('glyphs', true); await wait(120); const t = document.querySelectorAll('#glyphList .tile'); t[0].focus(); key(t[0], 'ArrowDown'); const r = [t[0], document.activeElement].map(e => e.getBoundingClientRect()); need(document.activeElement !== t[0] && r[1].top > r[0].top + 5 && Math.abs(r[1].left - r[0].left) < 5, 'Down in Glyphs: ' + document.activeElement.title); setMode('design'); await wait(60);
+      }
       need(!errs.length, 'errors: ' + errs.slice(0, 3).join(' | '));
       if (bad.length) throw new Error('corners: ' + bad.join(' || '));
     } else if (scene === 'soakfinds') {
