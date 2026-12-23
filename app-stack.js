@@ -174,7 +174,7 @@ function stkLookReach(s, l) {
   if (s.type === 'volume') return Math.max(volReach(s, l), typeof pcReach === 'function' ? pcReach(l) : 0);      // (pieces moved past the layer by its 3D modifiers or their own Depth / Size: app-pieces.js)
   if (s.type === 'render' || MOD3D_TYPES.has(s.type)) return 0;
   if (lmodOf(s.type)) return lmodReach(s, l);
-  return 3;
+  return Math.max(3, STK_GROWN.get(String(l && l.id)) || 0);
 }
 // Material and Growth are slow: kept by what they were given (settings, size, zoom and a sample of the pixels), so a
 // moved layer, a redraw or a drag does not work them out again
@@ -295,26 +295,52 @@ function stkMatLater(key, data, w, h, m, k) {
 }
 // Growth: parts grown from the skeleton of everything above it, in the modifier's colour (the layer's by default); holes
 // are cut out of it
+const STK_GROWN = new Map();      // layer id -> how far its Growth's parts last reached past it (units): files leave room for them (lmodRoom)
+// The skeleton is read off a picture of the layer painted for it, the same at every zoom and in a file: read off the pixels
+// of the zoom at hand, a hair's difference in them grew other bones and thorns, so a zoom step or an export changed the
+// drawing. Only the first modifier can (after others, their result at this zoom is all there is): null, the pixels are read.
+function stkGrowMask(l) {
+  const at = fxPassAt, t = at && at.t;
+  if (!at || !at.plain || !l || !l.kind || t.b || t.c || t.a <= 0 || Math.abs(t.a - t.d) > 1e-6 * t.a) return null;
+  const b = isBox(l) ? quadBounds(l) : l.kind === 'ink' ? inkBounds(l) : null;
+  if (!b || !b.every(Number.isFinite)) return null;
+  const pad = 0.3, x = b[0] - pad, y = b[1] - pad, W = b[2] - b[0] + 2 * pad, H = b[3] - b[1] + 2 * pad;
+  const ppu = Math.min(60, (fxLive.on ? GROW_PX_QUICK : GROW_PX) / Math.max(W, H)), w = Math.max(1, Math.ceil(W * ppu)), h = Math.max(1, Math.ceil(H * ppu));
+  const g = stkCanvas(w, h).getContext('2d', { willReadFrequently: true });
+  g.setTransform(ppu, 0, 0, ppu, -x * ppu, -y * ppu);
+  at.plain(g, { x: t.e + x * t.a, y: t.f + y * t.a, s: ppu / t.a });
+  const d = g.getImageData(0, 0, w, h).data, alpha = new Uint8ClampedArray(w * h);
+  for (let i = 0; i < alpha.length; i++) alpha[i] = d[i * 4 + 3];
+  // (where the crop's corner is, in units: the parts are drawn from it)
+  return { alpha, w, h, place: { x0: x - ((at.R[0] + at.x0 / at.s) - t.e) / t.a, y0: y - ((at.R[1] + at.y0 / at.s) - t.f) / t.a, ppu } };
+}
 function stkGrowth(data, w, h, s, k, l) {
   const pad = Math.ceil(Math.max(w, h) * 0.25 + 4), W = w + 2 * pad, H = h + 2 * pad;
   // (read at a fixed size in layer units, at most GROW_PX px and 60 px a unit, as the layer's own Growth: the same parts at any
   // zoom; GROW_PX_QUICK while a value is dragged)
   const q = Math.min((fxLive.on ? GROW_PX_QUICK : GROW_PX) / Math.max(W, H), 60 / k), mw = Math.max(1, Math.round(W * q)), mh = Math.max(1, Math.round(H * q));
-  const src = stkFrom(data, w, h), mc = stkCanvas(mw, mh), mg = mc.getContext('2d', { willReadFrequently: true });
-  mg.drawImage(src, pad * q, pad * q, w * q, h * q);
-  const md = mg.getImageData(0, 0, mw, mh).data, alpha = new Uint8ClampedArray(mw * mh);
-  for (let i = 0; i < alpha.length; i++) alpha[i] = md[i * 4 + 3];
-  const r = TGGrowth.grow(alpha, mw, mh, { x0: 0, y0: 0, ppu: q * k }, s.g);      // (parts in layer units from the canvas's corner)
-  const c = stkCanvas(W, H), g = c.getContext('2d');
-  g.drawImage(src, pad, pad);
+  const src = stkFrom(data, w, h), own = stkGrowMask(l);
+  let r;
+  if (own) r = TGGrowth.grow(own.alpha, own.w, own.h, { ...own.place, x0: own.place.x0 + pad / k, y0: own.place.y0 + pad / k }, s.g);
+  else {
+    const mc = stkCanvas(mw, mh), mg = mc.getContext('2d', { willReadFrequently: true });
+    mg.drawImage(src, pad * q, pad * q, w * q, h * q);
+    const md = mg.getImageData(0, 0, mw, mh).data, alpha = new Uint8ClampedArray(mw * mh);
+    for (let i = 0; i < alpha.length; i++) alpha[i] = md[i * 4 + 3];
+    r = TGGrowth.grow(alpha, mw, mh, { x0: 0, y0: 0, ppu: q * k }, s.g);      // (parts in layer units from the canvas's corner)
+  }
+  STK_GROWN.set(String(l && l.id), r.reach);
+  const more = Math.min(Math.max(W, H), Math.max(0, Math.ceil(r.reach * k + 2) - pad));      // (long parts on a broad shape reach past that room: more of it, or they end in a straight cut)
+  const c = stkCanvas(W + 2 * more, H + 2 * more), g = c.getContext('2d');
+  g.drawImage(src, pad + more, pad + more);
   if (r.paths.length) {
     const p = growPack('', '', r, false);
-    g.save(); g.scale(k, k);
+    g.save(); g.translate(more, more); g.scale(k, k);
     if (p.cut) { g.globalCompositeOperation = 'destination-out'; g.fill(p.cut, 'nonzero'); g.globalCompositeOperation = 'source-over'; }
     g.fillStyle = s.color || l.color || '#111111'; g.fill(p.add, 'nonzero');
     g.restore();
   }
-  return { canvas: c, ox: pad, oy: pad };
+  return { canvas: c, ox: pad + more, oy: pad + more };
 }
 // their controls: the same rows as the Layer Style window's, on the modifier's own settings (a stand-in layer whose
 // adj / material / growth are the modifier's); Bake and the Material window are for a layer's own effect only

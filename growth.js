@@ -344,11 +344,11 @@ function edgeStops(g, step, rnd, jitter, outerOnly) {
 const parts = {
   // Blades: long tapered blades leaving the edge, leaning with the sweep; longest where the stroke runs with it
   blades(g, s, rnd) {
-    if (!g.branches.length) return [];
     const out = [], sv = [Math.cos(s.sweep), Math.sin(s.sweep)];
     let rSum = 0, rN = 0;
     for (const br of g.branches) for (const p of br.pts) { rSum += p.r; rN++; }
-    const rMean = rSum / rN;
+    if (!rN) for (const d of g.dist) rSum = Math.max(rSum, d);      // (a disc: its centre line is a dot)
+    const rMean = rSum / (rN || 1);
     for (let layer = 0; layer < Math.max(1, s.layers | 0); layer++) {
       const scale = Math.pow(0.62, layer);
       const stops = edgeStops(g, () => (6 * rMean) / Math.max(0.05, s.count), rnd, 0.8, true);
@@ -373,7 +373,6 @@ const parts = {
   },
   // Thorns: short spikes all round the edge (counters too), pointing out, curled by hook
   thorns(g, s, rnd) {
-    if (!g.branches.length) return [];
     const out = [];
     const stops = edgeStops(g, p => Math.max(3, s.spacing * radiusAt(g, p.x, p.y, p.nx, p.ny)), rnd, s.jitter, false);
     for (const p of stops) {
@@ -543,7 +542,7 @@ function grow(alpha, w, h, place, growth) {
   const got = {};
   const rimW = on('rim') ? (x, y) => set('rim').width * g.dist[y * w + x] * 1.4 : () => 0;
   PART_ORDER.forEach((k, idx) => {
-    if (!on(k) || !g.branches.length) { got[k] = []; return; }
+    if (!on(k) || (!g.branches.length && k !== 'thorns' && k !== 'blades')) { got[k] = []; return; }      // (a disc has no centre line, but an edge: it grew nothing at all)
     const rnd = rng(seed * 31 + idx + 1);
     if (k === 'ribs') got[k] = parts.ribs(g, set(k), rnd, got.bones.length ? got.bones : parts.bones(g, set('bones'), rng(seed * 31 + 2)));
     else if (k === 'holes') got[k] = parts.holes(g, set(k), rnd, got.bones.length ? got.bones : parts.bones(g, set('bones'), rng(seed * 31 + 2)), rimW);
