@@ -9746,10 +9746,11 @@
       { const s = put('volume'), was = ink(), lose = TGVolume.glContext().getExtension('WEBGL_lose_context'); need(lose && was > 500, 'no Volume to lose: ' + was);
         if (lose) { lose.loseContext(); s[0].v.turn += 5; stkChanged(); need(ink() > was * 0.7, 'a Volume after its context was lost: ' + ink() + ' px of ' + was); } }
       // Growth grows the same parts at any zoom and in a file, none of them cut off, and on a disc too
-      { const s = put('growth'), grow = TGGrowth.grow, n = []; TGGrowth.grow = (...a) => { const r = grow(...a); n.push(JSON.stringify(r.paths.map(p => p.nodes.length))); return r; };
+      for (const before of [[], ['smooth', 'array'], ['explode']]) { put(...before, 'growth'); const grow = TGGrowth.grow, n = []; TGGrowth.grow = (...a) => { const r = grow(...a); n.push(JSON.stringify(r.paths.map(p => p.nodes.length))); return r; };
         try { T.designPNG(1); T.designPNG(1.37); T.designPNG(2.2); } finally { TGGrowth.grow = grow; }
-        need(new Set(n).size === 1 && n[0] !== '[]', 'Growth grew other parts at another zoom: ' + n.map(x => x.length));
-        newShapeLayer({ x: -40, y: 10, w: 30, h: 30 }); const q = currentLayer(); stkMake(q).push(stkNew('growth', q)); stkChanged(); T.designPNG(1);
+        need(new Set(n).size === 1 && n[0] !== '[]', 'Growth after ' + (before.join() || 'nothing') + ' grew other parts at another zoom: ' + n.map(x => x.length));
+        if (before.length) continue;
+        newShapeLayer({ x: -40, y: 10, w: 30, h: 30 }); const q = currentLayer(); stkMake(q).push(stkNew('growth', q)); stkOf(q)[0].g.parts.thorns.length = 2; stkChanged(); T.designPNG(1);
         const c = T.designPNG(1), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let run = 0, most = 0;
         for (let y = 0; y < c.height; y++) { const i = y * c.width * 4; run = d[i] + d[i + 1] + d[i + 2] < 700 ? run + 1 : 0; most = Math.max(most, run); }
         need(STK_GROWN.get(String(q.id)) > 4 && most < 90, 'Growth reaches ' + STK_GROWN.get(String(q.id)) + ' and is cut along ' + most + ' px of the file\'s edge');
@@ -9805,6 +9806,12 @@
         try { openFx({ kind: 'layer', layer: l }); fxWin.shown = { kind: 'dpane', key: 'relight' }; fxRender(); await wait(500); const b = [...$('#fxDlg').querySelectorAll('button')].find(x => x.textContent === 'Cancel'); await wait(700);
           need(asked === 1 && b.isConnected && /failed/.test($('#fxDlg').textContent), 'Relight without a depth model: asked ' + asked + ' times, buttons ' + (b.isConnected ? 'kept' : 'replaced')); } finally { detectDepth = find0; }
         if (fxWin) closeFx(false); font.design.layers.splice(font.design.layers.indexOf(l), 1); T.selectLayer('W'); }
+      // the 3D Render panel slides the layer it works on out from under itself, and back when it closes
+      { T.selectLayer('W'); const b = layerBox(W()); Object.assign(view, { z: 20, x: cw - 60 - b[2] * 20, y: 200 }); view.user = true; draw(); const x0 = view.x, edge = () => cv.getBoundingClientRect().left + view.x + b[2] * view.z;
+        csOpen('look'); const left = $('#csStudio').getBoundingClientRect().left; need(edge() < left, 'the 3D Render panel covers the layer: its edge at ' + edge() + ', the panel from ' + left); csClose(); need(view.x === x0, 'closing the 3D Render panel leaves the view moved');
+        // its settings are the selected layer's as it is now, also after an undo
+        put('volume', 'render'); csOpen('look'); const rough = v => { const f = [...$('#csStudio').querySelectorAll('.ly-prow input')].find(i => /^Roughness/.test(i.title)); f.value = v; for (const t of ['input', 'change']) f.dispatchEvent(new Event(t, { bubbles: true })); return stkOf(W())[1].v.rough; };
+        rough('0.5'); T.undo(); await wait(30); need(rough('0.7') === 0.7, 'the 3D Render panel sets nothing after an undo'); csClose(); }
       if (bad.length) throw new Error('effectfinds: ' + bad.join(' | '));
       res.ok = true;
     } else if (scene === 'soakfinds') {

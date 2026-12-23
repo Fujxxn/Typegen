@@ -48,7 +48,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `processor.js` | 132 | [processor.md](processor.md) | Typegen processor The Brush group of the Layer Style window (app-fx.js): extra nodes stacked onto the brush in hand, for this workspace onl… |
 | `lettering.js` | 123 | [lettering.md](lettering.md) | Typegen lettering: one hand-drawn word. Pure data and geometry, no DOM. A piece is a word; each letter holds its own drawing (strokes, path… |
 | `material.js` | 2308 | [material.md](material.md) | Typegen materials: turns flat ink (an alpha mask) into a lit, rounded object. Pure pixel maths, no DOM. 1. The mask is inflated into a heig… |
-| `growth.js` | 602 | [growth.md](growth.md) | Typegen growth: parts grown from a letter's skeleton (blades, thorns, bones, ribs, rim cord, holes). Pure maths, no DOM. 1. skeleton(): the… |
+| `growth.js` | 603 | [growth.md](growth.md) | Typegen growth: parts grown from a letter's skeleton (blades, thorns, bones, ribs, rim cord, holes). Pure maths, no DOM. 1. skeleton(): the… |
 | `shapetool.js` | 394 | [shapetool.md](shapetool.md) | Shape tool geometry: a hand-drawn line in, clean vector outlines out. loop (the line comes back to where it started) -> a filled shape. Whe… |
 | `sweepfill.js` | 277 | [sweepfill.md](sweepfill.md) | Sweep & fill: tribal shapes from crossing lines. 1. Every stroke is a SWEEP: one clean curve (a C or an S; a loop becomes a smooth closed c… |
 | `paintshape.js` | 276 | [paintshape.md](paintshape.md) | Paint & sharpen: crisp tribal shapes from loose painting. You colour the shape in with a fat round brush - any wobble, overlap, hesitation.… |
@@ -131,7 +131,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-commands.js` | 366 | [app-commands.md](app-commands.md) | Typegen app: ways to reach things that take no room on screen until they are wanted. - the command palette (Ctrl P): type a few letters of … |
 | `app-growth.js` | 368 | [app-growth.md](app-growth.md) | Typegen app: Growth on ink and text layers (design mode). The layer's own shape is read as a mask, growth.js grows parts from its skeleton … |
 | `app-fx.js` | 840 | [app-fx.md](app-fx.md) | Typegen app: Layer Style (Photoshop's fx), the app side. Shares one scope with the other app files: classic scripts, loaded in order by ind… |
-| `app-stack.js` | 571 | [app-stack.md](app-stack.md) | Typegen app: the modifier stack (Blender's), in Properties › Effects. A layer's effects as cards, first applied at the top: Typegen's own e… |
+| `app-stack.js` | 579 | [app-stack.md](app-stack.md) | Typegen app: the modifier stack (Blender's), in Properties › Effects. A layer's effects as cards, first applied at the top: Typegen's own e… |
 | `app-volume.js` | 181 | [app-volume.md](app-volume.md) | Typegen app: Volume, a modifier in the Effects stack (app-stack.js) that gives a drawing or text layer real depth, outside 3D frames: every… |
 | `app-volgizmo.js` | 202 | [app-volgizmo.md](app-volgizmo.md) | Typegen app: Blender's rotate and move for 3D layers in design mode. A layer whose Effects stack has a Volume (app-volume.js) is a solid se… |
 | `app-grain.js` | 871 | [app-grain.md](app-grain.md) | Grain modifier: settings, controls and seeded texture over the incoming layer pixels. |
@@ -163,7 +163,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-mods3d.js` | 128 | [app-mods3d.md](app-mods3d.md) | Typegen app: the 3D modifiers in the Effects stack (Add modifier › 3D): Array 3D, Simple Deform 3D, Follow path, Displace 3D, Randomize (TG… |
 | `app-brushshape.js` | 61 | [app-brushshape.md](app-brushshape.md) | Typegen app: brush shapes. Any layer's outline (a shape, a drawing, a word, a picture's cut-out) saved as a brush shape (font.brushShapes =… |
 | `app-vortex.js` | 161 | [app-vortex.md](app-vortex.md) | The chrome vortex (a 3D frame plugin; spec docs/superpowers/specs/2026-12-02-rendered-look-design.md §5): File › New chrome vortex makes a … |
-| `app-chromestudio.js` | 115 | [app-chromestudio.md](app-chromestudio.md) | The 3D Render panel (design mode): a wide panel docked on the right with the rendered (PBR) settings of the selected layer, the canvas besi… |
+| `app-chromestudio.js` | 140 | [app-chromestudio.md](app-chromestudio.md) | The 3D Render panel (design mode): a wide panel docked on the right with the rendered (PBR) settings of the selected layer, the canvas besi… |
 | `app-mode3d.js` | 190 | [app-mode3d.md](app-mode3d.md) | Typegen app: the 3D mode (font.mode '3d'): a full-window 3D view of the project's own scene, font.scene3d, worked with every tool a 3D fram… |
 | `app-shapes.js` | 396 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
 | `app-wild.js` | 229 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
@@ -451,10 +451,10 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 11–42  distance to the edge  _(32 lines)_
 - 43–85  thinning  _(43 lines)_
-- 86–226  the graph  _(141 lines)_
-- 227–281  the edge  _(55 lines)_
-- 282–522  parts  _(241 lines)_
-- 523–602  grow: the whole set, in layer units  _(80 lines)_
+- 86–227  the graph  _(142 lines)_
+- 228–282  the edge  _(55 lines)_
+- 283–523  parts  _(241 lines)_
+- 524–603  grow: the whole set, in layer units  _(80 lines)_
 
 ### shapetool.js
 
@@ -1011,10 +1011,10 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-stack.js
 
-- 13–571  the modifier stack  _(559 lines)_
-  - 169–361  Typegen's own effects as modifiers: Colour & blur, Material, Growth, each over the result above it  _(193 lines)_
-  - 362–475  a modifier's controls: a small window beside Properties  _(114 lines)_
-  - 476–571  Add modifier: a wide menu, one column per kind (Blender's Add Modifier)  _(96 lines)_
+- 13–579  the modifier stack  _(567 lines)_
+  - 169–369  Typegen's own effects as modifiers: Colour & blur, Material, Growth, each over the result above it  _(201 lines)_
+  - 370–483  a modifier's controls: a small window beside Properties  _(114 lines)_
+  - 484–579  Add modifier: a wide menu, one column per kind (Blender's Add Modifier)  _(96 lines)_
 
 ### app-volume.js
 
@@ -1220,9 +1220,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-chromestudio.js
 
-- 31–77  the panel  _(47 lines)_
-- 78–105  aiming a light on the canvas  _(28 lines)_
-- 106–115  in the app  _(10 lines)_
+- 31–100  the panel  _(70 lines)_
+- 101–128  aiming a light on the canvas  _(28 lines)_
+- 129–140  in the app  _(12 lines)_
 
 ### app-mode3d.js
 
