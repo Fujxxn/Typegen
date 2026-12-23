@@ -300,7 +300,7 @@
     const fxRowRun = async (l, name) => {
       closePop(); if (fxWin) closeFx(true);
       T.selectLayer(l.id); T.refresh(); await wait(30);
-      document.querySelector('#tfBar .pic-btn').click(); await wait(30);
+      openFx({ kind: 'layer', layer: selMedia() }, 'depth'); await wait(30);
       const find = () => [...document.querySelectorAll('#fxDlg .fxdlg-row')].find(x => x.querySelector('.fxdlg-name').textContent === name);
       for (let t = 0; t < 3000 && !find(); t += 50) { await wait(50); if (fxWin) fxRender(); }      // (some rows show once the depth is ready)
       const r = find();
@@ -3565,7 +3565,7 @@
       res.ok = true;
     } else if (scene === 'color') {
       // CMYK (app-color.js, icc.js): Colour Settings page, the working profile (Coated FOGRA39, copied into passes/color/ by
-      // _test/tools/make-icc-fixtures.py: Adobe's profiles are not versioned), Proof Colors and Gamut Warning by their keys and
+      // _test/tools/make-icc-fixtures.py: Adobe's profiles are not versioned), Proof colours and Gamut warning by their keys and
       // menu rows, and a CMYK PDF: colours through the profile, pure black as K only, the profile as Output Intent
       const need = (ok, msg) => { if (!ok) throw new Error('color: ' + msg); };
       T.setMode('design'); await wait(150);
@@ -3597,17 +3597,17 @@
       const at = (x, y) => [...g.getImageData(Math.round((T.view.x + x * T.view.z) * k), Math.round((T.view.y + y * T.view.z) * k), 1, 1).data].slice(0, 3);
       const neon0 = at(u(62), u(22));
       need(neon0[1] > 240 && neon0[0] < 20, 'neon not drawn: ' + neon0);
-      // Proof Colors (Ctrl Alt Y): the neon shown as the press prints it (as icc.js's round trip says)
+      // Proof colours (Ctrl Alt Y): the neon shown as the press prints it (as icc.js's round trip says)
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'y', ctrlKey: true, altKey: true, bubbles: true, cancelable: true })); await wait(30);
-      need(COLOR.proof, 'Ctrl Alt Y did not turn Proof Colors on');
+      need(COLOR.proof, 'Ctrl Alt Y did not turn Proof colours on');
       T.refresh(); draw(); await wait(40);
       const want = colorFns().back(colorFns().to([0, 1, 0.4])).map(v => Math.round(v * 255)), got = at(u(62), u(22));
       res.proof = { got, want, gpu: !PROOF.dead && !!PROOF.gl };
       need(got.every((v, i) => Math.abs(v - want[i]) <= 4), 'the proof shows ' + got + ', the profile says ' + want);
-      need(essentialsMenu('view').some(it => it && it.label === 'Proof Colors' && it.checked), 'View › Proof Colors is not ticked');
-      // Gamut Warning (Ctrl Shift Y): the neon greyed, a mid grey left alone
+      need(essentialsMenu('view').some(it => it && it.label === 'Proof colours' && it.checked), 'View › Proof colours is not ticked');
+      // Gamut warning (Ctrl Shift Y): the neon greyed, a mid grey left alone
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Y', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true })); await wait(30);
-      need(COLOR.gamut && hist.length >= 0, 'Ctrl Shift Y did not turn Gamut Warning on');
+      need(COLOR.gamut && hist.length >= 0, 'Ctrl Shift Y did not turn Gamut warning on');
       T.refresh(); draw(); await wait(40);
       const grey = at(u(62), u(22));
       need(grey.every(v => Math.abs(v - 128) <= 3), 'the neon is not greyed: ' + grey);
@@ -10949,7 +10949,7 @@
       const wbtn = text => [...dlg.querySelectorAll('button')].find(b => b.textContent.includes(text));
       const wcheck = text => [...dlg.querySelectorAll('.fxdlg-chk')].find(c => c.textContent.includes(text))?.querySelector('input');
       const ranges = () => [...dlg.querySelectorAll('.fxdlg-pane input[type=range]')];
-      const startDepth = () => { if (fxWin) closeFx(true); dbtn().click(); };
+      const startDepth = () => { if (fxWin) closeFx(true); dbtn().click(); need(dlg.querySelector('.fxdlg-pane h4')?.textContent === 'Picture' && wbtn('Remove background'), 'the Picture button did not open Layer Style on the picture tools'); openFx({ kind: 'layer', layer: fxWin.target.layer }, 'depth'); };
       const dpart = x => x.mask && x.mask.parts.find(p => p.kind === 'depth');
       need(dbtn() && /Picture/.test(dbtn().title) && /Picture/.test(dbtn().textContent), 'no labelled Picture button on the options bar of a picture');
       window.__depthCalls = 0;
@@ -11137,7 +11137,7 @@
       need(rec.source === 'iphone' && rec.w === 768, 'the stored record lost its source');
       // the Depth row of Picture tools says where it came from and opens its menu at once
       T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
-      $('#tfBar .pic-btn').click(); await wait(50);
+      openFx({ kind: 'layer', layer: selMedia() }, 'depth'); await wait(50);
       await until(() => /iPhone Portrait/.test($('#fxDlg .fxdlg-pane').textContent), 15000, 'the Depth Map pane does not say the depth came with the photo: ' + $('#fxDlg .fxdlg-pane').textContent);
       need($$('#fxDlg button').some(b => /Cut out/.test(b.textContent)), 'the Depth Map pane did not open at once');
       closeFx(true);
@@ -11162,7 +11162,7 @@
       T.mediaFrame(l);
       await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the picture did not load');
       T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
-      $('#tfBar .pic-btn').click(); await wait(50);
+      openFx({ kind: 'layer', layer: selMedia() }, 'depth'); await wait(50);
       wbtn('Find depth').click();
       await until(() => DEPTH.get(l.media.id)?.status === 'ready' && slider('Nearest'), 15000, 'Depth Map did not show its sliders');
       const h0 = hist.length;
@@ -12384,6 +12384,30 @@
       const labels = [...$('#pop').querySelectorAll('button')].map(k => k.textContent); need(labels.some(k => /^Combine shapes/.test(k)) && labels.some(k => /^Group layers/.test(k)), 'the canvas menu on two shapes: ' + labels.join('|')); closePop();
       // a layer's name being typed has the row to itself
       msSet([]); selectLayer(l.id); await wait(60); renameSel(); await wait(60); { const f = $('#p-layers .ly-rename'); need(f && f.getBoundingClientRect().width > 90, 'the name being typed has ' + (f && f.getBoundingClientRect().width) + ' px'); f.blur(); }
+      // Properties' fill and stroke on several shapes: all of them, one undo step, and the note says so
+      { setTool('move'); selectLayer(a.id); msSet([a.id, b.id]); renderProps(); await wait(60); const h = hist.length, note = $('#lyProps .ly-many'); need(note && /Fill and stroke are for the 2 shapes/.test(note.textContent), 'the note on two shapes: ' + (note && note.textContent));
+        const st = [...$$('#lyProps button')].find(x => x.dataset.label === 'Stroke' || /^Stroke/.test(x.title)); need(st, 'no Stroke switch'); st.click(); await wait(60);
+        need([a, b].every(o => layerById(o.id).stroke && layerById(o.id).stroke.on) && hist.length === h + 1, 'Stroke went to one shape, or took ' + (hist.length - h) + ' steps');
+        const c = $('#lyProps input[type="color"]'); c.value = '#00aa66'; for (const t of ['input', 'change']) c.dispatchEvent(new Event(t, { bubbles: true })); await wait(60);
+        need([a, b].every(o => layerById(o.id).color === '#00aa66') && hist.length === h + 2, 'the fill colour: ' + [a, b].map(o => layerById(o.id).color) + ', ' + (hist.length - h) + ' steps'); undo(); undo(); need(!layerById(b.id).stroke && layerById(b.id).color !== '#00aa66', 'undo left the other shape changed'); }
+      // the brush's colour in its bar: the layer's, one undo step
+      { selectLayer(designInk().id); setTool('brush'); draw(); await wait(60); const c = $('#bbColour'), h = hist.length; need(!c.hidden && c.value === (designInk().color || '#111111') && c.title.includes(designInk().name), 'the brush colour: ' + c.value + ' ' + c.title);
+        c.value = '#3366cc'; for (const t of ['input', 'change']) c.dispatchEvent(new Event(t, { bubbles: true })); need(designInk().color === '#3366cc' && hist.length === h + 1, 'the brush colour did not reach the layer'); undo(); await wait(30); need($('#bbColour').value !== '#3366cc', 'undo left the swatch');
+        T.setMode('font'); T.setTool('brush'); await wait(60); need(c.hidden, 'the brush colour shows in Font, where letters have none'); T.setMode('design'); T.setTool('move'); }
+      // the size pill: never under the status bar, a right-click opens its sizes
+      { selectLayer(b.id); setTool('move'); view.y = innerHeight - (b.y + b.h) * view.z - 2; view.x = 300 - b.x * view.z; view.user = true; draw(); await wait(60); const pill = $('#sizePill').getBoundingClientRect(), bar = $('#statusBar').getBoundingClientRect(); need(!$('#sizePill').hidden && pill.bottom <= bar.top, 'the size pill lies under the status bar: ' + pill.bottom + ' of ' + bar.top);
+        $('#sizePill .sz-corner').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); need(!$('#pop').hidden && /Square/.test($('#pop').textContent), 'a right-click on the size pill opens nothing'); closePop(); }
+      // a shape is called what it is until it is renamed; a renamed text keeps its name when its words change
+      { newShapeLayer({ x: 20, y: 20, w: 4, h: 4 }); const s1 = currentLayer(), nm = [s1.name]; s1.shape = shpClean({ n: 5, v: 0.38 }); renderLayers(); nm.push(s1.name); setLayer(s1.id, { name: 'Logo' }); s1.shape = shpClean({ n: 3, v: 0 }); renderLayers(); nm.push(s1.name); need(nm.join() === 'Square,5-point star,Logo', 'the names of a shape: ' + nm);
+        const tx = layerById(l.id); setLayer(tx.id, { name: 'Headline' }); need(!tx.autoName, 'a renamed text is still named by its words'); }
+      // the node editor with a basic brush in hand says that it has none, and whose these are
+      { ui.nib = 'ink'; setTool('brush'); togglePanel('brush', true); await wait(80); const n = $('#nodeNote'); need(!n.hidden && /^Ink brush has no nodes/.test(n.textContent), 'nothing said for a brush without nodes: ' + n.textContent); n.querySelector('button').click(); await wait(40); need(n.hidden && brushId() === $('#brushSel').value && $('#bbName').textContent === $('#brushSel').selectedOptions[0].textContent, 'its button did not take the brush'); ui.nib = 'ink'; togglePanel('brush', false); setTool('move'); }
+      // a line of text put on a circle keeps about its size and its middle; Off, and another shape, start from the line again
+      { const c = newTextLayer('FRESH ROASTED COFFEE', 2, 2); insertLayer(c); selectLayer(c.id); const q = layerBox(c), at0 = [c.x, c.y], s0 = c.size, w0 = q[2] - q[0]; textSetShape(c, 'circle'); textLayout(c); const r2 = [c.x + c.bw / 2, c.y + c.bh / 2];
+        need(c.size > s0 * 0.7 && c.size < s0 * 1.3 && Math.abs(r2[0] - (q[0] + q[2]) / 2) < w0 * 0.05, 'text on a circle: size ' + s0 + ' → ' + c.size + ', middle ' + r2); textSetShape(c, 'arch'); need(Math.abs(c.bw - w0) < w0 * 0.1, 'an arch after a circle took the circle’s box: ' + c.bw + ' of ' + w0);
+        textSetShape(c, ''); need(!c.bw && c.size === s0 && Math.hypot(c.x - at0[0], c.y - at0[1]) < 1e-6, 'Off did not give the line back: ' + [c.x, c.y, c.size]); deleteLayer(c.id); }
+      // clipped to an empty drawing a layer goes out of sight: said
+      { addInkLayer(); const e = currentLayer(), c = newTextLayer('In', 2, 2); insertLayer(c); selectLayer(c.id); $('#toast').textContent = ''; clipSel(); need(c.clip && /and that is empty/.test($('#toast').textContent), 'clipped to an empty layer, nothing said: ' + $('#toast').textContent); clipSel(); deleteLayer(c.id); deleteLayer(e.id); }
       // the view of a mode is kept; the Export button opens a menu with the PDF in it
       Object.assign(view, { x: 123, y: 77, z: 44, user: true }); T.setMode('font'); need(!view.user, 'Font did not start with its own fit'); T.setMode('design'); need(view.x === 123 && view.y === 77 && view.z === 44, 'Design forgot where it was: ' + JSON.stringify(view));
       need($('#exportBtn').dataset.label === 'Export' && modeHook('exportItems').some(i => /PDF/.test(i.label || '')), 'the Export button: ' + $('#exportBtn').dataset.label);

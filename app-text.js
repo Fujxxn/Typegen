@@ -1465,21 +1465,37 @@ function textConvert(l) {
 // times as big, cut off by the box)
 const dynWas = new WeakMap();
 function textSetShape(l, shape) {
-  const dyn = textDyn(l);
+  const dyn = textDyn(l), w = dyn && dynWas.get(l);
+  // (from one shape to another with the box as the first one made it: from the text as it was, not from the first one's box)
+  const back = w && (!shape || (!w.box && w.to && w.to[0] === l.bw && w.to[1] === l.bh));
   if (shape && !dyn) dynWas.set(l, { size: l.size, box: !!l.bw });
   delete l.fit; delete l.shape;
-  if (!shape) {
-    const w = dyn && dynWas.get(l);
-    if (w) { l.size = w.size; if (!w.box) for (const k of ['bw', 'bh', 'pv']) delete l[k]; }
-    return;
+  if (back) {
+    l.size = w.size; l.x -= w.dx || 0; l.y -= w.dy || 0; w.dx = w.dy = 0;
+    if (!w.box) for (const k of ['bw', 'bh', 'pv']) delete l[k];
   }
+  if (!shape) return;
   const lay = textLayout(l);
-  if (!l.bw) { l.bw = lay.w; l.bh = lay.h; }
+  const point = !l.bw;
+  if (point) { l.bw = lay.w; l.bh = lay.h; }
   l.pv = 1;
+  textShapeBox(l, shape, point);
+  const now = dynWas.get(l);
+  if (now) now.to = [l.bw, l.bh];
+}
+function textShapeBox(l, shape, point) {
   if (shape === 'fit') { l.fit = true; return; }
   if (shape === 'block' || shape === 'stair') { l.shape = shape; return; }
   if (shape === 'warp') { if (l.bh < l.bw * 0.25) l.bh = l.bw * 0.35; l.shape = shape; return; }      // (one line of point text: room to stretch in)
   // a curve wants room: a square for a circle, a wide box for an arch or a bow (kept when the box is already a sensible one)
+  // (point text on a circle: as long round as it was across, about its own middle, so the letters stay about the size they
+  // were. A circle as wide as the text made them three times as big, off the screen)
+  if (shape === 'circle' && point) {
+    const d = Math.max(l.bw / Math.PI, l.size * 2.5), dx = (l.bw - d) / 2, dy = (l.bh - d) / 2, w = dynWas.get(l);
+    l.x += dx; l.y += dy; if (w) { w.dx = dx; w.dy = dy; }
+    l.bw = l.bh = d; l.shape = shape;
+    return;
+  }
   const side = Math.max(l.bw, l.bh, l.size * 4);
   if (shape === 'circle' || shape === 'spiral') { if (Math.min(l.bw, l.bh) < side * 0.6) l.bw = l.bh = side; }
   else if (shape === 'wave') { if (l.bh > l.bw * 0.3) l.bh = l.bw * 0.22; }
@@ -1842,7 +1858,7 @@ function syncTextBar() {
   const it = mk2('button', { className: 'tb-tog' + (t.italic ? ' on' : ''), textContent: 'I', title: 'Italic' }); it.style.fontStyle = 'italic';
   it.onclick = () => setText({ italic: !t.italic, style: undefined });
   const al = ['left', 'center', 'right'].map(a => {
-    const b = mk2('button', { className: 'tb-tog' + (t.align === a ? ' on' : ''), title: 'Align ' + a, innerHTML: `<svg viewBox="0 0 16 16"><path d="${a === 'left' ? 'M2.5 4h11M2.5 8h7M2.5 12h9' : a === 'center' ? 'M2.5 4h11M4.5 8h7M3.5 12h9' : 'M2.5 4h11M6.5 8h7M4.5 12h9'}"/></svg>` });
+    const b = mk2('button', { className: 'tb-tog' + (t.align === a ? ' on' : ''), title: 'Align ' + (a === 'center' ? 'centre' : a), innerHTML: `<svg viewBox="0 0 16 16"><path d="${a === 'left' ? 'M2.5 4h11M2.5 8h7M2.5 12h9' : a === 'center' ? 'M2.5 4h11M4.5 8h7M3.5 12h9' : 'M2.5 4h11M6.5 8h7M4.5 12h9'}"/></svg>` });
     b.onclick = () => setText({ align: a });
     return b;
   });
@@ -1888,9 +1904,10 @@ let dynSig = '', dynPreview = null;
 const DYN_KEYS = ['bw', 'bh', 'fit', 'shape', 'pv', 'size'];
 function dynPreviewEnd() {              // the layer as it was before a shape was tried on
   if (!dynPreview) return;
-  const { l, was } = dynPreview;
+  const { l, was, before } = dynPreview;
+  if (before) dynWas.set(l, before); else dynWas.delete(l);
   dynPreview = null;
-  for (const k of DYN_KEYS) { if (k in was) l[k] = was[k]; else delete l[k]; }
+  for (const k of ['x', 'y', ...DYN_KEYS]) { if (k in was) l[k] = was[k]; else delete l[k]; }
   draw();
 }
 // The bar is three buttons, each naming what it holds and opening a small panel (dynPop) beside it:
@@ -1938,8 +1955,10 @@ function dynPopBuild(l) {
         if (dyn === v || drag || (textEd && textEd.l === l)) return;
         dynPreviewEnd();
         const was = {};
-        for (const k of DYN_KEYS) if (k in l) was[k] = l[k];
-        dynPreview = { l, was };
+        for (const k of ['x', 'y', ...DYN_KEYS]) if (k in l) was[k] = l[k];
+        const before = dynWas.get(l);
+        dynPreview = { l, was, before };
+        if (before) dynWas.set(l, { ...before });      // (what a shape tried on notes there goes with it)
         textSetShape(l, v); draw();
       });
       b.addEventListener('pointerleave', dynPreviewEnd);

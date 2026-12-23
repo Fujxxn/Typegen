@@ -2,7 +2,7 @@
 
 # app-color.js — 244 lines
 
-Typegen app: colour management for print (design mode), as Photoshop's Color Settings and Proof Colors. COLOR (kept in this browser): the working CMYK profile (by file name), rendering intent, black …
+Typegen app: colour management for print (design mode), as Photoshop's Color Settings and Proof Setup. COLOR (kept in this browser): the working CMYK profile (by file name), rendering intent, black p…
 
 Line numbers are as of the last map run; confirm with `grep -n "name" app-color.js` before editing.
 

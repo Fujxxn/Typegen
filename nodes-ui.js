@@ -821,6 +821,15 @@ function refresh() {
   brush = list.find(b => b.id === want) || list.find(b => brush && b.id === brush.id) || list[0] || null;
   if ((brush && brush.id) !== was) { needFit = true; sel = null; }
   fillSelect();
+  // a basic brush in hand (Marker, Ink brush, Calligraphy nib) is no graph: said, with whose nodes these are
+  const basic = !want && api.basic ? api.basic() : '', note = $('#nodeNote');
+  note.hidden = !(basic && brush);
+  if (!note.hidden) {
+    const use = document.createElement('button');
+    use.type = 'button'; use.textContent = 'Draw with ' + brush.name;
+    use.onclick = () => { api.select(brush.id); refresh(); };
+    note.replaceChildren(`${basic} has no nodes. These are ${brush.name}’s.`, use);
+  }
   render();
 }
 

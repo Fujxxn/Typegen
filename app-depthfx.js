@@ -167,16 +167,29 @@ function fxDepthRows(cat, row, sh, l) {
 // the Picture category: the photo's own tools (what is not depth): every PIC_ROWS row (select object, remove background, erase, retouch, detect again), its mask
 function fxPicRows(cat, row, sh, l) {
   if (!depthIsPic(l)) return;
-  cat('picture', 'Picture');
+  cat('picture', 'Picture', () => { fxWin.shown = { kind: 'picture' }; fxTouch(); fxRender(); draw(); }, sh.kind === 'picture');
   for (const { row: mkRow } of PIC_ROWS) {
     const it = mkRow(l, 0, 0);
     if (!it) continue;
     // (each is its own undo step: the window closes, keeping what it changed, and the tool runs as from the old menu)
-    const r = row(it.label.replace(/…$/, ''), { word: 'pic', show: () => { const b = r.getBoundingClientRect(); fxStepRun(() => it.run(b.right + 4, b.top), false); } });
+    const r = row(it.label.replace(/…$/, ''), { word: 'pic', show: () => fxPicRun(it, r) });
     r.title = it.hint || it.label;
   }
   if (l.mask && l.mask.parts.length) row('Mask', { word: 'mask', check: true, on: true, shown: sh.kind === 'dpane' && sh.key === 'mask', show: () => { fxWin.shown = { kind: 'dpane', key: 'mask' }; fxRender(); },
     toggle: () => { delete l.mask; fxWin.shown = { kind: 'blend' }; } });
+}
+const fxPicRun = (it, from) => { const b = from.getBoundingClientRect(); fxStepRun(() => it.run(b.right + 4, b.top), false); };
+// its own pane, what the Picture button opens: the same tools with what each one does (it opened on Depth Map, with Remove
+// background and Select object under the end of the list)
+function fxPicPane(pane, l) {
+  pane.append(fxEl('h4', { textContent: 'Picture' }));
+  for (const { row } of PIC_ROWS) {
+    const it = row(l, 0, 0);
+    if (!it) continue;
+    const b = dfBtn(it.label, () => fxPicRun(it, b), it.label);
+    pane.append(b, dfNote(it.hint || ''));
+  }
+  pane.append(dfNote('Relight, 3D Model and Plane Projection are under Depth Map, on the left.'));
 }
 // the panes
 function fxDepthPane(pane, l, sh) {

@@ -446,6 +446,7 @@ function openFx(target, focus) {
   fxWin.snap = fxSnapshot(); fxWin.steps = hist.slice();
   if (target.kind === 'brush' || focus === 'brush') fxWin.shown = { kind: 'brush' };
   else if (focus === 'depth' && target.layer) fxWin.shown = { kind: 'depth', idle: true };      // (idle: depth is found only when asked: Find depth)
+  else if (focus === 'picture' && target.layer) fxWin.shown = { kind: 'picture' };      // (app-depthfx.js)
   else if (focus && FX_NAMES[focus]) fxWin.shown = { kind: 'style', s: fxList(true).find(x => x.type === focus) || fxAdd(focus) };
   else fxWin.shown = target.layer ? { kind: 'blend' } : null;
   const p = fxPos();
@@ -454,6 +455,7 @@ function openFx(target, focus) {
   fxRender();
   if (!fxDlg.open) fxDlg.show();
   if (!p) fxBeside(target.layer);
+  if (fxWin.shown && fxWin.shown.kind === 'picture') fxDlg.querySelector('.fxdlg-cat.shown')?.scrollIntoView({ block: 'nearest' });
   draw();
 }
 // Never moved yet: where it hides least of what it changes (at the canvas's left or right, or the window's right edge over the
@@ -622,6 +624,7 @@ function fxRender() {
   else if (sh.kind === 'sub' && sh.s && sh.s[sh.key]) pane.append(fxEl('h4', { textContent: sh.key === 'contour' ? 'Contour' : 'Texture' }), ...fxRows(sh.s[sh.key], FX_FIELDS[sh.key], sh.s));
   else if (sh.kind === 'item' && l) { const it = PROC_ITEMS.find(q => q.key === sh.key); if (it && it.has(l)) pane.append(fxEl('h4', { textContent: it.name }), ...withModifierFields(() => procSettings(it.key, l)), ...(it.key === 'lightFrom' ? [fxLightNote(l)] : [])); }
   else if ((sh.kind === 'depth' || sh.kind === 'dpane') && l && typeof fxDepthPane === 'function') fxDepthPane(pane, l, sh);
+  else if (sh.kind === 'picture' && l) fxPicPane(pane, l);
   else if (sh.kind === 'volume') withModifierFields(() => volFxPane(pane));
   else if (sh.kind === 'brush' && typeof fxBrushPane === 'function') fxBrushPane(pane);
   if (!pane.childNodes.length) pane.append(fxEl('div', { className: 'fxdlg-none', textContent: 'Tick an effect on the left to add it. Its settings show here.' }));

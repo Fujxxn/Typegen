@@ -489,7 +489,7 @@ function openFlyout(btn, anchor = btn, owner = btn.dataset.slot) {
   if (slot === 'frame') items.push('sep', { label: 'Focus artboards', checked: !!ui.boardFocus, run: toggleBoardFocus });
   if (slot === 'draw') {
     items.push('sep');
-    for (const [id, label] of NIBS) items.push({ label, checked: tool !== 'shape' && ui.nib === id, run: () => { ui.nib = id; setTool('brush'); } });
+    for (const [id, label] of NIBS) items.push({ label, checked: tool !== 'shape' && ui.nib === id, run: () => { ui.nib = id; setTool('brush'); nodeUI.refresh(); } });
     items.push({ label: 'Tribal shapes — paint; click gaps to fill', kbd: 'K', checked: tool === 'shape', run: () => setTool('shape') });
     items.push('sep');
     for (const b of font.brushes) items.push({
