@@ -423,8 +423,8 @@ function boardRowBuild(b) {
     else pick();
   });
   // a layer or a group dropped on it: onto the artboard, over what is there (app-groups.js)
-  row.addEventListener('dragover', ev => { if (![...ev.dataTransfer.types].includes('text/x-typegen-layer')) return; ev.preventDefault(); row.classList.add('drop-in'); });
-  row.addEventListener('dragleave', () => row.classList.remove('drop-in'));
+  row.addEventListener('dragover', ev => { if (![...ev.dataTransfer.types].includes('text/x-typegen-layer')) return; ev.preventDefault(); row.classList.add('drop-in'); lyRestOn(b.folded && boardById(b.id) === b ? b.id : null, () => { if (boardById(b.id) === b) boardFold(b, false); }); });
+  row.addEventListener('dragleave', () => { row.classList.remove('drop-in'); lyRestOn(null); });
   row.addEventListener('drop', ev => {
     const id = ev.dataTransfer.getData('text/x-typegen-layer'), bd = boardById(b.id);
     row.classList.remove('drop-in');

@@ -4898,6 +4898,16 @@
         need(said.join() === String(Math.round(5.1 * Z100 * 10) / 10) && low < view.y + 5 * view.z + 4, 'the line or its distance: ' + said + ' down to ' + low);
         need(snapMoved([-1 + 3 * at, 20, 3 + 3 * at, 24], T0, false, true).guides.length === 0, 'a gap to things in another row');
       }
+      {   // a dragged row resting on a folded group opens it; one that only passes does not
+        const tx = (id, group) => ({ ...base, id, kind: 'text', name: id, text: id, color: '#222222', family: 'Inter, sans-serif', size: 2, weight: 400, x: 0, y: 0, ...(group ? { group } : {}) });
+        await open([tx('Oa1', 'Gg1'), tx('Oa2', 'Gg1'), tx('Oa3')], { groups: [{ id: 'Gg1', name: 'Group', visible: true, opacity: 1, open: false }] });
+        if (!layout.layers.open) T.togglePanel('layers'); renderLayers(); await wait(60);
+        const g = () => groupById('Gg1'), row = s => document.querySelector(s), dt = new DataTransfer(); dt.setData('text/x-typegen-layer', 'Oa3');
+        const ev = (el, t) => { const r = el.getBoundingClientRect(); el.dispatchEvent(new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: dt, clientX: r.left + 40, clientY: r.bottom - 6 })); };
+        ev(row('.ly-grp'), 'dragover'); await wait(200); ev(row('.ly-grp'), 'dragleave'); await wait(600); need(!g().open, 'a row passing over it opened the group');
+        ev(row('.ly-grp'), 'dragover'); await wait(300); ev(row('.ly-grp'), 'dragover'); await wait(500); need(g().open && row('.ly-row[data-id="Oa1"]'), 'the group did not open under a row resting on it');
+        ev(row('.ly-row[data-id="Oa1"]'), 'dragover'); ev(row('.ly-row[data-id="Oa1"]'), 'drop'); await wait(60); need(layerById('Oa3').group === 'Gg1' && T.design.layers[0].id === 'Oa3', 'the row was not dropped at its place in the group: ' + T.design.layers.map(l => l.id + l.group));
+      }
       {   // a line of text asked for in the app's own window
         let got = null, d;
         const ask = o => { got = null; askText({ text: 'Size', value: 12, note: 'Above 0', check: v => (+v > 0 ? '' : 'Too small'), ...o }, v => { got = v; }); d = document.querySelector('dialog.ask-text'); };
