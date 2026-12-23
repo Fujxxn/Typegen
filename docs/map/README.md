@@ -93,7 +93,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-pointer.js` | 811 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
 | `app-finish.js` | 929 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-export.js` | 218 | [app-export.md](app-export.md) | Typegen app: a file being written (PNG, JPEG, WebP, SVG, PDF, Copy picture / Copy as SVG, Print). A file's materials are shaded at its own … |
-| `app-glyph.js` | 319 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
+| `app-glyph.js` | 320 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
 | `app-ui.js` | 1393 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
 | `app-dock.js` | 705 | [app-dock.md](app-dock.md) | Typegen app: windows (the panels): float anywhere, dock in a column on the left or right edge, stack several in a column and group them as … |
 | `app-scrub.js` | 208 | [app-scrub.md](app-scrub.md) | Typegen app: scrubbable values. Drag a setting's name (or icon) or its value left / right to change it, in every panel: Shift moves 10x fas… |
@@ -197,6 +197,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-deck.js` | 196 | [app-deck.md](app-deck.md) | Typegen app: the Command deck (F4, Window › Command deck, the mark at the left of the menu bar): the app's places on a tilted board of tile… |
 | `app-touches.js` | 110 | [app-touches.md](app-touches.md) | Typegen app: playful touches: small things that answer an ordinary action, each over in less than 400 ms of movement, none of them in the w… |
 | `app-fun.js` | 96 | [app-fun.md](app-fun.md) | Typegen app: windows with a character of their own: Colours as paint chips and stickers here, and the switches of all of them. Shares one s… |
+| `app-fun-font.js` | 99 | [app-fun-font.md](app-fun-font.md) | Typegen app: Glyphs as a sticker album and Preview's empty slots (the switch 'album', app-fun.js). A letter that is drawn is a die-cut stic… |
 | `app-boot.js` | 55 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 125 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
 | `ribwork-loop.js` | 848 | [ribwork-loop.md](ribwork-loop.md) | ribwork-loop.js: a working copy of ribwork.js (Ribwork's model) whose 3D model is being matched to OUR loop reference (references/rib/rib-r… _(not in index.html)_ |
@@ -681,8 +682,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-glyph.js
 
 - 6–146  glyph actions  _(141 lines)_
-- 147–204  preview strip  _(58 lines)_
-- 205–319  export  _(115 lines)_
+- 147–205  preview strip  _(59 lines)_
+- 206–320  export  _(115 lines)_
 
 ### app-ui.js
 
@@ -1521,6 +1522,11 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 14–39  the switches  _(26 lines)_
 - 40–96  Colours: paint chips  _(57 lines)_
+
+### app-fun-font.js
+
+- 8–69  Glyphs: the album  _(62 lines)_
+- 70–99  Preview: empty slots, and how many letters of the text are there  _(30 lines)_
 
 ### app-boot.js
 

@@ -10383,6 +10383,26 @@
       font.design.swatches = Array.from({ length: 40 }, (_, i) => rgbToHex(i * 6, 90, 200)); renderColours(); need($('.fn-chips.small') && !$('.fn-name'), 'forty swatches are not small chips');
       skSet('chips', false); need(!$('.fn-chips') && !$('.fn-tape'), 'its own switch leaves it on');
       res.funColours = 'ok';
+    } else if (scene === 'fun-album') {
+      // Glyphs as a sticker album, Preview's slots (app-fun-font.js): what is drawn is a sticker, what is not an empty slot
+      const need = (ok, msg) => { if (!ok) throw new Error('fun-album: ' + msg); }, all = $('#glyphList');
+      T.setMode('font'); togglePanel('glyphs', true); togglePanel('preview', true); await wait(100);
+      const put = cp => { selectGlyph(cp); checkpoint(); G().strokes.push({ w: 1, pts: [1, 0, 3, -8, 5, 0] }); glyphChanged(cp); };
+      put(65); await wait(60); const plain = all.innerHTML; need(!$('.fn-in, .fn-slot, #fnPv'), 'on under ?regress without being asked for');
+      skSet('play', true); await wait(60);
+      const drawn = () => [...tiles].filter(([, el]) => el.classList.contains('fn-in')).map(([cp]) => cp).join(), real = () => [...tiles.keys()].filter(cp => font.glyphs[cp] && !isEmpty(font.glyphs[cp])).join();
+      need(drawn() === real() && $$('.tile.fn-slot').length === tiles.size - real().split(',').length, 'the slots do not say what is drawn: ' + drawn());
+      for (let cp = 66; cp < 90; cp++) put(cp); await wait(40); need(!$('.fn-full') && !$('.fn-rosette'), 'finished one letter early');
+      put(90); await wait(60); need($('.set-title').classList.contains('fn-full') && $$('.fn-rosette').length === 1 && getComputedStyle($('.fn-rosette')).pointerEvents === 'none' && drawn() === real(), 'A-Z is not celebrated');
+      T.undo(); await wait(60); need(!$('.set-title').classList.contains('fn-full') && drawn() === real(), 'an undo keeps the set complete'); redo(); await wait(60); need($$('.fn-rosette').length === 1, 'a redo celebrates again');
+      // Preview: counts, and a press on a letter goes to it
+      $('#pvText').value = 'AB xy'; drawPreview(); need($('#fnPv').textContent === '2 of 4 letters drawn', $('#fnPv').textContent);
+      const it = pvAt.items[2], r = pv.getBoundingClientRect(); pv.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.left + it.x + 3, clientY: r.top + pvAt.pad + 8 })); need(T.curCp === 120, 'a press on a slot goes to ' + T.curCp);
+      need([...tiles.values()].every(el => el.offsetWidth && el.title), 'a tile lost its name or its place');
+      for (let cp = 66; cp < 91; cp++) T.undo(); selectGlyph(65); skSet('play', false); await wait(120);
+      const bare = t => t.replace(/ (style|class|aria-pressed)="[^"]*"/g, '');
+      need(!$('.fn-in, .fn-slot, .fn-count, #fnPv') && bare(all.innerHTML) === bare(plain), 'not the plain window again');
+      res.funAlbum = 'ok';
     } else if (scene === 'switchskin') {
       // the Arcade skin of the Switcher and the Variant Switcher (app-switchskin.js): the same card, keys, wheel and clicks
       const need = (ok, msg) => { if (!ok) throw new Error('switchskin: ' + msg); };
