@@ -87,7 +87,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `svgimport.js` | 276 | [svgimport.md](svgimport.md) | TGSvgIn: an SVG file read as vector shapes, so a dropped logo comes in as editable, sharp vector layers (app-import.js). What it reads: pat… |
 | `smart.js` | 67 | [smart.md](smart.md) | TGSmart: smart objects without a page: where one is placed, how it bends, how new contents fit. clean(s) a smart object's reference from a … |
 | `app-kinds.js` | 144 | [app-kinds.md](app-kinds.md) | Typegen app: the registries of layer kinds and layer looks (design mode), as app-modes.js is for modes. KINDS. Each kind of layer (ink, tex… |
-| `app.js` | 1336 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
+| `app.js` | 1340 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 402 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-cursors.js` | 149 | [app-cursors.md](app-cursors.md) | Typegen app: the pointer's look over the canvas, one per tool. `cur(name)` names a cursor of CURSORS, `toolCursor` is the tool's own, `canv… |
 | `app-pointer.js` | 811 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
@@ -139,7 +139,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-layermods-blender.js` | 721 | [app-layermods-blender.md](app-layermods-blender.md) | Typegen app: more of Blender's modifiers in a layer's Effects stack (Add modifier › Generate and Deform), beside Array, Mirror and Solidify… |
 | `app-asciimarks.js` | 364 | [app-asciimarks.md](app-asciimarks.md) | Typegen app: the ASCII modifier's poster tools (Add modifier › Surface › ASCII; the modifier itself is in app-layermods.js). Adds to its ca… |
 | `app-stack-thumbs.js` | 247 | [app-stack-thumbs.md](app-stack-thumbs.md) | Typegen app: Add modifier's moving previews (app-stack.js's wide menu). Hovering a tile shows a small card at the pointer, following it (a … |
-| `app-essentials.js` | 564 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
+| `app-essentials.js` | 566 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
 | `app-pick.js` | 232 | [app-pick.md](app-pick.md) | Typegen app: picking layers by their pixels with the Move tool in design mode. Shares one scope with the other app files (classic scripts, … |
 | `app-frame3d.js` | 691 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
 | `app-frame3d-edit.js` | 705 | [app-frame3d-edit.md](app-frame3d-edit.md) | Typegen app: working inside a 3D frame (app-frame3d.js holds the layer and its drawing). Move / Rotate / Scale with Blender's behaviour: Sh… |
@@ -194,16 +194,16 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-modeldl.js` | 70 | [app-modeldl.md](app-modeldl.md) | Typegen: the model card. What is happening to a picture model (vision.js, TGVision.jobs) is shown at the foot of the canvas, in every mode:… |
 | `app-skins.js` | 303 | [app-skins.md](app-skins.md) | Typegen app: skins and playful touches: the settings they share, the lettering drawn for them, their sounds, and Edit › Preferences › Skins… |
 | `app-drive.js` | 272 | [app-drive.md](app-drive.md) | Typegen app: Drive: exporting as a stick of drives. Shares one scope with the other app files (see app.js). - the drive itself, drawn here … |
-| `app-deck.js` | 196 | [app-deck.md](app-deck.md) | Typegen app: the Command deck (F4, Window › Command deck, the mark at the left of the menu bar): the app's places on a tilted board of tile… |
+| `app-deck.js` | 197 | [app-deck.md](app-deck.md) | Typegen app: the Command deck (F4, Window › Command deck, the mark at the left of the menu bar): the app's places on a tilted board of tile… |
 | `app-cartridges.js` | 111 | [app-cartridges.md](app-cartridges.md) | Typegen app: File › Restore snapshot as a rack of cartridges: each snapshot in the plastic of the mode it was taken in, with its own pictur… |
 | `app-touches.js` | 110 | [app-touches.md](app-touches.md) | Typegen app: playful touches: small things that answer an ordinary action, each over in less than 400 ms of movement, none of them in the w… |
 | `app-fun.js` | 100 | [app-fun.md](app-fun.md) | Typegen app: windows with a character of their own: Colours as paint chips and stickers here, and the switches of all of them. Shares one s… |
 | `app-fun-font.js` | 108 | [app-fun-font.md](app-fun-font.md) | Typegen app: Glyphs as a sticker album and Preview's empty slots (the switch 'album', app-fun.js). A letter that is drawn is a die-cut stic… |
-| `app-fun-rack.js` | 158 | [app-fun-rack.md](app-fun-rack.md) | Typegen app: Material as chips hung on a rack (the switch 'rack', app-fun.js) and Edit › History as a tape (the switch 'tape'). A chip is t… |
+| `app-fun-rack.js` | 163 | [app-fun-rack.md](app-fun-rack.md) | Typegen app: Material as chips hung on a rack (the switch 'rack', app-fun.js) and Edit › History as a tape (the switch 'tape'). A chip is t… |
 | `app-fun-3d.js` | 111 | [app-fun-3d.md](app-fun-3d.md) | Typegen app: instruments for 3D (the switch 'dash', app-fun.js), in the Command deck's style. In 3D mode a cluster at the foot of the view:… |
 | `app-fun-packs.js` | 51 | [app-fun-packs.md](app-fun-packs.md) | Typegen app: packs and sticker sheets (the switch 'packs', app-fun.js). The Seed library's brushes are booster packs in their own foil, its… |
 | `app-fun-start.js` | 69 | [app-fun-start.md](app-fun-start.md) | Typegen app: how to begin, on an empty canvas (the switch 'start', app-fun.js): stickers lying where the work will be, each a button that d… |
-| `app-fun-text.js` | 41 | [app-fun-text.md](app-fun-text.md) | Typegen app: a third skin of the Text window, Drive: the same slim window in glossy plastic, its rows behind the dark label window, what is… |
+| `app-fun-text.js` | 46 | [app-fun-text.md](app-fun-text.md) | Typegen app: a third skin of the Text window, Drive: the same slim window in glossy plastic, its rows behind the dark label window, what is… |
 | `app-boot.js` | 55 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 125 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
 | `ribwork-loop.js` | 848 | [ribwork-loop.md](ribwork-loop.md) | ribwork-loop.js: a working copy of ribwork.js (Ribwork's model) whose 3D model is being matched to OUR loop reference (references/rib/rib-r… _(not in index.html)_ |
@@ -630,12 +630,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 49–680  state  _(632 lines)_
   - 357–680  the looks a layer may carry (app-kinds.js), checked on load in this order  _(324 lines)_
-- 681–874  history & persistence  _(194 lines)_
-- 875–1238  geometry: glyph -> contours  _(364 lines)_
-  - 992–1198  vector outlines: paths of nodes with bezier handles  _(207 lines)_
-  - 1199–1238  sizes without limits: a brush size is any positive number, kept to three figures  _(40 lines)_
-- 1239–1336  change notifications  _(98 lines)_
-  - 1241–1336  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(96 lines)_
+- 681–878  history & persistence  _(198 lines)_
+- 879–1242  geometry: glyph -> contours  _(364 lines)_
+  - 996–1202  vector outlines: paths of nodes with bezier handles  _(207 lines)_
+  - 1203–1242  sizes without limits: a brush size is any positive number, kept to three figures  _(40 lines)_
+- 1243–1340  change notifications  _(98 lines)_
+  - 1245–1340  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(96 lines)_
 
 ### app-canvas.js
 
@@ -1102,15 +1102,15 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 79–99  6-8 exports  _(21 lines)_
   - 100–124  9 copy picture, 10 print  _(25 lines)_
   - 125–130  11 full screen  _(6 lines)_
-  - 131–193  12-14 snapshots (IndexedDB typegen-snapshots): manual ones kept up to 20, automatic ones up to 5  _(63 lines)_
-  - 194–277  work too big for localStorage  _(84 lines)_
-  - 278–345  15 undo history  _(68 lines)_
-  - 346–394  16-18 font mode glyph tools  _(49 lines)_
-  - 395–427  19 glyph sheet  _(33 lines)_
-  - 428–452  20 project statistics  _(25 lines)_
-  - 453–510  Scale design: every layer, artboard and guide made bigger or smaller together  _(58 lines)_
-  - 511–547  the menus: app-ui.js menuItems() splices these in  _(37 lines)_
-  - 548–564  keys (capture: before app-ui.js reads Ctrl S as a plain save)  _(17 lines)_
+  - 131–195  12-14 snapshots (IndexedDB typegen-snapshots): manual ones kept up to 20, automatic ones up to 5  _(65 lines)_
+  - 196–279  work too big for localStorage  _(84 lines)_
+  - 280–347  15 undo history  _(68 lines)_
+  - 348–396  16-18 font mode glyph tools  _(49 lines)_
+  - 397–429  19 glyph sheet  _(33 lines)_
+  - 430–454  20 project statistics  _(25 lines)_
+  - 455–512  Scale design: every layer, artboard and guide made bigger or smaller together  _(58 lines)_
+  - 513–549  the menus: app-ui.js menuItems() splices these in  _(37 lines)_
+  - 550–566  keys (capture: before app-ui.js reads Ctrl S as a plain save)  _(17 lines)_
 
 ### app-pick.js
 
@@ -1515,7 +1515,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 10–74  the places  _(65 lines)_
   - 47–74  pictures of the work on the tiles  _(28 lines)_
 - 75–122  the board, drawn  _(48 lines)_
-- 123–196  opening, moving, leaving  _(74 lines)_
+- 123–197  opening, moving, leaving  _(75 lines)_
 
 ### app-cartridges.js
 
@@ -1543,7 +1543,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-fun-rack.js
 
 - 9–74  Material: chips on a rack  _(66 lines)_
-- 75–158  History: a tape  _(84 lines)_
+- 75–163  History: a tape  _(89 lines)_
 
 ### app-fun-3d.js
 

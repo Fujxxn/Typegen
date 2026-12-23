@@ -26,7 +26,7 @@ async function cartKeep(id) {
   const snap0 = essSnapshot;
   essSnapshot = async function (kind) {
     if (!SK.carts) return snap0.apply(this, arguments);
-    const newest = () => essSnapList().then(l => (l[0] || {}).id, () => null), was = await newest(), out = await snap0.apply(this, arguments), id = await newest();
+    const was = await essSnapNewest(), out = await snap0.apply(this, arguments), id = await essSnapNewest();
     if (id != null && id !== was) await cartKeep(id).catch(() => {});
     return out;
   };

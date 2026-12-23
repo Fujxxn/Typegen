@@ -145,6 +145,8 @@ async function essSnapTx(mode, fn) {
   return new Promise((res, rej) => { const t = db.transaction('snaps', mode), s = t.objectStore('snaps'); const out = fn(s); t.oncomplete = () => res(out && out.result !== undefined ? out.result : out); t.onerror = () => rej(t.error); });
 }
 const essSnapList = () => essSnapTx('readonly', s => s.getAll()).then(a => (a || []).sort((x, y) => y.t - x.t));
+// the one taken last, by its id, or how many there are: without reading them all (25 projects can be hundreds of megabytes)
+const essSnapNewest = () => essSnapTx('readonly', s => s.openKeyCursor(null, 'prev')).then(c => (c ? c.key : null), () => null);
 async function essSnapshot(kind = 'manual', quiet = false) {
   try {
     const data = projectText();
@@ -301,7 +303,7 @@ function essStepName(a, b) {
   if (ch.length) { const ws = new Set(ch.map(l => word(was.get(l.id), l))); return some(ws.size === 1 ? [...ws][0] : 'Changed', ch); }
   const D = a.design || {}, E = b.design || {}, nb = d => (d.boards || []).length;
   if (nb(D) !== nb(E)) return nb(E) > nb(D) ? 'New artboard' : 'Deleted an artboard';
-  for (const [k, t] of [['boards', 'Artboard'], ['groups', 'Layer groups'], ['guides', 'Guides'], ['bg', 'Background'], ['swatches', 'Swatches'], ['world', '3D light']]) if (!same(D[k], E[k])) return t;
+  for (const [k, t] of [['boards', 'Artboard'], ['groups', 'Layer groups'], ['guides', 'Guides'], ['bg', 'Background'], ['swatches', 'Swatches'], ['swatchNames', 'Name of a swatch'], ['world', '3D light']]) if (!same(D[k], E[k])) return t;
   if (!same(A.map(l => l.id), B.map(l => l.id))) return 'Order of layers';
   const cps = [...new Set([...Object.keys(a.glyphs || {}), ...Object.keys(b.glyphs || {})])].filter(c => !same((a.glyphs || {})[c], (b.glyphs || {})[c]));
   if (cps.length === 1) {

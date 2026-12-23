@@ -59,8 +59,8 @@ function touchSlot() {
   const snap0 = essSnapshot;
   essSnapshot = async function (kind = 'manual', quiet = false) {
     if (kind !== 'manual' || quiet || !skOn('slot')) return snap0.apply(this, arguments);
-    const n = await essSnapList().then(l => (l[0] || {}).id, () => 0), out = await snap0.apply(this, arguments);
-    essSnapList().then(l => { if (l[0] && l[0].id !== n) touchSlot(); }, () => {});      // (only when it was really kept)
+    const n = await essSnapNewest(), out = await snap0.apply(this, arguments);
+    essSnapNewest().then(id => { if (id !== n) touchSlot(); });      // (only when it was really kept)
     return out;
   };
 }
