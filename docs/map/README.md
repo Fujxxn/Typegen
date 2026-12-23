@@ -87,7 +87,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `svgimport.js` | 276 | [svgimport.md](svgimport.md) | TGSvgIn: an SVG file read as vector shapes, so a dropped logo comes in as editable, sharp vector layers (app-import.js). What it reads: pat… |
 | `smart.js` | 67 | [smart.md](smart.md) | TGSmart: smart objects without a page: where one is placed, how it bends, how new contents fit. clean(s) a smart object's reference from a … |
 | `app-kinds.js` | 144 | [app-kinds.md](app-kinds.md) | Typegen app: the registries of layer kinds and layer looks (design mode), as app-modes.js is for modes. KINDS. Each kind of layer (ink, tex… |
-| `app.js` | 1328 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
+| `app.js` | 1329 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 381 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-cursors.js` | 149 | [app-cursors.md](app-cursors.md) | Typegen app: the pointer's look over the canvas, one per tool. `cur(name)` names a cursor of CURSORS, `toolCursor` is the tool's own, `canv… |
 | `app-pointer.js` | 811 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
@@ -116,7 +116,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-text.js` | 2022 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
 | `app-colours.js` | 263 | [app-colours.md](app-colours.md) | Typegen app: the Colours window of design mode. A colour area (saturation across, brightness up), a hue strip, a hex field and H S B / R G … |
 | `app-status.js` | 274 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
-| `app-media.js` | 527 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
+| `app-media.js` | 534 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
 | `app-depth.js` | 136 | [app-depth.md](app-depth.md) | Typegen app: depth for pictures. Each still picture file (media id) can get one depth map (TGDepth in depth.js: how near each pixel is, 1 =… |
 | `app-vision.js` | 1139 | [app-vision.md](app-vision.md) | Typegen app: picture vision. What the picture models (vision.js) and their maths (vision-math.js) do for picture layers: - one layer mask p… |
 | `app-depthfx.js` | 322 | [app-depthfx.md](app-depthfx.md) | Typegen app: what the Layer Style window's Depth Map does to layers (spec docs/superpowers/specs/2026-11-23-layer-style-depth-design.md). S… |
@@ -622,8 +622,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 873–1236  geometry: glyph -> contours  _(364 lines)_
   - 990–1196  vector outlines: paths of nodes with bezier handles  _(207 lines)_
   - 1197–1236  sizes without limits: a brush size is any positive number, kept to three figures  _(40 lines)_
-- 1237–1328  change notifications  _(92 lines)_
-  - 1239–1328  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(90 lines)_
+- 1237–1329  change notifications  _(93 lines)_
+  - 1239–1329  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(91 lines)_
 
 ### app-canvas.js
 
@@ -869,14 +869,14 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-media.js
 
-- 7–527  media  _(521 lines)_
+- 7–534  media  _(528 lines)_
   - 65–120  decoding  _(56 lines)_
   - 121–160  IndexedDB: one record per file { blob, name, kind }  _(40 lines)_
-  - 161–218  what the canvas draws  _(58 lines)_
-  - 219–280  placing files  _(62 lines)_
-  - 281–341  another picture in a layer's place (Photoshop's Replace contents, Illustrator's Relink)  _(61 lines)_
-  - 342–452  project files  _(111 lines)_
-  - 453–527  copy and paste  _(75 lines)_
+  - 161–225  what the canvas draws  _(65 lines)_
+  - 226–287  placing files  _(62 lines)_
+  - 288–348  another picture in a layer's place (Photoshop's Replace contents, Illustrator's Relink)  _(61 lines)_
+  - 349–459  project files  _(111 lines)_
+  - 460–534  copy and paste  _(75 lines)_
 
 ### app-depth.js
 

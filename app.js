@@ -1319,6 +1319,7 @@ function afterLoad(refit = true, keep = null) {
   buildGlyphPanel();
   syncInputs();
   syncGlyphUI();
+  if (font.design && typeof mediaPlaySync === 'function') mediaPlaySync();
   syncUndo();
   nodeUI.refresh();
   if (refit) fitView();

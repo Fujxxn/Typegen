@@ -265,7 +265,7 @@ function layerRow(l) {
   }
   if (l.kind === 'media' && l.media.type !== 'image') {
     const play = document.createElement('button');
-    play.className = 'ly-btn'; play.innerHTML = lyIcon(l.paused ? 'play' : 'pause'); play.title = l.paused ? 'Play' : 'Pause';
+    play.className = 'ly-btn ly-play'; play.innerHTML = lyIcon(l.paused ? 'play' : 'pause'); play.title = l.paused ? 'Play' : 'Pause';
     play.onclick = ev => { ev.stopPropagation(); setLayer(l.id, { paused: !l.paused }, false); };
     row.append(play);
   }
