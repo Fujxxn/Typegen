@@ -502,20 +502,6 @@ function popKeys(e, el = e.currentTarget) {
   else own();                                                  // (Del and the rest are not for the drawing while a menu is up)
 }
 pop.addEventListener('keydown', popKeys);
-// A menu opened with the mouse has no focus yet: the arrows go into it all the same (they moved the layer under it instead)
-addEventListener('keydown', e => {
-  const k = e.key;
-  if (pop.hidden || !/^(Arrow|Home$|End$)/.test(k) || e.ctrlKey || e.metaKey || e.altKey || inPop(document.activeElement) || inPop(e.target)) return;
-  if (e.target.matches?.('input, textarea, select, [contenteditable="true"]')) return;
-  const title = e.target.closest?.('[data-menu]');
-  if (title && title.dataset.menu !== menuName) return;      // (on another menu's title: Down opens that one)
-  const top = popStack[popStack.length - 1], el = top && top.el && !top.el.hidden ? top.el : pop, list = popItems(el);
-  e.preventDefault(); e.stopImmediatePropagation();
-  if ((k === 'ArrowLeft' || k === 'ArrowRight') && menuName) {
-    const names = $$('#menuBar [data-menu]').filter(b => b.offsetParent).map(b => b.dataset.menu);
-    openMenu(names[(names.indexOf(menuName) + (k === 'ArrowRight' ? 1 : -1) + names.length) % names.length]);
-  } else list[k === 'ArrowUp' || k === 'End' ? list.length - 1 : 0]?.focus();
-}, true);
 const justClosed = owner => lastClosed.owner === owner && performance.now() - lastClosed.t < 400;
 
 // A menu opened with the pointer has no focus, but the keys are its own while it is open, as in any program: the arrows start
@@ -528,7 +514,7 @@ addEventListener('keydown', e => {
   if (inPop(e.target)) { if ((e.ctrlKey || e.metaKey) && !e.target.matches('input') && !/^(Control|Shift|Alt|Meta)$/.test(e.key)) closePop(); return; }
   const k = e.key, own = () => { e.preventDefault(); e.stopImmediatePropagation(); };
   if (k === 'Escape') { own(); if (popStack.length > 1) popCloseFrom(popStack.length - 1); else closePop(); return; }
-  if (/^(Control|Shift|Alt|Meta|AltGraph|CapsLock|F\d+)$/.test(k) || e.target.matches?.('input, textarea, select, button')) return;
+  if (/^(Control|Shift|Alt|Meta|AltGraph|CapsLock|F\d+)$/.test(k) || e.target.matches?.('input, textarea, select, button, [contenteditable="true"]') && !(menuName && e.target.dataset.menu === menuName)) return;      // (a control that has focus keeps its keys; the open menu's own title gives them to the menu)
   if (e.ctrlKey || e.metaKey || e.altKey || popToolList() && !/^(Arrow|Home|End|Enter|Tab)/.test(k)) return closePop();
   own();
   const over = popStack.map(p => p.el.querySelector('button:hover:not(:disabled)')).filter(Boolean).pop() || popStack[popStack.length - 1].row;
@@ -799,6 +785,7 @@ function helpFilter() {
     const text = (cells[i].textContent + ' ' + cells[i + 1].textContent).toLowerCase().replace(/\s+/g, ' '), hit = words.every(w => text.includes(w));
     cells[i].hidden = cells[i + 1].hidden = !hit; n += hit;
   }
+  for (const h of $('#help').querySelectorAll('.help-grid > h4')) { let c = h.nextElementSibling; while (c && c.tagName !== 'H4' && c.hidden) c = c.nextElementSibling; h.hidden = !c || c.tagName === 'H4'; }      // (a heading with nothing left under it)
   $('#helpNone').hidden = n > 0;
 }
 $('#helpFind').addEventListener('input', helpFilter);
@@ -848,6 +835,15 @@ const clipHas = () => !!(menuTyped && menuTyped.b > menuTyped.a) || !in3d() && (
 function flipRows() {
   const l = currentLayer(), rows = l.locked || msIds().length ? [] : isBox(l) ? tfMenuItems(l) : isInk(l) && !isEmpty(l) ? stRows() : [];
   return ['Horizontal', 'Vertical'].map(d => { const it = rows.find(r => r !== 'sep' && r.label === `Flip ${d.toLowerCase()}ly`); return { label: `Flip ${d.toLowerCase()}ly`, inline: 'Flip', short: d, disabled: !it, why: msIds().length ? 'One layer at a time: group or merge them first' : l.locked ? `“${l.name}” is locked` : '', run: it ? it.run : () => {} }; });
+}
+
+// the Window menu's windows: in Design those a design is made with first, the font's after them
+const WIN_DESIGN = ['Layers', 'Properties', 'Colours', 'Text', 'Brush nodes', 'Modifier console', '3D Render'];
+function windowRows() {
+  const all = windowMenuItems(), i = all.indexOf('sep');
+  if (!designing() || i < 0) return all;
+  const wins = all.slice(0, i), at = w => WIN_DESIGN.indexOf(w.label);
+  return [...wins.filter(w => at(w) >= 0).sort((a, b) => at(a) - at(b)), 'sep', ...wins.filter(w => at(w) < 0), ...all.slice(i)];
 }
 
 function menuItems(name) {
@@ -914,7 +910,7 @@ function menuItems(name) {
       ...essentialsMenu('view'),
     ],
     window: () => [
-      ...windowMenuItems(),
+      ...windowRows(),
       'sep',
       { label: 'Maximize the window in use', kbd: 'Shift \\', checked: !!document.querySelector('.panel.maxed'), run: () => cmdMaximize() },
       { label: 'Seed library…', run: () => window.SeedLib && SeedLib.open() },

@@ -1851,7 +1851,7 @@ function setText(props) {
 }
 function syncTextBar() {
   if (typeof placeDynBar === 'function') placeDynBar();
-  const l = textTarget(), on = designing() && (tool === 'text' || !!l);
+  const l = textTarget(), on = designing() && (tool === 'text' || !!l && (tool === 'move' || tool === 'hand'));      // (another tool has settings of its own there: a brush's Size stood beside the text's, and the Magic wand's row ran off the screen)
   textBar.hidden = !on;
   if (!on) return;
   if (fontPop && textBar.contains(fontPop.owner)) return;      // (its font menu is open: the bar is left as it is)
