@@ -336,7 +336,7 @@ function amRows(v, controls) {
     ...(v.tone === 'art' && !v.shuffle && !v.blend && count === 2 ? [row('stipple', 'Tone threshold: above this darkness, use the second seed', 'split', 0, 1, 0.01)] : []),
     row('opacity', v.output === 'cut' ? 'Cut strength: how fully the marks cut through' : 'Tile opacity', 'opacity', 0, 1, 0.01),
     ...(v.output === 'overlay' ? [row('opacity', 'Artwork opacity', 'source', 0, 1, 0.01)] : []),
-    ...(v.output === 'overlay' && v.seedType !== 'images' ? [pRow('colour', 'Mark color', pColor(() => v.color, x => set('color', x), 'Mark color'))] : []),
+    ...(v.output === 'overlay' && v.seedType !== 'images' ? [pRow('colour', 'Mark colour', pColor(() => v.color, x => set('color', x), 'Mark colour'))] : []),
     v.output === 'cut'
       ? choose('Edge cells: marks the outline crosses', 'edge', [['clip', 'Cut at outline'], ['whole', 'Whole marks only']], x => { if (x === 'clip') v.edge = 'clip'; })
       : choose('Edge cells: marks the outline crosses', 'edge', [['free', 'Let marks spill'], ['clip', 'Cut at outline'], ['whole', 'Whole marks only']]),

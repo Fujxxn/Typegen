@@ -228,7 +228,7 @@ function layerRow(l) {
   eye.onclick = ev => { ev.stopPropagation(); if (ev.detail) return; if (ev.ctrlKey || ev.metaKey) return zoomToLayer(layerById(l.id)); setLayer(l.id, { visible: !l.visible }); };      // (from the keyboard; a mouse press is the sweep's)
   const name = document.createElement('span');
   name.className = 'ly-name'; name.textContent = l.name;
-  name.title = kindHook(l, 'title') + ' (double-click to rename)';
+  name.title = kindHook(l, 'title') + ' (double-click to rename; Shift or Ctrl + click selects several)';
   name.ondblclick = ev => { ev.stopPropagation(); renameLayer(l, name); };
   // from the keyboard: the name is the row's button. Enter / Space selects, F2 renames, Up / Down step between layers, the menu key opens the layer menu
   name.tabIndex = 0; name.setAttribute('role', 'button'); name.setAttribute('aria-pressed', l === cur ? 'true' : 'false');
@@ -495,7 +495,7 @@ const PI = {                            // property icons, 16 x 16, drawn like t
   lightdir: '<circle cx="4.5" cy="4.5" r="2"/><path d="M4.5 1v.8M1 4.5h.8M7.5 7.5L13 13M13 13v-3.2M13 13H9.8"/>',      // (where the light comes from: a sun and its ray)
   film: '<path d="M2.5 12a5.5 5.5 0 0111 0"/><path d="M4.5 12a3.5 3.5 0 017 0"/><path d="M6.5 12a1.5 1.5 0 013 0"/>',      // (thin film: rainbow arcs)
 };
-const shortName = t => t.split(/[:(]|, in /)[0].trim().replace(/^(Shadow|Outline|Canvas) (?=\S)/, '').replace(/^./, c => c.toUpperCase());      // 'Shadow offset X' -> 'Offset X' (inside its group)
+const shortName = t => t.split(/[:(]|, in /)[0].trim().replace(/^./, c => c.toUpperCase());      // (whole: 'Shadow colour' cut to 'Colour' said nothing under a highlight's colour)
 const pIcon = (name, title) => { const e = mk('span', { className: 'ly-ico', title, innerHTML: `<svg viewBox="0 0 16 16">${PI[name]}</svg>` }); e.dataset.label = shortName(title); return e; };
 // Properties holds only what belongs to the selected layer and is nowhere else: its type settings and its effects. Blend,
 // opacity and clipping are at the top of Layers; position and size are in the options bar (Move tool); colours are in Colours;
@@ -514,7 +514,8 @@ const propEnd = () => {
 addEventListener('blur', e => { if (propGesture && e.target && e.target.type === 'number') propEnd(); }, true);
 const propDone = () => { draw(); scheduleSave(); renderLayers(); };
 function mk(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
-const pRow = (icon, title, ...controls) => mk('div', { className: 'ly-prow' }, pIcon(icon, title), ...controls);
+// (a switch named like its row says the name once: `solo`, the whole row is the switch)
+const pRow = (icon, title, ...controls) => { const all = controls.filter(Boolean), one = all.length === 1 && all[0].matches?.('.ly-tog[aria-pressed]') && all[0].dataset.label === shortName(title); return mk('div', { className: 'ly-prow' + (one ? ' solo' : '') }, pIcon(icon, title), ...all); };
 // limit: called after each change, puts the settings back inside what a file keeps → true when it had to (a number typed past
 // it showed until the first undo or the next start, then sprang back)
 let modifierFields = false, modifierLimit = null;
