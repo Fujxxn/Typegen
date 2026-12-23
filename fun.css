@@ -188,3 +188,29 @@ body.sk-drive { --fn-tape: var(--pl); --fn-tape-ink: var(--pl-ink); }
 #fnStart p { display: flex; justify-content: center; gap: 16px; width: max-content; margin: 22px auto 0; padding: 5px 14px; font-size: var(--fs-body); color: #fff; background: rgba(28, 28, 32, 0.9); border-radius: 14px; } #fnStart p kbd { margin-right: 3px; color: #fff; border-color: rgba(255, 255, 255, 0.45); }
 @keyframes fs-in { from { opacity: 0; scale: 1.35; } }
 @media (prefers-reduced-motion: reduce) { #fnStart * { animation: none !important; transition: none !important; } }
+
+/* ---------------- the Text window in Drive plastic (app-fun-text.js): colours and light over the glass skin's window ---------------- */
+#holo.drive { --hx-cy: var(--pl-mark); --hx-bl: var(--pl-mark); --glass-on: color-mix(in srgb, var(--pl) 72%, transparent); }
+#holo.drive .hx-pane { text-shadow: none; }
+#holo.drive .hx-bg { border: 1px solid #000; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.65), inset 0 0 0 1px rgba(255, 255, 255, 0.16); }
+/* the shell, and in it the black window the rows stand behind */
+#holo.drive .hx-spine > .hx-bg { background: linear-gradient(#fff 0 0) 0 0 / 0 0 no-repeat, linear-gradient(118deg, transparent 30%, rgba(255, 255, 255, 0.07) 31% 44%, transparent 45%) 4px 29px / calc(100% - 8px) calc(100% - 34px) no-repeat, linear-gradient(#221f27, #131116 40%, #0c0a0e) 4px 29px / calc(100% - 8px) calc(100% - 34px) no-repeat,
+  radial-gradient(ellipse 70% 12px at 40% 7px, rgba(255, 255, 255, 0.5), transparent), linear-gradient(90deg, rgba(0, 0, 0, 0.35), transparent 7px calc(100% - 7px), rgba(0, 0, 0, 0.4)), linear-gradient(var(--pl-lit) 0 2px, var(--pl) 3px 50%, var(--pl-low)); }
+#holo.drive .hx-side > .hx-bg { background: linear-gradient(118deg, transparent 30%, rgba(255, 255, 255, 0.06) 31% 44%, transparent 45%), linear-gradient(#221f27, #131116); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), inset 0 0 0 1.5px var(--pl-mark); }
+#holo.drive .hx-name { color: var(--pl-ink); font-weight: 700; }
+#holo.drive .hx-top { position: relative; } #holo.drive .hx-top::after { content: ''; position: absolute; right: 5px; top: 9px; width: 30px; height: 7px; pointer-events: none; background: radial-gradient(circle at 26px 3.500px, #0b0b0d 0 3.500px, transparent 4px), repeating-linear-gradient(105deg, rgba(0, 0, 0, 0.62) 0 3px, transparent 3px 6px) 0 0 / 19px 7px no-repeat; }
+#holo.drive .hx-top::before { content: ''; position: absolute; right: 7px; top: 10.500px; width: 4px; height: 4px; z-index: 1; border-radius: 50%; background: #57ff7a; box-shadow: 0 0 5px #57ff7a; }
+#holo.drive .hx-l { color: rgba(255, 255, 255, 0.8); } #holo.drive .hx-ic { color: #fff; }
+#holo.drive .hx-f:hover { background: rgba(255, 255, 255, 0.13); } #holo.drive .hx-g.open { background: rgba(255, 255, 255, 0.12); }
+#holo.drive .hx-f.scrub { background: linear-gradient(var(--pl-low), var(--pl-low)) 0 0 / calc(var(--p, 0) * 100%) 100% no-repeat, rgba(255, 255, 255, 0.12); box-shadow: inset 0 0 0 1px var(--pl-mark); }
+#holo.drive[data-plastic="green"] .hx-f.scrub, #holo.drive[data-plastic="yellow"] .hx-f.scrub { background: linear-gradient(color-mix(in srgb, var(--pl) 45%, #000), color-mix(in srgb, var(--pl) 45%, #000)) 0 0 / calc(var(--p, 0) * 100%) 100% no-repeat, rgba(255, 255, 255, 0.12); }
+#holo.drive .hx-f.set .hx-p::before { background: var(--pl-mark); }
+#holo.drive .hx-notch { border-right-color: #fff; } #holo.drive .hx-g.lit > .hx-notch { border-right-color: var(--pl-mark); } #holo.drive.flip .hx-g.lit > .hx-notch { border-left-color: var(--pl-mark); }
+/* switches: keys, the one that is on pressed and lit */
+#holo.drive .hx-flag { border-radius: 11px; color: #fff; background: radial-gradient(ellipse 80% 46% at 50% 18%, rgba(255, 255, 255, 0.34), transparent), linear-gradient(#514c59, #2c2932 55%, #1b191f); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.16); }
+#holo.drive .hx-flag:hover { background: radial-gradient(ellipse 80% 46% at 50% 18%, rgba(255, 255, 255, 0.45), transparent), linear-gradient(#6a6474, #3b3743 55%, #26232b); }
+#holo.drive .hx-flag.on, #holo.drive .hx-flag.on.chg { color: var(--pl-ink); background: linear-gradient(var(--pl-low), var(--pl) 45%, var(--pl)); box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--pl-mark), 0 0 8px color-mix(in srgb, var(--pl-mark) 55%, transparent); }
+#holo.drive .hx-flag.chg:not(.on) { box-shadow: inset 0 0 0 1.5px var(--pl-mark); }
+#holo.drive .hx-edit { border-color: var(--pl-mark); background: #0b0a0d; } #holo.drive .hx-swatch::-webkit-color-swatch { border-color: #fff; }
+#holo.drive .hx-x { background: rgba(255, 255, 255, 0.14); }
+.holo-drive .hx-list.glass { border-color: #000; background: linear-gradient(#26232b, #121015); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.24); } .holo-drive .hx-list.glass button.on { color: #111; background: #fff; }

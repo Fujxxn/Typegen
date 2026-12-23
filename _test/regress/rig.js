@@ -10468,6 +10468,20 @@
       T.setMode('lettering'); need(st().length === 3, 'no words to start from'); click(st()[1]); need(T.piece.text === 'Moon' && !st().length, 'the word: ' + T.piece.text);
       T.setMode('design'); currentLayer().strokes.length = 0; draw(); need(st().length === 4, 'not back once it is empty'); skSet('play', false); need(!st().length, 'its switch leaves it on');
       res.funStart = 'ok';
+    } else if (scene === 'fun-text') {
+      // The Text window in Drive plastic (app-fun-text.js): the glass skin's window, every row where it was, readable, and back
+      const need = (ok, msg) => { if (!ok) throw new Error('fun-text: ' + msg); };
+      T.setMode('design'); HOLO.on = true; HOLO.k = 1; HOLO.x = 900; HOLO.y = 100; const l = T.newTextLayer('Pocket', 0, 0); T.insertLayer(l); T.selectLayer(l.id); holoSync(true); await wait(120);
+      const parts = () => [...holo.querySelectorAll('.hx-f, .hx-flag, .hx-name, .hx-bg')].filter(e => e.offsetWidth), boxes = () => parts().map(e => { const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(v => Math.round(v)).join(); }).join(' '), look = () => parts().map(e => getComputedStyle(e).backgroundImage + getComputedStyle(e).color).join();
+      const was = boxes(), plain = look(); need(parts().length > 12 && !holo.classList.contains('drive'), 'the window, or on under ?regress without being asked for');
+      openPrefs('skins'); click($('#pfHoloDrive')); need(holo.classList.contains('drive') && holoSkin === 'glass' && $('#pfHoloDrive').getAttribute('aria-checked') === 'true' && !$('.sk-plastics').hidden, 'its switch does not put it on');
+      need(boxes() === was && look() !== plain, 'a row moved, or nothing changed');
+      const lum = c => { const q = c.map(v => (v /= 255) <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)); return 0.2126 * q[0] + 0.7152 * q[1] + 0.0722 * q[2]; }, rgb = s => { const c = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d'); c.fillStyle = s; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+      const ratio = (a, b) => { const x = lum(rgb(a)), y = lum(rgb(b)); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      for (const p of Object.keys(SK_PLASTICS)) { skSet('plastic', p); const v = n => getComputedStyle(holo).getPropertyValue(n).trim(); need(holo.dataset.plastic === p && ratio(v('--pl-ink'), v('--pl')) >= 4.5 && ratio(v('--pl-mark'), '#221f27') >= 4.5, p + ': its words are too faint ' + ratio(v('--pl-mark'), '#221f27').toFixed(2)); }
+      skSet('plastic', 'red'); setSkin('cyber', false); need(!holo.classList.contains('drive'), 'the hologram wears it too'); setSkin('glass', false); setHoloDrive(false); need(look() === plain, 'glass is not what it was');
+      holoDrive = null; skSet('panels', 'drive'); need(holo.classList.contains('drive'), 'it does not follow the windows'); skSet('panels', 'plain'); need(look() === plain, 'nor back'); $('#prefsDlg').close();
+      res.funText = 'ok';
     } else if (scene === 'switchskin') {
       // the Arcade skin of the Switcher and the Variant Switcher (app-switchskin.js): the same card, keys, wheel and clicks
       const need = (ok, msg) => { if (!ok) throw new Error('switchskin: ' + msg); };
