@@ -105,10 +105,10 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-pvwork.js` | 229 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
 | `app-design.js` | 1465 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
 | `app-transform.js` | 422 | [app-transform.md](app-transform.md) | Typegen app: transform modes for pictures and text boxes (design mode, Move tool). Shares one scope with the other app files (classic scrip… |
-| `app-layers.js` | 985 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
+| `app-layers.js` | 990 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-layermask.js` | 508 | [app-layermask.md](app-layermask.md) | Typegen app: layer masks (Photoshop's userMask) on every kind of layer, on adjustment layers and on groups, in design mode. A mask hides pa… |
 | `app-blend.js` | 64 | [app-blend.md](app-blend.md) | Typegen app: blend modes past a canvas's own (blend.js, blend-gpu.js) where layers are drawn: a layer, a clip group, a group, a clipped lay… |
-| `app-adjust.js` | 153 | [app-adjust.md](app-adjust.md) | Typegen app: adjustment layers (design mode): a layer that changes the colours of everything below it, and nothing on the layers themselves… |
+| `app-adjust.js` | 156 | [app-adjust.md](app-adjust.md) | Typegen app: adjustment layers (design mode): a layer that changes the colours of everything below it, and nothing on the layers themselves… |
 | `app-select.js` | 1257 | [app-select.md](app-select.md) | Typegen app: pixel selections, as Photoshop's, in design mode. One selection for the whole canvas, on no layer, shown by marching ants, mad… |
 | `heavyfont.js` | 179 | [heavyfont.md](heavyfont.md) | Typegen: fonts with enormous glyphs (traced textures, sigil letters: ten thousand points a letter and more). The browser takes seconds to m… |
 | `fontfeat.js` | 117 | [fontfeat.md](fontfeat.md) | Typegen: OpenType features of a font file. A canvas has no font-feature-settings, so a feature that is off by default (discretionary ligatu… |
@@ -789,13 +789,13 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-layers.js
 
-- 7–985  layers panel  _(979 lines)_
-  - 24–143  many layers: rows kept, thumbnails painted only when they scroll into view  _(120 lines)_
-  - 144–453  clipping masks in the list  _(310 lines)_
-  - 454–732  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(279 lines)_
-  - 733–743  blend, opacity, clipping: one row at the top of the Layers window (where Photoshop keeps them)  _(11 lines)_
-  - 744–812  position, size, flip: in the options bar while a picture is selected with the Move tool  _(69 lines)_
-  - 813–985  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(173 lines)_
+- 7–990  layers panel  _(984 lines)_
+  - 29–148  many layers: rows kept, thumbnails painted only when they scroll into view  _(120 lines)_
+  - 149–458  clipping masks in the list  _(310 lines)_
+  - 459–737  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(279 lines)_
+  - 738–748  blend, opacity, clipping: one row at the top of the Layers window (where Photoshop keeps them)  _(11 lines)_
+  - 749–817  position, size, flip: in the options bar while a picture is selected with the Move tool  _(69 lines)_
+  - 818–990  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(173 lines)_
 
 ### app-layermask.js
 
@@ -811,7 +811,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 14–48  drawing one  _(35 lines)_
 - 49–80  making one  _(32 lines)_
-- 81–153  its settings, in Properties  _(73 lines)_
+- 81–156  its settings, in Properties  _(76 lines)_
 
 ### app-select.js
 

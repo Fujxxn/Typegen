@@ -92,7 +92,7 @@ const glyphActions = {
   copy() {
     const g = G();
     clipboard = JSON.stringify({ adv: g.adv, cells: [...g.cells], strokes: g.strokes, paths: g.paths });
-    toast('Glyph copied');
+    toast(designing() ? 'Drawing copied' : 'Glyph copied');
   },
   paste() {
     if (!clipboard) return;
@@ -101,7 +101,7 @@ const glyphActions = {
     if (designing()) {                 // design mode: the glyph is added to the canvas, nothing is replaced
       const d = designInk();
       for (const c of o.cells) d.cells.add(c);
-      d.strokes.push(...JSON.parse(JSON.stringify(o.strokes))); d.paths.push(...JSON.parse(JSON.stringify(o.paths || [])));
+      d.strokes.push(...freshIds(o.strokes)); d.paths.push(...freshIds(o.paths || []));      // (ids of their own: with those copied from, an undo and redo gave them others)
       return;
     }
     font.glyphs[curCp] = { adv: o.adv, cells: new Set(o.cells), strokes: o.strokes, paths: o.paths || [], label };
