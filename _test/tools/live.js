@@ -62,7 +62,7 @@ if (require.main === module) (async () => {
   const [url, secs = '90', shot] = process.argv.slice(2);
   const c = await open(url);
   let text = '';
-  for (let i = 0; i < secs * 5; i++) { await sleep(200); try { text = await c.eval("(document.getElementById('regress-out') || {}).textContent || ''", 20000); } catch (e) { text = 'NO OUTPUT ' + e.message; break; } if (text) break; }
+  for (let i = 0; i < secs * 5; i++) { await sleep(200); try { text = await c.eval("(document.getElementById('regress-out') || {}).textContent || ''", 60000); } catch (e) { text = 'NO OUTPUT ' + e.message; break; } if (text) break; }
   if (shot) await c.shot(shot);
   console.log(text || 'NO OUTPUT in ' + secs + ' s');
   c.close();

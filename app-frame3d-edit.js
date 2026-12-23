@@ -512,8 +512,11 @@ async function f3dImportFiles(files) {
       objs.push(o);
     }
   };
-  try {
-    for (const f of files) {
+  // (several at once: one that cannot be read is named, the others come in)
+  const failed = [], why = err => (err instanceof RangeError || err instanceof SyntaxError || err instanceof TypeError || /^(FBX|GLB|meshopt)\b/.test(err && err.message) ? 'the file is damaged or incomplete' : (err && err.message) || String(err));
+  for (const f of files) {
+    const had = objs.length;
+    try {
       const base = f.name.replace(/\.[^.]+$/, '');
       if (/\.obj$/i.test(f.name)) await wear(TGModelIO.parseOBJ(await f.text(), mtlText, { name: base }), base);
       else if (/\.glb$/i.test(f.name)) await wear(TGModelIO.parseGLB(await f.arrayBuffer()), base);
@@ -522,8 +525,10 @@ async function f3dImportFiles(files) {
         for (const b of doc.buffers || []) if (b.uri && !/^data:/.test(b.uri)) { const n = decodeURIComponent(b.uri).split(/[\\/]/).pop(), nb = nearOf(n), bf = bins.get(n.toLowerCase()) || (nb && await nb.get()); if (!bf) throw new Error('its file ' + n + ' is missing: drop it with the model, or drop the whole folder'); got.set(b.uri, new Uint8Array(await bf.arrayBuffer())); }
         await wear(TGModelIO.parseGLTF(doc, uri => got.get(uri)), base);
       } else if (/\.fbx$/i.test(f.name)) { const r = await TGFbx.parse(await f.arrayBuffer(), { name: base }); notes.push(...r.notes); await wear(r, base); }
-    }
-  } catch (err) { return toast('Could not read the model: ' + (err instanceof RangeError || err instanceof SyntaxError || err instanceof TypeError ? 'the file is damaged or incomplete' : err && err.message || err), 7000); }
+    } catch (err) { objs.length = had; failed.push([f.name, why(err)]); }
+  }
+  if (failed.length && !objs.length) return toast(failed.length === 1 ? 'Could not read the model: ' + failed[0][1] : 'Could not read the models: ' + failed.map(x => x.join(': ')).join('; '), 7000);
+  for (const x of failed) notes.push('could not read ' + x.join(': '));
   if (!objs.length) return toast('No meshes found in that file');
   // (the same thing at several levels of detail, …_LOD0, _LOD1: only the finest is shown, the rest are there hidden)
   const lod = new Map();
@@ -603,6 +608,15 @@ async function f3dDropModels(files, at) {
   L.scene.objects = L.scene.objects.filter(o => !start.includes(o.id));      // (Blender's start cube makes way for the model)
   f3dChanged();
 }
+async function f3dAsPng(blob) {
+  const url = URL.createObjectURL(blob), im = new Image();
+  try {
+    im.src = url; await im.decode();
+    const c = document.createElement('canvas'); c.width = im.naturalWidth || 1024; c.height = im.naturalHeight || 1024;
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    return await new Promise(r => c.toBlob(r, 'image/png'));
+  } finally { URL.revokeObjectURL(url); }
+}
 async function f3dExportGLB() {
   const l = f3dLayer();
   if (!l) return;
@@ -614,6 +628,8 @@ async function f3dExportGLB() {
     if (!id || bytes.has(id)) continue;
     let blob = MEDIA.get(id) && MEDIA.get(id).blob;
     if (!blob) { const rec = await mediaGet(id).catch(() => null); blob = rec && rec.blob; }
+    // (a .glb holds PNG and JPEG only: a WebP or AVIF picture put in as it is made a file other programs refuse)
+    if (blob && !/^image\/(png|jpeg)$/.test(blob.type)) blob = await f3dAsPng(blob).catch(() => null);
     bytes.set(id, blob ? { bytes: new Uint8Array(await blob.arrayBuffer()), mime: blob.type || 'image/png', name: m.name || '' } : null);
   }
   const textureOf = o => (o.image && bytes.get(o.image.id)) || null;

@@ -66,7 +66,7 @@ const TEXT_FONTS = [
   ['Georgia, serif', 'Georgia'], ['"Times New Roman", Times, serif', 'Times'], ['"Courier New", monospace', 'Courier'],
   ['Impact, "Arial Narrow", sans-serif', 'Impact'], ['own', 'This font (the one you are designing)'],
 ];
-const TEXT_WEIGHTS = [[100, 'Thin'], [300, 'Light'], [400, 'Regular'], [500, 'Medium'], [600, 'Semibold'], [700, 'Bold'], [900, 'Black']];
+const TEXT_WEIGHTS = [[100, 'Thin'], [200, 'Extra light'], [300, 'Light'], [400, 'Regular'], [500, 'Medium'], [600, 'Semibold'], [700, 'Bold'], [800, 'Extra bold'], [900, 'Black']];
 const TEXT_ALIGNS = ['left', 'center', 'right', 'justify', 'justify-center', 'justify-right', 'justify-all'];
 const TEXT_SHAPES = [['', 'Off'], ['block', 'Block'], ['fit', 'Fit (one size)'], ['circle', 'Circle'], ['arch', 'Arch'], ['bow', 'Bow'], ['wave', 'Wave'], ['spiral', 'Spiral'], ['stair', 'Stair'], ['warp', 'Warp']];
 const TEXT_WARPS = [['lens', 'Lens'], ['disc', 'Disc'], ['pinch', 'Pinch'], ['rise', 'Rise'], ['fall', 'Fall'], ['flag', 'Flag'], ['dome', 'Dome'], ['bridge', 'Bridge'], ['stack', 'Stack']];
@@ -174,9 +174,9 @@ const familyCss = l => l.family === 'own' ? `"${ownHv ? 'TGHV' + ownHv : 'TG Own
 const textFont = (l, px) => isSysFont(l.family) ? sysFontCss(l, px) : `${l.italic ? 'italic ' : ''}${l.weight} ${px}px ${familyCss(l)}`;
 
 // the styles a text layer's font offers, for one menu: an installed family's own faces (a variable face adds the
-// weights), else the seven weights. A value is a style name, or 'w:<weight>'.
+// weights), else the nine weights (the Weight row steps through all of them). A value is a style name, or 'w:<weight>'.
 function textStyleOpts(t) {
-  if (!isSysFont(t.family) || !sysFonts.fams.has(t.family.slice(4))) return TEXT_WEIGHTS.map(([v, n]) => ['w:' + v, n]);
+  if (!isSysFont(t.family) || !sysFonts.fams.has(t.family.slice(4))) return [...TEXT_WEIGHTS, ...(TEXT_WEIGHTS.some(([v]) => v === t.weight) ? [] : [[t.weight, 'Weight ' + t.weight]])].map(([v, n]) => ['w:' + v, n]);
   const faces = sysFonts.fams.get(t.family.slice(4)), e = sysFaceOf(t.family, t.style, t.weight, t.italic);
   return [...faces.map(f => [f.s, f.s]), ...(e && e.v ? TEXT_WEIGHTS.map(([v, n]) => ['w:' + v, 'Weight ' + v + ' ' + n]) : [])];
 }
