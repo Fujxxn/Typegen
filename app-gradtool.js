@@ -90,7 +90,8 @@ function gradFillLayer(from, to, base) {
   l.paint = TGPaint.clean({ ...gradSettingsPaint(false), from: gradFrac(l, ...from), to: gradFrac(l, ...to) });
   if (GRAD.opacity < 1) l.opacity = GRAD.opacity;
   if (GRAD.mode !== 'source-over') l.blend = GRAD.mode;
-  if (base) { l.clip = true; if (base.group) l.group = base.group; }
+  // (the base's new colour: right on it, under what is already painted on it)
+  if (base) { l.clip = true; if (base.group) l.group = base.group; const ls = font.design.layers; ls.splice(ls.indexOf(l), 1); ls.splice(ls.indexOf(base) + 1, 0, l); renderLayers(); draw(); }
   gradStop = 0;
   return l;
 }

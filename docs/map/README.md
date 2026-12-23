@@ -188,7 +188,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-typeholo-look.js` | 280 | [app-typeholo-look.md](app-typeholo-look.md) | Typegen app: how the Text window (app-typeholo.js) looks: the symbols of its rows, which move with their value, and the pictures of its sta… |
 | `app-vector.js` | 817 | [app-vector.md](app-vector.md) | Typegen app: vector shapes, fills and strokes, fill layers and the Gradient tool (design mode). A vector shape is a box layer (kind 'vec'):… |
 | `app-alphalock.js` | 178 | [app-alphalock.md](app-alphalock.md) | Typegen app: Lock transparent pixels (Photoshop's alpha lock, `l.lockAlpha`, saved) and Photoshop's Alt + click between two rows of Layers … |
-| `app-gradtool.js` | 360 | [app-gradtool.md](app-gradtool.md) | Typegen app: the Gradient tool's settings, set before dragging, as Photoshop's (design mode). - The options bar (#gradToolBar, while the to… |
+| `app-gradtool.js` | 361 | [app-gradtool.md](app-gradtool.md) | Typegen app: the Gradient tool's settings, set before dragging, as Photoshop's (design mode). - The options bar (#gradToolBar, while the to… |
 | `app-shapebuild.js` | 276 | [app-shapebuild.md](app-shapebuild.md) | Typegen app: the Shape Builder tool (Illustrator's Shift M), design mode, in the Shape layer button's list (Shift U steps to it). It works … |
 | `app-smart.js` | 652 | [app-smart.md](app-smart.md) | Typegen app: smart objects (design mode). A layer (kind 'smart', a box layer) that shows a whole design of its own; its copies share it, an… |
 | `app-modeldl.js` | 70 | [app-modeldl.md](app-modeldl.md) | Typegen: the model card. What is happening to a picture model (vision.js, TGVision.jobs) is shown at the foot of the canvas, in every mode:… |
@@ -1449,9 +1449,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-gradtool.js
 
 - 17–73  the settings  _(57 lines)_
-- 74–142  what a drag does  _(69 lines)_
-- 143–192  the options bar  _(50 lines)_
-- 193–360  the Gradient Editor  _(168 lines)_
+- 74–143  what a drag does  _(70 lines)_
+- 144–193  the options bar  _(50 lines)_
+- 194–361  the Gradient Editor  _(168 lines)_
 
 ### app-shapebuild.js
 
