@@ -173,9 +173,9 @@ What each kind of layer is and does. `kindHook(l, name, …)` calls the layer's 
 |---|---|
 | `unknown` | app-kinds.js:121 |
 | `ink` | app.js:76 |
-| `ink` | app-design.js:424 |
-| `adjust` | app-design.js:459 |
-| `unknown` | app-design.js:460 |
+| `ink` | app-design.js:437 |
+| `adjust` | app-design.js:472 |
+| `unknown` | app-design.js:473 |
 | `adjust` | app-adjust.js:12 |
 | `text` | app-text.js:87 |
 | `media` | app-media.js:15 |
@@ -218,9 +218,9 @@ What each mode (`font.mode`) shows and handles. `modeHook(name, …)` calls the 
 
 | mode | hooks (where each is given) |
 |---|---|
-| `design` | `ink` `changed` app.js:1235 · `fit` app-canvas.js:120 · `draw` app-canvas.js:235 · `zoomRange` app-finish.js:749 · `inkBox` app-finish.js:796 · `toolOk` app-ui.js:84 · `canvasMenu` app-ui.js:636 · `windows` `preset` app-dock.js:163 · `exportButton` `exportItems` `fileExports` app-lettering.js:642 · `status` app-status.js:66 · `svg` app-svg.js:284 · `pieTools` `paletteTools` app-commands.js:271 · `picture` `quickExport` app-essentials.js:62 · `ink` app-vector.js:712 |
-| `lettering` | `ink` `changed` app.js:1236 · `fit` app-canvas.js:121 · `draw` app-canvas.js:236 · `inkBox` app-finish.js:797 · `toolOk` app-ui.js:85 · `canvasMenu` app-ui.js:635 · `windows` `preset` app-dock.js:165 · `keys` app-lettering.js:383 · `exportButton` `exportItems` `fileExports` app-lettering.js:643 · `status` app-status.js:77 · `svg` app-svg.js:285 · `pieTools` `paletteTools` app-commands.js:272 · `picture` `quickExport` app-essentials.js:63 |
-| `font` | `ink` `changed` app.js:1237 · `fit` app-canvas.js:119 · `draw` app-canvas.js:234 · `inkBox` app-finish.js:798 · `toolOk` app-ui.js:86 · `canvasMenu` app-ui.js:634 · `windows` `preset` app-dock.js:164 · `exportButton` `exportItems` `fileExports` app-lettering.js:644 · `status` app-status.js:81 · `svg` app-svg.js:286 · `pieTools` `paletteTools` app-commands.js:273 · `picture` `quickExport` app-essentials.js:61 |
+| `design` | `ink` `changed` app.js:1247 · `fit` app-canvas.js:120 · `draw` app-canvas.js:235 · `zoomRange` app-finish.js:749 · `inkBox` app-finish.js:796 · `toolOk` app-ui.js:84 · `canvasMenu` app-ui.js:636 · `windows` `preset` app-dock.js:163 · `exportButton` `exportItems` `fileExports` app-lettering.js:642 · `status` app-status.js:66 · `svg` app-svg.js:284 · `pieTools` `paletteTools` app-commands.js:271 · `picture` `quickExport` app-essentials.js:62 · `ink` app-vector.js:712 |
+| `lettering` | `ink` `changed` app.js:1248 · `fit` app-canvas.js:121 · `draw` app-canvas.js:236 · `inkBox` app-finish.js:797 · `toolOk` app-ui.js:85 · `canvasMenu` app-ui.js:635 · `windows` `preset` app-dock.js:165 · `keys` app-lettering.js:383 · `exportButton` `exportItems` `fileExports` app-lettering.js:643 · `status` app-status.js:77 · `svg` app-svg.js:285 · `pieTools` `paletteTools` app-commands.js:272 · `picture` `quickExport` app-essentials.js:63 |
+| `font` | `ink` `changed` app.js:1249 · `fit` app-canvas.js:119 · `draw` app-canvas.js:234 · `inkBox` app-finish.js:798 · `toolOk` app-ui.js:86 · `canvasMenu` app-ui.js:634 · `windows` `preset` app-dock.js:164 · `exportButton` `exportItems` `fileExports` app-lettering.js:644 · `status` app-status.js:81 · `svg` app-svg.js:286 · `pieTools` `paletteTools` app-commands.js:273 · `picture` `quickExport` app-essentials.js:61 |
 | `3d` | `windows` `preset` `status` `picture` `quickExport` `exportButton` `exportItems` `fileExports` `svg` `menus` `canvasMenu` `ink` `changed` `draw` `fit` `inkBox` `toolOk` `pieTools` `paletteTools` `ownsPlainKeys` app-mode3d.js:25 |
 
 ## Keyboard — every key test in the app files (284 lines)
@@ -329,7 +329,7 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Backspace` | app-hud.js:967 | `if (e.key === 'Backspace') { e.preventDefault(); e.stopImmediatePropagation(); const input = $('#brushHud inp…` |
 | `Tab` | app-hud.js:968 | `if (e.key.toLowerCase() === 'b' \|\| e.key === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); }` |
 | `KeyB` | app-hud.js:981 | `addEventListener('keyup', e => { if (e.code === 'KeyB') { bHeld = false; if (!brushHud && e.timeStamp - bDown…` |
-| `sg` | app-design.js:148 | `const inkKey = l => JSON.stringify([[...l.cells].sort(), cleanStrokes(l.strokes), cleanPaths(l.paths)], (k, v…` |
+| `sg` | app-design.js:161 | `const inkKey = l => JSON.stringify([[...l.cells].sort(), cleanStrokes(l.strokes), cleanPaths(l.paths)], (k, v…` |
 | `vec` `tf` `type` `letters` `stack` `tatreez` | app-layers.js:627 | `if ((k === 'vec' && !['vec', 'shape'].includes(l.kind)) \|\| (k === 'tf' && l.kind !== 'media') \|\| ((k === 'typ…` |
 | `stack` | app-layers.js:632 | `out.push(mk('section', { className: 'ly-sec2' }, head, ...(folded ? [] : [mk('div', { className: 'ly-pbody' +…` |
 | `i` | app-layermask.js:467 | `if (mod && k === 'i' && !e.shiftKey && !e.altKey) { take(); return lmInvert(o); }` |
