@@ -46,7 +46,7 @@ function applyView() {
   layer.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.k})`;
   area.style.backgroundSize = `${20 * view.k}px ${20 * view.k}px`;
   area.style.backgroundPosition = `${view.x}px ${view.y}px`;
-  layer.style.setProperty('--nk', (1 / view.k).toFixed(3));      // (far: names keep a readable size on screen, styles.css)
+  layer.style.setProperty?.('--nk', (1 / view.k).toFixed(3));      // (far: names keep a readable size on screen, styles.css)
   area.classList.toggle('far', view.k < 0.62);      // (zoomed out: names only, larger; the settings line comes back up close)
 }
 
@@ -81,7 +81,7 @@ function reveal(node) {               // bring a node into view only if it is ou
 
 let pressing = false;                   // (a press may be the start of a drag: the view holds still under it)
 area.addEventListener('pointerdown', () => { pressing = true; }, true);
-addEventListener('pointerup', () => { pressing = false; }, true);
+window.addEventListener('pointerup', () => { pressing = false; }, true);
 area.addEventListener('wheel', e => {
   if (!brush) return;
   e.preventDefault();
