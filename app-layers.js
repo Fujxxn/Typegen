@@ -726,7 +726,7 @@ function pToggle(icon, title, get, set, disabled, undoable = true) {
   const b = mk('button', { className: 'ly-tog' + (get() ? ' on' : ''), title, disabled: !!disabled, innerHTML: `<svg viewBox="0 0 16 16">${PI[icon]}</svg>` });
   b.dataset.label = shortName(title); b.dataset.ic = icon;
   b.setAttribute('aria-label', title); b.setAttribute('aria-pressed', get() ? 'true' : 'false');
-  b.onclick = () => { if (undoable) checkpoint(); set(!get()); propDone(); };
+  b.onclick = () => { const was = get(); if (undoable) checkpoint(); set(!was); if (undoable && was && get()) stepIdle(); propDone(); };      // (one of a row, picked already: no step)
   return b;
 }
 const pAction = (icon, title, run) => { const b = mk('button', { className: 'ly-tog', title, innerHTML: `<svg viewBox="0 0 16 16">${PI[icon]}</svg>`, onclick: run }); b.setAttribute('aria-label', title); b.dataset.label = shortName(title); b.dataset.ic = icon; return b; };

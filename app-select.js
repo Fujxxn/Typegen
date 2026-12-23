@@ -732,8 +732,9 @@ function pselGrow(contiguous) {
   const s = pselNow();
   if (!s) return;
   const mid = { x: (s.b[0] + s.b[2]) / 2, y: (s.b[1] + s.b[3]) / 2 }, cur = currentLayer(), src = !pselUi.all && cur && cur.visible && !cur.adjust && layerBounds(cur) ? pselLayerSource(cur) || pselAllSource(mid) : pselAllSource(mid);
-  const area = pselOnSource(src, TGPixSel.inRange(src.data(), src.w, src.h, pselBytesOn(src, s), pselUi.tol, contiguous));
-  pselAdd(area, 'add');
+  const had = pselBytesOn(src, s), got = TGPixSel.inRange(src.data(), src.w, src.h, had, pselUi.tol, contiguous);
+  if (!got.some((v, i) => v > 127 && had[i] <= 127)) return toast(contiguous ? 'Nothing next to the selection is close enough in colour' : 'No more pixels of these colours');      // (it said nothing, and took an undo step)
+  pselAdd(pselOnSource(src, got), 'add');
 }
 // what a layer paints, as a selection (Ctrl + click on its thumbnail); with a mask thumbnail: the mask
 function pselFromLayer(l, mode = 'new') {

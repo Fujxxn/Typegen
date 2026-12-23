@@ -1845,7 +1845,7 @@ function setText(props) {
   const l = textTarget(), t = l ? textPart(l) : TEXT_DEF;      // (letters selected: theirs alone, textPart)
   if (l) checkpoint();
   for (const [k, v] of Object.entries(props)) { if (v === undefined) delete t[k]; else t[k] = v; }
-  if (l) { if (textEd && textEd.l === l) placeTextEditor(); draw(); renderLayers(); scheduleSave(); }
+  if (l) { stepIdle(); if (textEd && textEd.l === l) placeTextEditor(); draw(); renderLayers(); scheduleSave(); }      // (what it has already: no step)
   syncTextBar();
   textHoldBack();
 }

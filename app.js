@@ -716,8 +716,9 @@ let futGone = null;
 function stepBack() { if (!fxHold) { hist.pop(); redoBack(); } syncUndo(); }
 // is the project as the last step found it? (dk, a stroke's place in the seed deck, is put on when it is painted: strokes just
 // read back, after an undo, have none yet, and every click that changed nothing then looked like a change)
-const noDk = t => t.replace(/,"dk":\d+/g, '');
-function stepSame() { if (!hist.length) return false; const a = hist[hist.length - 1], b = serialize(); return a === b || noDk(a) === noDk(b); }
+// A number put back can be off in its last digits (7.666…67 for 7.666…66): not a change either
+const noDk = t => t.replace(/,"dk":\d+/g, '').replace(/(\.\d{9})\d+/g, '$1');
+function stepSame() { if (!hist.length) return false; const a = hist[hist.length - 1], b = serialize(); return a === b || (a.length < 4e6 && Math.abs(a.length - b.length) < 1e5 && noDk(a) === noDk(b)); }
 function stepIdle() { if (!fxHold && stepSame()) stepBack(); }      // (a handle dragged against its stop, or away and back)
 function redoBack() { if (futGone && futGone.n === histN && !fut.length) fut.push(...futGone.steps); futGone = null; }
 // commands that each take a step of their own, run as part of the step just taken
