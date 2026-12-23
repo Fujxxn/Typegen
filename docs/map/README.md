@@ -166,8 +166,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-chromestudio.js` | 140 | [app-chromestudio.md](app-chromestudio.md) | The 3D Render panel (design mode): a wide panel docked on the right with the rendered (PBR) settings of the selected layer, the canvas besi… |
 | `app-mode3d.js` | 190 | [app-mode3d.md](app-mode3d.md) | Typegen app: the 3D mode (font.mode '3d'): a full-window 3D view of the project's own scene, font.scene3d, worked with every tool a 3D fram… |
 | `app-shapes.js` | 399 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
-| `app-wild.js` | 229 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
-| `app-tatreez.js` | 1264 | [app-tatreez.md](app-tatreez.md) | Typegen app: the Tatreez (Palestinian cross-stitch) brush on a layer. The brush engine only ever draws one stroke's own cells (tatreez.js's… |
+| `app-wild.js` | 247 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
+| `app-tatreez.js` | 1265 | [app-tatreez.md](app-tatreez.md) | Typegen app: the Tatreez (Palestinian cross-stitch) brush on a layer. The brush engine only ever draws one stroke's own cells (tatreez.js's… |
 | `app-tatreez-chart.js` | 367 | [app-tatreez-chart.md](app-tatreez-chart.md) | Typegen app: the stitch chart of a Tatreez piece (the deliverable a stitcher works from), as a PDF and a PNG. The chart is made from the sa… |
 | `app-tatreez-stitch.js` | 757 | [app-tatreez-stitch.md](app-tatreez-stitch.md) | app-tatreez-stitch.js: the Stitched look of a Tatreez layer (l.tzLook.look === 'stitched'): every stitch as floss on cloth. tzLookOf / tzLo… |
 | `app-strokes.js` | 231 | [app-strokes.md](app-strokes.md) | Typegen app: the strokes of a drawing layer as objects of their own, in design mode. With the Move tool a press on a stroke (a brush stroke… |
@@ -1243,8 +1243,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-wild.js
 
 - 7–74  the layer  _(68 lines)_
-- 75–122  making and changing one  _(48 lines)_
-- 123–229  the Wildstyle look: a drawing layer painted like a real piece  _(107 lines)_
+- 75–140  making and changing one  _(66 lines)_
+  - 123–140  the same settings in Properties › Wildstyle (they were only in the right-click menu, where nobody looked)  _(18 lines)_
+- 141–247  the Wildstyle look: a drawing layer painted like a real piece  _(107 lines)_
 
 ### app-tatreez.js
 
@@ -1261,9 +1262,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 440–458  keys while the brush is in hand  _(19 lines)_
 - 459–508  the cell cursor  _(50 lines)_
 - 509–573  threads on the strip  _(65 lines)_
-- 574–873  the symmetry builder  _(300 lines)_
-- 874–1027  typed letters  _(154 lines)_
-- 1028–1264  countable transforms  _(237 lines)_
+- 574–874  the symmetry builder  _(301 lines)_
+- 875–1028  typed letters  _(154 lines)_
+- 1029–1265  countable transforms  _(237 lines)_
 
 ### app-tatreez-chart.js
 

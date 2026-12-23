@@ -688,6 +688,7 @@ function tzBuildStart(size = 15, sym = 'four') {
   TZB = { box: [i0, j0, n, n], sym: TZB_SYMS.some(s => s[0] === sym) ? sym : 'four', layer: l.id, stroke: null, sid: null, id, ids: new Set([id]), saveId: null, name: '', base: [], src: [], srcKey: '', repeat: null };
   tzbBar();
   zoomToBox([i0 * w, j0 * w, (i0 + n) * w, (j0 + n) * w]);
+  toast(TZB.sym === 'none' ? 'Stitch inside the frame, then Save to library' : 'Stitch in the white part of the frame: the grey part is mirrored from it. Then Save to library', 6000);
   return true;
 }
 // where a place stroke's motif (its turned cells mc) was laid: from the cells compose gave it (a motif snapped to a fill's
