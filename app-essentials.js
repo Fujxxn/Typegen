@@ -70,10 +70,8 @@ const essBlobImage = blob => new Promise((res, rej) => { const i = new Image(); 
 
 /* ----- 3 Save as ----- */
 function essSaveAs() {
-  const v = prompt('Save project as:', fileBase());
-  if (v == null) return;
-  const base = v.trim().replace(/\.typegen(\.json)?$/i, '').replace(/[\\/:*?"<>|]+/g, '') || fileBase();
-  saveProject(base);                    // (its ending: which form the project takes)
+  const bare = v => v.replace(/\.typegen(\.json)?$/i, '').replace(/[\\/:*?"<>|]+/g, '').trim();
+  askText({ text: 'Save project as', value: fileBase(), ok: 'Save', note: 'A file name, without  \\ / : * ? " < > |', check: v => (bare(v) ? '' : 'A file name needs a letter or a number') }, v => saveProject(bare(v)));      // (its ending: which form the project takes)
 }
 
 /* ----- 6-8 exports ----- */
@@ -360,20 +358,24 @@ function essEnsureGlyph(cp) {
 }
 function essGoTo() {
   if (!inFont()) return toast('Go to character works in font mode');
-  const cp = essParseChar(prompt('Go to character (type it, or a code like U+00E9):', ''));
-  if (cp == null) return;
-  if (!(cp >= 32 && cp <= 0x10ffff)) return toast('That is not a character that can be drawn');      // (control characters: the loader keeps none)
-  if (essEnsureGlyph(cp)) scheduleSave();
-  selectGlyph(cp);
+  askText({ text: 'Go to character', ok: 'Go', note: 'Type it, or its code, e.g. U+00E9', check: essCharBad }, v => {
+    const cp = essParseChar(v);
+    if (essEnsureGlyph(cp)) scheduleSave();
+    selectGlyph(cp);
+  });
 }
+const essCharBad = v => { const cp = essParseChar(v); return cp >= 32 && cp <= 0x10ffff ? '' : 'That is not a character that can be drawn'; };      // (control characters: the loader keeps none)
 function essDuplicateGlyph() {
   if (!inFont()) return;
   const g = G();
   if (isEmpty(g)) return toast('This glyph is empty');
-  const cp = essParseChar(prompt(`Copy "${tileName(curCp)}" to which character?`, ''));
-  if (cp == null || cp === curCp) return;
-  if (!(cp >= 32 && cp <= 0x10ffff)) return toast('That is not a character that can be drawn');
-  if (font.glyphs[cp] && !isEmpty(font.glyphs[cp]) && !confirm(`"${String.fromCodePoint(cp)}" already has a drawing. Replace it?`)) return;
+  askText({ text: `Copy “${tileName(curCp)}” to which character?`, ok: 'Copy', note: 'Type it, or its code, e.g. U+00E9', check: v => essCharBad(v) || (essParseChar(v) === curCp ? 'That is the character it is copied from' : '') }, v => {
+    const cp = essParseChar(v), full = font.glyphs[cp] && !isEmpty(font.glyphs[cp]);
+    if (!full) return essCopyGlyph(g, cp);
+    askDialog({ text: `“${String.fromCodePoint(cp)}” already has a drawing. Replace it?`, yes: 'Replace', no: 'Keep it' }).then(ok => { if (ok) essCopyGlyph(g, cp); });
+  });
+}
+function essCopyGlyph(g, cp) {
   checkpoint();
   const label = font.glyphs[cp]?.label;
   font.glyphs[cp] = { adv: g.adv, cells: new Set(g.cells), strokes: JSON.parse(JSON.stringify(g.strokes)), paths: JSON.parse(JSON.stringify(g.paths)), ...(label ? { label } : {}) };
@@ -467,14 +469,16 @@ function essScaleSuggest() {
 const essPct = k => +(k * 100).toPrecision(4);
 function essScaleDesign() {
   if (!designing()) return;
-  const s = prompt('Scale the whole design (every layer, artboard and guide) to what percent?\n' + (essScaleSuggest() !== 0.5 ? 'The suggested size puts your picture back to its real pixel size.' : '50 halves it, 200 doubles it.'), String(essPct(essScaleSuggest())));
-  if (s == null) return;
-  const pct = parseFloat(String(s).replace(',', '.').replace('%', ''));
-  if (!(pct > 0) || pct === 100) { if (s.trim()) toast('Type a percent, e.g. 50'); return; }
-  checkpoint();
-  scaleDesign(pct / 100);
-  fitView(); draw(); layersSoon(); scheduleSave();
-  toast(`Design scaled to ${essPct(pct / 100)}%`);
+  const num = v => parseFloat(v.replace(',', '.').replace('%', ''));
+  askText({ text: 'Scale the whole design to what percent? Every layer, artboard and guide goes with it.', value: essPct(essScaleSuggest()), unit: '%', ok: 'Scale', note: essScaleSuggest() !== 0.5 ? 'This size puts your picture back to its real pixel size' : '50 halves it, 200 doubles it',
+    check: v => (num(v) > 0 ? '' : 'Type a percent above 0, e.g. 50') }, v => {
+    const pct = num(v);
+    if (pct === 100) return;            // (the size it has)
+    checkpoint();
+    scaleDesign(pct / 100);
+    fitView(); draw(); layersSoon(); scheduleSave();
+    toast(`Design scaled to ${essPct(pct / 100)}%`);
+  });
 }
 // k times the size, about the origin: places, sizes, stroke widths, text sizes and spacing in units, warps, layout grids
 // (kept to six figures however small it gets: to a thousandth of a unit, a design scaled to 1 % and back lost its thin lines)

@@ -549,9 +549,9 @@ function applyPreset(name) {
   toast('Layout: ' + name);
 }
 const savedLayouts = () => { try { return JSON.parse(localStorage.getItem(LAYOUTS_KEY)) || {}; } catch (e) { return {}; } };
-function saveLayoutAs() {
-  const name = (prompt('Name this layout', 'My layout') || '').trim().slice(0, 30);
-  if (!name) return;
+function saveLayoutAs() { askText({ text: 'Name this layout', value: 'My layout', ok: 'Save', note: 'Kept in this browser, under Window › Layouts. A name you used before is replaced.' }, saveLayoutNamed); }
+function saveLayoutNamed(name) {
+  name = name.slice(0, 30);
   const all = savedLayouts();
   all[name] = { panels: Object.fromEntries(PANEL_IDS.map(id => [id, { open: layout[id].open, x: layout[id].x, y: layout[id].y, w: layout[id].w, h: layout[id].h }])), docks: JSON.parse(JSON.stringify(docks)) };
   try { localStorage.setItem(LAYOUTS_KEY, JSON.stringify(all)); toast('Saved layout “' + name + '”'); } catch (e) { toast('Could not save: browser storage is off'); }

@@ -250,12 +250,12 @@ function renderColours() {
       if (removable) b.oncontextmenu = e => {
         e.preventDefault(); e.stopPropagation();
         openPop([
-          { label: swatchName(c) ? 'Rename…' : 'Name this colour…', run: () => {
-            const v = prompt('A name for ' + c.toUpperCase(), swatchName(c)); if (v === null || v.trim() === swatchName(c)) return;
-            checkpoint(); const n = { ...font.design.swatchNames }; if (v.trim()) n[c] = v.trim().slice(0, 30); else delete n[c];
+          { label: swatchName(c) ? 'Rename…' : 'Name this colour…', run: () => askText({ text: 'A name for ' + c.toUpperCase(), value: swatchName(c), blank: true, note: 'Up to 30 letters; empty takes the name off' }, v => {
+            if (v === swatchName(c)) return;
+            checkpoint(); const n = { ...font.design.swatchNames }; if (v) n[c] = v.slice(0, 30); else delete n[c];
             if (!font.design.swatches) font.design.swatches = swatchesOf().slice();
             if (Object.keys(n).length) font.design.swatchNames = n; else delete font.design.swatchNames;
-            scheduleSave(); renderColours(); } },
+            scheduleSave(); renderColours(); }) },
           { label: 'Copy ' + c.toUpperCase(), run: () => { navigator.clipboard?.writeText(c.toUpperCase()).then(() => toast('Copied ' + c.toUpperCase()), () => {}); } },
           { label: 'Remove from swatches', run: () => { checkpoint(); const s = swatchesOf().slice(); s.splice(i, 1); font.design.swatches = s; scheduleSave(); renderColours(); toast(`Removed ${swatchName(c) || c.toUpperCase()} (Ctrl Z brings it back)`); } },
         ], e.clientX, e.clientY);

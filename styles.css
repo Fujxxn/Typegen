@@ -598,6 +598,15 @@ dialog#prefsDlg[open] { display: block; }
 
 /* the question box (askDialog) */
 dialog.ask { width: 380px; }
+dialog.ask-text { width: 340px; }
+dialog.ask-text label { display: block; margin: 0 0 8px; font-size: var(--fs-main); line-height: 1.45; }
+dialog.ask-text .ask-line { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+dialog.ask-text .ask-line input { flex: 1; min-width: 0; height: 28px; padding: 0 8px; box-sizing: border-box; font: inherit; font-size: var(--fs-main); color: var(--text); background: var(--canvas); border: 1px solid var(--border); border-radius: 5px; outline: none; user-select: text; }
+dialog.ask-text .ask-line input:focus { border-color: var(--accent); }
+dialog.ask-text .ask-line input[aria-invalid] { border-color: #f24822; }
+dialog.ask-text .ask-line span:empty { display: none; }
+dialog.ask-text p.ask-note { min-height: 1.45em; margin: 6px 0 4px; font-size: var(--fs-small); color: var(--muted); }
+dialog.ask-text p.ask-note.bad { color: #ff9b85; }
 dialog.psd-report { width: 520px; }
 dialog.psd-report ul { margin: 0 0 8px; padding: 0 0 0 16px; max-height: 50vh; overflow-y: auto; font-size: var(--fs-body); line-height: 1.5; color: var(--muted); }
 /* a Photoshop file being read (app-psd.js): the frosted card */

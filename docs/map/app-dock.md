@@ -74,6 +74,7 @@ Line numbers are as of the last map run; confirm with `grep -n "name" app-dock.j
 - `applyPreset` :539
 - `savedLayouts` :551
 - `saveLayoutAs` :552
+- `saveLayoutNamed` :553
 - `useSavedLayout` :559
 - `deleteLayout` :569
 - `WINDOW_KEYS` :575 [table] — Window menu: every window (show / hide) and the layouts

@@ -291,6 +291,8 @@
     const done = () => { pre.textContent = JSON.stringify(res); };
     const key = (type, init) => window.dispatchEvent(new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init }));
     const click = el => el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    // answers the app's question for a line of text (askText, app-prefs.js); null: Cancel. false: none is open
+    const askAnswer = v => { const d = document.querySelector('dialog.ask-text'); if (!d) return false; if (v == null) { d.querySelector('[data-no]').click(); return true; } d.querySelector('input').value = v; d.querySelector('.primary').click(); return true; };
     const answer = async v => { const d = $('dialog.ask[open]'); need(d, 'no question box is up'); d.querySelector('button[value=' + v + ']').click(); await wait(100);
       if (d.isConnected && !d.open) d.dispatchEvent(new Event('close'));      // (headless virtual time sometimes never delivers a dialog's close event: the app removes the box on it)
       await wait(50); };
@@ -495,7 +497,7 @@
     } else if (scene === 'scaledesign') {
       // Edit > Scale design…: every layer, artboard and guide at the typed percent, about the origin; one undo step
       const need = (ok, msg) => { if (!ok) throw new Error('scaledesign: ' + msg); };
-      const P = window.prompt; let asked = '';
+      let asked = '';
       T.setMode('design'); await wait(200);
       const d = T.design;
       T.checkpoint();
@@ -510,10 +512,8 @@
       d.guides = [{ id: 'G1', axis: 'x', at: 30 }];
       T.refresh(); await wait(60);
       need(JSON.stringify(T.menuItems('edit')).includes('Scale design'), 'no Scale design… in the Edit menu');
-      window.prompt = q => { asked = q; return '50'; };
       const steps = T.hist.length;
-      essScaleDesign(); await wait(80);
-      window.prompt = P;
+      essScaleDesign(); asked = $('dialog.ask-text label').textContent; askAnswer('50'); await wait(80);
       need(/percent/.test(asked), 'Scale design did not ask for a percent');
       const st = ink.strokes[ink.strokes.length - 1], nd = ink.paths[ink.paths.length - 1].nodes[1], b = d.boards[0];
       const facts = { text: [txt.x, txt.y, txt.bw, txt.bh, txt.size, txt.indentL], shape: [shp.x, shp.y, shp.w, shp.h], stroke: [st.w, ...st.pts], node: [nd.x, nd.y], board: [b.x, b.y, b.w, b.h, b.layout.colGut, b.layout.m[0]], guide: d.guides[0].at };
@@ -2464,8 +2464,6 @@
       // app-essentials.js: title dot, glyph tools (go to, duplicate, centre), glyph sheet, snapshots, JPEG / WebP export, history
       const got = [], dl = window.download, lim = (p, what) => Promise.race([p, new Promise((_, j) => setTimeout(() => j(new Error('locks: essentials: stuck at ' + what)), 15000))]);
       window.download = (data, name, type) => { if (essGrab) return dl(data, name, type); got.push({ name, type, size: data.size || data.length }); };      // (a caught picture still goes to app-essentials.js)
-      const P = window.prompt; let answer = '';
-      window.prompt = () => answer;
       T.setMode('font'); await wait(200);
       T.selectGlyph(65);
       const g = T.G(); T.checkpoint(); g.cells.clear(); g.strokes = []; g.paths = []; g.adv = 10;
@@ -2476,9 +2474,9 @@
       need(T.G().cells.has('4,-1') && !T.G().cells.has('0,-1'), 'essentials: centre did not move the cells: ' + [...T.G().cells].slice(0, 3));
       runAct('fit'); await wait(50);      // right-click › Fit width to shape (glyphInkBounds, app-glyph.js)
       need(T.G().cells.has('0,-1') && T.G().adv === 3, 'essentials: fit width left cells ' + [...T.G().cells].slice(0, 3) + ' width ' + T.G().adv);
-      answer = 'B'; essDuplicateGlyph(); await wait(50);
+      essDuplicateGlyph(); askAnswer('B'); await wait(50);
       need(T.curCp === 66 && T.font.glyphs[66].cells.size === 16, 'essentials: duplicate went to ' + T.curCp);
-      answer = 'U+00E9'; essGoTo(); await wait(50);
+      essGoTo(); askAnswer('U+00E9'); await wait(50);
       need(T.curCp === 0xe9 && T.font.glyphs[0xe9], 'essentials: go to landed on ' + T.curCp);
       const sheet = essGlyphSheet();
       need(sheet && sheet.width > 100 && sheet.height > 100, 'essentials: no glyph sheet');
@@ -2503,7 +2501,7 @@
       need(items.includes('undo 2'), 'essentials: history list is ' + JSON.stringify(items.slice(0, 5)));
       click([...$$('#pop button')].find(b => b.textContent.endsWith('undo 2'))); await wait(100);
       need(T.hist.length === before - 2, 'essentials: history jump went from ' + before + ' to ' + T.hist.length);
-      window.download = dl; window.prompt = P;
+      window.download = dl;
       res.ok = true;
     } else if (scene === 'toast') {
       // the first locked key that draws with the current code raises one toast a session
@@ -4859,6 +4857,19 @@
         need(hist.length === n + 1, 'more than one undo step for a width');
         await type(0, 0);
         need(Math.abs(b()[0]) < 0.02, 'X did not move it');
+      }
+      {   // a line of text asked for in the app's own window
+        let got = null, d;
+        const ask = o => { got = null; askText({ text: 'Size', value: 12, note: 'Above 0', check: v => (+v > 0 ? '' : 'Too small'), ...o }, v => { got = v; }); d = document.querySelector('dialog.ask-text'); };
+        ask({}); const f = d.querySelector('input');
+        need(document.activeElement === f && f.selectionStart === 0 && f.selectionEnd === 2 && /Above 0/.test(d.textContent), 'the field is not selected, or what is allowed is not said');
+        askAnswer('-1'); need(d.open && got === null && /Too small/.test(d.textContent), 'a wrong answer was taken');
+        askAnswer(' 7 '); need(!d.isConnected && got === '7', 'the answer did not come: ' + got);
+        ask({}); askAnswer(null); need(got === null, 'Cancel answered');
+        const P = window.prompt; let old = 0; window.prompt = () => { old++; return null; };
+        promptGuide(); need(askAnswer('y 80'), 'no question for a guide'); essSaveAs(); askAnswer(null); essScaleDesign(); askAnswer(null); newWildLayer(); askAnswer(null); saveLayoutAs(); askAnswer(null);
+        window.prompt = P;
+        const g = font.design.guides[0]; need(!old && g && g.axis === 'y' && Math.abs(g.at * Z100 - 80) < 0.01, 'a browser prompt, or no guide at y 80');
       }
       res.ok = true;
     } else if (scene === 'strokes') {
@@ -10184,8 +10195,8 @@
       const back = panelEl('props').hidden ? 'props' : 'colours'; need(panelEl(back).hidden, 'the two are not tabs of one place');
       togglePanel(back); need(!panelEl(back).hidden, 'Window › ' + back + ' closed the window that was behind its tab');
       // the project's keys work from the word field of Lettering
-      setMode('lettering'); await wait(30); let asked = 0; const pr = window.prompt; window.prompt = () => { asked++; return null; };
-      press('S', { ctrlKey: true, shiftKey: true }, $('#wordIn')); await wait(30); window.prompt = pr; need(asked === 1, 'Ctrl Shift S in the word field is not Save as'); setMode('design'); await wait(30);
+      setMode('lettering'); await wait(30); 
+      press('S', { ctrlKey: true, shiftKey: true }, $('#wordIn')); await wait(30); need(askAnswer(null), 'Ctrl Shift S in the word field is not Save as'); setMode('design'); await wait(30);
       // Preferences keeps its pages inside its frame, and the page asked for has the focus
       openPrefs('color'); await wait(30);
       const box4 = s => $(s).getBoundingClientRect(), D = box4('#prefsDlg'), F = box4('#prefsDlg .pf-foot'), P = box4('#prefsDlg .pf-page:not([hidden])');
@@ -12933,8 +12944,8 @@
       // a layout grid starts as one that shows
       { boardList().push({ id: 'Bfj', name: 'Card', x: 60, y: 0, w: 20, h: 28 }); const bd = boardById('Bfj'); openLayoutDlg(bd); need(bd.layout && bd.layout.cols === 12 && $('#lgPreset').value === 'cols12', 'the layout grid starts as ' + JSON.stringify(bd.layout)); $('#layoutDlg').close('cancel'); await wait(30); need(!bd.layout, 'Cancel left a grid'); }
       // a swatch: named and removed from its menu, the name kept in the file; the window stays where it was scrolled to
-      { const P = window.prompt; window.prompt = () => 'Brand red'; const sw = () => $$('#colourBody .col-sw').find(b => /^#E01E5A/.test(b.title)); renderColours(); need(sw(), 'no swatch to name'); const pick = re => { sw().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 200 })); const r = [...$('#pop').querySelectorAll('button')].find(b => re.test(b.textContent)); need(r, 'the swatch menu lacks ' + re); r.click(); };
-        const n = swatchesOf().length; need((pick(/^Name/), swatchesOf().length === n) && /Brand red/.test(sw().title), 'the swatch was not named: ' + sw().title); need(deserialize(serialize()).design.swatchNames['#e01e5a'] === 'Brand red', 'a swatch name is not saved'); pick(/^Remove/); need(!sw() && swatchesOf().length === n - 1 && /Removed Brand red/.test(said()), 'the swatch was not removed, or nothing was said'); undo(); await wait(30); need(sw() && /Brand red/.test(sw().title), 'undo did not bring the named swatch back'); window.prompt = P; }
+      { const sw = () => $$('#colourBody .col-sw').find(b => /^#E01E5A/.test(b.title)); renderColours(); need(sw(), 'no swatch to name'); const pick = re => { sw().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 200 })); const r = [...$('#pop').querySelectorAll('button')].find(b => re.test(b.textContent)); need(r, 'the swatch menu lacks ' + re); r.click(); };
+        const n = swatchesOf().length; need((pick(/^Name/), askAnswer('Brand red'), swatchesOf().length === n) && /Brand red/.test(sw().title), 'the swatch was not named: ' + sw().title); need(deserialize(serialize()).design.swatchNames['#e01e5a'] === 'Brand red', 'a swatch name is not saved'); pick(/^Remove/); need(!sw() && swatchesOf().length === n - 1 && /Removed Brand red/.test(said()), 'the swatch was not removed, or nothing was said'); undo(); await wait(30); need(sw() && /Brand red/.test(sw().title), 'undo did not bring the named swatch back'); }
       // the next glyph not drawn yet
       { T.setMode('font'); await wait(60); for (const c of [65, 66]) { selectGlyph(c); G().strokes.push({ pts: [2, -8, 4, -2], w: 1.2 }); } selectGlyph(65); nextEmptyGlyph(); need(curCp === 67, 'after A the next empty glyph is ' + String.fromCodePoint(curCp)); need(menuItems('edit').some(i => i && i.label === 'Next empty glyph'), 'the Edit menu has no Next empty glyph'); T.setMode('design'); await wait(30); }
       // (next)

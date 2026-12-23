@@ -83,15 +83,17 @@ function clearGuides() { if (!guideList().length) return; checkpoint(); font.des
 // a guide typed in: "x 120" / "y 80" (design px), or the position of the guide given
 function promptGuide(g) {
   const px = v => Math.round(v * Z100 * 10) / 10;
-  const s = prompt(g ? `${g.axis === 'x' ? 'Vertical' : 'Horizontal'} guide position (px)` : 'New guide: x 120 (vertical) or y 80 (horizontal), in px', g ? String(px(g.at)) : 'x ' + px(viewMid()[0]));
-  if (s == null) return;
-  const m = /^\s*([xy])?\s*(-?\d+(?:\.\d+)?)\s*$/i.exec(s);
-  if (!m) return toast('Type x or y and a position, e.g. x 120');
-  checkpoint();
-  if (g) g.at = +m[2] / Z100;
-  else guideList().push({ id: layerId('G'), axis: (m[1] || 'x').toLowerCase(), at: +m[2] / Z100 });
-  if (ui.showGuides === false) setDesignUI({ showGuides: true });
-  draw(); scheduleSave();
+  const read = s => /^\s*([xy])?\s*(-?\d+(?:[.,]\d+)?)\s*(?:px)?\s*$/i.exec(s);
+  askText({ text: g ? `Position of the ${g.axis === 'x' ? 'vertical' : 'horizontal'} guide` : 'New guide at', value: g ? px(g.at) : 'x ' + px(viewMid()[0]), unit: 'px', ok: g ? 'Move' : 'Add',
+    note: g ? 'From the rulers’ 0' : 'x and a place: a vertical guide. y and a place: a horizontal one', check: s => (read(s) ? '' : g ? 'Type a number, e.g. 120' : 'Type x or y and a place, e.g. x 120') }, s => {
+    const m = read(s), at = +m[2].replace(',', '.') / Z100, now = g && guideList().find(q => q.id === g.id);
+    if (g && !now) return;
+    checkpoint();
+    if (now) now.at = at;
+    else guideList().push({ id: layerId('G'), axis: (m[1] || 'x').toLowerCase(), at });
+    if (ui.showGuides === false) setDesignUI({ showGuides: true });
+    draw(); scheduleSave();
+  });
 }
 
 /* ---------------- snapping ---------------- */
