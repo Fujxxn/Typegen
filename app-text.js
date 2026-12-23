@@ -133,6 +133,15 @@ defineKind('text', { noun: 'Text layer', base: 'Text', letter: 'T', box: true,
   shapeFill: (l, g) => textPaint(g, l, (t, x, y) => g.fillText(t, x, y)),
   shapeBox(l) { const b = boxOf(l), pad = textLayout(l).pad || 0; return [b.x - pad, b.y - pad, b.x + b.w + pad, b.y + b.h + pad]; },
 });
+// The size a text put at p starts with. On a print artboard 72 px is a caption (17 pt on an A4 at 300 dpi): the same share of it
+// as 72 px is of a 1080 px post, until a size is set for the next text. room: a dragged box's height, a line has to fit in it
+const TEXT_SIZE0 = TEXT_DEF.size;
+function textStartSize(p, room) {
+  const b = TEXT_DEF.size === TEXT_SIZE0 && boardAt(p);
+  if (!b || !boardPrint(b)) return TEXT_DEF.size;
+  const s = Math.min(b.w, b.h) * 72 / 1080, k = room ? Math.min(s, Math.max(room / TEXT_DEF.leading, Math.min(s, TEXT_SIZE0))) : s;
+  return Math.max(8, Math.round(k * Z100)) / Z100;
+}
 const newTextLayer = (text, x, y) => ({ id: layerId('T'), kind: 'text', name: 'Text', autoName: true, visible: true, locked: false, opacity: 1, text, ...TEXT_DEF, x, y });
 // 'block' | 'fit' | 'circle' | 'arch' | 'bow' when the layer is dynamic text, else null; textCurve: the curve alone
 const textDyn = l => (l.bw && l.bh ? (l.shape || (l.fit ? 'fit' : null)) : null);
@@ -1528,8 +1537,9 @@ function textDown(p) {
     ghost.remove();
     if (ev.type === 'pointercancel') return;
     checkpoint();
-    const l = box && box.w > 12 ? Object.assign(newTextLayer('', (box.x - r.left - view.x) / z, (box.y - r.top - view.y) / z), { bw: box.w / z, bh: Math.max(box.h / z, TEXT_DEF.size * TEXT_DEF.leading), pv: 1 })
-      : newTextLayer('', p.x, p.y - TEXT_DEF.size * TEXT_DEF.leading / 2);
+    const boxed = box && box.w > 12, size = textStartSize(p, boxed ? box.h / z : 0);
+    const l = boxed ? Object.assign(newTextLayer('', (box.x - r.left - view.x) / z, (box.y - r.top - view.y) / z), { size, bw: box.w / z, bh: Math.max(box.h / z, size * TEXT_DEF.leading), pv: 1 })
+      : Object.assign(newTextLayer('', p.x, p.y - size * TEXT_DEF.leading / 2), { size });
     insertLayer(l); placeInSight([l], null, true);      // (never under a picture: app-pick.js)
     designSel = l.id;
     renderLayers();

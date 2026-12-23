@@ -3525,6 +3525,12 @@
       need(!('print' in bs()[0]) && boardOutPx(bs()[0]).join() === '1004,650', 'the print button did not turn print off');
       undo(); await wait(30);
       selectBoard(bs()[0].id); T.refresh(); await wait(40);
+      // new text on a print artboard: the share of it that 72 px is of a post; on any other board, off them, or once a size is set: as set
+      { const A4 = { id: 'BA4', name: 'A4', x: 0, y: 0, w: 2480 / Z100, h: 3508 / Z100, locked: false, print: { unit: 'mm', dpi: 300, bleed: 0, safe: 0 } }, post = { id: 'BP', name: 'Post', x: 200, y: 0, w: 1080 / Z100, h: 1080 / Z100, locked: false };
+        T.design.boards = [A4, post]; const px = (x, y, room) => Math.round(textStartSize({ x, y }, room) * Z100);
+        need(px(20, 20) === 165 && px(210, 10) === 72 && px(-50, -50) === 72, 'new text starts at ' + [px(20, 20), px(210, 10), px(-50, -50)] + ' px on A4, a post, no board');
+        need(px(20, 20, 120 / Z100) === 100 && px(20, 20, 20 / Z100) === 72, 'in a dragged box: ' + [px(20, 20, 120 / Z100), px(20, 20, 20 / Z100)]);
+        TEXT_DEF.size = 1; need(px(20, 20) === 30, 'a size set for the next text was not kept'); TEXT_DEF.size = TEXT_SIZE0; T.design.boards = []; }
       res.ok = true;
     } else if (scene === 'boardpdf') {
       // PDF for print (app-pdf.js, pdfwrite.js): an 85 × 55 mm card with 3 mm bleed: TrimBox the card, BleedBox round it,
