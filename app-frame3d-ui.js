@@ -11,6 +11,7 @@ const F3D_UI_CSS = `.f3d-ui{user-select:none;color:var(--text)}.f3d-ui svg{width
 .f3d-ui button{border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;display:grid;place-items:center;padding:0}
 .f3d-bar{display:flex;align-items:center;gap:2px;flex:none;font:500 var(--fs-main)/1 Inter,"Segoe UI",system-ui,sans-serif}
 .f3d-bar .f3d-lbl{display:flex;align-items:center;gap:6px;height:22px;padding-right:12px;margin-right:4px;border-right:1px solid var(--border);font-weight:600}
+.f3d-bar{flex:1 1 auto}.f3d-bar .f3d-look{display:flex;flex:none;margin:0 0 0 auto}.f3d-bar .f3d-look button{min-height:20px;height:20px;padding:0 9px}.f3d-bar .f3d-look button:not(.on){color:var(--muted)}
 .f3d-bar .f3d-hdr{display:flex;align-items:center;gap:2px}
 .f3d-bar .f3d-hdr button{height:22px;padding:0 8px;border-radius:5px}.f3d-bar .f3d-hdr button:hover{background:var(--panel-2)}
 .f3d-hdr button[data-menu="View"]{margin-left:4px}.f3d-hdr .f3d-mode.on,.f3d-hdr .f3d-selmode button.on{background:var(--accent-fill);color:#fff}
@@ -36,7 +37,7 @@ const F3D_UI_ICONS = {
 // (the 3D mode always has them: its menus live there, nothing else would show them; the switch is for frames only)
 const f3dUiOn = () => { if (F3D && F3D.id === M3D_ID) return true; try { return localStorage.getItem(F3D_UI_KEY) !== 'off'; } catch (e) { return true; } };
 const f3dSvg = k => `<svg viewBox="0 0 16 16">${F3D_UI_ICONS[k]}</svg>`;
-const F3D_TOOLS = [['select', 'Select Box', 'none'], ['cursor', 'Cursor', 'none'], ['move', 'Move', 'move'], ['rotate', 'Rotate', 'rotate'], ['scale', 'Scale', 'scale']];
+const F3D_TOOLS = [['select', 'Select Box (B)', 'none'], ['cursor', '3D cursor: where new objects go (Shift + right-click)', 'none'], ['move', 'Move (G)', 'move'], ['rotate', 'Rotate (R)', 'rotate'], ['scale', 'Scale (S)', 'scale']];
 
 // (3D keys again first: a menu hangs out over the frame's edge, where the pointer has given the keys to the design. Box Select opened the brush picker)
 function f3dKeyAs(code, more = {}) { TGCam3D.setKeyMode('3d'); window.dispatchEvent(new KeyboardEvent('keydown', { code, key: more.key || code, location: code.startsWith('Numpad') ? 3 : 0, bubbles: true, cancelable: true, ...more })); }
@@ -122,12 +123,17 @@ function f3dUiBuild() {
   shelf.append(...toolBtns.slice(0, 2), mk('span', { className: 'sep' }), ...toolBtns.slice(2));
   const nav = shield(mk('div', { className: 'f3d-nav' })), ball = mk('canvas', { title: 'Click an axis for its view; drag to orbit' });
   nav.append(ball); f3dUiBall(ball);
-  let bar = null;
+  let bar = null, look = null;
   if (host) {      // the options bar: "3D" as Design names its tool, then the mode and menus; the tools where Design's sit
     bar = mk('div', { className: 'f3d-ui f3d-bar' }, [mk('span', { className: 'f3d-lbl', innerHTML: '<svg viewBox="0 0 16 16"><path d="M8 1.8 13.5 5v6L8 14.2 2.5 11V5z"/><path d="M2.5 5 8 8.2 13.5 5M8 8.2v6"/></svg><span>3D</span>' }), hdr]);
+    // the looks at the right end, as Blender has them: Rendered was the last thing in the View menu
+    look = shield(mk('div', { className: 'f3d-look seg' }));
+    look.setAttribute('role', 'group'); look.setAttribute('aria-label', 'Shading');
+    for (const it of f3dShadingItems()) { const b = mk('button', { type: 'button', textContent: it.short || it.label, title: it.label + (it.kbd ? ` (${it.kbd})` : '') + (it.hint ? '\n' + it.hint : '') }); b.onclick = () => f3dShadingItems().find(x => x.label === it.label).run(); look.append(b); }
+    bar.append(look);
     $('#optBar').append(bar); cv.parentElement.append(shelf); F3D.el.append(nav);
   } else { hdr.append(shelf); F3D.el.append(hdr, nav); }
-  F3D.ui = { hdr, shelf, nav, ball, toolBtns, bar };
+  F3D.ui = { hdr, shelf, nav, ball, toolBtns, bar, look };
   if (host) syncOptRoom();      // (the options bar shows now that it holds the 3D menus; the view starts under it)
   f3dUiSync();
 }
@@ -197,6 +203,7 @@ function f3dUiSync() {
     Object.assign(u.hdr.style, { left: '6px', top: '6px' });
     Object.assign(u.nav.style, { right: '8px', top: below + 'px' });
   }
+  if (u.look) f3dShadingItems().forEach((it, i) => { const b = u.look.children[i]; b.classList.toggle('on', it.checked); b.setAttribute('aria-pressed', it.checked ? 'true' : 'false'); });
   const t = f3dUiTool();
   for (const b of u.toolBtns) b.classList.toggle('on', b.dataset.tool === t);
   f3dBallDraw();

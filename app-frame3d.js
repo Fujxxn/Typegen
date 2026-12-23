@@ -390,6 +390,7 @@ function f3dZoomSync(l) {
   if (F3D.fit && l.scene.inCam) { const s = f3dShot(); z = Math.max(s.w, s.h) / Math.max(cam.w, cam.h, 1); }
   if (!(z > 0) || Math.abs(z - (cam.zoom || 1)) < 1e-6) return;
   cam.zoom = z; TGCam3D.update(cam); F3D.vpKey = ''; draw();
+  for (const p of f3dPlugins()) if (p.tag) p.tag();      // (what is drawn over the view, the handles first: through the camera they stayed where they were before it)
 }
 function f3dFitView(l) {
   const b = boxOf(l), F = f3dFullBox();
@@ -604,6 +605,16 @@ function f3dAddMenu(x, y) {
   if (x == null) { x = r.left + F3D.last[0]; y = r.top + F3D.last[1]; }
   openPop([...TGGL3D.SHAPES.map(type => ({ label: TGGL3D.SHAPE_NAMES[type], run: () => f3dAdd(type) })), 'sep', ...f3dAddMore(x, y)], x, y);
 }
+// a new object that would sit wholly inside another (at the 3D cursor, in the cube a scene starts with) cannot be seen: it goes
+// beside that one, along X
+function f3dInSight(o, objs) {
+  for (let n = 0; n < 50; n++) {
+    const b = TGGL3D.bounds([o]), hid = b && objs.find(x => { const c = !x.hidden && (x.alpha ?? 1) === 1 && TGGL3D.bounds([x]); return c && [0, 1, 2].every(k => b[0][k] >= c[0][k] - 1e-4 && b[1][k] <= c[1][k] + 1e-4); });
+    if (!hid) return;
+    const c = TGGL3D.bounds([hid]);
+    o.pos[0] = +(o.pos[0] + c[1][0] - b[0][0] + 0.5).toFixed(3);
+  }
+}
 function f3dAdd(type) {
   const l = f3dLayer();
   if (!l) return;
@@ -611,6 +622,7 @@ function f3dAdd(type) {
   const L = f3dLayer(), o = f3dShape(type, f3dCursor());
   o.name = f3dName(o.name, f3dNames(L));
   F3D.from = [...F3D.sel];
+  f3dInSight(o, L.scene.objects);
   L.scene.objects.push(o);
   for (const p of f3dPlugins()) if (p.added) p.added(o);
   F3D.sel = new Set([o.id]); F3D.active = o.id;

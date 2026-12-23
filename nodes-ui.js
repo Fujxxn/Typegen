@@ -756,7 +756,7 @@ function openPalette(opts) {
   const r = pal.getBoundingClientRect();
   pal.style.left = clamp(opts.clientX, 8, innerWidth - r.width - 8) + 'px';
   const barH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bar-h')) || 32;      // (the menu bar: the popup stays below it)
-  pal.style.top = clamp(opts.clientY, barH + 8, innerHeight - 372) + 'px';
+  pal.style.top = Math.max(barH + 8, Math.min(opts.clientY, innerHeight - r.height - 8)) + 'px';      // (its own height: opened low, its last rows were under the window's edge)
   palIn.focus();
 }
 function closePalette() { pal.hidden = true; palOpts = null; }

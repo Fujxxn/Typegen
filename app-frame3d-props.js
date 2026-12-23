@@ -77,7 +77,9 @@ function f3dPropSections(l) {
   for (const p of (l.id === M3D_ID ? F3D_PLUGINS.filter(p => !p.frameOnly) : F3D_PLUGINS)) if (typeof p.props === 'function') out.push(...(p.props(l, K) || []));
   out.push(sec('f3d-view', 'View and world: lens, projection, background', 'f3dview', () => f3pView(K, inside)));
   if (inside) out.push(sec('f3d-list', `Objects (${L().scene.objects.length})`, 'f3dlist', () => f3pList(K)));
-  return out;
+  // what is the object's own stands together, before the scene's light (its material was under the light and the modifiers)
+  const own = ['f3d-obj', 'f3d-mat', 'f3d-mods'], at = s => (own.indexOf(s.dataset.key) + 1) || 9;
+  return out.sort((a, b) => at(a) - at(b));
 }
 function f3pActive() {
   const l = f3dLayer();
@@ -151,7 +153,7 @@ function f3pLight(K) {
   if (gr()) rows.push(pair(sun ? slider('f3dshadow', 'Floor shadow', 0, 1, 0.05, () => gr().shadow ?? 0.6, v => { gr().shadow = v; }, v => Math.round(v * 100) + '%') : null,
     slider('f3dcontact', 'Contact shadow: the soft dark right under things', 0, 1, 0.05, () => gr().contact ?? 0.6, v => { gr().contact = v; }, v => Math.round(v * 100) + '%')));
   if (sun) rows.push(colorRow('Sun colour', () => lt().color || '#ffffff', v => set('color', v)));
-  rows.push(colorRow('Sky colour (shaded sides)', () => lt().sky || '#ffffff', v => set('sky', v)));
+  if (L().scene.look !== 'rendered') rows.push(colorRow('Sky colour (shaded sides)', () => lt().sky || '#ffffff', v => set('sky', v)));      // (Rendered takes it from Lighting › Ambient colour: here it did nothing)
   const more = typeof f3pLightMore === 'function' ? f3pLightMore(K) : [];
   if (more.length) rows.push(K.strip(...more));
   return rows;
@@ -160,6 +162,10 @@ function f3pView(K, inside) {
   const { L, slider, pair, tog, colorRow } = K, sc = () => L().scene;
   const rows = [K.strip(tog('f3dbg', 'Background (off: see-through)', () => !!sc().background, v => { sc().background = v ? (sc().bgKeep || '#3d3d3d') : null; }, () => renderProps())),
     sc().background ? colorRow('Background colour', () => sc().background, v => { sc().background = v; sc().bgKeep = v; }) : null];
+  if (L().id === M3D_ID) {      // (its shape is the camera frame's, its size what Export at 1× writes: it was the window's, whatever that was)
+    const setShot = (k, v) => { sc().shot = { w: Math.round(m3dShot().w), h: Math.round(m3dShot().h), [k]: Math.round(v) }; }, px = v => Math.round(v) + ' px';
+    rows.push(pair(slider('f3dview', 'Picture width: of the camera\'s picture', 16, 4096, 1, () => m3dShot().w, v => setShot('w', v), px), slider('f3dview', 'Picture height: of the camera\'s picture', 16, 4096, 1, () => m3dShot().h, v => setShot('h', v), px)));
+  }
   if (inside && F3D.cam) {
     const cam = F3D.cam, apply = () => { TGCam3D.update(cam); f3dCamChanged(cam); };
     rows.push(pair(slider('f3dlens', 'Focal length (mm)', 8, 200, 1, () => cam.lens, v => { cam.lens = v; }, v => Math.round(v) + ' mm', apply),

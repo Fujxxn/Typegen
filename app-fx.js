@@ -527,7 +527,7 @@ function fxRender() {
   if (!fxWin) return;
   const t = fxWin.target, list = t.kind === 'brush' ? [] : fxList(), l = t.layer;
   const head = fxEl('div', { className: 'fxdlg-head' }, fxEl('b', { id: 'fxTitle', textContent: 'Layer Style' }));
-  if (t.kind === 'typeface') head.append(fxEl('span', { className: 'fxdlg-scope', textContent: 'Typeface · ' + (font.name || 'This font') }));
+  if (t.kind === 'typeface') head.append(fxEl('span', { className: 'fxdlg-scope', textContent: (lettering() ? 'Word and typeface · ' : 'Typeface · ') + (font.name || 'This font') }));
   else if (t.kind === 'brush') { const b = brushId() && font.brushes.find(q => q.id === brushId()); head.append(fxEl('span', { className: 'fxdlg-scope', textContent: 'Brush · ' + (b ? b.name : 'no node brush') })); }
   else if (l) {
     const seg = fxEl('div', { className: 'seg fxdlg-scope' });

@@ -392,5 +392,6 @@ $('#glyphList').addEventListener('contextmenu', e => {
     { label: 'Pixel starter shape', run: () => runAct('trace') },
     'sep',
     { label: 'Clear glyph', kbd: 'Del', disabled: empty, run: () => runAct('clear') },
-  ], e.clientX, e.clientY, false, 'tileMenu');
+    !SET_CPS.has(curCp) && { label: 'Remove this character', run: () => runAct('remove') },      // (it was in the canvas's menu only)
+  ].filter(Boolean), e.clientX, e.clientY, false, 'tileMenu');
 });

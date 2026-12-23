@@ -188,12 +188,12 @@ function drawPiece(g, opts) {
     if (gr.add) g.fill(gr.add, 'nonzero');
   });
 }
-// the gaps that can be kerned: between neighbours that still follow the line
+// the gaps that can be kerned: between neighbours on the line, one moved or turned a little included
 function kernGaps() {
   const ls = piece().letters, out = [];
   for (let i = 0; i + 1 < ls.length; i++) {
     const a = ls[i], b = ls[i + 1];
-    if (a.placed || b.placed || a.rot || b.rot) continue;
+    if (Math.max(Math.abs(a.y), Math.abs(b.y)) > font.metrics.cap / 2 || b.x < a.x + a.w / 2) continue;
     out.push({ L: a, x: (a.x + a.w + b.x) / 2 });
   }
   return out;
@@ -216,7 +216,7 @@ function drawLettering() {
   }
   if (!p.letters.length) {
     ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.font = '13px Inter, "Segoe UI", system-ui, sans-serif'; ctx.textAlign = 'center';
-    { const ins = insets(); ctx.fillText('Type a word in the field above, then draw over the letters', (ins.l + cw - ins.r) / 2, view.y - m.cap * z / 2); }      // (centred in the canvas between the docks)
+    if (!skOn('start')) { const ins = insets(); ctx.fillText('Type a word in the field above, then draw over the letters', (ins.l + cw - ins.r) / 2, view.y - m.cap * z / 2); }      // (centred in the canvas between the docks; the stickers of app-fun-start.js say it where they show)
     ctx.textAlign = 'left';
   }
   ctx.save();
@@ -386,14 +386,15 @@ function letteringUp(d) { if (d.began) { scheduleMaterial(); scheduleSave(); } d
 function clearLetter(L) { checkpoint(); L.strokes = []; L.paths = []; pieceChanged(L); }
 const cloneInk = L => JSON.parse(JSON.stringify({ strokes: L.strokes, paths: L.paths }));
 function copyDrawing(from, to) { const c = from.strokes ? cloneInk(from) : JSON.parse(JSON.stringify(from)); to.strokes = c.strokes; to.paths = c.paths; lcache.delete(to); }
+const noLetter = () => toast(piece().letters.length ? 'Click a letter first (Move, V)' : 'Type a word first');
 // true: the key is dealt with here
 defineMode('lettering', { keys: (e, k) => letteringKey(e, k) });      // (its keys come first, app-ui.js keydown)
 function letteringKey(e, k) {
   const mod = e.ctrlKey || e.metaKey, L = selL && piece().letters.includes(selL) ? selL : null;
   if (k === 'tab') { e.preventDefault(); return true; }
-  if (mod && k === 'c') { e.preventDefault(); if (L) { letterClip = cloneInk(L); toast('Drawing copied'); } return true; }
-  if (mod && k === 'x' && !e.shiftKey && !e.altKey) { e.preventDefault(); if (L && (L.strokes.length || L.paths.length)) { letterClip = cloneInk(L); clearLetter(L); toast('Drawing cut'); } return true; }      // (the font's cut went to its own clipboard: Ctrl V put an older drawing down)
-  if (mod && k === 'v') { e.preventDefault(); if (L && letterClip) { checkpoint(); copyDrawing(letterClip, L); pieceChanged(L); } return true; }
+  if (mod && k === 'c') { e.preventDefault(); if (L) { letterClip = cloneInk(L); toast('Drawing copied'); } else noLetter(); return true; }
+  if (mod && k === 'x' && !e.shiftKey && !e.altKey) { e.preventDefault(); if (L && (L.strokes.length || L.paths.length)) { letterClip = cloneInk(L); clearLetter(L); toast('Drawing cut'); } else if (!L) noLetter(); return true; }      // (the font's cut went to its own clipboard: Ctrl V put an older drawing down)
+  if (mod && k === 'v') { e.preventDefault(); if (!L) noLetter(); else if (!letterClip) toast('Copy a letter’s drawing first'); else { checkpoint(); copyDrawing(letterClip, L); pieceChanged(L); } return true; }
   if (mod) return false;
   const arrows = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
   if (arrows[k]) {
@@ -416,6 +417,24 @@ function letteringKey(e, k) {
   if ((k === '[' || k === ']') && !['brush', 'line', 'width'].includes(tool)) return true;
   return false;
 }
+const letterPlaceRows = (L, inline) => {
+  const act = fn => () => { checkpoint(); fn(); pieceChanged(); }, moved = L && (L.placed || L.rot || L.sx !== 1 || L.sy !== 1), why = L ? undefined : 'Click a letter first (Move, V)';
+  return [
+    { label: 'Flip horizontal', ...(inline ? { inline: 'Flip', short: 'Horizontal' } : {}), disabled: !L, why, run: act(() => { L.sx = -L.sx; L.placed = true; }) },
+    { label: 'Flip vertical', ...(inline ? { inline: 'Flip', short: 'Vertical' } : {}), disabled: !L, why, run: act(() => { L.sy = -L.sy; L.placed = true; }) },
+    { label: 'Reset placement', disabled: !moved, why: why || 'It stands where the word puts it', run: act(() => { L.placed = false; L.rot = 0; L.sx = L.sy = 1; layoutPiece(); }) },
+  ];
+};
+// the menu bar in the mode: Edit has the letter's own rows, View its guides (the grid, the reference letter and the glyph editor's
+// effects are Font's: they changed nothing here), File the way into the design
+defineMode('lettering', { menus(name, items) {
+  const L = selL && piece().letters.includes(selL) ? selL : null, at = re => items.findIndex(i => i && re.test(i.label || ''));
+  if (name === 'edit') items.splice(at(/^Paste$/) + 1, 0, ...letterPlaceRows(L, true), { label: 'Clear drawing', kbd: 'Del', disabled: !L || !LT.hasInk(L), why: L ? undefined : 'Click a letter first (Move, V)', run: () => clearLetter(L) });
+  if (name === 'view') { items = items.filter(i => !/^Show (grid|reference letter|effects while editing)$/.test(i.label || '')); items.unshift({ label: 'Show guides', checked: piece().showGuides, run: () => $('#wordGuides').click() }); }
+  if (name === 'file') items.splice(at(/^Export PNG/), 0, { label: 'Rasterize the word into the design', disabled: !piece().letters.some(LT.hasInk), why: 'Draw over the letters first', run: rasterToDesign }, 'sep');
+  if (name === 'window') for (const i of items) if (i && /^[ST]$/.test(i.kbd || '')) delete i.kbd;      // (keys of Font mode)
+  return items;
+} });
 function letterMenu(e) {
   const P = piecePos(e), L = pickLetter(P.x, P.y, false);
   if (!L) return;
@@ -427,9 +446,7 @@ function letterMenu(e) {
     { label: 'Paste drawing', kbd: 'Ctrl V', disabled: !letterClip, run: act(() => copyDrawing(letterClip, L)) },
     twins.length && { label: `Copy this drawing to every ${L.ch}`, disabled: !ink, run: act(() => twins.forEach(t => copyDrawing(L, t))) },
     'sep',
-    { label: 'Flip horizontal', run: act(() => { L.sx = -L.sx; L.placed = true; }) },
-    { label: 'Flip vertical', run: act(() => { L.sy = -L.sy; L.placed = true; }) },
-    { label: 'Reset placement', disabled: !L.placed && !L.rot && L.sx === 1 && L.sy === 1, run: act(() => { L.placed = false; L.rot = 0; L.sx = L.sy = 1; layoutPiece(); }) },
+    ...letterPlaceRows(L),
     'sep',
     { label: 'Rasterize the word into the design', run: rasterToDesign },      // (app-raster.js)
     { label: 'Clear drawing', kbd: 'Del', disabled: !ink, run: () => clearLetter(L) },
@@ -468,14 +485,18 @@ $('#wordIn').addEventListener('input', e => {
   if (!view.user) fitLettering();
   pieceChanged();
 });
-$('#wordIn').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+$('#wordIn').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  e.target.blur();
+  if (tool === 'move' && piece().letters.length && !piece().letters.some(LT.hasInk)) setTool('brush');      // (the word is typed: drawing over it is next)
+});
 // one undo step for a whole slider gesture, however it is made (mouse, keys)
 const gesture = el => { if (!el._g) { el._g = true; checkpoint(); } };
 // a slider let go: the keyboard is the canvas's again. One moved with the arrow keys keeps it: the second press moved the drawing
 const letGo = el => { if (!kbdMode()) el.blur(); };
 const gestureEnd = el => { if (el._g && stepSame()) stepBack(); el._g = false; letGo(el); };      // (back where it was: no step)
 $('#wordSpacing').addEventListener('input', e => { gesture(e.target); piece().spacing = +e.target.value; layoutPiece(); pieceChanged(); });
-$('#wordSpacing').addEventListener('change', e => gestureEnd(e.target));
+$('#wordSpacing').addEventListener('change', e => { gestureEnd(e.target); if (!view.user) { fitLettering(); draw(); } });      // (let go: the word is whole in the window again, as after typing)
 $('#wordFamily').addEventListener('change', e => {
   const p = piece(); checkpoint();
   p.family = e.target.value;
@@ -730,5 +751,5 @@ $$('#modeSeg button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
 function pieceOut() {                  // what is saved: no run-time fields
   const p = font.piece;
   return { text: p.text, family: p.family, spacing: p.spacing, showGuides: p.showGuides, material: p.material, ...(p.growth ? { growth: p.growth } : {}),
-    letters: p.letters.map(L => ({ ch: L.ch, x: L.x, y: L.y, rot: L.rot, sx: L.sx, sy: L.sy, kern: L.kern, w: L.w, placed: L.placed, strokes: L.strokes, paths: L.paths })) };
+    letters: p.letters.map(L => ({ ch: L.ch, x: L.x, y: L.y, rot: L.rot, sx: L.sx, sy: L.sy, kern: L.kern, w: L.w, placed: L.placed, ...(L.placed && Number.isFinite(L.home) ? { home: L.home } : {}), strokes: L.strokes, paths: L.paths })) };
 }

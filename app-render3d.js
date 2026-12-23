@@ -206,7 +206,7 @@ function r3MaterialRows(objs, touch = checkpoint, redo = propDone) {
 F3D_PLUGINS.push({
   props(l, K) {
     const L = () => (l.id === M3D_ID ? m3dHost() : layerById(l.id) || l), out = [];
-    if (F3D && F3D.id === l.id && typeof f3pActive === 'function' && f3pActive()) out.push(K.sec('f3d-mat', 'Material: emission, thin film, dispersion', 'f3dmetal', () => r3MaterialRows(() => f3dSelObjs().length ? f3dSelObjs() : [f3pActive()])));
+    if (F3D && F3D.id === l.id && typeof f3pActive === 'function' && f3pActive()) out.push(K.sec('f3d-mat', 'Material: emission, thin film, dispersion', 'f3dmetal', () => [...r3MaterialRows(() => f3dSelObjs().length ? f3dSelObjs() : [f3pActive()]), L().scene.look === 'rendered' ? null : K.read('These show in the Rendered look')]));
     if (L().scene.look !== 'rendered') return out;
     const world = () => { const sc = L().scene; if (!sc.world) sc.world = TGRender.cleanWorld(null); return sc.world; };
     const render = () => { const sc = L().scene; if (!sc.render) sc.render = TGRender.cleanRender(null); return sc.render; };

@@ -233,7 +233,7 @@ function dimensions(o) {
 /* ---------------- WebGL2 ---------------- */
 const VS = `#version 300 es
 layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNrm; layout(location = 2) in vec2 aUV;
-uniform mat4 uVP, uModel, uView; uniform float uPush; uniform vec2 uPx; uniform vec3 uIS;
+uniform mat4 uVP, uModel, uView; uniform float uPush; uniform vec2 uPx; uniform vec3 uIS; uniform vec4 uMid;
 out vec3 vN; out vec3 vW; out vec2 vUV;
 void main() {
   vUV = aUV;
@@ -244,6 +244,7 @@ void main() {
   gl_Position = uVP * wp;
   if (uPush > 0.0) {
     vec4 cn = uVP * vec4(wn, 0.0);
+    if (uMid.w > 0.5) { vec4 mid = uVP * uModel * vec4(uMid.xyz, 1.0); cn.xy = gl_Position.xy / gl_Position.w - mid.xy / mid.w; }      // (a flat thing: away from its middle)
     vec2 d = length(cn.xy) > 1e-6 ? normalize(cn.xy) : vec2(0.0);
     gl_Position.xy += d * uPx * uPush * gl_Position.w;
   }
@@ -424,11 +425,24 @@ function setup() {
     const main = prog(VS, FS), line = prog(LVS, LFS), depth = prog(DVS, DFS), ground = prog(GVS, GFS);
     const loc = (p, names) => Object.fromEntries(names.map(n => [n, gl.getUniformLocation(p, n)]));
     const SH = ['uSM', 'uSVP', 'uSOn', 'uSExt', 'uSDepth', 'uSoft'];
-    G = { cv, gl, main, line, depth, ground, u: loc(main, ['uVP', 'uModel', 'uView', 'uPush', 'uPx', 'uColor', 'uFlat', 'uIS', 'uMat', 'uSun', 'uSunOn', 'uPower', 'uSunCol', 'uSky', 'uTex', 'uTexOn', 'uShadeless', 'uNrmT', 'uRghT', 'uMtlT', 'uEmiT', 'uMapOn', 'uRghCh', 'uMtlCh', 'uEmi', 'uLook', 'uOrtho', ...SH]), lu: loc(line, ['uVP']),
+    G = { cv, gl, main, line, depth, ground, u: loc(main, ['uVP', 'uModel', 'uView', 'uPush', 'uMid', 'uPx', 'uColor', 'uFlat', 'uIS', 'uMat', 'uSun', 'uSunOn', 'uPower', 'uSunCol', 'uSky', 'uTex', 'uTexOn', 'uShadeless', 'uNrmT', 'uRghT', 'uMtlT', 'uEmiT', 'uMapOn', 'uRghCh', 'uMtlCh', 'uEmi', 'uLook', 'uOrtho', ...SH]), lu: loc(line, ['uVP']),
       du: loc(depth, ['uVP', 'uModel', 'uTex', 'uTexOn']), gu: loc(ground, ['uVP', 'uFloor', 'uWH', 'uLow', 'uLVP', 'uLOn', 'uShadow', 'uContact', 'uSunOn2', 'uLSpan', ...SH]), meshes: new Map(), texs: new WeakMap(), lineBuf: gl.createBuffer(), maps: {} };
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); G = null; });
   } catch (err) { glFailed = true; G = null; }
   return G;
+}
+// a mesh with no thickness (a plane, a picture on one): its middle, else null. All its normals are one, so pushing it along them
+// for the outline only slid it aside: a selected plane had no outline at all
+function flatMid(P) {
+  const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < P.length; i++) { const k = i % 3, v = P[i]; if (v < mn[k]) mn[k] = v; if (v > mx[k]) mx[k] = v; }
+  const d = [0, 1, 2].map(k => mx[k] - mn[k]);
+  return Math.min(...d) < 1e-6 * Math.max(...d) ? [0, 1, 2].map(k => (mn[k] + mx[k]) / 2) : null;
+}
+// the outline of a selected object: its back faces, pushed out by px (a flat one: both sides, away from its middle)
+function hullOn(gl, u, g, px) {
+  if (g.mid) { gl.disable(gl.CULL_FACE); gl.uniform4f(u.uMid, ...g.mid, 1); } else { gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); gl.uniform4f(u.uMid, 0, 0, 0, 0); }
+  gl.uniform1f(u.uPush, g.mid ? px * 1.5 : px);
 }
 function gpuMesh(o) {
   const { gl, meshes } = G, key = evalKey(o) + (o.smooth ? ':s' : ':f');
@@ -456,7 +470,7 @@ function gpuMesh(o) {
   // a picture that tiles (UVs outside 0..1, as in imported models) repeats; pictures on planes stay clamped
   let rep = false;
   if (m.uv) for (let k = 0; k < m.uv.length; k++) if (m.uv[k] < -0.001 || m.uv[k] > 1.001) { rep = true; break; }
-  const out = { vao, n: m.idx.length, wvao: null, wn: 0, wire, bufs, rep, uv: !!m.uv };
+  const out = { vao, mid: flatMid(m.pos), n: m.idx.length, wvao: null, wn: 0, wire, bufs, rep, uv: !!m.uv };
   meshes.set(key, out);
   if (meshes.size > Math.max(128, meshRoom)) { const [k, old] = meshes.entries().next().value; meshes.delete(k); gl.deleteVertexArray(old.vao); if (old.wvao) gl.deleteVertexArray(old.wvao); old.bufs.forEach(b => gl.deleteBuffer(b)); }
   return out;
@@ -719,7 +733,7 @@ function render(scene, camState, w, h, opts = {}) {
       gl.uniform1f(u.uPush, 0); gl.uniform1f(u.uFlat, 1); gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0);
       gl.disable(gl.POLYGON_OFFSET_FILL); gl.colorMask(true, true, true, true);
       gl.stencilFunc(gl.NOTEQUAL, mark, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
-      gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); gl.uniform1f(u.uPush, outline); gl.uniform4fv(u.uColor, outCol);
+      hullOn(gl, u, g, outline); gl.uniform4fv(u.uColor, outCol);
       gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0);
       gl.disable(gl.STENCIL_TEST); gl.disable(gl.CULL_FACE); gl.depthMask(true);
     }
@@ -767,7 +781,7 @@ function render(scene, camState, w, h, opts = {}) {
     gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0);
     if (selected) {
       gl.stencilFunc(gl.NOTEQUAL, mark, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP); gl.depthMask(false);
-      gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); gl.uniform1f(u.uPush, outline); gl.uniform1f(u.uFlat, 1); gl.uniform4fv(u.uColor, outCol);
+      hullOn(gl, u, g, outline); gl.uniform1f(u.uFlat, 1); gl.uniform4fv(u.uColor, outCol);
       gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0);
       gl.disable(gl.STENCIL_TEST); gl.depthMask(!see);
     }

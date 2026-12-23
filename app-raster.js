@@ -180,7 +180,7 @@ async function rasterToDesign() {
     return rasterizeLayers([t], { step: false });
   }
   try {
-    if (was === 'lettering') { const c = letteringPNG(2); if (!c) return toast('Draw something first'); blob = await new Promise(r => c.toBlob(r, 'image/png')); name = 'Lettering'; }
+    if (was === 'lettering') { const c = letteringPNG(2); if (!c) return toast('Draw something first'); blob = await new Promise(r => c.toBlob(r, 'image/png')); name = (font.piece.text || '').trim().slice(0, 40) || 'Lettering'; }
     else { blob = await modeHook('picture', 2); name = '3D scene'; }
   } catch (e) { return toast(String(e && e.message || e)); }
   if (!blob) return;
