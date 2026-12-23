@@ -91,7 +91,7 @@ area.addEventListener('wheel', e => {
 /* ----- drawing the graph ----- */
 
 function wireCtl(a, b) {
-  const dx = Math.max(40, Math.abs(b[0] - a[0]) / 2);
+  const gap = b[0] - a[0], dx = Math.max(gap >= 0 ? Math.min(40, gap) : 40, Math.abs(gap) / 2);      // (two nodes close together: no longer than the gap, or the wire loops)
   return [a, [a[0] + dx, a[1]], [b[0] - dx, b[1]], b];
 }
 function wirePath(a, b) {
