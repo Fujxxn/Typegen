@@ -4780,6 +4780,8 @@
         // what is hidden far away does not make the picture smaller
         set([], vec({}), vec({ x: 900, y: 900, userMask: { on: true, density: 1, feather: 0, base: 'hide', ops: [] } }));
         { const c = designPNG(2); need(c.width === 600, 'a hidden layer far away made the picture ' + c.width + ' px wide, not 600'); }
+        // a text round a circle stands outside its box: all of it is in the file (nothing painted touches the picture's own size as the box would cut it)
+        { const t = Object.assign(newTextLayer('Hello world wide', 2, 0), { size: 2.4, shape: 'circle', bw: 8, bh: 8, pv: 1 }); set([], t); const c = designPNG(1); need(c.width > 8 * Z100 + 60 && c.height > 8 * Z100 + 60, 'a text round a circle is cut at its box: ' + c.width + ' x ' + c.height); }
         // a material at the file's own resolution, whatever the zoom, and also right after it was set
         const m = vec({ material: { ...window.TGLettering.newMaterial(), ...TGMaterial.PRESETS.chrome, type: 'chrome' } }); set([], m);
         const pic = z => { look(5, 5); view.z = z; T.refresh(); return designPNG(2).toDataURL(); };

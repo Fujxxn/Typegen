@@ -1524,11 +1524,13 @@ function* designPNGSteps(scale) {
   const t = [on(c.x0, b[0]), on(c.y0, b[1]), c.x0 + c.width / c.ppu + m, c.y0 + c.height / c.ppu + m];
   return c.ppu < full - 1e-6 && c.width * c.height < 12e6 ? yield* designPicture(t, scale, true) : c;
 }
+// how far the layers' own painting goes past their boxes: a text round a circle, its echoes, a panel behind it (they were cut off)
+const ownReachAll = () => Math.max(0, ...font.design.layers.map(l => { const b = l.visible && l.kind === 'text' && layerBounds(l); return b ? kindHook(l, 'pad', b) : 0; }));
 function* designPicture(b, scale, shown) {
   // The room styles might reach (fxReachAll: the design's widest, a Volume or a long shadow) is only where to look: a small
   // paint first finds where the pixels really are, and the picture is that box. Padding every side by it made a frame far
   // bigger than the drawing, and past the size limit the whole picture, drawing too, was made smaller.
-  const seen = shown ? null : yield () => { const pad = 1 + fxReachAll(); return matAt(Z100 * scale, () => designSeen([b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad])); };
+  const seen = shown ? null : yield () => { const pad = 1 + fxReachAll() + ownReachAll(); return matAt(Z100 * scale, () => designSeen([b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad])); };
   let x0 = Math.min(b[0], seen ? seen[0] : b[0]), y0 = Math.min(b[1], seen ? seen[1] : b[1]);
   const x1 = Math.max(b[2], seen ? seen[2] : b[2]), y1 = Math.max(b[3], seen ? seen[3] : b[3]);
   let ppu = Z100 * scale;
