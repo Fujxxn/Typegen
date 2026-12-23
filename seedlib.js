@@ -473,7 +473,7 @@
       <span class="sum"></span><span class="grow"></span>
       <label><input type="checkbox" class="only"> Not dealt yet only</label>
       <button class="refresh" title="Recount what the deck has dealt">Recount</button>
-      <button class="x" title="Close (Esc)">✕</button></div>
+      <button class="x sl-x" title="Close (Esc)">✕</button></div>
       <div class="seedlib-body"><nav class="seedlib-nav"></nav><div class="seedlib-main"></div></div>`;
     root.querySelector('.only').checked = onlyUnused;
     root.querySelector('.only').onchange = e => { onlyUnused = e.target.checked; render(); };
