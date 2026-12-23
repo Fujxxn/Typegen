@@ -9864,6 +9864,73 @@
       need(typeof rasterizeText === 'function', 'Rasterize text is gone');
       T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(80);
       res.ok = true; done();
+    } else if (scene === 'rtl') {
+      // text that reads right to left (app-text-rtl.js, bidi.js): order, joined letters, alignment, spacing, shapes, typing
+      T.view.user = true; await wait(200);
+      const need = (ok, msg) => { if (!ok) throw new Error('rtl: ' + msg); }, near = (a, b, e = 0.02) => Math.abs(a - b) <= e;
+      const F = '"Segoe UI", "DejaVu Sans", Arial, sans-serif', HE = '\u05e9\u05dc\u05d5\u05dd', AR = '\u0645\u0631\u062d\u0628\u0627', AR2 = '\u0628\u0627\u0644\u0639\u0627\u0644\u0645';
+      const mk = (text, m = {}) => { font.design.layers = font.design.layers.filter(l => l.kind === 'ink'); const l = Object.assign(newTextLayer(text, 0, 0), { family: F, size: 2, weight: 400 }, m); insertLayer(l); selectLayer(l.id); return l; };
+      // the ink of a colour: its box in units and its pixels
+      const ink = (l, hit) => { const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), k = 30; c.width = 900; c.height = 500; g.setTransform(k, 0, 0, k, 150 - l.x * k, 100 - l.y * k); textPaint(g, l, (t, x, y) => { g.fillStyle = textInk(l); g.fillText(t, x, y); });
+        const d = g.getImageData(0, 0, 900, 500).data, m = new Uint8Array(900 * 500); let a = 1e9, b = -1e9, n = 0; for (let i = 0; i < m.length; i++) if (d[4 * i + 3] > 127 && (!hit || hit(d[4 * i], d[4 * i + 2]))) { m[i] = 1; n++; a = Math.min(a, i % 900); b = Math.max(b, i % 900); } return { a: (a - 150) / k, b: (b - 149) / k, n, m }; };
+      const red = r => r > 128, black = r => r <= 128, apart = (p, q) => { let n = 0; for (let i = 0; i < p.m.length; i++) if (p.m[i] !== q.m[i]) n++; return n / Math.max(p.n, 1); };
+      // order
+      let l = mk(HE + ' abc', { spans: [{ a: 5, b: 8, color: '#ff0000' }] });
+      need(ink(l, red).b < ink(l, black).a, 'the Latin is not left of the Hebrew');
+      l.dir = 'ltr'; need(ink(l, red).a > ink(l, black).b, 'Left to right: the Latin is not right of the Hebrew');
+      l = mk('abc ' + HE, { spans: [{ a: 0, b: 3, color: '#ff0000' }] }); need(ink(l, red).b < ink(l, black).a, 'Auto does not go by the first letter');
+      // the pieces against the browser's own drawing of the whole line
+      for (const t of [HE + ' (abc) 12.5%', AR + ' 123 ' + AR2 + ' abc', 'a (' + HE + ') b!']) {
+        l = mk(t); const p = ink(l), rtl = textRtl(l);
+        const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = 900; c.height = 500; g.setTransform(30, 0, 0, 30, 150, 100); g.scale(1 / TS, 1 / TS); textSetFont(g, l, 2 * TS); g.direction = rtl ? 'rtl' : 'ltr'; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText(t, 0, (textLayout(l).lh - 2) / 2 * TS);
+        const d = g.getImageData(0, 0, 900, 500).data, m = new Uint8Array(900 * 500); let n = 0; for (let i = 0; i < m.length; i++) if (d[4 * i + 3] > 127) { m[i] = 1; n++; }
+        need(n && apart(p, { m }) < 0.06, 'not as the browser sets the line: ' + t + ' ' + apart(p, { m }).toFixed(3));
+      }
+      // joined letters: a colour in the middle of a word leaves its form, letter spacing does not pull it apart
+      l = mk(AR2); const whole = ink(l), w0 = textLayout(l).w;
+      l.spans = [{ a: 3, b: 5, color: '#ff0000' }]; const cut = ink(l); need(near(textLayout(l).w, w0) && apart(whole, cut) < 0.08, 'a colour inside an Arabic word broke its letters: ' + apart(whole, cut).toFixed(3));
+      delete l.spans; l.tracking = 0.4; need(near(textLayout(l).w, w0) && apart(whole, ink(l)) < 0.02 && textTrackLost(l), 'letter spacing pulled joined letters apart');
+      l = mk(HE); const h0 = textLayout(l).w; l.tracking = 0.4; need(textLayout(l).w > h0 + 2.5, 'Hebrew takes no letter spacing');
+      l = mk(AR2, { bw: w0 * 0.6, bh: 9, pv: 1 }); { const gl = textLayout(l).glyphs; need(gl.length > 1 && gl[0].z && gl[0].z[1], 'a word cut at a line\'s end lost its joins'); }
+      // alignment, indents
+      const L0 = m => textLayout(mk(HE + ' ' + HE + ' ' + HE + ' ' + HE, { bw: 8, bh: 8, pv: 1, size: 1.2, ...m })).lines, end = q => q.x + q.w;
+      need(near(end(L0({})[0]), 8), 'start is not the right side'); need(near(L0({ align: 'left' })[0].x, 0), 'left did not stay'); need(near(L0({ align: 'end' })[0].x, 0), 'end is not the left side'); need(near(L0({ dir: 'ltr' })[0].x, 0), 'start with Left to right is not the left side');
+      need(near(end(L0({ indentFirst: 1 })[0]), 7) && near(end(L0({ indentFirst: 1 })[1]), 8), 'the first line is not indented at its right');
+      { const j = L0({ align: 'justify-start' }), q = j[j.length - 1]; need(near(j[0].x, 0) && j[0].ws > 0 && near(end(q), 8), 'justified: the last line is not on the right ' + JSON.stringify(j.map(q => [q.t.length, q.x, q.w, q.ws, q.last]))); }
+      { const q = textLayout(mk(HE + '.', { bw: 8, bh: 4, pv: 1, hang: true })).lines[0]; need(near(end(q), 8) && q.hl > 0, 'the full stop does not hang on the left'); }
+      { l = mk(HE, { align: 'left' }); textSetDir(l, 'rtl'); need(l.align === 'left' && l.dir === 'rtl', 'a side set by hand did not stay'); l = mk('abc', { align: 'left' }); textSetDir(l, 'rtl'); need(l.align === 'start' && textAlign(l) === 'right', 'the side did not turn with the direction'); }
+      // saved and read; text that only reads left to right is laid as lines
+      { l = mk(HE, { dir: 'rtl' }); const o = JSON.parse(serialize()).design.layers.find(q => q.kind === 'text'); need(o.dir === 'rtl' && o.align === 'start', 'not saved'); const q = deserialize(serialize()).design.layers.find(q => q.kind === 'text'); need(q.dir === 'rtl' && q.align === 'start', 'not read'); }
+      l = mk('Hello'); need(!textLayout(l).glyphs && textAlign(l) === 'left', 'plain text changed');
+      // every shape: joined letters whole, each letter has its place, the caret goes to the left with every Left
+      const S = AR2 + ' ' + AR + ' abc 12.5 (' + HE + ') ' + AR;
+      const key = (k, more = {}) => textEd.ta.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...more })), at = () => { const m = textCaretMap(textEd.l), i = textEd.ta.selectionEnd; return (textEd.alt && m.alt[i]) || m.stops[i]; };
+      for (const [name, m] of Object.entries({ plain: {}, box: { bw: 12, bh: 9, pv: 1 }, block: { shape: 'block' }, letters: { shape: 'block', blockFill: 'letters' }, stair: { shape: 'stair' }, fit: { fit: true }, warp: { shape: 'warp' }, stack: { shape: 'warp', warp: 'stack' }, circle: { shape: 'circle' }, arch: { shape: 'arch' }, spiral: { shape: 'spiral' }, mix: { mix: ['Georgia, serif'] }, scatter: { jitRot: 8 }, spans: { spans: [{ a: 1, b: 4, color: '#ff0000', sizeK: 1.4 }, { a: 9, b: 16, under: true }] } })) {
+        l = mk(S, m.shape || m.fit ? { bw: 14, bh: 9, pv: 1, ...m } : m);
+        const gl = textLayout(l).glyphs; need(gl && gl.every(q => Number.isFinite(q.x) && Number.isFinite(q.hw)), name + ': no glyphs');
+        const cells = textCaretMap(l).cell; for (let i = 0; i < S.length; i++) need(cells[i] || /\s/.test(S[i]), name + ': letter ' + i + ' has no place');
+        if (['circle', 'arch', 'spiral'].includes(name)) { need(gl.some(q => q.cw), name + ': joined letters are not bent'); continue; }
+        T.setTool('text'); editText(l, false); await wait(20); textCaretTo(0);
+        for (let k = 0; k < S.length * 2; k++) { const a = at(), i = textEd.ta.selectionEnd; if (i >= S.length) break; key('ArrowLeft'); const b = at(); need(Math.abs(a[0][1] - b[0][1]) > 0.3 || b[0][0] <= a[0][0] + 0.3, `${name}: Left went right at ${i}`); }
+        need(textEd.ta.selectionEnd === S.length, name + ': Left does not reach the end'); commitText();
+      }
+      // typing: point text grows to the left; a selection over both ways is two pieces; a word by a double click; Home, End; Backspace
+      mk('x'); font.design.layers.pop(); const cv = $('#cv'), cr = cv.getBoundingClientRect(), px = cr.left + cr.width * 0.6, py = cr.top + cr.height * 0.4;
+      const press = (x, y) => { for (const t of ['pointerdown', 'pointerup']) (t === 'pointerup' ? window : cv).dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 3, pointerType: 'mouse' })); };
+      T.setTool('text'); selectLayer(font.design.layers[0].id); press(px, py); await until(() => textEd, 3000, 'no text editor'); await wait(60);
+      const type = s => { const ta = textEd.ta; ta.focus(); ta.setRangeText(s, ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input', { bubbles: true })); }, right = () => textEd.l.x + textLayout(textEd.l).w;
+      type(HE[0]); const x1 = right(); type(HE.slice(1) + ' abc'); need(near(right(), x1), 'the right side moved while typing');
+      { const m = textCaretMap(textEd.l), c = m.cell[7]; need(near(at()[0][0], c.r[0][0]), 'the caret is not after the last Latin letter'); }
+      textCaretTo(2, 7); need(caretSel.querySelectorAll('polygon').length === 2, 'the selection is not in two pieces');
+      { const m = textCaretMap(textEd.l), c = m.cell[1], r = cv.getBoundingClientRect(), X = (c.l[0][0] + c.r[0][0]) / 2 * T.view.z + T.view.x + r.left, Y = (c.l[0][1] + c.l[1][1]) / 2 * T.view.z + T.view.y + r.top; await wait(500); press(X, Y); press(X, Y); await wait(30); need(textEd.ta.selectionStart === 0 && textEd.ta.selectionEnd === 4, 'a double click did not take the word'); }
+      key('End'); need(textEd.ta.selectionEnd === 8, 'End'); key('Home'); need(textEd.ta.selectionEnd === 0 && near(at()[0][0], right()), 'Home is not at the right'); commitText();
+      // Properties and the Text window say it; files: joined letters stay a picture, with the reason
+      l = mk(HE); renderLayers(); need([...document.querySelectorAll('#lyProps select')].some(s => /^Direction/.test(s.title) && s.options.length === 3), 'no Direction in Properties');
+      need((await vtTry(mk(AR), () => ({ why: 'x' }))).why === 'joined script' && vtRecord(mk(HE)).ops[0].t === [...HE].reverse().join(''), 'letters recorded for a PDF');
+      // Lettering, Preview, one line of type as SVG
+      { const p = TGLettering.newPiece(); TGLettering.retext(p, HE + ' ab', () => 1); TGLettering.layout(p, 1); need(p.letters.map(q => q.x).join() === '6,5,4,3,0,1', 'the lettering word: ' + p.letters.map(q => q.x)); }
+      T.setMode('font'); await wait(80); $('#pvText').value = HE + ' ab'; drawPreview(); if (pvAt) { const x = Object.fromEntries(pvAt.items.map(q => [String.fromCodePoint(q.cp), q.x])); need(x.a < x.b && x.b < x[HE[3]] && x[HE[3]] < x[HE[0]], 'the preview text is not in order'); }
+      res.ok = true;
     } else if (scene === 'textpart') {
       // part of a text (app-text.js, l.spans): letters selected while typing take a setting of their own from the options
       // bar; the rest keeps the layer's; the typing stays open; the runs follow typing, are saved, and undo as one step

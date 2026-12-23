@@ -412,7 +412,7 @@ async function layersToPath(ls = selLayers()) {
     }
     if (no.length) {
       const [l, w] = no[0], font1 = /^no font file for (.*)/.exec(w);
-      const why = font1 ? `the file of its font (${font1[1]}) can’t be read here` : w === 'no font file' ? 'the file of its font can’t be read here' : /not in the font/.test(w) ? 'some of its letters come from another font' : /^differs|fill|drawImage|small caps/.test(w) ? 'its outlines would not look the same (a joined script such as Arabic, or a special shape or font feature)' : w === 'too long' ? 'it is too long (split it into smaller texts)' : w === 'empty' ? 'there is nothing to outline' : w;
+      const why = font1 ? `the file of its font (${font1[1]}) can’t be read here` : w === 'no font file' ? 'the file of its font can’t be read here' : /not in the font/.test(w) ? 'some of its letters come from another font' : /^differs|fill|drawImage|small caps|joined script/.test(w) ? 'its outlines would not look the same (a joined script such as Arabic, or a special shape or font feature)' : w === 'too long' ? 'it is too long (split it into smaller texts)' : w === 'empty' ? 'there is nothing to outline' : w;
       const ok = await askDialog({ text: `“${l.name}”${no.length > 1 ? ` and ${no.length - 1} more` : ''} can’t become outlines: ${why}. Make ${no.length > 1 ? 'them pictures' : 'it a picture'} instead? Undo brings the text back.`, yes: 'Rasterize', no: 'Keep as text', focus: 'yes', primary: 'yes' });
       if (ok) { const p = await rasterizeLayers(no.map(q => q[0]).filter(q => font.design.layers.includes(q))); if (p) made = [...made, ...p]; }
     }

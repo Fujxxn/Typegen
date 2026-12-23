@@ -803,10 +803,14 @@ function sectionRows(key, l, ink) {
     // Here: what neither bar has.
     const bar = dynBarOn();
     if (!bar) body.push(pair(pSlider('leading', 'Line height', 60, 300, 1, () => Math.round(l.leading * 100), v => { l.leading = v / 100; }, pct, 120), pSlider('tracking', 'Letter spacing', -20, 100, 1, () => Math.round(textPart(l).tracking * 100), v => { textPart(l).tracking = v / 100; }, pct, 0)));
-    const align = (a, title) => pToggle(a === 'left' || a === 'center' || a === 'right' ? 'align' + a : a.replace('-', ''), title, () => l.align === a, () => { l.align = a; live(); });
+    const align = (a, title) => pToggle(a === 'left' || a === 'center' || a === 'right' ? 'align' + a : a.replace('-', ''), title, () => textAlign(l) === a, () => { l.align = a; live(); });
     const just = curve ? [align('justify', 'Justify: spread every line over its whole curve')]
         : box && !block && !warp ? [align('justify', 'Justify, last line left'), align('justify-center', 'Justify, last line centred'), align('justify-right', 'Justify, last line right'), align('justify-all', 'Justify all lines')] : [];
     if (just.length) body.push(tools(...just));
+    // which way it reads (app-text-rtl.js); the tick: Left and Right are the sides it starts and ends on, so they change with it
+    body.push(bare(pSelect('textdir', 'Direction: which way the text reads. Auto goes by the first letter of each paragraph', TEXT_DIRS.map(([v, n]) => [v, n]), () => l.dir || '', v => { for (const o of textAll(layerById(l.id) || l)) textSetDir(o, v); live(); })));
+    if (textBidiOn(l) && !/center|all$/.test(textAlign(l))) body.push(tools(pToggle('textside', 'Follow direction: the text sits on the side it starts from, and changes side with the direction', () => textFollows(l), v => { textFollow(l, v); live(); })));
+    if (textTrackLost(l)) body.push(mk('div', { className: 'ly-many', textContent: 'Letter spacing is left out between joined letters (Arabic and other joined scripts): it would tear them apart.' }));
     if (box && !curve && !block && !warp) {
       body.push(pair(px('indentl', 'Indent left', 'indentL', 0, 300), px('indentr', 'Indent right', 'indentR', 0, 300)));
       body.push(pair(px('indentf', 'Indent first line (negative: a hanging indent)', 'indentFirst', -300, 300), wordGap));
@@ -1019,6 +1023,7 @@ Object.assign(PI, {
   fit: '<rect x="2" y="3" width="12" height="10" rx="1.5" stroke-dasharray="2 1.5"/><path d="M5 10.5L7.2 5.5h1.6L11 10.5M6 8.8h4"/>',
   alignleft: '<path d="M2.5 4h11M2.5 8h7M2.5 12h9"/>', aligncenter: '<path d="M2.5 4h11M4.5 8h7M3.5 12h9"/>', alignright: '<path d="M2.5 4h11M6.5 8h7M4.5 12h9"/>',
   justify: '<path d="M2.5 4h11M2.5 8h11M2.5 12h7"/>', justifycenter: '<path d="M2.5 4h11M2.5 8h11M4.5 12h7"/>', justifyright: '<path d="M2.5 4h11M2.5 8h11M6.5 12h7"/>', justifyall: '<path d="M2.5 4h11M2.5 8h11M2.5 12h11"/>',
+  textdir: '<path d="M8.500 9V2.500M11.500 9V2.500M13 2.500H7.200a2 2 0 0 0 0 4h1.300M3 12.500h10M5 10.500l-2 2 2 2M11 10.500l2 2-2 2"/>', textside: '<path d="M13.500 2.500v11M2.500 5h8.500M5.500 8H11M2.500 11h8.500"/>',
   indentl: '<path d="M7 4h6.5M7 8h6.5M7 12h6.5M2.5 6l2.5 2-2.5 2"/>', indentr: '<path d="M2.5 4H9M2.5 8H9M2.5 12H9M13.5 6L11 8l2.5 2"/>',
   indentf: '<path d="M7 4h6.5M2.5 8h11M2.5 12h11M2.5 2.5L5 4 2.5 5.5"/>',
   spaceb: '<path d="M2.5 8h11M2.5 11h11M2.5 14h7M8 1.5v4M6.5 3L8 1.5 9.5 3"/>', spacea: '<path d="M2.5 2h11M2.5 5h11M2.5 8h7M8 10.5v4M6.5 13L8 14.5 9.5 13"/>',

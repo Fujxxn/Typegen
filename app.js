@@ -436,6 +436,7 @@ function textExtras(l, box = l) {
   const o = {}, n = (k, a, b) => { const v = +l[k]; if (Number.isFinite(v) && v) o[k] = Math.min(b, Math.max(a, v)); };
   if (typeof l.style === 'string' && l.style) o.style = l.style.slice(0, 60);
   n('wordGap', -0.5, 4);
+  if (l.dir === 'ltr' || l.dir === 'rtl') o.dir = l.dir;      // (none: Auto, app-text-rtl.js)
   // Photoshop's Character panel: the letters' width and height (1: as the font has them), baseline shift (units), capitals,
   // super / subscript, rules, faux bold, kerning and ligatures off, OpenType features that are off by default
   for (const k of ['hs', 'vs']) if (Number.isFinite(+l[k]) && +l[k] > 0 && +l[k] !== 1) o[k] = Math.min(10, Math.max(0.05, +l[k]));
