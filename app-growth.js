@@ -301,8 +301,8 @@ function syncMatGrowth() {
   if (box.hidden) { box.replaceChildren(); return; }
   const done = () => { pieceChanged(); syncMatGrowth(); syncMaterial(); };
   box.replaceChildren(...(font.piece.growth
-    ? growthSettings(font.piece, done)
-    : [tools(pAction('grow', 'Growth: grow blades, thorns, bones and more from the word\'s strokes', () => { checkpoint(); growthStart(font.piece); done(); }))]));
+    ? [mk('h4', { className: 'mat-growth-h', textContent: 'Growth' }), ...growthSettings(font.piece, done)]
+    : [tools(pAction('grow', 'Growth: grow blades, thorns, bones and more from the word\'s strokes', () => { checkpoint(); growthStart(font.piece); done(); box.scrollIntoView({ block: 'start' }); }))]));      // (its settings start below a laptop's window)
 }
 
 /* ----- Bake: the grown parts become ordinary paths ----- */

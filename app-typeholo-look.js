@@ -35,10 +35,10 @@ const HX_IC = {
 const HX_SYMBOLS = /wingding|webding|symbol|marlett|mdl2|fluent|emoji|barcode|dingbat|ornament|icons?\b|outlook|reference specialty/i;      // (fonts with no letters: their names in the window's own)
 function hxFontFace(el, t) {
   const fam = t.family, name = el.querySelector('.hx-v'), samp = el.querySelector('.hx-samp');
-  let css = fam === 'own' ? (ownHv ? '' : '"TG Own", Bahnschrift') : fam;      // (a font of enormous glyphs: its name in the window's own letters)
+  let css = fam === 'own' ? (ownHv ? '' : '"TG Own", Bahnschrift, sans-serif') : fam;      // (a font of enormous glyphs: its name in the window's own letters)
   if (isSysFont(fam)) {
     const e = hxFace(t);
-    css = e && e.hv ? '' : e ? `"${t.ot && t.ot.length ? sysFeatCss(e, t.ot) : e.css}", Bahnschrift` : 'Bahnschrift';
+    css = e && e.hv ? '' : e ? `"${t.ot && t.ot.length ? sysFeatCss(e, t.ot) : e.css}", Bahnschrift, sans-serif` : 'Bahnschrift, sans-serif';
     if (e && !e.state) loadSysFace(e);      // (drawn in it once it has come: the list's token makes the window look again)
   }
   name.style.fontFamily = HX_SYMBOLS.test(fam) ? '' : css;

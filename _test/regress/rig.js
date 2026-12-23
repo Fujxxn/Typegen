@@ -8171,6 +8171,40 @@
       const st = () => modeHook('status'); F3D.sel = new Set([font.scene3d.objects[0].id]); F3D.active = font.scene3d.objects[0].id; f3dMeEnter(); await wait(60); need(/Edit Mode/.test(JSON.stringify(st())), 'the status bar in Edit Mode: ' + JSON.stringify(st())); kd('Tab', { code: 'Tab' }); await wait(40);
       const flat = r => r.flatMap(i => (i && i.label ? [i.label] : [])), add = flat(f3dAddMore(100, 100)); need(new Set(add).size === add.length, 'Add lists twice: ' + add);
       res.ok = true;
+    } else if (scene === 'threemodes') {
+      // whole jobs in Font, Lettering and 3D from the screen alone (2026-12-23): what stood in the way
+      const need = (ok, msg) => { if (!ok) throw new Error('threemodes: ' + msg); };
+      const vis = el => el && el.getBoundingClientRect().width > 0, said = () => $('#toast').textContent;
+      const box = (x, y, w, h) => ({ w: 1, pts: [x, y, x + w, y, x + w, y + h] });
+      // Font: an accented letter starts as its letter; it can be taken away from its tile; ink outside the frame is light
+      T.setMode('font'); await wait(100); selectGlyph(69); T.checkpoint(); G().strokes.push(box(2, -8, 4, 6)); glyphChanged();
+      $('#addBtn').click(); $('#addChar').value = 'É'; const dl = $('#addDlg'); dl.close('char'); await wait(60);
+      need(curCp === 201 && G().strokes.length === 1 && G().strokes[0] !== font.glyphs[69].strokes[0], 'É does not start as the E drawn'); T.undo(); need(!font.glyphs[201], 'adding É is more than one step'); redo();
+      const tile = document.querySelector('.tile[data-cp="201"]'), tr = tile.getBoundingClientRect(); tile.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: tr.x + 5, clientY: tr.y + 5 }));
+      need([...document.querySelectorAll('#pop button')].some(b => /Remove this character/.test(b.textContent)), 'an added character cannot be removed from its tile'); closePop();
+      selectGlyph(70); G().strokes.push({ w: 2, pts: [G().adv + 2, -8, G().adv + 2, -2] }); glyphChanged(); fitView(); draw(); await wait(30);
+      { const x = Math.round((view.x + (G().adv + 2) * view.z) * dpr), y = Math.round((view.y - 5 * view.z) * dpr), q = ctx.getImageData(x, y, 1, 1).data; need(q[0] > 150, 'ink beside the frame is dark on dark: ' + [...q]); }
+      // Lettering: a letter turned by hand goes along with kerning and spacing, and its gaps can be kerned; the menus are the mode's own
+      T.setMode('lettering'); await wait(100); const W = $('#wordIn'); W.value = 'Riot'; W.dispatchEvent(new Event('input', { bubbles: true })); W.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait(40);
+      need(T.tool === 'brush', 'the word typed, the brush is not in hand'); need(/None drawn/.test(modeHook('status').count), 'the status bar: ' + modeHook('status').count);
+      const P = () => font.piece.letters, x2 = P()[2].x; P()[2].rot = 0.4; P()[2].placed = true; P()[0].kern = -1; layoutPiece(); need(Math.abs(P()[2].x - x2 + 1) < 1e-6, 'the turned letter stayed where it was: ' + P()[2].x);
+      need(kernGaps().length === 3, 'gaps to kern: ' + kernGaps().length); { const back = deserialize(serialize()).piece.letters[2]; need(Math.abs(back.home - P()[2].home) < 1e-6, 'where it follows from is not saved'); }
+      const rows = n => popFlat(menuItems(n)).map(i => i.label); selL = P()[2];
+      need(!rows('view').some(l => /^Show (grid|reference|effects)/.test(l)) && rows('view').includes('Show guides'), 'View in Lettering: ' + rows('view')); need(['Flip horizontal', 'Reset placement', 'Clear drawing'].every(l => rows('edit').includes(l)), 'Edit in Lettering: ' + rows('edit'));
+      need(rows('file').includes('Rasterize the word into the design'), 'no way into the design in File'); selL = null; letteringKey({ ctrlKey: true, preventDefault() {} }, 'c'); need(/letter first/.test(said()), 'Ctrl C with no letter says: ' + said());
+      P()[0].strokes.push(box(1, -8, 4, 6)); growthStart(font.piece); syncMatGrowth(); await wait(60);
+      { const g = $('#matGrowth'), bad = [...g.querySelectorAll('.ly-prow.solo > .ly-tog')].filter(b => b.scrollWidth > b.clientWidth + 1 || getComputedStyle(b, '::before').content === 'none'); need(g.querySelector('h4') && !bad.length, 'Growth: parts cut off or without a tick: ' + bad.map(b => b.dataset.label)); }
+      // the Brush list: the card with pictures, and all of it in the window
+      T.setTool('brush'); openFlyout(document.querySelector('#toolbar [data-slot="draw"]')); await wait(30); need([...document.querySelectorAll('#pop button')].some(b => /with pictures/.test(b.textContent)), 'the Brush list does not lead to the pictures');
+      need(pop.scrollHeight <= pop.clientHeight + 1 || pop.classList.contains('tight'), 'the Brush list is longer than the window'); closePop();
+      // 3D: a new object is seen; the looks in the bar; the handles through the camera; Emission's tick; what does nothing is not there
+      T.setMode('3d'); await wait(300); f3dAdd('sphere'); await wait(80); const S = () => font.scene3d.objects.find(o => o.type === 'sphere'); need(S().pos[0] >= 2, 'the sphere is inside the cube: ' + S().pos);
+      const look = [...document.querySelectorAll('.f3d-look button')]; need(look.length === 4 && vis(look[3]) && look[1].classList.contains('on'), 'the looks in the 3D bar');
+      f3dCameraFromView(); await wait(80); let drawn = 0; const d0 = f3dGzDraw; f3dGzDraw = () => { drawn = F3D.cam.zoom; return d0(); }; font.scene3d.shot = { w: 400, h: 900 }; draw(); await wait(60); f3dGzDraw = d0; need(drawn === F3D.cam.zoom && drawn < 0.9, 'the handles were not drawn again for the camera frame: ' + drawn + ' / ' + F3D.cam.zoom);
+      need(m3dPx(2).slice(0, 2).join() === '800,1800' && modeHook('exportItems').map(i => i.label).join() === 'PNG at 1×,PNG at 2×,PNG at 4×,Export model (.glb)', 'the picture: ' + m3dPx(2) + ' ' + modeHook('exportItems').map(i => i.label));
+      togglePanel('props', true); font.scene3d.look = 'rendered'; T.renderProps(); await wait(40); const keys = [...document.querySelectorAll('#lyProps .f3p-sec')].map(s => s.dataset.key); need(keys.slice(0, 3).join() === 'f3d-obj,f3d-mat,f3d-mods', 'sections: ' + keys);
+      need(!document.querySelector('#lyProps [title^="Sky colour"]'), 'Sky colour in Rendered, where it does nothing'); { const b = document.querySelector('#lyProps .ly-tog[title^="Emission"]'); need(getComputedStyle(b, '::before').content !== 'none', 'Emission has no tick'); }
+      res.ok = true;
     } else if (scene === 'deepways') {
       // selections, shapes, 3D and modifiers as a user met them (2026-12-22): one undo step each, names, limits. Every check
       // runs; all that failed are listed

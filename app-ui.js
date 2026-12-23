@@ -439,6 +439,7 @@ function openPop(items, x, y, above = false, owner = null) {
   pop.style.left = '0px';               // (measured with the whole width free: at its last place, near the right edge, the rows of the Export menu were broken over two lines)
   const least = owner === 'menu' ? y : y > BAR_H ? BAR_H + 4 : 8;      // (a long one scrolls rather than lie over the menu bar; the bar's own hang from its titles, which start above its lower edge)
   pop.style.maxHeight = least > 8 ? innerHeight - least - 8 + 'px' : '';
+  pop.classList.remove('tight'); pop.classList.toggle('tight', pop.scrollHeight > pop.clientHeight + 1);      // (longer than the window: its rows close up first; the Brush list ended below a laptop's screen with nothing to say so)
   const r = pop.getBoundingClientRect();
   if (above) y -= r.height + 10;
   pop.style.left = clamp(x, 8, innerWidth - r.width - 8) + 'px';
@@ -583,7 +584,7 @@ function openFlyout(btn, anchor = btn, owner = btn.dataset.slot) {
   }
   if (slot === 'frame') items.push('sep', { label: 'Focus artboards', checked: !!ui.boardFocus, run: toggleBoardFocus });
   if (slot === 'draw') {
-    items.push('sep');
+    items.push('sep', { label: 'All brushes, with pictures…', kbd: 'Shift B', run: () => brushHudOpen(true) }, 'sep');      // (the names alone do not say how they draw; the card was behind a held key only)
     for (const [id, label] of NIBS) items.push({ label, checked: tool !== 'shape' && ui.nib === id, run: () => { ui.nib = id; setTool('brush'); nodeUI.refresh(); } });
     items.push({ label: 'Tribal shapes — paint; click gaps to fill', kbd: 'K', checked: tool === 'shape', run: () => setTool('shape') });
     items.push('sep');

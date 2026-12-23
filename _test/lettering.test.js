@@ -31,6 +31,8 @@ test('layout', () => {
   assert.deepEqual(p.letters.map(l => l.x), [0, 9, 21]);
   p.letters[1].placed = true; p.letters[1].x = 100; L.layout(p, 4);
   assert.deepEqual(p.letters.map(l => l.x), [0, 100, 21]);
+  p.letters[0].kern = 4; L.layout(p, 4);                    // (placed by hand: it goes along with the kerning before it)
+  assert.deepEqual(p.letters.map(l => l.x), [0, 102, 23]);
 });
 test('transform round trip', () => {
   const l = L.newLetter('A', 6);

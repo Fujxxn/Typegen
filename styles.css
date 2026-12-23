@@ -230,6 +230,7 @@ kbd { font: inherit; color: var(--muted); border: 1px solid var(--border); borde
   background: #1e1e1e; border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow);
 }
 .menu button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 6px 8px; }
+.menu.tight > button { padding-block: 2px; }
 .menu button:hover:not(:disabled) { background: var(--accent-fill); }
 body.menu-keys .menu button:hover:not(:focus-visible, .open, .pop-icons button) { background: none; }
 .menu button:hover kbd, .menu button:focus-visible kbd { color: #fff; }
@@ -2052,6 +2053,7 @@ body:not(.lbl-icons) :is(.stk-pop-body > .ly-prow, .mat-growth > .ly-prow, .grai
 .stk-pop-body > .ly-prow:has(.stk-ascii-tiles) { flex-shrink: 0; }      /* (the card's column would squash the wrapped row to its least height) */
 .stk-ascii-tiles.am-marks button { width: 20px; height: 20px; padding: 0; font-size: 13px; line-height: 1; }
 .stk-pop-body > .ly-tog { margin: 2px 0; }
+.mat-growth-h { margin: 10px 0 6px; padding-top: 10px; border-top: 1px solid var(--border); font-size: var(--fs-body); font-weight: 600; line-height: 16px; color: var(--text); }
 /* a row with a second control: under the first, not under the name */
 :is(.stk-pop-body > .ly-prow, .mat-growth > .ly-prow, .stk-group > .ly-prow, .fxdlg-pane > .ly-prow, #csStudio .ly-prow, .r3-group > .ly-prow) > :not(.ly-ico) { grid-column: 2; }
 :is(.stk-pop-body > .ly-prow, .mat-growth > .ly-prow, .stk-group > .ly-prow, .fxdlg-pane > .ly-prow) > .ly-tog { min-width: 0; overflow: hidden; }
@@ -2059,6 +2061,7 @@ body:not(.lbl-icons) :is(.stk-pop-body > .ly-prow, .mat-growth > .ly-prow, .grai
 body:not(.lbl-icons) :is(.stk-pop-body > .ly-prow, .mat-growth > .ly-prow, .stk-group > .ly-prow):has(> .vfield) { grid-template-columns: minmax(0, 1fr) 76px; }
 /* a switch named like its row: one row, the name once, its tick at the end */
 body:not(.lbl-icons) .ly-prow.solo > .ly-ico { display: none !important; }
+body:not(.lbl-icons) #matGrowth .ly-prow.solo > .ly-tog.ly-tog.ly-tog[aria-pressed] { font-size: var(--fs-body); color: var(--text); }      /* (a part's name heads its settings) */
 body:not(.lbl-icons) :is(.ly-prow, #lyProps .ly-prow, #matGrowth .ly-prow, #csStudio .ly-prow).solo > .ly-tog { grid-column: 1 / -1; width: 100%; }
 /* a plain action looks like a button, not like an empty field */
 body:not(.lbl-icons) .stk-pop-body .ly-prow > .ly-tog[data-label]:not([aria-pressed]) { justify-content: center; border-color: var(--line-2); background: rgba(255, 255, 255, 0.06); color: var(--text); }

@@ -75,8 +75,8 @@ defineMode('design', { status() {
   return { sel, count, countTip: 'Layers on the canvas', pos: u ? `x ${Math.round(u[0] * Z100)}  y ${Math.round(u[1] * Z100)}` : '', posTip: 'Pointer position (px at 100%)' };
 } });
 defineMode('lettering', { status() {
-  const p = piece();
-  return { sel: p.text ? `“${p.text}” · ${p.letters.length} letter${p.letters.length === 1 ? '' : 's'}` : 'No word yet', count: '', pos: statusCells(), posTip: 'Pointer position (grid cells)' };
+  const p = piece(), drawn = p.letters.filter(LT.hasInk).length;
+  return { sel: p.text ? `“${p.text}” · ${p.letters.length} letter${p.letters.length === 1 ? '' : 's'}` : 'No word yet', count: p.text ? (drawn ? `${drawn} of ${p.letters.length} drawn` : 'None drawn yet: draw over the letters (B)') : '', pos: statusCells(), posTip: 'Pointer position (grid cells)' };
 } });
 defineMode('font', { status() {
   const g = font.glyphs[curCp], n = g ? g.strokes.length + g.paths.length : 0;

@@ -51,14 +51,16 @@ function retext(piece, text, widthOf) {
   return removed.filter(hasInk);
 }
 
-// Letters the user has not placed by hand follow the word along the baseline.
+// Letters the user has not placed by hand follow the word along the baseline. One placed by hand keeps its offset from where it
+// would stand (home: that place, at the last layout), so kerning, spacing and typing move it with its neighbours.
 function layout(piece, spaceW) {
   let pen = 0, k = 0;
   for (const c of [...piece.text]) {
     if (c.trim() === '') { pen += spaceW + piece.spacing; continue; }
     const l = piece.letters[k++];
     if (!l) break;
-    if (!l.placed) { l.x = pen; l.y = 0; }
+    if (!l.placed) { l.x = pen; l.y = 0; } else if (Number.isFinite(l.home)) l.x += pen - l.home;
+    l.home = pen;
     pen += l.w + piece.spacing + l.kern;
   }
   return pen;
@@ -109,7 +111,7 @@ function sanitizePiece(o, cleanStrokes, cleanPaths) {
     if (!l || typeof l.ch !== 'string' || [...l.ch].length !== 1 || l.ch.trim() === '') continue;
     letters.push({
       ch: l.ch, x: num(l.x, 0, -2000, 2000), y: num(l.y, 0, -2000, 2000), rot: num(l.rot, 0, -1000, 1000),
-      sx: clampScale(l.sx), sy: clampScale(l.sy), kern: num(l.kern, 0, -40, 40), w: num(l.w, 6, 0.5, 60), placed: !!l.placed,
+      sx: clampScale(l.sx), sy: clampScale(l.sy), kern: num(l.kern, 0, -40, 40), w: num(l.w, 6, 0.5, 60), placed: !!l.placed, ...(Number.isFinite(l.home) ? { home: num(l.home, 0, -2000, 2000) } : {}),
       strokes: cleanStrokes(l.strokes), paths: cleanPaths(l.paths),
     });
   }
