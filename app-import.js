@@ -43,10 +43,11 @@ function impShapes(r, name, at, perInch) {
   let k = s.k;
   if (s.fit) k *= Math.min(1, 0.7 * cw / view.z / (W * k || 1), 0.7 * chh / view.z / (H * k || 1));
   const x0 = at[0] - W * k / 2, y0 = at[1] - H * k / 2, P = ([ix, iy, x, y, ox, oy]) => [x0 + ix * k, y0 + iy * k, x0 + x * k, y0 + y * k, x0 + ox * k, y0 + oy * k];
-  const made = [];
+  const made = [], fades = new Map();
   // (vector layers fill even-odd: a nonzero path whose pieces overlap is joined into one outline first, its stroke, if it has
   // one, a shape of its own over it, as every piece's edge was stroked)
   const shapes = r.shapes.flatMap(sh => {
+    if (sh.stroke && sh.fill && sh.fillOpacity * impColor(sh.fill).a < 1) return [{ ...sh, stroke: null }, { ...sh, fill: null }];      // (a layer's opacity is its stroke's too: a see-through fill is a layer of its own)
     const subs = sh.fill && sh.rule === 'nonzero' ? TGShapeBuild.nonzero(sh.subs) : sh.subs;
     return subs === sh.subs ? [sh] : sh.stroke ? [{ ...sh, subs, stroke: null }, { ...sh, fill: null }] : [{ ...sh, subs }];
   });
@@ -61,6 +62,7 @@ function impShapes(r, name, at, perInch) {
       l.stroke = strokeClean({ on: true, w, color: c.hex, cap: sh.stroke.cap, join: sh.stroke.join, miter: sh.stroke.miter, opacity: c.a * sh.stroke.opacity, dash: sh.stroke.dash.map(d => d * k / w) });
     }
     made.push(l);
+    if (sh.fade) fades.set(l, sh.fade);
   }
   if (!made.length) return null;
   if (!designing()) setMode('design');
@@ -70,6 +72,10 @@ function impShapes(r, name, at, perInch) {
   const g = { id: layerId('G'), name: name.slice(0, 40), visible: true, opacity: 1, open: false };
   groupList().push(g);
   for (const l of made) l.group = g.id;
+  for (const [l, fs] of fades) for (const f of fs) {      // (parts faded as one in the file: a group in the group)
+    if (!f.id) { f.id = layerId('G'); groupList().push({ id: f.id, name: 'Group', parent: l.group, visible: true, opacity: +f.opacity.toFixed(4), open: false }); }
+    l.group = f.id;
+  }
   groupsTogether(); adoptLayers();
   selectGroup(g.id);
   moveToolFor(); renderLayers(); draw(); scheduleSave();
@@ -141,7 +147,11 @@ async function importSvgText(text, name, at) {
   if (ok && font.design.layers.length > had) toast(`Placed ${name} as a picture${why ? ` (${/^the font/.test(why) ? 'it uses ' : 'it has '}${why}${/^the font/.test(why) ? '' : ', which vector layers cannot hold'})` : ''}`, 6000);
   return ok;
 }
-const importSvgFile = async (f, at) => importSvgText(await f.text(), f.name.replace(/\.svgz?$/i, ''), at);
+const importSvgFile = async (f, at) => {
+  const zip = new Uint8Array(await f.slice(0, 2).arrayBuffer());      // (.svgz: gzip)
+  if (zip[0] === 0x1f && zip[1] === 0x8b) try { f = new File([await new Response(f.stream().pipeThrough(new DecompressionStream('gzip'))).blob()], f.name, { type: f.type }); } catch (e) { /* damaged: said as any other */ }
+  return importSvgText(await f.text(), f.name.replace(/\.svgz?$/i, ''), at);
+};
 
 /* ----- paste: a vector copy before its bitmap ----- */
 // Illustrator (and Inkscape, Affinity…) put an SVG on the clipboard beside a bitmap, under a name browsers never pass on:

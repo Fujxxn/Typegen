@@ -1256,7 +1256,7 @@ select { background-repeat: no-repeat !important; background-position: right 7px
 #lyProps .ly-prow { display: grid; grid-template-columns: minmax(0, 36%) minmax(0, 1fr); align-items: center; column-gap: 8px; min-height: 24px; margin: 1px 0; }
 body:not(.lbl-icons) #lyProps .ly-prow > .ly-ico[data-label] { width: auto; display: block; text-align: right; color: rgba(255, 255, 255, 0.62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: default; }
 body.lbl-both #lyProps .ly-prow > .ly-ico[data-label] { display: flex; justify-content: flex-end; }
-body.lbl-icons #lyProps .ly-prow { grid-template-columns: 18px minmax(0, 1fr); }
+body.lbl-icons #lyProps .ly-prow { position: relative; grid-template-columns: 18px minmax(0, 1fr); }      /* (relative: the icon of a field in a pair sits in it) */
 #lyProps .ly-prow:has(.vfield) > .ly-ico { cursor: ew-resize; }
 .vfield { position: relative; display: flex; align-items: center; justify-content: flex-end; gap: 5px; height: 22px; min-width: 0; cursor: ew-resize; }
 .vfield > input[type="range"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
@@ -1526,6 +1526,7 @@ body:not(.lbl-icons) #lyProps .ly-tools.named > .ly-tog.on[aria-pressed], body:n
 .panel-body.pad > *, .ly-pbody > *, .proc-card > * { flex: 1 1 100%; min-width: 0; }
 .panel-body.pad > .row.vf, .ly-pbody > .ly-prow:has(.vfield), .proc-card > .ly-prow:has(.vfield) { flex: 1 1 calc(50% - 4px); min-width: 78px; }
 body:not(.lbl-icons) #p-material .panel-body.pad > .row.vf { min-width: 104px; }      /* (Roughness, Metalness in full: side by side only where both fit) */
+body:not(.lbl-icons) #lyProps .ly-pbody > .ly-prow:has(.vfield) { min-width: 104px; }      /* (two in a narrow column lost their names: one to a row there) */
 #p-style .panel-body.pad > .row.vf:has([data-style="tracking"]) { flex-basis: 100%; }      /* (Spacing in full: beside Slant it was "Spaci…") */
 .ly-pbody > .ly-prow:has(.vfield[data-name="Opacity"]) { min-width: 100px; }      /* ("Opacity 100%" in full: a row of its own in a narrow column, not "Opac…") */
 .ly-name { line-height: 22px; }
@@ -1644,6 +1645,7 @@ body:not(.lbl-icons) #p-material .panel-body.pad > .row.vf { min-width: 104px; }
   font: inherit; font-size: var(--fs-small); font-variant-numeric: tabular-nums; text-align: right; user-select: text; appearance: textfield; -moz-appearance: textfield; }
 .col-nums input:hover { border-color: var(--line-2); }
 .col-nums input:focus { border-color: var(--accent); outline: none; }
+.col-why { margin: 0 0 6px; font-size: var(--fs-small); line-height: 15px; color: var(--muted); }      /* (why the picker is off) */
 .col-off .col-area, .col-off .col-hue, .col-off .col-nums, .col-off .col-cur { opacity: 0.35; pointer-events: none; }
 .col-img { position: relative; margin-bottom: 6px; border-radius: 5px; overflow: hidden; background: var(--canvas); line-height: 0; text-align: center; }
 .col-img canvas { max-width: 100%; max-height: 140px; cursor: crosshair; touch-action: none; }
@@ -1705,8 +1707,8 @@ body #lyProps .ly-prow.ly-mix .ly-btn { flex: none; }
 #boardBar .ly-tog[data-label]::after { content: none; }
 #bucketBar { display: flex; align-items: center; gap: 4px; margin-left: 6px; }
 #bucketBar[hidden] { display: none; }
-body:not(.lbl-icons) #optBar .tb-num > span[data-word] { position: static; margin: 0 5px 0 4px; font-size: 0; }
-body:not(.lbl-icons) #optBar .tb-num > span[data-word]::after { content: attr(data-word); font-size: var(--fs-small); color: var(--muted); }
+body:not(.lbl-icons) #optBar .tb-num > span[data-word] { position: static; display: inline-flex; align-items: center; margin: 0 5px 0 4px; font-size: 0; line-height: 0; }
+body:not(.lbl-icons) #optBar .tb-num > span[data-word]::after { content: attr(data-word); font-size: var(--fs-small); line-height: 1.2; color: var(--muted); }
 body:not(.lbl-icons) #optBar .tb-num > span[data-word] + input { width: 48px; padding-left: 6px; }
 #bucketBar .tb-num { display: flex; align-items: center; position: relative; }
 #bucketBar .tb-num > span { position: absolute; left: 7px; color: rgba(255, 255, 255, 0.5); z-index: 1; }

@@ -848,6 +848,38 @@
         const n = font.design.layers.map(q => (q.adjust ? 'adj' : q.kind)).join(), top = font.design.layers[font.design.layers.length - 1]; ck(top.name === 'small' && font.design.layers[1].name === 'big', 'a picture put between another and what is clipped to it: ' + n + ' ' + font.design.layers.map(q => q.name)); }
       if (bad.length) { window.__first = 'lastwork: ' + bad.join(' | '); throw new Error(window.__first); }
       res.ok = true;
+    } else if (scene === 'filesafe') {
+      // files: a damaged value costs itself, not the project (or the page); blend modes in an SVG and a PDF are those on the canvas
+      const bad = [], ck = (ok, msg) => { if (!ok) bad.push(msg); };
+      T.setMode('design'); await wait(150);
+      const ink = (id, o = {}) => ({ id, kind: 'ink', name: id, visible: true, opacity: 1, cells: [], strokes: [{ w: 1, pts: [0, 0, 2, 2] }], paths: [], ...o });
+      const file = (layers, more = {}) => JSON.stringify({ app: 'typegen', version: 1, mode: 'design', brushes: T.font.brushes, brushVersion: 53, wildBrush: 1, tatreezBrush: 1, glyphs: { 65: { adv: 8, cells: {}, strokes: [{ w: 1, pts: [1, -1, 3, -3] }], paths: [] } }, design: { active: 'La', bg: '#ffffff', layers, ...more } });
+      try {
+        const n = { x: 0, y: 0 }, f = deserialize(file([ink('La', { cells: 7 }), ink('Lb', { strokes: [{ w: 1, pts: [0, 0, 'x', 1, 2, 3] }, { w: 1, pts: ['x', 'y'] }] }), ink('Lc', { paths: [{ closed: true, nodes: [n, null, { x: 1, y: 1 }] }, { nodes: [null, null] }] }),
+          ink('Ld', { adjust: { type: 'constructor' } }), ink('Le', { fx: { layer: [{ type: 'constructor' }] } })], { boards: [{ id: 'B1', x: 1e300, y: -1e300, w: 5, h: 5 }] }));
+        const L = k => f.design.layers.find(l => l.id === k);
+        ck(f.glyphs[65].strokes.length === 1 && L('La').strokes.length === 1, 'cells that are no list took the drawing with them');
+        ck(JSON.stringify(L('Lb').strokes.map(s => s.pts)) === '[[0,0,2,3]]', 'a damaged point: ' + JSON.stringify(L('Lb').strokes.map(s => s.pts)));
+        ck(L('Lc').paths.length === 1 && L('Lc').paths[0].nodes.length === 2, 'a damaged node'); ck(!L('Ld').adjust && !L('Le').fx, 'a type called constructor');
+        ck(Math.abs(f.design.boards[0].x) <= 1e9 && Math.abs(f.design.boards[0].y) <= 1e9, 'an artboard at 1e300 is kept there: the page dies drawing it');
+      } catch (e) { ck(false, 'a damaged value refuses the whole project: ' + e.message); }
+      const box = (id, color, x, w, o = {}) => ({ id, kind: 'vec', name: id, visible: true, opacity: 1, x, y: 1, w, h: 3, color, vec: { t: 'rect', r: [0, 0, 0, 0] }, ...o });
+      const px = (g, x, y) => [...g.getImageData(x * 20, y * 20, 1, 1).data].slice(0, 3), dl = window.download;
+      // on an artboard, a clipped layer, a base with a clipped layer: file against canvas at the middle of each part
+      for (const [name, ls] of [['a layer', [box('Va', '#4080c0', 1, 4), box('Vb', '#e0a040', 2, 5, { blend: 'multiply', opacity: 0.8 })]], ['a clipped layer', [box('Va', '#4080c0', 1, 4), box('Vb', '#e0a040', 2, 5, { blend: 'multiply', clip: true })]],
+        ['a base with a clipped layer', [box('Va', '#4080c0', 1, 4), box('Vb', '#e0a040', 2, 5, { blend: 'multiply' }), box('Vc', '#a0ffa0', 4, 3, { clip: true })]]]) {
+        await T.openProject(file([...ls, ink('La', { strokes: [] })], { boards: [{ id: 'B1', name: 'B', x: 0, y: 0, w: 8, h: 6 }] }));
+        let svg = ''; window.download = d => { svg = d; }; try { await exportBoardSVG(font.design.boards[0]); } finally { window.download = dl; }
+        const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await im.decode();
+        const [A, B] = [0, 1].map(k => { const c = Object.assign(document.createElement('canvas'), { width: 160, height: 120 }), g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#ffffff'; g.fillRect(0, 0, 160, 120); if (k) g.drawImage(im, 0, 0, 160, 120); else { g.setTransform(20, 0, 0, 20, 0, 0); T.drawDesignLayers(g, true); } return g; });
+        for (const x of [1.5, 3, 4.5, 6]) { const a = px(A, x, 2.5), b = px(B, x, 2.5); ck(a.every((v, i) => Math.abs(v - b[i]) <= 3), `SVG, ${name} that blends, at ${x}: ${b} not ${a}`); }
+      }
+      // a mode only the canvas has: in a PDF it and what is under it are one picture, what is over it stays a shape; an SVG says so
+      await T.openProject(file([box('Va', '#4080c0', 1, 4), box('Vb', '#e0a040', 2, 5, { blend: 'vivid-light' }), box('Vc', '#a0ffa0', 6, 1), ink('La', { strokes: [] })], { boards: [{ id: 'B1', name: 'B', x: 0, y: 0, w: 8, h: 6 }] }));
+      { const bd = font.design.boards[0], b = svgDesignBody([0, 0, 8, 6], null, [], { board: bd, flat: true }).body.join(''); ck((b.match(/<image/g) || []).length === 1 && (b.match(/<path/g) || []).length === 1, 'a PDF with a blend mode of our own: ' + b.replace(/base64,[^"]*/g, '').slice(0, 300));
+        window.download = () => {}; try { await exportBoardSVG(bd); } finally { window.download = dl; } ck(/nearest blend mode/.test($('#toast').textContent), 'an SVG with the nearest blend mode does not say so: ' + $('#toast').textContent); }
+      if (bad.length) { window.__first = 'filesafe: ' + bad.join(' | '); throw new Error(window.__first); }
+      res.ok = true; done();
     } else if (scene === 'pixsel-object') {
       // Object selection and Select subject (app-select.js) with the stub models: a click, a hover, a box, a lasso, adding; on a
       // flipped picture, and on all layers
@@ -5479,6 +5511,12 @@
         runAct('flipH'); ck(Math.abs(inkOf(65) - b) < b * 0.03, 'flipped, its holes came back'); font.glyphs = was; fontChanged(); }
       // Add character: Enter in the symbol's name makes the symbol
       { $('#addBtn').click(); $('#addLabel').value = 'star'; $('#addLabel').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await wait(60); ck(isPUA(curCp) && font.glyphs[curCp].label === 'star', 'Enter in the name of a symbol made nothing'); delete font.glyphs[curCp]; T.selectGlyph(65); }
+      // Tatreez on a glyph: moved by units it keeps its stitches together, flipped its motifs are mirrored; a copy of the brush is Tatreez too
+      { T.setMode('font'); T.selectGlyph(cp('W')); const g = T.G(), m = TGTatreez.cleanMotif(TZ_MOTIFS.find(x => !x.sym || x.sym === 'none')), st = (id, pts, tz) => ({ id, w: 0.4, brush: 'tatreez', s: 1, seed: 1, pts, tz });
+        g.strokes = [st('stz1', [2.1, -6], { op: 'place', m, thread: [0] }), st('stz2', [5.5, -3.1], { op: 'place', m, thread: [0] })]; g.paths = [];
+        const shape = f => { const k = [...tzPiece(T.G()).cells.keys()].map(q => q.split(',').map(Number)).map(q => [f ? -q[0] : q[0], q[1]]), i = Math.min(...k.map(q => q[0])), j = Math.min(...k.map(q => q[1])); return k.map(q => [q[0] - i, q[1] - j].join()).sort().join(' '); };
+        const a = shape(), am = shape(true); shiftGlyph(T.G(), 1, 0); ck(shape() === a, 'Tatreez motifs drift apart when a glyph is moved'); runAct('flipH'); ck(shape() === am && am !== a, 'Flip left the motifs as they were');
+        const n = font.brushes.length; font.brushes.push({ ...JSON.parse(JSON.stringify(font.brushes.find(b => b.id === 'tatreez'))), id: 'tzcopy' }); ck(tzIs({ brush: 'tzcopy' }) && !tzIs({ brush: 'pencil' }), 'a copy of the Tatreez brush is not one'); font.brushes.length = n; T.G().strokes = []; T.refresh(); }
       // Lettering: what was cut is what Ctrl V puts down
       { T.setMode('lettering'); await wait(100); const ls = T.piece.letters; letterClip = { strokes: [{ w: 9, pts: [1, -1, 2, -2] }], paths: [] }; ls[0].strokes = [{ w: 1, pts: [1, -1, 3, -9] }]; ls[1].strokes = []; T.pieceChanged();
         const press = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, ctrlKey: true, bubbles: true, cancelable: true }));

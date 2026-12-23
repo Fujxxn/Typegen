@@ -334,6 +334,7 @@ test('install adds tzStitch once; the brush preset is Tatreez', () => {
   assert.strictEqual(T.BRUSHES[0].id, 'tatreez');
   const r = e.NODE_DEFS.tzStitch.fn([{ pts: [[0, 0], [30, 0]] }], {}, 10, 1);
   assert.ok(r.contours.length > 0 && Array.isArray(r.blobs));
+  assert.ok(JSON.stringify(r.contours).length > 100 && !/null/.test(JSON.stringify(r.contours)), 'an engine gives points as pairs: the ink is at real places');
 });
 
 // textCells: a mask (one alpha byte per pixel) laid on cols x rows cells; on above half covered, spurs and holes cleaned

@@ -855,7 +855,7 @@ function duplicateBrush() {
   api.checkpoint();
   const b = JSON.parse(JSON.stringify(brush));
   b.id = freshId();
-  b.name = (brush.name + ' copy').slice(0, 40);
+  b.name = copyName(brush.name, new Set(api.brushes().map(x => x.name)));      // (app-design.js: copy, copy 2… as layers are)
   api.brushes().push(b);
   api.select(b.id);
   refresh();

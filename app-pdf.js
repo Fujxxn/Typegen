@@ -71,7 +71,7 @@ async function boardPDF(bd, o, job) {
     const size = pr && pr.unit !== 'px' ? boardPhys(bd).split(' · ')[0] : `${(bd ? boardPx(bd) : [pic.width, pic.height]).join(' × ')} pt`;
     const txt = vt.vec.size || vt.why.length ? `; text: ${vt.vec.size} as outlines${vt.why.length ? `, ${vt.why.length} as pictures (${vt.why[0]}${vt.why.length > 1 ? ', …' : ''})` : ''}` : '';
     pdfLast = vt;
-    toast(`Exported ${size}${e ? ' with bleed' : ''}${o.marks ? ' and trim marks' : ''}, ${cm ? 'CMYK ' + cm.name : 'RGB'}, to ${name}${txt}` + svgLostNote(lost), 6000);
+    toast(`Exported ${size}${e ? ' with bleed' : ''}${o.marks ? ' and trim marks' : ''}, ${cm ? 'CMYK ' + cm.name : 'RGB'}, to ${name}${txt}` + svgLostNote({ lost }), 6000);
   } catch (err) { toast('Could not write the PDF: ' + (err && err.message || err)); }
 }
 /* ----- vector text: text layers as outlines (vectext.js), checked against the canvas ----- */

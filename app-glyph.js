@@ -73,15 +73,15 @@ const glyphActions = {
     fitView();
   },
   flipH() {
-    const g = G(); checkpoint();
+    const g = G(), tw = tzGrid(g); checkpoint();
     g.cells = new Set([...g.cells].map(k => { const [c, r] = k.split(',').map(Number); return (Math.round(g.adv) - 1 - c) + ',' + r; }));
-    g.strokes = g.strokes.map(st => ({ ...st, a: st.a == null ? undefined : Math.PI - st.a, pts: st.pts.map((v, i) => i % 2 ? v : g.adv - v) }));
+    g.strokes = g.strokes.map(st => tw && tzIs(st) ? tzFlipStroke(st, false, g.adv / 2, tw) : ({ ...st, a: st.a == null ? undefined : Math.PI - st.a, pts: st.pts.map((v, i) => i % 2 ? v : g.adv - v) }));
     g.paths = g.paths.map(pt => mapPath(pt, x => g.adv - x, y => y));
   },
   flipV() {
-    const g = G(), cap = font.metrics.cap; checkpoint();
+    const g = G(), cap = font.metrics.cap, tw = tzGrid(g); checkpoint();
     g.cells = new Set([...g.cells].map(k => { const [c, r] = k.split(',').map(Number); return c + ',' + (-cap - r - 1); }));
-    g.strokes = g.strokes.map(st => ({ ...st, a: st.a == null ? undefined : -st.a, pts: st.pts.map((v, i) => i % 2 ? -cap - v : v) }));
+    g.strokes = g.strokes.map(st => tw && tzIs(st) ? tzFlipStroke(st, true, -cap / 2, tw) : ({ ...st, a: st.a == null ? undefined : -st.a, pts: st.pts.map((v, i) => i % 2 ? -cap - v : v) }));
     g.paths = g.paths.map(pt => mapPath(pt, x => x, y => -cap - y));
   },
   clear() {

@@ -61,6 +61,10 @@ function newFont() {
     locks: {},                        // brush locks: { [lockKey]: { engine, data } } (locks.js); filled by Locks.lockAll
   };
 }
+// A place or size read from a file: any finite number, but nothing past FAR units. (A damaged 1e300 went on to the graphics
+// code and took the whole page down; kept by the autosave, at every start again)
+const FAR = 1e9, fileNum = (v, d) => { v = +v; return Number.isFinite(v) ? clamp(v, -FAR, FAR) : d; };
+const CELL = /^-?\d+,-?\d+$/, cellsIn = v => new Set((Array.isArray(v) ? v : []).filter(c => CELL.test(c)));      // (a drawing's grid cells read from a file)
 const newGlyph = cp => ({ adv: cp === 32 ? 4 : 8, cells: new Set(), strokes: [], paths: [] });
 // Design mode's canvas is a stack of layers, bottom first. An ink layer is drawn on like a glyph (cells, strokes, paths;
 // adv only feeds the Mirror axis); a media layer is a picture, an animated GIF / WebP / APNG or a video, placed at x, y
@@ -70,7 +74,7 @@ let layerSeq = 0;
 const layerId = p => p + Date.now().toString(36) + (layerSeq++).toString(36);
 // a drawing layer (its data hooks: app-kinds.js)
 defineKind('ink', { noun: 'Drawing layer', base: 'Layer', letter: 'L', box: false,
-  read: (l, h, from = l) => ({ adv: 24, cells: new Set((from.cells || []).filter(c => /^-?\d+,-?\d+$/.test(c))), strokes: cleanStrokes(from.strokes), paths: cleanPaths(from.paths) }),
+  read: (l, h, from = l) => ({ adv: 24, cells: cellsIn(from.cells), strokes: cleanStrokes(from.strokes), paths: cleanPaths(from.paths) }),
   write: l => ({ cells: [...l.cells], strokes: l.strokes, paths: l.paths }),
   copy: l => ({ cells: new Set(l.cells), strokes: JSON.parse(JSON.stringify(l.strokes)), paths: JSON.parse(JSON.stringify(l.paths)) }) });
 const newInkLayer = name => ({ id: layerId('L'), kind: 'ink', name, visible: true, locked: false, opacity: 1, adv: 24, cells: new Set(), strokes: [], paths: [] });
@@ -168,7 +172,7 @@ function cleanStrokes(arr) {
   const seen = new Set();
   return (Array.isArray(arr) ? arr : []).filter(st => st && Array.isArray(st.pts) && st.pts.length >= 2)
         .map(st => {
-          const o = { w: clamp(+st.w || 1, SIZE_LEAST, 1e9), pts: st.pts.map(Number).filter(Number.isFinite) };
+          const p = st.pts.map(v => fileNum(v, NaN)), o = { w: clamp(+st.w || 1, SIZE_LEAST, 1e9), pts: p.filter((v, i) => Number.isFinite(v) && Number.isFinite(p[i ^ 1])) };      // (a damaged number takes its point with it: alone it would make every later x a y)
           o.id = STROKE_ID.test(st.id || '') && !seen.has(st.id) ? st.id : stableStrokeId(st, seen); seen.add(o.id);
           const d3 = cleanD3(st.d3); if (d3) o.d3 = d3;
           if (st.s) o.s = 1;
@@ -190,9 +194,9 @@ function cleanStrokes(arr) {
           if (o.brush === 'cybertrace') { o.brush = 'cybersigil'; o.pc = 1; }      // 'Cyber sigil — precise' is now a switch on Cyber sigil, kept by the stroke
           if (st.nib === 'flat') { o.nib = 'flat'; o.a = +st.a || 0; }
           if (Array.isArray(st.pr) && st.pr.length === o.pts.length / 2) o.pr = st.pr.map(v => clamp(+v || 1, 0.05, 3));
-          if (o.brush === 'tatreez' && typeof tzClean === 'function') o.tz = tzClean(st.tz) || { op: 'stitch', thread: 0 };      // a Tatreez stroke: what it is (app-tatreez.js); none said: a stitch in the first thread
+          if ((o.brush === 'tatreez' || o.brush && st.tz) && typeof tzClean === 'function') o.tz = tzClean(st.tz) || { op: 'stitch', thread: 0 };      // a Tatreez stroke: what it is (app-tatreez.js); none said: a stitch in the first thread
           return o;
-        });
+        }).filter(o => o.pts.length);
 }
 // a baked Growth part's tag: { kind, profile: { type, h, w, along: [4 numbers] | line: [even count of numbers] } }
 function cleanGrowTag(g) {
@@ -210,7 +214,7 @@ function cleanGrowTag(g) {
 const pathIdOf = (pt, seen) => { const id = STROKE_ID.test(pt.id || '') && !seen.has(pt.id) ? pt.id : stableStrokeId(pt, seen), d3 = cleanD3(pt.d3); seen.add(id); return d3 ? { id, d3 } : { id }; };
 function cleanPaths(arr) {
   const seen = new Set();
-  return (Array.isArray(arr) ? arr : []).filter(pt => pt && Array.isArray(pt.nodes) && pt.nodes.length >= 2).map(pt => ({
+  return (Array.isArray(arr) ? arr : []).filter(pt => pt && Array.isArray(pt.nodes) && pt.nodes.filter(isObj).length >= 2).map(pt => ({
         ...pathIdOf(pt, seen),
         closed: pt.closed !== false,
         ...(pt.cut ? { cut: true } : {}),
@@ -222,9 +226,9 @@ function cleanPaths(arr) {
         ...(pt.paintGroup ? { paintGroup: String(pt.paintGroup).slice(0, 24) } : {}),
         ...(pt.paint && Array.isArray(pt.paint) ? { paint: pt.paint.filter(st => st && Array.isArray(st.pts)).map(st => ({ w: +st.w || 0.5, neg: !!st.neg, pts: st.pts.filter(q => Array.isArray(q)).map(q => [+q[0] || 0, +q[1] || 0]), ...(Array.isArray(st.ws) && st.ws.length === st.pts.length ? { ws: st.ws.map(v => Math.max(0.01, +v || 0.01)) } : {}), ...(st.group !== undefined ? { group: String(st.group).slice(0, 24) } : {}) })) } : {}),
         ...(pt.fill && Array.isArray(pt.seed) && pt.seed.length === 2 ? { seed: [+pt.seed[0] || 0, +pt.seed[1] || 0] } : {}),
-        nodes: pt.nodes.map(n => {
-          const x = +n.x || 0, y = +n.y || 0, num = (v, d) => Number.isFinite(+v) ? +v : d;
-          return { x, y, ix: num(n.ix, x), iy: num(n.iy, y), ox: num(n.ox, x), oy: num(n.oy, y), c: n.c !== false };
+        nodes: pt.nodes.filter(isObj).map(n => {
+          const x = fileNum(n.x, 0), y = fileNum(n.y, 0);
+          return { x, y, ix: fileNum(n.ix, x), iy: fileNum(n.iy, y), ox: fileNum(n.ox, x), oy: fileNum(n.oy, y), c: n.c !== false };
         }),
       }));
 }
@@ -465,7 +469,7 @@ function cleanLayout(L) {
   return o;
 }
 function cleanDesign(od) {
-  const num = (v, d) => Number.isFinite(+v) ? +v : d, txt = (v, d) => typeof v === 'string' ? v.slice(0, 40) : d;
+  const num = fileNum, txt = (v, d) => typeof v === 'string' ? v.slice(0, 40) : d;
   const d = newDesign();
   if (isHex(od.bg) || od.bg === 'transparent') d.bg = od.bg;
   if (Array.isArray(od.swatches)) d.swatches = od.swatches.filter(isHex).slice(0, 96);
@@ -476,7 +480,7 @@ function cleanDesign(od) {
     id: typeof b.id === 'string' && /^[\w-]{1,40}$/.test(b.id) ? b.id : layerId('B'), name: txt(b.name, 'Artboard'),
     x: num(b.x, 0), y: num(b.y, 0), w: clamp(num(b.w, 36), 1 / 30, 4000), h: clamp(num(b.h, 36), 1 / 30, 4000), locked: !!b.locked, ...(/^(red|orange|yellow|green|blue|violet|grey)$/.test(b.color) ? { color: b.color } : {}), ...(b.clip === false ? { clip: false } : {}), ...(cleanLayout(b.layout) ? { layout: cleanLayout(b.layout) } : {}), ...(TGPrintMeta.clean(b.print) ? { print: TGPrintMeta.clean(b.print) } : {}) }));      // print: units, dpi, bleed, safe zone (app-boards.js)
   if (Array.isArray(od.guides)) d.guides = od.guides.slice(0, 1000).filter(g => g && (g.axis === 'x' || g.axis === 'y') && Number.isFinite(+g.at))      // guides (app-guides.js)
-    .map(g => ({ id: typeof g.id === 'string' && /^[\w-]{1,40}$/.test(g.id) ? g.id : layerId('G'), axis: g.axis, at: +g.at }));
+    .map(g => ({ id: typeof g.id === 'string' && /^[\w-]{1,40}$/.test(g.id) ? g.id : layerId('G'), axis: g.axis, at: num(g.at, 0) }));
   if (!Array.isArray(od.layers)) { d.layers = [{ ...newInkLayer('Layer 1'), ...kindHook({ kind: 'ink' }, 'read', { num, txt }, od) }]; d.active = d.layers[0].id; return d; }
   d.layers = [];
   const groups = cleanGroups(od.groups);      // layer groups (app-groups.js)
@@ -509,13 +513,13 @@ function deserialize(str) {
   const s = o.style || {};
   if (['block', 'square', 'circle', 'diamond'].includes(s.shape)) f.style.shape = s.shape;
   f.style.roundInner = s.roundInner !== false;
-  for (const k of ['radius', 'cellScale', 'width', 'slant', 'tracking']) if (Number.isFinite(+s[k])) f.style[k] = +s[k];
+  for (const k of ['radius', 'cellScale', 'width', 'slant', 'tracking']) if (Number.isFinite(+s[k])) f.style[k] = clamp(+s[k], -1000, 1000);
   for (const key in o.glyphs || {}) {
     const cp = +key, g = o.glyphs[key];
     if (!Number.isInteger(cp) || cp < 32 || cp > 0x10ffff || !g) continue;      // (all of Unicode: Go to character makes glyphs past U+FFFF, and undo reads back through here)
     f.glyphs[cp] = {
       adv: clamp(Math.round(+g.adv * 100) / 100 || 8, 0.5, 60),
-      cells: new Set((g.cells || []).filter(c => /^-?\d+,-?\d+$/.test(c))),
+      cells: cellsIn(g.cells),
       strokes: cleanStrokes(g.strokes),
       paths: cleanPaths(g.paths),
       label: typeof g.label === 'string' ? g.label.slice(0, 24) : undefined,
