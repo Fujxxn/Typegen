@@ -244,7 +244,7 @@ function essDuplicateGlyph() {
 }
 function essCentreGlyph() {
   if (!inFont()) return;
-  const g = G(), b = glyphInkBounds(g);
+  const g = G(), ink = glyphInkBox(), b = ink ? { x0: ink[0], x1: ink[2] } : glyphInkBounds(g);      // (as drawn)
   if (!b) return toast('This glyph is empty');
   const dc = Math.round((g.adv - (b.x1 - b.x0)) / 2 - b.x0);
   if (!dc) return toast('Already centred');

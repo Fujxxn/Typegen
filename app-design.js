@@ -807,7 +807,7 @@ function drawSelLabel(l, k, mode) {
   drawSelLabel.at = [x, y, w, text];      // (where it went: the tflabel UI scene reads it)
   // at rest: the size field takes its place (type the size, presets in its corner), the turn / slant / mode after it
   if (!ptr && sizePillPlace(l, x + w / 2, y, parts.slice(1).filter(Boolean).join('  ·  '))) { ctx.restore(); return; }
-  ctx.fillStyle = '#0d99ff';
+  ctx.fillStyle = '#0c77d8';      // (--accent-fill: white words read on it, as on every filled button)
   ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, 4) : ctx.rect(x, y, w, h); ctx.fill();
   ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle';
   ctx.fillText(text, x + 6, y + h / 2 + 0.5);
@@ -1090,7 +1090,7 @@ function selectLayer(id) {
   const l = layerById(id);
   if (!l) return;
   clearBoardSel();                      // (one thing in hand: arrows and Del are the layer's now, not the artboard's)
-  if (l.kind === 'ink') { font.design.active = inkMeant = l.id; designSel = null; } else designSel = l.id;
+  if (l.kind === 'ink') { font.design.active = l.id; inkPicked(l); designSel = null; } else designSel = l.id;
   // the rows stay (only their highlight moves): rebuilding them under a click would swallow a double-click (rename)
   if (!syncLayerSelection()) renderLayers();
   draw();
@@ -1101,37 +1101,83 @@ function layerName(kind) {
   while (names.has('Layer ' + n)) n++;
   return 'Layer ' + n;
 }
-// a new layer goes right above the current one
+// a new layer goes right above the current one, and above what is clipped to it (between them, it would take the clipped ones over)
 function insertLayer(l) {
   clearBoardSel();
   const ls = font.design.layers, at = layerIndex(currentLayer().id);
-  ls.splice(at < 0 ? ls.length : at + 1, 0, l);
+  let to = at < 0 ? ls.length : at + 1;
+  if (!l.clip) while (ls[to] && ls[to].clip) to++;
+  ls.splice(to, 0, l);
 }
 // Ink goes where it can be seen. With a picture or text layer selected, a new stroke lands on the drawing layer just
 // above it (a new one when there is none): never on an older drawing layer underneath, where the picture would hide it.
-// The same with nothing selected, when the current drawing layer is an empty one nobody picked (a new design's Layer 1)
-// and a picture or shape covers it where the stroke starts.
-let inkMeant = null;                    // (the drawing layer last picked or made: drawing under a picture on purpose)
+// The same with nothing selected, whatever is on the current drawing layer already, when a picture or shape covers it where
+// the stroke starts or comes to (inkHop). Only a layer picked in Layers with that picture already over it is drawn on
+// underneath: that is on purpose, and said.
+let inkMeant = null;                    // { id, under }: the drawing layer last picked in Layers, and what was over it then
+const inkOver = l => font.design.layers.slice(layerIndex(l.id) + 1).filter(b => isBox(b) && b.kind !== 'text');
+// (picked by a press on the canvas: only what is there was meant, not to draw under a picture)
+const inkPicked = l => { const ev = window.event; inkMeant = ev && ev.target === cv ? null : { id: l.id, under: new Set(inkOver(l).map(b => b.id)) }; };
+// what would hide ink at p (a picture that lets what is below it show, by its blend or opacity, hides nothing)
 function inkHider(p) {
   const l = designInk();
-  if (!p || designSel || !l || l.id === inkMeant || !isEmpty(l)) return null;
-  const top = pickStack(p)[0];
-  return top && isBox(top) && top.kind !== 'text' && layerIndex(top.id) > layerIndex(l.id) ? top : null;
+  if (!p || designSel || !l || l.clip || !l.visible || l.locked) return null;
+  const known = inkMeant && inkMeant.id === l.id ? inkMeant.under : null;
+  const over = inkOver(l).filter(b => {
+    if (!b.visible || (b.opacity ?? 1) < 0.6 || (b.blend && b.blend !== 'source-over')) return false;
+    const q = layerBox(b);
+    return q && p.x >= q[0] && p.x <= q[2] && p.y >= q[1] && p.y <= q[3];
+  });
+  if (!over.length) return null;
+  const hit = pickStack(p).filter(b => over.includes(b)), top = hit.find(b => !known || !known.has(b.id)) || null;
+  if (!top && hit[0] && !inkMeant.said) { inkMeant.said = true; toast(`Drawing under “${hit[0].name}”: “${l.name}” is below it in Layers`, 4000); }
+  return top;
+}
+// the drawing layer over `sel` that takes the ink: the one just above it, else the current one when nothing is on it yet
+// (it moves up), else a new one in the colour in hand. Never one clipped to the picture, and never between it and what is.
+// held: no history step of its own (the stroke in hand has taken it)
+let inkStep = null;                     // the step a new layer took: the stroke's own is the same one (checkpoint, app.js)
+function inkCheckpoint() { if (fxHold) return; checkpoint(); inkStep = hist[hist.length - 1]; }
+function inkAbove(sel, held) {
+  const ls = font.design.layers, cur = designInk(), hop = !designSel, colour = l => l.color || '#111111';
+  let i = ls.indexOf(sel) + 1;
+  while (ls[i] && ls[i].clip) i++;
+  const next = ls[i];
+  let up = next && isInk(next) && next.visible && !next.locked && (next.group || '') === (sel.group || '') && (!hop || colour(next) === colour(cur)) ? next : null;
+  if (!up) {
+    if (!held) inkCheckpoint();
+    const spare = hop && isEmpty(cur) && isInk(cur) && !(ls[ls.indexOf(cur) + 1] || {}).clip;
+    if (spare) { up = cur; ls.splice(ls.indexOf(cur), 1); i--; toast(`“${cur.name}” is now above “${sel.name}”, so what you draw shows`); }
+    else { up = newInkLayer(layerName('ink')); if (cur && cur.color) up.color = cur.color; toast('Drawing on a new layer above ' + sel.name); }
+    for (const k of ['group', 'board']) if (sel[k]) up[k] = sel[k]; else delete up[k];
+    ls.splice(i, 0, up);
+  }
+  font.design.active = up.id; designSel = null;
+  renderLayers(); scheduleSave();
+  return up;
 }
 function inkForDrawing(p) {
   const sel = designSel ? layerById(designSel) : inkHider(p);
   if (!sel || sel.kind === 'ink') return;
-  const ls = font.design.layers, i = ls.indexOf(sel), next = ls[i + 1];
-  let up = next && next.kind === 'ink' && next.visible && !next.locked ? next : null;
-  if (!up) { checkpoint(); up = newInkLayer(layerName('ink')); ls.splice(i + 1, 0, up); toast('Drawing on a new layer above ' + sel.name); }
-  font.design.active = up.id; designSel = null;
-  renderLayers(); scheduleSave();
+  const from = designInk(), picked = designSel, up = inkAbove(sel);
+  if (picked) inkMeant = { id: up.id, under: new Set(inkOver(up).map(b => b.id)) };      // (that picture was picked: right above it is where it was meant to go)
+  if (penPath && from !== up && from.paths.includes(penPath)) { from.paths = from.paths.filter(q => q !== penPath); up.paths.push(penPath); }      // (an outline half drawn goes along)
+}
+// a stroke in hand that comes to a picture over its layer: from there on, and from its start, it is on the layer above it
+function inkHop(p, st) {
+  if (!designing() || (typeof vecInk === 'function' && vecInk())) return;
+  const top = inkHider(p);
+  if (!top) return;
+  const from = designInk();
+  if (st) from.strokes = from.strokes.filter(q => q !== st);
+  const up = inkAbove(top, !!st);
+  if (st) up.strokes.push(st);
 }
 function addInkLayer() {
   checkpoint();
   const l = newInkLayer(layerName('ink'));
   insertLayer(l);
-  font.design.active = inkMeant = l.id; designSel = null;
+  font.design.active = l.id; inkMeant = null; designSel = null;
   renderLayers(); draw(); scheduleSave();
 }
 function deleteLayer(id) {

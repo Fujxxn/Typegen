@@ -11,6 +11,9 @@ test('a glyph of 20,000 points is written in well under a second, and reads back
   assert.ok(ms < 1500, ms + ' ms');
   assert.equal(opentype.parse(buf).charToGlyph('A').path.commands.filter(c => c.type === 'L').length >= 19990, true);
 });
+test('a glyph past what one call can take at once (60,000 points) is still written', () => {
+  assert.doesNotThrow(() => fontOf(60000).toArrayBuffer());
+});
 test('which fonts are heavy', () => {
   assert.equal(HF.heavy(fontOf(6000, 3).toArrayBuffer()), true);
   assert.equal(HF.heavy(fontOf(40, 3).toArrayBuffer()), false);

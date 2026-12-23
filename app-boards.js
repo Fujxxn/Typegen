@@ -285,7 +285,7 @@ function drawBoardsOverlay() {
     ctx.font = BOARD_FONT;
     const tw = ctx.measureText(txt).width + 10, tx = x + w / 2 - tw / 2, ty = y + h + 8 + Math.round(boardBleed(s) * view.z);      // (under the bleed)
     if (sizePillPlace(s, x + w / 2, ty, boardPhys(s))) { ctx.restore(); return; }      // (at rest the size is a field: app-status.js)
-    ctx.fillStyle = '#0d99ff'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(tx, ty, tw, 16, 3) : ctx.rect(tx, ty, tw, 16); ctx.fill();
+    ctx.fillStyle = '#0c77d8'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(tx, ty, tw, 16, 3) : ctx.rect(tx, ty, tw, 16); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.fillText(txt, tx + 5, ty + 12);
   }
   ctx.restore();
@@ -370,7 +370,7 @@ function adoptLayers() {
 }
 // A board's layers sit together in the stack, as in Photoshop's artboard groups, so the Layers panel shows each board
 // once with all its layers under it. Layers left apart (one moved onto another board, an old project) join their
-// board's topmost layer, keeping their order; layers on no board stay where they are. A clip group moves whole, on
+// board's topmost layer, keeping their order; layers on no board stay where they are (over the board's, if among them). A clip group moves whole, on
 // its base's board. true: the stack changed
 function boardsTogether() {
   const ls = font.design.layers, units = [];
@@ -378,8 +378,12 @@ function boardsTogether() {
   for (const l of ls) { const r = l.group ? rootGroup(l) : null; if (units.length && (l.clip || (r && r === lastRoot))) units[units.length - 1].push(l); else units.push([l]); lastRoot = r; }      // (a group moves whole: app-groups.js)
   const top = new Map(), kids = new Map();
   units.forEach((u, i) => { const b = u[0].board; if (b) { top.set(b, i); if (!kids.has(b)) kids.set(b, []); kids.get(b).push(...u); } });
-  const out = [];
-  units.forEach((u, i) => { const b = u[0].board; if (!b) out.push(...u); else if (top.get(b) === i) out.push(...kids.get(b)); });
+  // (one on no board among a board's own, just dragged off it: over them all, not under)
+  const low = new Map(), out = [], after = new Map();
+  units.forEach((u, i) => { const b = u[0].board; if (b && !low.has(b)) low.set(b, i); });
+  units.forEach((u, i) => { if (u[0].board) return; let to = -1; for (const [b, hi] of top) if (low.get(b) < i && i < hi) to = Math.max(to, hi); if (to >= 0) { if (!after.has(to)) after.set(to, []); after.get(to).push(u); } });
+  const late = new Set([...after.values()].flat());
+  units.forEach((u, i) => { const b = u[0].board; if (!b) { if (!late.has(u)) out.push(...u); } else if (top.get(b) === i) out.push(...kids.get(b)); if (after.has(i)) out.push(...after.get(i).flat()); });
   if (out.every((l, i) => l === ls[i])) return false;
   ls.splice(0, ls.length, ...out);
   return true;
@@ -396,8 +400,9 @@ function inkForBoard(p) {
   let to = null;
   for (let i = ls.length - 1; i >= 0 && !to; i--) if (isInk(ls[i]) && ls[i].board === id && ls[i].visible && !ls[i].locked) to = ls[i];
   if (!to) {
-    checkpoint();
+    inkCheckpoint();
     to = newInkLayer(layerName('ink'));
+    if (cur.color) to.color = cur.color;      // (the colour in hand)
     if (id) to.board = id;
     let at = ls.length;
     if (id) for (let i = ls.length - 1; i >= 0; i--) if (ls[i].board === id) { at = i + 1; break; }

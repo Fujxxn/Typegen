@@ -493,7 +493,7 @@ cv.addEventListener('pointerdown', e => {
   }
   if (designing() && !['move', 'eraser', 'node', 'width'].includes(tool)) {      // with a picture selected: the drawing layer above it; on an artboard: one of its layers (Thickness draws nothing: no new layer for it)
     inkForDrawing(p);
-    if (typeof inkForBoard === 'function' && !vecInk()) inkForBoard(p);
+    if (typeof inkForBoard === 'function' && !vecInk()) { const was = designInk(); inkForBoard(p); if (designInk() !== was) inkForDrawing(p); }
     g = G();
   }
   if (designing() && tool !== 'move' && !designCanDraw()) return;                  // a locked or hidden layer takes no ink
@@ -686,6 +686,7 @@ cv.addEventListener('pointermove', e => {
       q.push(sm.x, sm.y);
       drag.raw.push({ x: sm.x, y: sm.y, t: e.timeStamp, p: e.pressure, pen: e.pointerType === 'pen' });
       if (drag.snapLive) snapLiveFin(drag, e.timeStamp, true);
+      inkHop(p, drag.st);              // (it comes to a picture over its layer: app-design.js)
       break;
     }
     case 'sweepBend': {        // the line bends through the pointer; its fills follow at once

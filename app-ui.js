@@ -124,6 +124,8 @@ function setTool(t) {
 
 const pop = $('#pop');
 let popOwner = null, lastClosed = { owner: null, t: 0 };
+let menuSlidAt = 0;                      // when sliding along the menu bar opened a menu: a press on its title right after means "this one", not "close it"
+const menuSlid = () => performance.now() - menuSlidAt < 400;
 
 // Long menus stay short by folding what is used less into the rows themselves. Item lists stay flat (the command palette
 // and the tests read them as they are); only the drawing folds them:
@@ -382,7 +384,7 @@ function openPop(items, x, y, above = false, owner = null) {
   popOwner = owner;
   pop.removeAttribute('aria-label');
   if (popFrom && !items.some(it => it.input)) popItems()[0]?.focus();
-  const least = y > BAR_H ? BAR_H + 4 : 8;      // (a long one scrolls rather than lie over the menu bar)
+  const least = owner === 'menu' ? y : y > BAR_H ? BAR_H + 4 : 8;      // (a long one scrolls rather than lie over the menu bar; the bar's own hang from its titles, which start above its lower edge)
   pop.style.maxHeight = least > 8 ? innerHeight - least - 8 + 'px' : '';
   const r = pop.getBoundingClientRect();
   if (above) y -= r.height + 10;
@@ -443,7 +445,7 @@ addEventListener('keydown', e => {
   if (popStack.length > 1) popCloseFrom(popStack.length - 1); else closePop();
 }, true);
 document.addEventListener('pointerdown', e => {
-  if (!pop.hidden && !inPop(e.target)) { lastClosed = { owner: popOwner, t: performance.now() }; closePop(); }
+  if (!pop.hidden && !inPop(e.target) && !(menuSlid() && e.target.closest && e.target.closest('#menuBar [data-menu].open'))) { lastClosed = { owner: popOwner, t: performance.now() }; closePop(); }
   if (peek && !panelEl('glyphs').contains(e.target) && !e.target.closest('#glyphChip, dialog')) setPeek(false);
 }, true);
 // keep keyboard focus on the canvas so Space pans instead of re-pressing the last button. Only after a click with the
@@ -813,8 +815,8 @@ function openMenu(name) {
 function closeMenu() { if (menuName) closePop(); }
 $$('#menuBar [data-menu]').forEach(b => {
   const name = b.dataset.menu;
-  b.onclick = () => { if (justClosed('menu')) return; if (menuName === name) closeMenu(); else openMenu(name); };
-  b.addEventListener('mouseenter', () => { if (menuName && menuName !== name) openMenu(name); });      // like Photoshop: slide along the bar
+  b.onclick = () => { if (justClosed('menu') || (menuName === name && menuSlid())) return; if (menuName === name) closeMenu(); else openMenu(name); };
+  b.addEventListener('mouseenter', () => { if (menuName && menuName !== name) { openMenu(name); menuSlidAt = performance.now(); } });      // like Photoshop: slide along the bar
   b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false');
   b.addEventListener('keydown', e => { if (e.key === 'ArrowDown' && !e.altKey && menuName !== name) { e.preventDefault(); e.stopPropagation(); openMenu(name); } });
 });
@@ -901,7 +903,7 @@ $$('input[data-style]').forEach(el => {
     font.style[k] = el.type === 'checkbox' ? el.checked : +el.value;
     syncInputs(); fontChanged();
   });
-  el.addEventListener('change', () => { styleDirty = false; });
+  el.addEventListener('change', () => { if (styleDirty && hist.length && hist[hist.length - 1] === serialize()) stepBack(); styleDirty = false; });      // (back where it was: no step)
 });
 
 $('#pvText').addEventListener('input', drawPreview);
@@ -1009,25 +1011,41 @@ function commandsToPaths(cmds, k) {
   return paths;
 }
 
+// A font fills by direction: outlines that overlap stay ink, only one running the other way is a hole. Typegen reads holes from
+// nesting, which made holes where the parts of a letter overlap (variable fonts, brush letters). Where the two differ, a letter's
+// outlines keep their directions (`dir`), outer ones clockwise as Typegen's own.
+function fontDirections(paths) {
+  const polys = paths.map(p => flattenPath(p.nodes)), areas = polys.map(polyArea);
+  const flip = areas.reduce((a, b) => a + b, 0) < 0;
+  const same = paths.every((p, i) => { let depth = 0; polys.forEach((q, j) => { if (j !== i && inPoly(q, ...polys[i][0])) depth++; }); return (areas[i] > 0) !== flip === (depth % 2 === 0); });
+  if (!same) for (const p of paths) { p.dir = true; if (flip) p.nodes = reversedNodes(p.nodes); }
+  return paths;
+}
+const IMPORT_MORE = 200;                // characters past the usual set a font brings along; a font with more keeps them to itself
+
 function importFont(buffer, fileName) {
   const src = opentype.parse(buffer), m = font.metrics;
   let capUnits = src.tables.os2 && src.tables.os2.sCapHeight;
   if (!capUnits) capUnits = src.charToGlyph('H').getBoundingBox().y2 || src.unitsPerEm * 0.7;
   const k = m.cap / capUnits;            // scale so the imported capitals sit on the cap-height guide
-  checkpoint();
+  const own = new Set([...SET_CPS, ...customCps()]), more = Object.keys(src.tables.cmap?.glyphIndexMap || {}).map(Number).filter(cp => cp > 32 && !own.has(cp) && !/^\s$/.test(String.fromCodePoint(cp)));
+  const many = more.length > IMPORT_MORE, made = {};
   let count = 0;
-  for (const cp of new Set([...SET_CPS, ...customCps()])) {
+  for (const cp of many ? own : [...own, ...more]) {
     const gl = src.charToGlyph(String.fromCodePoint(cp));
     if (!gl || !gl.index) continue;
     const g = newGlyph(cp);
-    g.paths = commandsToPaths(gl.path.commands, k);
+    g.paths = fontDirections(commandsToPaths(gl.path.commands, k));
     if (cp !== 32 && !g.paths.length) continue;
     g.adv = clamp(Math.round(gl.advanceWidth * k * 100) / 100, 0.5, 60);
     if (font.glyphs[cp]?.label) g.label = font.glyphs[cp].label;
-    font.glyphs[cp] = g;
+    made[cp] = g;
     count++;
   }
   if (!count) throw new Error('no glyphs');
+  checkpoint();
+  Object.assign(font.glyphs, made);
+  if (!inFont()) setMode('font');      // (its letters are there: from Design nothing seemed to happen)
   const xh = src.tables.os2 && src.tables.os2.sxHeight;
   if (xh) m.xh = clamp(Math.round(xh * k), 1, m.cap);
   m.ascent = clamp(Math.ceil(src.ascender * k), m.cap, 24);
@@ -1035,7 +1053,7 @@ function importFont(buffer, fileName) {
   if (/^Untitled/.test(font.name)) font.name = (src.names.fontFamily?.en || fileName.replace(/\.[^.]+$/, '')).slice(0, 50) + ' Custom';
   setTool('node');
   afterLoad();
-  toast(`Imported ${count} glyphs as editable outlines`);
+  toast(`Imported ${count} glyphs as editable outlines` + (many ? ` · ${more.length} more characters in the file were left out (add the ones you want with + in Glyphs first)` : ''), many ? 8000 : undefined);
 }
 
 $('#fontIn').addEventListener('change', async e => {
@@ -1054,10 +1072,11 @@ $('#fontIn').addEventListener('change', async e => {
 
 const dlg = $('#addDlg');
 $('#addBtn').onclick = () => { $('#addChar').value = ''; $('#addLabel').value = ''; dlg.returnValue = ''; dlg.showModal(); };
+$('#addLabel').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); dlg.close('symbol'); } });      // (Enter pressed the form's first button: Add character, with no character)
 dlg.addEventListener('close', () => {
   let cp = null, label;
   if (dlg.returnValue === 'char') {
-    const v = $('#addChar').value.trim();
+    const v = $('#addChar').value.trim().normalize('NFC');      // (é typed as e + accent is one character)
     const hex = /^U\+?([0-9a-f]{2,6})$/i.exec(v);
     cp = hex ? parseInt(hex[1], 16) : v ? v.codePointAt(0) : null;
     if (cp === null) return;

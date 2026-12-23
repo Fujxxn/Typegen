@@ -73,7 +73,7 @@ function inkOffAdjust() {
   if (!l.adjust) return;
   const ls = font.design.layers, i = ls.indexOf(l), next = ls[i + 1];
   let up = next && isInk(next) && next.visible && !next.locked && next.group === l.group ? next : null;
-  if (!up) { checkpoint(); up = newInkLayer(layerName('ink')); if (l.group) up.group = l.group; if (l.board) up.board = l.board; ls.splice(i + 1, 0, up); toast('Drawing on a new layer above ' + l.name); }
+  if (!up) { inkCheckpoint(); up = newInkLayer(layerName('ink')); if (l.group) up.group = l.group; if (l.board) up.board = l.board; ls.splice(i + 1, 0, up); toast('Drawing on a new layer above ' + l.name); }
   font.design.active = up.id; designSel = null;
   renderLayers(); scheduleSave();
 }

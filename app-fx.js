@@ -228,7 +228,7 @@ function fxPaint(c, l, forExport, scopes, paintPlain, opacity = 1, fill = fxFill
   // (the reach is rounded up to 64 px steps, so a size or distance being changed keeps the box, and the passes kept for it)
   // (Array, Mirror, Solidify make their own room past what they are given: no padding for them, or a long Array's box would
   // pass the budget and the whole layer be worked out smaller, blurred)
-  const lists = fxLists(l, scopes), reach = lists.reduce((r, a) => r + (a.length === 1 && lmodOf(a[0].type) ? 0 : fxListReach(a, l)), 0), pad = Math.ceil((reach * k + 2) / 64) * 64;
+  const lists = fxLists(l, scopes), reach = lists.reduce((r, a) => r + (a.length === 1 && lmodOf(a[0].type) ? 0 : fxListReach(a, l) - (a.length === 1 && a[0].type === 'volume' ? lmodRoom(a[0], l) : 0)), 0), pad = Math.ceil((reach * k + 2) / 64) * 64;
   // the device box to work on: the view grown by the reach, cut to the layer's own box grown by the reach
   // (Growth as a modifier reads the whole shape: it is not cut to the view, or its parts would change as it is panned)
   const whole = lists.some(a => a.length === 1 && (a[0].type === 'growth' || a[0].type === 'volume' || lmodOf(a[0].type)));      // (Array, Mirror: the whole shape)

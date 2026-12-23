@@ -270,7 +270,7 @@ function make() {
       #sweepHud .hud-title { font-weight: 600; flex: 1; }
       #sweepHud button { font: inherit; color: #ddd; background: rgba(255,255,255,0.08); border: 0; border-radius: 6px; padding: 2px 7px; cursor: pointer; }
       #sweepHud button:hover { background: rgba(255,255,255,0.16); }
-      #sweepHud button.on { background: #0d99ff; color: #fff; }
+      #sweepHud button.on { background: var(--accent-fill); color: #fff; }
       #sweepHud canvas { display: block; width: ${W}px; height: ${H}px; }
       #sweepHud .hud-cap { min-height: 34px; padding: 6px 10px 4px; color: #cfcfcf; }
       #sweepHud .hud-pick { display: flex; gap: 4px; padding: 0 8px 8px; flex-wrap: wrap; }

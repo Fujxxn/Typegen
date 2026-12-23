@@ -84,7 +84,7 @@ function newWildLayer(text) {
   const c = viewMid();
   Object.assign(l, { x: c[0] - w / 2, y: c[1] - h / 2, w, h });
   checkpoint();
-  insertLayer(l);
+  insertLayer(l); placeInSight([l]);
   setTool('move');
   selectLayer(l.id);
   renderLayers(); scheduleSave(); draw();
