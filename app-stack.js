@@ -298,28 +298,36 @@ function stkMatLater(key, data, w, h, m, k) {
 const STK_GROWN = new Map();      // layer id -> how far its Growth's parts last reached past it (units): files leave room for them (lmodRoom)
 // The skeleton is read off a picture of the layer painted for it, the same at every zoom and in a file: read off the pixels
 // of the zoom at hand, a hair's difference in them grew other bones and thorns, so a zoom step or an export changed the
-// drawing. Only the first modifier can (after others, their result at this zoom is all there is): null, the pixels are read.
-function stkGrowMask(l) {
-  const at = fxPassAt, t = at && at.t;
+// drawing. After other modifiers (and Layer Style) those are run on that picture too. null: the pixels are read.
+function stkGrowMask(l, s) {
+  const at = fxPassAt, t = at && at.t, stack = l && l.fx && Array.isArray(l.fx.stack) ? l.fx.stack : [], i = stack.indexOf(s);
   if (!at || !at.plain || !l || !l.kind || t.b || t.c || t.a <= 0 || Math.abs(t.a - t.d) > 1e-6 * t.a) return null;
   const b = isBox(l) ? quadBounds(l) : l.kind === 'ink' ? inkBounds(l) : null;
   if (!b || !b.every(Number.isFinite)) return null;
-  const pad = 0.3, x = b[0] - pad, y = b[1] - pad, W = b[2] - b[0] + 2 * pad, H = b[3] - b[1] + 2 * pad;
+  if (!at.first && i < 0) return null;
+  const before = at.first ? [] : stack.slice(0, i).filter(x => x.type !== 'material');      // (a Material colours the shape it is given: slow, and nothing grows on it)
+  const room = at.first ? 0 : before.reduce((r, x) => r + (x.on !== false && x.type !== 'render' && !MOD3D_TYPES.has(x.type) ? fxListReach([x], l) : 0), 0) + (TGLayerFx.reach(layerFx(l).element) + TGLayerFx.reach(layerFx(l).layer)) * 2;
+  const pad = 0.3 + room, x = b[0] - pad, y = b[1] - pad, W = b[2] - b[0] + 2 * pad, H = b[3] - b[1] + 2 * pad;
   const ppu = Math.min(60, (fxLive.on ? GROW_PX_QUICK : GROW_PX) / Math.max(W, H)), w = Math.max(1, Math.ceil(W * ppu)), h = Math.max(1, Math.ceil(H * ppu));
   const g = stkCanvas(w, h).getContext('2d', { willReadFrequently: true });
   g.setTransform(ppu, 0, 0, ppu, -x * ppu, -y * ppu);
-  at.plain(g, { x: t.e + x * t.a, y: t.f + y * t.a, s: ppu / t.a });
+  if (at.first) at.plain(g, { x: t.e + x * t.a, y: t.f + y * t.a, s: ppu / t.a });
+  else {
+    const fx = l.fx;
+    l.fx = { ...fx, stack: before };
+    try { fxPaint(g, l, true, at.scopes, at.plain, 1, at.fill); } finally { l.fx = fx; fxPassAt = at; }
+  }
   const d = g.getImageData(0, 0, w, h).data, alpha = new Uint8ClampedArray(w * h);
   for (let i = 0; i < alpha.length; i++) alpha[i] = d[i * 4 + 3];
   // (where the crop's corner is, in units: the parts are drawn from it)
-  return { alpha, w, h, place: { x0: x - ((at.R[0] + at.x0 / at.s) - t.e) / t.a, y0: y - ((at.R[1] + at.y0 / at.s) - t.f) / t.a, ppu } };
+  return { alpha, w, h, place: { x0: x - ((at.R[0] + (at.x0 - at.ox) / at.s) - t.e) / t.a, y0: y - ((at.R[1] + (at.y0 - at.oy) / at.s) - t.f) / t.a, ppu } };
 }
 function stkGrowth(data, w, h, s, k, l) {
   const pad = Math.ceil(Math.max(w, h) * 0.25 + 4), W = w + 2 * pad, H = h + 2 * pad;
   // (read at a fixed size in layer units, at most GROW_PX px and 60 px a unit, as the layer's own Growth: the same parts at any
   // zoom; GROW_PX_QUICK while a value is dragged)
   const q = Math.min((fxLive.on ? GROW_PX_QUICK : GROW_PX) / Math.max(W, H), 60 / k), mw = Math.max(1, Math.round(W * q)), mh = Math.max(1, Math.round(H * q));
-  const src = stkFrom(data, w, h), own = stkGrowMask(l);
+  const src = stkFrom(data, w, h), own = stkGrowMask(l, s);
   let r;
   if (own) r = TGGrowth.grow(own.alpha, own.w, own.h, { ...own.place, x0: own.place.x0 + pad / k, y0: own.place.y0 + pad / k }, s.g);
   else {

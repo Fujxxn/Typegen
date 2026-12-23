@@ -144,6 +144,7 @@ function skeleton(alpha, w, h) {
     let first = -1;
     for (const [dx, dy] of N8) if (b[i + dy * W + dx]) { first = i + dy * W + dx; break; }
     seen[i] = 1;
+    if (first < 0) continue;      // (a dot of one pixel: no line. Walked from, it ran to the picture's corner: a bone right across the drawing)
     const r = walk(i, first, -1);
     branches.push({ idx: [i, ...r.idx], a: -1, b: -1, loop: true });
   }
