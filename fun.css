@@ -108,3 +108,25 @@ body.sk-drive { --fn-tape: var(--pl); --fn-tape-ink: var(--pl-ink); }
 #histTape p { margin: 0 4px; font-size: var(--fs-small); color: rgba(255, 255, 255, 0.72); } #histTape kbd { margin-right: 2px; } #histTape kbd:nth-of-type(3) { margin-left: 12px; }
 #histTape .ht-x { position: absolute; right: 12px; top: 11px; color: var(--pl-ink); } #histTape .ht-x:hover { background: color-mix(in srgb, var(--pl-ink) 20%, transparent); }
 @media (prefers-reduced-motion: reduce) { .fun-rack #matSeg *, #histTape * { animation: none !important; transition: none !important; } }
+
+/* ---------------- 3D mode and 3D Render: instruments (app-fun-3d.js) ---------------- */
+#fnDash { position: absolute; left: 18px; bottom: 18px; display: flex; align-items: flex-end; gap: 7px; pointer-events: none; transform-origin: 0 100%; transform: perspective(900px) rotateY(9deg) rotateX(5deg); font-variant-numeric: tabular-nums; }
+.dh { --hue: #c9ccd3; } [data-hue="blue"] { --hue: #2f97ff; } [data-hue="amber"] { --hue: #ffb20f; } [data-hue="lime"] { --hue: #9bd61a; }
+.sk-drive .dh[data-hue], .sk-drive #fnGauge { --hue: var(--pl-mark); }
+.dh { position: relative; display: grid; justify-items: center; align-content: end; min-width: 96px; height: 118px; padding: 0 10px 9px; color: #fff; background: linear-gradient(0deg, var(--hue) 0 5px, transparent 5px), linear-gradient(rgba(38, 40, 45, 0.93), rgba(26, 28, 33, 0.95)); clip-path: polygon(0 0, calc(100% - 20px) 0, calc(100% - 14px) 5px, 100% 5px, 100% 100%, 0 100%); box-shadow: inset 0 0 0 1.500px #fff; }
+.dh svg { stroke: none; stroke-width: 1; margin-bottom: 1px; }
+.dh b { font-size: var(--fs-head); line-height: 16px; font-weight: 600; } .dh small, .dg small { font-size: var(--fs-tiny); line-height: 12px; font-weight: 600; color: rgba(255, 255, 255, 0.72); }
+.dh-bowl { fill: #0f1115; stroke: #4a505d; stroke-width: 1.5; } .dh-tk { stroke: #d5d8df; stroke-width: 1.3; } .dh-pt { fill: var(--hue); } .dh-hub { fill: #2a2d34; stroke: #fff; stroke-width: 1.4; }
+.dh.flat { justify-items: start; min-width: 92px; padding-left: 14px; row-gap: 1px; } .dh.flat b { font-size: var(--fs-2xl); line-height: 21px; font-weight: 400; } .dh.flat small { margin-bottom: 6px; } .dh.flat small:last-child { margin-bottom: 2px; }
+.dh.wide { justify-items: start; min-width: 176px; height: 82px; padding-left: 14px; background: linear-gradient(0deg, #d5d8df 0 4px, transparent 4px), linear-gradient(rgba(38, 40, 45, 0.93), rgba(26, 28, 33, 0.95)); }
+.dh.wide em { max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; font-size: var(--fs-body); line-height: 16px; color: rgba(255, 255, 255, 0.8); } .dh.wide b { font-size: var(--fs-xl); line-height: 21px; font-weight: 500; }
+@media (max-width: 900px), (max-height: 520px) { #fnDash { display: none; } }
+#fnGauge { display: flex; flex: none; align-items: stretch; gap: 10px; margin: 10px 12px 4px; padding: 6px 10px 11px 6px; color: #fff; background: linear-gradient(0deg, var(--hue) 0 5px, transparent 5px), linear-gradient(#26282d, #1a1c21); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.85), 0 0 14px rgba(190, 225, 255, 0.16); clip-path: polygon(0 0, calc(100% - 40px) 0, calc(100% - 34px) 5px, 100% 5px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%); }
+#fnGauge canvas { flex: none; background: radial-gradient(circle at 50% 40%, #2d3038, #101216); }
+#fnGauge > div { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; align-content: space-evenly; }
+.dg { position: relative; display: grid; padding: 0 0 6px; font-variant-numeric: tabular-nums; } .dg b { font-size: var(--fs-2xl); line-height: 21px; font-weight: 400; }
+.dg::before, .dg[style]::after { content: ''; position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: repeating-linear-gradient(90deg, #565c69 0 3px, transparent 3px 5px); } .dg[style]::after { width: calc(100% * var(--k)); background: repeating-linear-gradient(90deg, var(--hue) 0 3px, transparent 3px 5px); }
+/* the panel's pages as tiles */
+.fun-dash #csStudio .cs-tabs { gap: 4px; padding: 0 12px; border-bottom: 0; } .fun-dash #csStudio .cs-tab { flex: 1; color: rgba(255, 255, 255, 0.78); background: linear-gradient(0deg, #565c69 0 3px, transparent 3px), #282b31; } .fun-dash #csStudio .cs-tab:hover { color: #fff; background: linear-gradient(0deg, #2f97ff 0 3px, transparent 3px), #363a43; }
+.fun-dash #csStudio .cs-tab.on { color: #fff; background: linear-gradient(0deg, #2f97ff 0 4px, transparent 4px), #3a4150; box-shadow: inset 0 0 0 1px #fff; } .fun-dash #csStudio .cs-tab.on::after { content: none; }
+.fun-dash #csStudio .cs-tab:nth-child(2).on { background: linear-gradient(0deg, #ffb20f 0 4px, transparent 4px), #3a4150; } .fun-dash #csStudio .cs-tab:nth-child(3).on { background: linear-gradient(0deg, #9bd61a 0 4px, transparent 4px), #3a4150; }

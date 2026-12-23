@@ -10429,6 +10429,20 @@
       essHistoryMenu(50, 50); checkpoint(); need(!TAPE.el, 'a new step leaves an old tape open');
       need(!$('.tp-combo'), 'the count of undos shows beside it'); skSet('play', false);
       res.funTape = 'ok';
+    } else if (scene === 'fun-3d') {
+      // Instruments for 3D (app-fun-3d.js): they say what the camera and the material are, take no pointer, and go when off
+      const need = (ok, msg) => { if (!ok) throw new Error('fun-3d: ' + msg); }, say = k => $(`#fnDash [data-g="${k}"]`).textContent;
+      T.setMode('3d'); await until(() => F3D && F3D.cam, 5000, 'the view did not open'); draw(); need(!$('#fnDash'), 'on under ?regress without being asked for');
+      skSet('play', true); await wait(60); need($('#fnDash') && getComputedStyle($('#fnDash')).pointerEvents === 'none', 'no instruments, or they take the pointer');
+      const M = TGCam3D.math, look = (dir, up) => { F3D.cam.rot = M.qLookAlong(dir, up); TGCam3D.update(F3D.cam); dashShow(); return say('head') + ' ' + say('pitch'); };
+      need(look([0, 1, 0], [0, 0, 1]) === '000° 0°' && look([1, 0, 0], [0, 0, 1]) === '090° 0°' && look([0, 0, -1], [0, 1, 0]) === '000° −90°', 'it does not say where the camera looks: ' + look([1, 0, 0], [0, 0, 1]));
+      const o = font.scene3d.objects[0]; F3D.active = o.id; dashShow(); need(say('name') === o.name && say('size') === '2.00 × 2.00 × 2.00', 'the object in hand: ' + say('size'));
+      skSet('dash', false); need(!$('#fnDash'), 'its switch leaves it on'); skSet('dash', true);
+      T.setMode('design'); const l = T.newTextLayer('GEM', 0, 0); T.insertLayer(l); T.selectLayer(l.id); csAddBoth(l); csRen(l).v.metal = 0.4; csOpen('look');
+      const fig = () => $$('#fnGauge .dg').map(e => e.textContent).join(' ');
+      need(/^40%Metallic/.test(fig()), 'the gauges: ' + fig()); for (const [t, w] of [['lights', /Lights?/], ['shape', /Depth/], ['picture', /Exposure/]]) { csGo(t); need(w.test(fig()), t + ': ' + fig()); }
+      skSet('play', false); csRefresh(); need(!$('#fnGauge'), 'not the plain panel again'); csClose();
+      res.fun3d = 'ok';
     } else if (scene === 'switchskin') {
       // the Arcade skin of the Switcher and the Variant Switcher (app-switchskin.js): the same card, keys, wheel and clicks
       const need = (ok, msg) => { if (!ok) throw new Error('switchskin: ' + msg); };
