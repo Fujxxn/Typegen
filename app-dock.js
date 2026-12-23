@@ -238,7 +238,7 @@ function applyPanels() {
     el.classList.toggle('floating', !isPeek);
     renderTabs(el, null);
     if (isPeek) { Object.assign(el.style, { left: '', top: '', width: '', height: '' }); continue; }
-    if (st.y < 0) { st.y = innerHeight - 290; st.x = Math.max(st.x, insets().l + 4); }     // (first placed: clear of the toolbar, the status strip and the left docks)
+    if (st.y < 0 && !el.hidden) { st.y = innerHeight - 290; st.x = Math.max(st.x, insets().l + 4); }     // (first placed: clear of the toolbar, the status strip and the left docks)
     const fw = st.w ? Math.min(st.w, innerWidth - 16) : 0, fh = st.h ? Math.min(st.h, innerHeight - TOP_H - 8) : 0;
     el.classList.toggle('collapsed', !!st.folded);
     // the whole window stays between the options bar and the status bar: pulled up if it would run past the bottom,
@@ -309,7 +309,7 @@ function togglePanel(id, open = !layout[id].open || winBehind(id)) {
   if (layout[id].open === open && !(open && winBehind(id))) return;
   layout[id].open = open;
   if (id === 'glyphs') peek = false;
-  if (open && homeless(id)) dockLikePreset(modePreset(font.mode), [id]);
+  if (open) for (const n of [modePreset(font.mode), 'Font', 'Lettering']) if (homeless(id)) dockLikePreset(n, [id]);      // (Preview in Design: as in Font, not over the other windows)
   if (open) { const at = slotOf(id); if (at) { at.slot.active = id; at.slot.folded = false; lastOpened = at.slot; } layout[id].folded = false; }      // (a tab brought to the front, unfolded)
   relayout();
   if (open) afterShow(id);

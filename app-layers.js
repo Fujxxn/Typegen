@@ -607,6 +607,9 @@ const ICON_ONLY = /^(align|justify|v(top|middle|bottom)$|str(in|mid|out)$|cap|jo
 const tools = (...b) => { const list = b.filter(Boolean); return mk('div', { className: 'ly-tools' + (list.some(x => x.dataset.ic && !ICON_ONLY.test(x.dataset.ic)) ? ' named' : '') }, ...list); };
 // the layer's effect object, created from its defaults the first time it is set
 const fxOf = (l, key, def) => (l[key] = { ...def, ...l[key] });
+// what ends or carries out a step says so in words on the step's bar (Done, Crop, Cancel): a small tick or cross at its end
+// was easily missed, and the step looked like one there was no way out of
+const barWord = (b, title) => { const w = /^(Done|Cancel|Crop|Apply|Erase)\b/.exec(title); if (w) b.dataset.label = w[1]; };
 // a number's name on the options bar: its word (Tolerance, Feather, Opacity), or with Icons only the letter or sign alone
 const tbWord = (sign, title) => { const s = mk('span', { textContent: sign }); s.dataset.word = title.replace(/^Brush size/, 'Size').split(/[ ,:(]/)[0]; return s; };
 const pxOf = v => Math.round(v * Z100) + 'px';
@@ -616,6 +619,9 @@ function renderProps() {
   if (in3d()) return m3dProps();      // (the 3D mode: only its scene's sections, app-mode3d.js)
   const l = currentLayer(), ink = l.kind === 'ink';
   const out = [], bd = selBoard();      // (an artboard selected: its settings are on the options bar, and the drawing layer's here were not its)
+  // several selected: the settings below are one layer's, so whose is said
+  const many = bd ? 0 : msIds().length, grp = many && typeof currentGroup === 'function' && currentGroup();
+  if (many) out.push(mk('div', { className: 'ly-many', textContent: `${grp ? `“${grp.name}”, ${many}` : many} layers selected. These settings are for “${l.name}” only.` }));
   if (l.adjust && !bd) out.push(adjProps(l));      // an adjustment layer: its settings only (app-adjust.js)
   for (const [k, title] of l.adjust || bd ? [] : LY_SECTIONS) {
     if ((k === 'vec' && !['vec', 'shape'].includes(l.kind)) || (k === 'tf' && l.kind !== 'media') || ((k === 'type' || k === 'letters') && l.kind !== 'text') || (k === 'stack' && !stkKind(l)) || (k === 'tatreez' && !(typeof tzOn === 'function' && tzOn(l)))) continue;

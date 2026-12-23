@@ -893,6 +893,8 @@ $('#shapeSeg').addEventListener('click', e => {
   checkpoint();
   font.style.shape = b.dataset.shape;
   syncInputs(); fontChanged();
+  // (it is how the squares of the grid are drawn: with none drawn a press seemed to do nothing)
+  if (!Object.values(font.glyphs).some(g => g.cells && g.cells.size)) toast(`“${b.dataset.label}” shows on letters drawn in squares, with the ${TOOL_INFO.pencil[0].split(' — ')[0]} tool. Pen and brush letters keep their own shape`, 5000);
 });
 
 let styleDirty = false;

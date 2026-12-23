@@ -404,7 +404,7 @@ function selBar() {
   if (!st) return;
   visBarPlace();
   const ready = !!st.embed, any = !!st.alpha;
-  const btn = (svg, label, title, run, off) => { const b = mk('button', { className: 'ly-tog', title, innerHTML: picSvg(svg) + (label ? `<span>${label}</span>` : ''), disabled: !!off }); b.setAttribute('aria-label', title); b.onclick = run; return b; };
+  const btn = (svg, label, title, run, off) => { const b = mk('button', { className: 'ly-tog', title, innerHTML: picSvg(svg) + (label ? `<span>${label}</span>` : ''), disabled: !!off }); b.setAttribute('aria-label', title); barWord(b, title); b.onclick = run; return b; };
   const msg = mk('span', { className: 'vis-msg', textContent: !ready ? visStep('selectEmbed', 'Reading the picture') + '…' : st.busy ? 'Working…' : 'Click the object · Alt+click to take away · drag a box' });
   visBar.replaceChildren(msg,
     btn('mask', '', 'Mask this layer (Enter)', () => selEnd('mask'), !any),
@@ -845,7 +845,7 @@ function eraseBar() {
   visBar.hidden = !st;
   if (!st) return;
   visBarPlace();
-  const btn = (svg, title, run, on, off) => { const b = mk('button', { className: 'ly-tog' + (on ? ' on' : ''), title, innerHTML: picSvg(svg), disabled: !!off }); b.setAttribute('aria-label', title); b.onclick = run; return b; };
+  const btn = (svg, title, run, on, off) => { const b = mk('button', { className: 'ly-tog' + (on ? ' on' : ''), title, innerHTML: picSvg(svg), disabled: !!off }); b.setAttribute('aria-label', title); barWord(b, title); b.onclick = run; return b; };
   const msg = mk('span', { className: 'vis-msg', textContent: st.busy ? 'Filling in… ' + Math.round((st.p || 0) * 100) + '%' : st.object ? 'Click the thing to erase' : 'Paint over what should go · Alt paints back · [ ] brush size' });
   visBar.replaceChildren(msg,
     btn('erase', 'Erase it (Enter)', eraseRun, false, st.busy),

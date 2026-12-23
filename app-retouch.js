@@ -172,7 +172,7 @@ function rtBar() {
   visBar.hidden = !st;
   if (!st) return;
   visBarPlace();
-  const btn = (svg, title, run, on, off, label) => { const b = mk('button', { className: 'ly-tog' + (on ? ' on' : ''), title, innerHTML: picSvg(svg) + (label ? `<span>${label}</span>` : ''), disabled: !!off }); b.setAttribute('aria-label', title); b.onclick = run; return b; };
+  const btn = (svg, title, run, on, off, label) => { const b = mk('button', { className: 'ly-tog' + (on ? ' on' : ''), title, innerHTML: picSvg(svg) + (label ? `<span>${label}</span>` : ''), disabled: !!off }); b.setAttribute('aria-label', title); barWord(b, title); b.onclick = run; return b; };
   if (st.mode === 'crop') return cropBar(st, btn);
   if (st.mode === 'scale') return scaleBar(st, btn);
   const painted = rtPainted(st);
