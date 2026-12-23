@@ -214,7 +214,11 @@ for (const [n, k] of [['exportPNG', 'PNG'], ['exportBoardPNG', 'PNG'], ['exportD
 // at the foot of the canvas, over a model's card (app-modeldl.js) when there is one
 function skFoot(el) {
   const b = cv.getBoundingClientRect(), m = $('#modelCard'), up = m && !m.hidden ? m.offsetHeight + 12 : 0;
-  el.style.left = Math.round(b.left + b.width / 2) + 'px'; el.style.bottom = Math.round(Math.max(12, innerHeight - b.bottom + 44) + up) + 'px';
+  el.style.bottom = Math.round(Math.max(12, innerHeight - b.bottom + 44) + up) + 'px';
+  // (in the middle, or to one side where it would lie over the layer in hand)
+  const s = insets(), w = (el.offsetWidth || 372) / 2, x0 = b.left + s.l + 60 + w, x1 = b.right - s.r - 12 - w, mid = b.left + b.width / 2, l = designing() && currentLayer(), q = l && layerBox(l), top = el.getBoundingClientRect().top;
+  const over = x => !!q && b.top + view.y + q[3] * view.z > top && b.top + view.y + q[1] * view.z < b.bottom ? Math.max(0, Math.min(x + w, b.left + view.x + q[2] * view.z) - Math.max(x - w, b.left + view.x + q[0] * view.z)) : 0;
+  el.style.left = Math.round([mid, ...(x1 > x0 ? [x0, x1] : [])].reduce((a, x) => (over(x) < over(a) - 1 ? x : a))) + 'px';
 }
 const dvHold = (kind, seed, o) => `<span class="dv-port" aria-hidden="true"><i></i></span><span class="dv-way"><span class="dv">${dvStick({ plastic: DV_KINDS[kind] || 'red', seed, pill: kind, keys: ['', ''], ...o })}<span class="dv-key" style="${dvKeyAt(2, 0)}"></span><span class="dv-key" style="${dvKeyAt(2, 1)}"></span></span></span>`;
 const dvHead = (el, text) => { if (el._t === text) return; el._t = text; el.setAttribute('d', skTypeFit(text, { h: 56, k: 0.6, r: 10, gap: 12, x: 262, y: 130 }, 280).d); };
@@ -248,6 +252,12 @@ function dvCount(job) {
 /* ----- the file is there ----- */
 let dvEl = null;
 function dvGone() { clearTimeout(DV.done); if (dvEl) dvEl.hidden = true; }
+// (work goes on: a press, a key, a turn of the wheel or something dropped puts the picture and the tag away. They lay over a picture
+// just dropped at the foot of the canvas for almost three seconds)
+for (const type of ['pointerdown', 'keydown', 'wheel', 'drop']) addEventListener(type, e => {
+  if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
+  dvGone(); for (const t of document.querySelectorAll('.tp-tag')) t.remove();
+}, { capture: true, passive: true });
 function dvDone(kind, size, name) {
   if (!dvEl) { dvEl = skEl('div', { id: 'driveDone', hidden: true }); dvEl.setAttribute('aria-hidden', 'true'); document.body.append(dvEl); }      // (said by the toast: this is its picture)
   dvEl.className = 'dv-hold in';

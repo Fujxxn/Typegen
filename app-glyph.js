@@ -70,6 +70,7 @@ const glyphActions = {
     checkpoint();
     shiftGlyph(g, -Math.floor(b.x0), 0);
     g.adv = clamp(Math.ceil(b.x1 - Math.floor(b.x0)) + 1, 1, 60);
+    stepIdle();                       // (it fits already: no step)
     fitView();
   },
   flipH() {
@@ -114,6 +115,7 @@ const glyphActions = {
     }
     checkpoint();
     font.glyphs[curCp] = { adv: o.adv, cells: new Set(o.cells), strokes: o.strokes, paths: o.paths || [], label };
+    stepIdle();                       // (the same drawing, or nothing on nothing: no step)
     fitView();
   },
   trace() {

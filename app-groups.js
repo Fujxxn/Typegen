@@ -23,6 +23,9 @@ function groupChain(x) {
 }
 const rootGroup = l => groupChain(l)[0] || null;
 const inGroup = (l, id) => !!l.group && groupChain(l).some(g => g.id === id);
+// can this layer be clipped: is there one below it, in its own group (the lowest of a group is always drawn whole: groupsTogether)
+const clipRoom = l => { const i = layerIndex(l.id); return i > 0 && (!l.group || inGroup(font.design.layers[i - 1], l.group)); };
+const CLIP_NONE = l => (l && l.group ? 'The lowest layer of a group has nothing below it in the group to clip to' : 'The bottom layer has nothing below it to clip to');
 const groupLayers = id => (font.design.groups && font.design.groups.length ? font.design.layers.filter(l => inGroup(l, id)) : []);
 function groupBounds(id) { return boundsOf(groupLayers(id)); }
 function boundsOf(ls) {
@@ -498,7 +501,7 @@ renderLyTop = function () {
       pSlider('opacity', 'Opacity', 0, 100, 1, () => Math.round(g.opacity * 100), v => { const x = groupById(g.id); if (x) x.opacity = v / 100; }, pct, 100));
     return;
   }
-  const bottom = layerIndex(l.id) === 0;
+  const bottom = !clipRoom(l);
   lyTop.replaceChildren(
     pSelect('blend', 'Blend mode', BLENDS, () => l.blend || 'source-over', v => { for (const x of all()) if (v === 'source-over') delete x.blend; else x.blend = v; }),
     pSlider('opacity', 'Opacity', 0, 100, 1, () => Math.round(l.opacity * 100), v => { for (const x of all()) x.opacity = v / 100; }, pct, 100),
@@ -730,7 +733,7 @@ function distributeSel(axis, space) {
   if (us.length < 3) return toast('Select three or more layers to distribute');
   checkpoint();
   us.sort((a, b) => mid(a) - mid(b));
-  const n = us.length, move = (u, d) => { if (Math.abs(d) > 1e-9) shiftLayers(u.ls, i ? 0 : d, i ? d : 0); };
+  const n = us.length, far = Math.max(...us.map(u => u.b[i + 2])) - Math.min(...us.map(u => u.b[i])), move = (u, d) => { if (Math.abs(d) > far * 1e-6) shiftLayers(u.ls, i ? 0 : d, i ? d : 0); };
   if (space) {
     const lo = Math.min(...us.map(u => u.b[i])), hi = Math.max(...us.map(u => u.b[i + 2])), gap = (hi - lo - us.reduce((s, u) => s + u.b[i + 2] - u.b[i], 0)) / (n - 1);
     let at = lo;
@@ -961,7 +964,7 @@ function layerMenuItems(short) {
   if (!designing()) return [];
   const g = currentGroup(), ls = selLayers(), l = currentLayer(), n = ls.length, many = n > 1 || !!g, o = lmTarget(), m = o && o.userMask, ing = g || groupById(l.group);
   const sub = items => Object.assign(ev => { const x = cmdAt[0], y = cmdAt[1]; setTimeout(() => openPop(items, x, y, false, 'layerSub'), 0); }, { items });
-  const hidden = ls.every(x => !x.visible), locked = ls.every(x => x.locked), clipOk = !g && layerIndex(ls[0].id) > 0, mp = mergePlan();
+  const hidden = ls.every(x => !x.visible), locked = ls.every(x => x.locked), clipOk = !g && clipRoom(ls[0]), mp = mergePlan();
   const clipPre = () => { const all = font.design.layers, i = all.indexOf(ls[0]); return [...(i > 0 ? [all[i - 1].id] : []), ...ls.map(x => x.id)]; };
   return [
     !short && { label: 'New layer', fold: 'New', kbd: 'Ctrl Shift N', run: addInkLayer },
@@ -1008,7 +1011,8 @@ function clipSaid(l = currentLayer()) {
 }
 function clipSel() {
   const ls = selLayers(), off = ls.every(l => l.clip);
-  if (currentGroup() || layerIndex(ls[0].id) <= 0) return;
+  if (currentGroup()) return;
+  if (!clipRoom(ls[0])) return toast(CLIP_NONE(ls[0]));
   checkpoint();
   for (const l of ls) if (off) delete l.clip; else l.clip = true;
   clipSaid();

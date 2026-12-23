@@ -1031,7 +1031,7 @@ $$('input[data-style]').forEach(el => {
     font.style[k] = el.type === 'checkbox' ? el.checked : +el.value;
     syncInputs(); styleChanged();
   });
-  el.addEventListener('change', () => { if (styleDirty && hist.length && hist[hist.length - 1] === serialize()) stepBack(); styleDirty = false; });      // (back where it was: no step)
+  el.addEventListener('change', () => { if (styleDirty && stepSame()) stepBack(); styleDirty = false; });      // (back where it was: no step)
 });
 
 $('#pvText').addEventListener('input', drawPreview);

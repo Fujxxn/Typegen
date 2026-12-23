@@ -148,6 +148,7 @@ function deckShow() {
   if (DECK.el && DECK.el.open) return deckHide();
   if (document.querySelector('dialog[open]') || EXP && drag) return;
   closePop(); if (typeof cmdClose === 'function' && !cmdBox.hidden) cmdClose();
+  if (typeof SeedLib !== 'undefined') SeedLib.close();      // (it lies over the board, and a press on it took the board's keys: Esc no longer closed it)
   DECK.back = document.activeElement;
   deckBuild();
   deckFill();
@@ -155,6 +156,8 @@ function deckShow() {
   deckFit();
   (DECK.el.querySelector(`[data-tile="${DECK.at || (designing() ? 'design' : font.mode)}"]`) || DECK.el.querySelector('.dk')).focus();
 }
+// Esc from outside it closes the board too (the focus is on nothing once a label or a picture has been pressed)
+addEventListener('keydown', e => { if (e.key !== 'Escape' || !DECK.el || !DECK.el.open || DECK.el.contains(e.target)) return; e.preventDefault(); e.stopImmediatePropagation(); deckHide(); }, true);
 function deckHide() {
   if (!DECK.el || !DECK.el.open) return;
   DECK.at = document.activeElement?.dataset?.tile || DECK.at;

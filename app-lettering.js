@@ -473,7 +473,7 @@ $('#wordIn').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.
 const gesture = el => { if (!el._g) { el._g = true; checkpoint(); } };
 // a slider let go: the keyboard is the canvas's again. One moved with the arrow keys keeps it: the second press moved the drawing
 const letGo = el => { if (!kbdMode()) el.blur(); };
-const gestureEnd = el => { if (el._g && hist.length && hist[hist.length - 1] === serialize()) stepBack(); el._g = false; letGo(el); };      // (back where it was: no step)
+const gestureEnd = el => { if (el._g && stepSame()) stepBack(); el._g = false; letGo(el); };      // (back where it was: no step)
 $('#wordSpacing').addEventListener('input', e => { gesture(e.target); piece().spacing = +e.target.value; layoutPiece(); pieceChanged(); });
 $('#wordSpacing').addEventListener('change', e => gestureEnd(e.target));
 $('#wordFamily').addEventListener('change', e => {

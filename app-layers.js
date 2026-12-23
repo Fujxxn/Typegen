@@ -636,7 +636,7 @@ let propGesture = false;
 let propStep = 0;                       // (histN of the step a gesture took; 0: none)
 const propStart = () => { if (!propGesture) { propGesture = true; const n = histN; checkpoint(); propStep = histN > n ? histN : 0; if (typeof cueProps === 'function') cueProps(); } };      // (cueProps: the layers it changes lit, app-cues-tools.js)
 const propEnd = () => {
-  if (propGesture && propStep && propStep === histN && hist.length && hist[hist.length - 1] === serialize()) { stepBack(); }      // (dragged away and back, or against its end: nothing to undo)
+  if (propGesture && propStep && propStep === histN && stepSame()) { stepBack(); }      // (dragged away and back, or against its end: nothing to undo)
   propGesture = false; propStep = 0; scheduleSave(); layersSoon();
 };
 // (a number typed as it already was, or typed and typed back: the browser reports no change, so the step was never closed, and

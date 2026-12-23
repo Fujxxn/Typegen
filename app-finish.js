@@ -695,7 +695,7 @@ function endDrag(ev) {
   // a click that only picked or missed (a point, a guide, the frame's edge, the eraser on nothing) is no step: Undo then seemed dead
   // (Ironwork's Fill outside a gap, or a Gate with no box, makes nothing: said, and no step either)
   if (ironNone) toast(ironNone === 'gate' ? 'Drag a box from corner to corner: the gate fills it' : ironNone === 'fill' ? 'No gap here: click inside a frame, an arch or closed ironwork' : 'No room for that piece here');
-  if ((ironNone || CLICK_ONLY.has(d.k)) && hist.length && hist[hist.length - 1] === serialize()) stepBack();
+  if ((ironNone || CLICK_ONLY.has(d.k)) && stepSame()) stepBack();
   ironNone = '';
   glyphChanged();
 }
