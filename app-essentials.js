@@ -195,7 +195,7 @@ function essKeepUnread(data) {
 // It holds some 5 million characters; a design with one scanned model passes that, and then nothing done after was there at the
 // next start. Such work is kept in the pictures' store instead, with a mark in localStorage that it is the latest (BIG_KEY: taken
 // away when the work fits again).
-const BIG_KEY = LS_KEY + '.big', BIG_ID = 'work:big', BIG = { on: false, next: null, why: null, busy: false, kept: null };
+const BIG_KEY = LS_KEY + '.big', BIG_ID = 'work:big', BIG = { on: false, next: null, why: null, busy: false, kept: null, other: null };      // (other: the other window's work being read, bigOther)
 const bigThere = () => { try { return (BIG.on = !!localStorage.getItem(BIG_KEY)); } catch (e) { return false; } };
 function bigSave(text, why) {
   BIG.next = text; BIG.why = why;
@@ -203,6 +203,7 @@ function bigSave(text, why) {
   BIG.busy = true;
   (async () => {
     try {
+      if (BIG.other) { await BIG.other; keepOther(); }
       while (typeof BIG.next === 'string') {
         const t = BIG.next;
         BIG.next = null;
@@ -227,7 +228,7 @@ function bigOver() {
   if (!BIG.on) return;
   BIG.on = false; BIG.kept = null;
   try { localStorage.removeItem(BIG_KEY); } catch (e) { /* storage off */ }
-  mediaStore('readwrite', s => s.delete(BIG_ID)).catch(() => {});
+  Promise.resolve(BIG.other).then(() => { keepOther(); if (!BIG.on && !BIG.busy) return mediaStore('readwrite', s => s.delete(BIG_ID)); }).catch(() => {});
 }
 // for a reload that must lose nothing: true when t is kept, null while it is being stored, false when it cannot be
 function bigNow(t, why) {
@@ -257,10 +258,19 @@ async function bigOpen() {
   saveHold = false;
   if (savePending) scheduleSave();
 }
+// everything done is kept, or nothing more can be: for the desktop program, which asks before it closes or reloads (desktop/main.js)
+window.typegenSettle = async () => {
+  const till = performance.now() + 4000;
+  if (savePending && !drag && !saveRisk()) saveWork();
+  while ((BIG.busy || mediaComes.size) && performance.now() < till) await new Promise(r => setTimeout(r, 30));
+  if (savePending && !saveRisk()) saveWork();      // (a picture that was still being stored: in now)
+  while (BIG.busy && performance.now() < till) await new Promise(r => setTimeout(r, 30));
+};
 // another window kept its work there, or no longer does
 function bigOther(on) {
   BIG.on = on; BIG.kept = null;
-  if (on) mediaStore('readonly', s => s.get(BIG_ID)).then(r => { if (r && typeof r.work === 'string') otherWork = r.work; }).catch(() => {});
+  if (!on) return;
+  const p = BIG.other = mediaStore('readonly', s => s.get(BIG_ID)).then(r => { if (r && typeof r.work === 'string') otherWork = r.work; }).catch(() => {}).then(() => { if (BIG.other === p) BIG.other = null; });
 }
 let essBackedAt = 0;
 setInterval(() => { if (essChanges !== essBackedAt && !/[?&]regress/.test(location.search)) { essBackedAt = essChanges; essSnapshot('auto', true); } }, 5 * 60e3);

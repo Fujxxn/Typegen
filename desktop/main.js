@@ -85,7 +85,15 @@ function createWindow() {
 
   const keep = () => { if (!win.isMaximized() && !win.isMinimized() && !win.isFullScreen()) state.bounds = win.getBounds(); state.maximized = win.isMaximized(); };
   win.on('resize', keep); win.on('move', keep);
-  win.on('close', () => { keep(); saveState(); });
+  // Closing waits for the page to have kept the last change and the pictures on their way into its store (typegenSettle, app-essentials.js):
+  // a page that goes while it writes a big project lost what was done last. Never for long, and not for a page that answers no more
+  let settled = false;
+  win.on('close', e => {
+    keep(); saveState();
+    if (settled || win.webContents.isCrashed()) return;
+    e.preventDefault();
+    settle().then(() => { settled = true; if (win) win.close(); });
+  });
   win.on('closed', () => { win = null; });
   win.on('page-title-updated', e => e.preventDefault());   // the title stays "Typegen"
 
@@ -98,11 +106,15 @@ function createWindow() {
   win.webContents.on('before-input-event', (e, input) => {
     if (input.type !== 'keyDown' || input.alt || input.meta) return;
     if (input.key === 'F12' || (input.control && input.shift && input.key.toUpperCase() === 'I')) { win.webContents.toggleDevTools(); e.preventDefault(); }
-    else if (input.key === 'F5' && !input.shift) { win.webContents.reload(); e.preventDefault(); }
+    else if (input.key === 'F5' && !input.shift) { e.preventDefault(); settle().then(() => { if (win) win.webContents.reload(); }); }
     else if (input.key === 'F11') { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); }
   });
   return win;
 }
+const settle = () => Promise.race([
+  win.webContents.executeJavaScript('window.typegenSettle ? window.typegenSettle() : 0').catch(() => 0),
+  new Promise(done => setTimeout(done, 5000)),
+]);
 const loadApp = () => win && win.loadFile(path.join(ROOT.dir, 'index.html'));
 
 /* ---------------- saving: every download the app starts (project, .otf, PNG) asks where, in a native dialog ---------------- */

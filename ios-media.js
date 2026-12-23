@@ -4,7 +4,7 @@
    - HEIC / HEIF (photos since iOS 11, also .heics bursts: the main picture) -> JPEG (PNG when it has see-through parts),
      decoded by heic-to (libheif in WebAssembly, vendor/heic-to.iife.js, LGPL-3), loaded only the first time one comes;
    - DNG (ProRAW): the largest JPEG preview the file carries, turned the way the photo was taken;
-   - TIFF (uncompressed, PackBits, or with JPEG inside): decoded here;
+   - TIFF (uncompressed, PackBits, LZW, or with JPEG inside): decoded here;
    - MOV (QuickTime) from the camera plays as it is; HEVC video needs the computer's own HEVC decoder (isHevc says so);
    - a Portrait photo's own depth map (its HEIF depth / disparity item, read by heif + heifDepth, decoded by the same
      reader: photoDepth) becomes the picture's depth at import, so the depth model never runs for it;
@@ -219,7 +219,7 @@
         const so = tags[273] || tags[324] || [], sc = tags[279] || tags[325] || [];
         const img = { w: (tags[256] || [0])[0], h: (tags[257] || [0])[0], comp: (tags[259] || [1])[0], photo: (tags[262] || [2])[0],
           bits: (tags[258] || [8])[0], spp: (tags[277] || [1])[0], rps: (tags[278] || [0])[0], planar: (tags[284] || [1])[0], pred: (tags[317] || [1])[0],
-          strips: so.map((o, i) => [o, sc[i] || 0]).filter(s => s[0] + s[1] <= b.length), sub: !!sub,
+          strips: so.map((o, i) => [o, sc[i] || 0]).filter(s => s[0] + s[1] <= b.length), sub: !!sub, tiled: !!tags[324],
           jpeg: tags[513] && tags[514] && tags[513][0] + tags[514][0] <= b.length ? [tags[513][0], tags[514][0]] : null };
         if (img.w && img.h) out.images.push(img);
         for (const s of tags[330] || []) walk(s, true, depth + 1);
@@ -238,15 +238,38 @@
     }
     return list.sort((p, q) => q.px - p.px || q.at[1] - p.at[1]).map(p => p.at);
   }
-  // A plain TIFF picture as RGBA: 8-bit grey, RGB or RGBA, uncompressed or PackBits, chunky. null for anything else.
+  // one LZW strip (codes from the high bit, 9 to 12 bits, each width left one code early, as TIFF has it) into out from at; → how
+  // many bytes were written
+  function lzw(b, o, n, out, at) {
+    const from = new Uint16Array(4096), last = new Uint8Array(4096), len = new Uint16Array(4096), first = new Uint8Array(4096), end = o + n, a0 = at;
+    for (let i = 0; i < 256; i++) { last[i] = first[i] = i; len[i] = 1; }
+    let next = 258, bits = 9, hold = 0, have = 0, prev = -1;
+    while (at < out.length) {
+      while (have < bits && o < end) { hold = ((hold << 8) | b[o++]) & 0xffffff; have += 8; }
+      if (have < bits) break;
+      const c = (hold >> (have - bits)) & ((1 << bits) - 1);
+      have -= bits;
+      if (c === 257) break;
+      if (c === 256) { next = 258; bits = 9; prev = -1; continue; }
+      if (c >= next && !(c === next && prev >= 0)) break;      // (damaged: what came before it is kept)
+      if (prev >= 0 && next < 4096) { from[next] = prev; first[next] = first[prev]; len[next] = len[prev] + 1; last[next] = c === next ? first[prev] : first[c]; next++; }
+      for (let k = c, p = at + len[c] - 1; p >= at; p--) { if (p < out.length) out[p] = last[k]; k = from[k]; }
+      at += len[c];
+      prev = c;
+      if (next + 1 >= 1 << bits && bits < 12) bits++;
+    }
+    return Math.min(at, out.length) - a0;
+  }
+  // A plain TIFF picture as RGBA: 8-bit grey, RGB or RGBA, uncompressed, PackBits or LZW (Photoshop's, with or without its predictor), chunky. null for anything else.
   function tiffRGBA(t, bytes) {
     const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-    const im = t.images.filter(x => !x.sub && x.bits === 8 && (x.comp === 1 || x.comp === 32773) && x.planar === 1 && (x.photo <= 2) && x.strips.length)
+    const im = t.images.filter(x => !x.sub && x.bits === 8 && (x.comp === 1 || x.comp === 32773 || x.comp === 5) && x.planar === 1 && !x.tiled && (x.photo <= 2) && x.strips.length)
       .sort((p, q) => q.w * q.h - p.w * p.h)[0];
     if (!im) return null;
     const spp = im.spp, raw = new Uint8Array(im.w * im.h * spp);
-    let at = 0;
+    let at = 0, got = 0;
     for (const [o, n] of im.strips) {
+      if (im.comp === 5) { got += lzw(b, o, n, raw, at); at = im.rps ? at + im.rps * im.w * spp : got; continue; }      // (a damaged strip costs its own rows)
       if (im.comp === 1) { const part = b.subarray(o, o + n); raw.set(part.subarray(0, Math.min(part.length, raw.length - at)), at); at += part.length; continue; }
       for (let i = o, end = o + n; i < end && at < raw.length;) {      // PackBits
         const c = (b[i++] << 24) >> 24;
@@ -254,6 +277,8 @@
         else if (c !== -128) { raw.fill(b[i++], at, Math.min(raw.length, at + 1 - c)); at += 1 - c; }
       }
     }
+    if (im.comp === 5 && !got) return null;
+    if (im.comp === 5 && im.pred === 2) for (let y = 0; y < im.h; y++) for (let i = y * im.w * spp + spp, e = (y + 1) * im.w * spp; i < e; i++) raw[i] = (raw[i] + raw[i - spp]) & 255;      // (each value kept as the step from the one before it)
     const rgba = new Uint8ClampedArray(im.w * im.h * 4);
     for (let p = 0; p < im.w * im.h; p++) {
       const s = p * spp, d = p * 4;

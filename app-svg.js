@@ -31,8 +31,8 @@ function svgSave(text, name, what) {
 
 /* ----- design mode ----- */
 
-const svgVector = l => !maskOn(l) && !!kindHook(l, 'svgPath') && filterOf(l, 1) === 'none' && !fxWants(l) && !(l.behind && l.behind.on);
-const svgD = l => (kindHook(l, 'svgPath') || { d: '' }).d, svgRule = l => (kindHook(l, 'svgPath') || { rule: 'nonzero' }).rule;      // (a live shape: its contours, app-shapes.js)      // (Layer Style beyond a plain shadow and outline: a picture)
+const svgVector = l => !maskOn(l) && !(l.kind === 'ink' && tzOn(l) && tzLookOf(l).look === 'stitched') && !!kindHook(l, 'svgPath') && filterOf(l, 1) === 'none' && !fxWants(l) && !(l.behind && l.behind.on);
+const svgD = l => (kindHook(l, 'svgPath') || { d: '' }).d, svgRule = l => (kindHook(l, 'svgPath') || { rule: 'nonzero' }).rule;      // (a live shape: its contours, app-shapes.js)      // (Layer Style beyond a plain shadow and outline, or a Tatreez piece as it is stitched: a picture)
 const svgMode = b => { const m = TGBlend.NEAREST[b] || b; return m === 'source-over' ? 'normal' : m; };      // (CSS has no more: the nearest)
 const svgBlend = l => (l.blend && l.blend !== 'source-over' ? ` style="mix-blend-mode:${svgMode(l.blend)}"` : '');
 
