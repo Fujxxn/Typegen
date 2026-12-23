@@ -4726,7 +4726,7 @@
         if (scene === 'export-later-pdf') { res.ok = true; return done(); }
         await open(); const n = got.length;
         exportPNG(4); await wait(30); said.length = 0; exportPNG(1); need(/^Still exporting/.test(said[0] || ''), 'a second export is not refused: ' + said);
-        await until(() => !card.hidden, 'no card'); need(/^Exporting… \d of \d/.test(card.textContent), 'the card: ' + card.textContent);
+        await until(() => !card.hidden, 'no card'); await until(() => /^Exporting… \d of \d/.test(card.textContent), 8000, 'the card never said how far it is');      // (it shows a moment before the first count)
         document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await until(() => !EXP, 'Esc does not stop it'); need(card.hidden && said.includes('Export cancelled'), 'stopped: ' + said);
         essCopyPicture(); await until(() => !card.hidden, 'no card for a copy'); card.click(); await until(() => !EXP, 'a click does not stop it'); await wait(300); need(got.length === n && !essGrab, 'a stopped export made a file');
         expLater = false; const was = await file(() => exportPNG(2)); expLater = true;
