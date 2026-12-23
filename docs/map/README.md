@@ -113,8 +113,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `heavyfont.js` | 179 | [heavyfont.md](heavyfont.md) | Typegen: fonts with enormous glyphs (traced textures, sigil letters: ten thousand points a letter and more). The browser takes seconds to m… |
 | `fontfeat.js` | 117 | [fontfeat.md](fontfeat.md) | Typegen: OpenType features of a font file. A canvas has no font-feature-settings, so a feature that is off by default (discretionary ligatu… |
 | `app-fonts.js` | 238 | [app-fonts.md](app-fonts.md) | Typegen app: installed fonts. Every font on the computer, for text layers: the list, each face loaded from its own file when it is first wa… |
-| `app-text.js` | 2051 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
-| `app-colours.js` | 299 | [app-colours.md](app-colours.md) | Typegen app: the Colours window of design mode. A colour area (saturation across, brightness up), a hue strip, a hex field and H S B / R G … |
+| `app-text.js` | 2078 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
+| `app-colours.js` | 302 | [app-colours.md](app-colours.md) | Typegen app: the Colours window of design mode. A colour area (saturation across, brightness up), a hue strip, a hex field and H S B / R G … |
 | `app-status.js` | 283 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
 | `app-media.js` | 566 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
 | `app-depth.js` | 136 | [app-depth.md](app-depth.md) | Typegen app: depth for pictures. Each still picture file (media id) can get one depth map (TGDepth in depth.js: how near each pixel is, 1 =… |
@@ -859,21 +859,21 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-text.js
 
-- 10–2051  text layers  _(2042 lines)_
+- 10–2078  text layers  _(2069 lines)_
   - 819–1107  part of a text: letters with settings of their own  _(289 lines)_
   - 1108–1189  warped letters: drawn once, laid down in slices  _(82 lines)_
   - 1190–1370  warped letters kept  _(181 lines)_
   - 1371–1514  the background: a panel behind the text  _(144 lines)_
   - 1515–1641  typing on the canvas  _(127 lines)_
   - 1642–1837  the caret: where each place between the letters is drawn  _(196 lines)_
-  - 1838–1880  the options bar while the Text tool is in hand or a text layer is selected  _(43 lines)_
-  - 1881–2051  the Dynamic Text bar: its settings beside the selected text, on the canvas  _(171 lines)_
+  - 1838–1906  the options bar while the Text tool is in hand or a text layer is selected  _(69 lines)_
+  - 1907–2078  the Dynamic Text bar: its settings beside the selected text, on the canvas  _(172 lines)_
 
 ### app-colours.js
 
-- 11–299  colours  _(289 lines)_
+- 11–302  colours  _(292 lines)_
   - 26–84  colour maths, and what the area is showing  _(59 lines)_
-  - 85–299  the window  _(215 lines)_
+  - 85–302  the window  _(218 lines)_
 
 ### app-status.js
 

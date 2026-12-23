@@ -770,14 +770,14 @@ function renderProps() {
   const out = [], bd = selBoard();      // (an artboard selected: its settings are on the options bar, and the drawing layer's here were not its)
   // several selected: the settings below are one layer's, so whose is said
   const many = bd ? 0 : msIds().length, grp = many && typeof currentGroup === 'function' && currentGroup();
-  const shapes = many && ['vec', 'shape'].includes(l.kind) ? vecAll(l).length : 0;
-  if (many) out.push(mk('div', { className: 'ly-many', textContent: `${grp ? `“${grp.name}”, ${many}` : many} layers selected. ${shapes > 1 ? `Fill and stroke are for the ${shapes} shapes, the rest` : 'These settings are'} for “${l.name}” only.` }));
+  const shapes = many && ['vec', 'shape'].includes(l.kind) ? vecAll(l).length : 0, texts = many && textTarget() ? textAll(textTarget()).length : 0;
+  if (many) out.push(mk('div', { className: 'ly-many', textContent: `${grp ? `“${grp.name}”, ${many}` : many} layers selected. ${grp ? 'Colour goes' : 'Opacity, blend and colour go'} to all that have ${grp ? 'one' : 'them'}. ${texts > 1 ? `Font, size, spacing and alignment are for the ${texts} texts. ` : ''}${shapes > 1 ? `Fill and stroke are for the ${shapes} shapes. ` : ''}The rest is for “${l.name}” only.` }));
   if (bd) out.push(boardProps(bd));      // (app-boards.js)
   if (l.adjust && !bd) out.push(adjProps(l));      // an adjustment layer: its settings only (app-adjust.js)
   for (const [k, title] of l.adjust || bd ? [] : LY_SECTIONS) {
     if ((k === 'vec' && !['vec', 'shape'].includes(l.kind)) || (k === 'wild' && (l.kind !== 'wild' || l.locked)) || (k === 'tf' && l.kind !== 'media') || ((k === 'type' || k === 'letters') && l.kind !== 'text') || (k === 'stack' && !stkKind(l)) || (k === 'tatreez' && !(typeof tzOn === 'function' && tzOn(l)))) continue;
     const folded = lyFolded.has(k), head = propHead(k, title, k);
-    out.push(mk('section', { className: 'ly-sec2' }, head, ...(folded ? [] : [mk('div', { className: 'ly-pbody' + (k === 'stack' ? ' stk-list' : '') }, ...(k === 'stack' ? stackRows(l) : sectionRows(k, l, ink)))])));
+    out.push(mk('section', { className: 'ly-sec2' }, head, ...(folded ? [] : [mk('div', { className: 'ly-pbody' + (k === 'stack' ? ' stk-list' : '') }, ...(k === 'stack' ? stackRows(l) : sectionRows(k, k === 'type' && many ? textMany(l) : l, ink)))])));
   }
   if (typeof f3dPropSections === 'function' && !bd) out.push(...f3dPropSections(l));      // (a 3D frame's own sections: app-frame3d-props.js)
   lyProps.replaceChildren(...out);

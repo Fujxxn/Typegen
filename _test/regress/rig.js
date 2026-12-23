@@ -4908,6 +4908,19 @@
         ev(row('.ly-grp'), 'dragover'); await wait(300); ev(row('.ly-grp'), 'dragover'); await wait(500); need(g().open && row('.ly-row[data-id="Oa1"]'), 'the group did not open under a row resting on it');
         ev(row('.ly-row[data-id="Oa1"]'), 'dragover'); ev(row('.ly-row[data-id="Oa1"]'), 'drop'); await wait(60); need(layerById('Oa3').group === 'Gg1' && T.design.layers[0].id === 'Oa3', 'the row was not dropped at its place in the group: ' + T.design.layers.map(l => l.id + l.group));
       }
+      {   // several layers selected: what they share goes to all of them, in one undo step, and Properties says so
+        const tx = (id, more) => ({ ...base, id, kind: 'text', name: id, text: id, color: '#222222', family: 'Inter, sans-serif', size: 2, weight: 400, x: 0, y: 0, align: 'left', ...more });
+        await open([tx('Oa1'), tx('Oa2', { y: 6, family: 'Georgia, serif' }), { ...base, id: 'Oq', kind: 'vec', name: 'q', color: '#ff0000', x: 9, y: 0, w: 4, h: 4, vec: { t: 'rect', r: [0, 0, 0, 0] } }, tx('Oa3', { y: 12, locked: true })]);
+        if (!layout.props.open) T.togglePanel('props'); msSet(['Oa1', 'Oa2', 'Oq', 'Oa3'], 'Oa1'); renderProps(); await wait(60);
+        const a = () => layerById('Oa1'), b = () => layerById('Oa2'), q = () => layerById('Oq'), c = () => layerById('Oa3'), one = (n, m) => need(hist.length === n + 1, m + ': not one undo step: ' + (hist.length - n));
+        need(/2 texts/.test($('#lyProps .ly-many').textContent) && /Opacity, blend and colour/.test($('#lyProps .ly-many').textContent), 'it is not said: ' + $('#lyProps .ly-many').textContent);
+        let n = hist.length; setText({ size: 3 }); one(n, 'size'); need(a().size === 3 && b().size === 3 && c().size === 2 && b().family === 'Georgia, serif', 'the size of all texts');
+        n = hist.length; setText({ family: 'Arial, sans-serif', align: 'center' }); one(n, 'font'); need(/Arial/.test(b().family) && b().align === 'center' && c().align === 'left' && !q().family, 'font and alignment of all texts');
+        ui.textBar = false; renderProps(); ui.textBar = true; const lead = $('#lyProps input[aria-label^="Line height"]'); need(lead, 'no line height'); n = hist.length; lead.value = 200; lead.dispatchEvent(new Event('input')); lead.dispatchEvent(new Event('change')); one(n, 'line height'); need(a().leading === 2 && b().leading === 2, 'line height: ' + [a().leading, b().leading]);
+        n = hist.length; colourTarget = 'fill'; applyColour('#0a8f55'); one(n, 'colour'); need([a(), b(), q()].every(l => l.color === '#0a8f55') && c().color === '#222222', 'a colour of all');
+        msSet(['Oq', 'Oa1', 'Oa2'], 'Oq'); need(textTarget() && textTarget().kind === 'text' && !textBar.hidden, 'a shape in hand with texts selected: no text settings');
+        undo(); need(a().color === '#222222' && q().color === '#ff0000', 'undo did not take the colour off all of them');
+      }
       {   // a line of text asked for in the app's own window
         let got = null, d;
         const ask = o => { got = null; askText({ text: 'Size', value: 12, note: 'Above 0', check: v => (+v > 0 ? '' : 'Too small'), ...o }, v => { got = v; }); d = document.querySelector('dialog.ask-text'); };
