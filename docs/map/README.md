@@ -97,7 +97,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-ui.js` | 1297 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
 | `app-dock.js` | 705 | [app-dock.md](app-dock.md) | Typegen app: windows (the panels): float anywhere, dock in a column on the left or right edge, stack several in a column and group them as … |
 | `app-scrub.js` | 192 | [app-scrub.md](app-scrub.md) | Typegen app: scrubbable values. Drag a setting's name (or icon) or its value left / right to change it, in every panel: Shift moves 10x fas… |
-| `app-panels.js` | 632 | [app-panels.md](app-panels.md) | Typegen app: brush element lists (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the othe… |
+| `app-panels.js` | 650 | [app-panels.md](app-panels.md) | Typegen app: brush element lists (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the othe… |
 | `app-prefs.js` | 352 | [app-prefs.md](app-prefs.md) | Typegen app: brush locks UI, Edit > Preferences, the node editor and processor panels. Shares one scope with the other app files: classic s… |
 | `app-lettering.js` | 723 | [app-lettering.md](app-lettering.md) | Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes. Shares one scope with the other app files: cla… |
 | `app-hud.js` | 989 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
@@ -718,8 +718,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 6–34  circuit elements: picked on the brush status strip  _(29 lines)_
   - 35–75  ironwork elements: picked on the brush status strip  _(41 lines)_
   - 76–174  Wing blade: pieces, one-drag wings, armour cuts, looks (on the brush status strip and the Switcher)  _(99 lines)_
-  - 175–521  brush status strip: what is in hand right now, always on screen with the brush and line tools  _(347 lines)_
-  - 522–632  how-to thumbnails: hover a stroke kind and watch it being drawn where the reference sigil uses it  _(111 lines)_
+  - 175–539  brush status strip: what is in hand right now, always on screen with the brush and line tools  _(365 lines)_
+  - 540–650  how-to thumbnails: hover a stroke kind and watch it being drawn where the reference sigil uses it  _(111 lines)_
 
 ### app-prefs.js
 

@@ -12390,6 +12390,10 @@
         need([a, b].every(o => layerById(o.id).stroke && layerById(o.id).stroke.on) && hist.length === h + 1, 'Stroke went to one shape, or took ' + (hist.length - h) + ' steps');
         const c = $('#lyProps input[type="color"]'); c.value = '#00aa66'; for (const t of ['input', 'change']) c.dispatchEvent(new Event(t, { bubbles: true })); await wait(60);
         need([a, b].every(o => layerById(o.id).color === '#00aa66') && hist.length === h + 2, 'the fill colour: ' + [a, b].map(o => layerById(o.id).color) + ', ' + (hist.length - h) + ' steps'); undo(); undo(); need(!layerById(b.id).stroke && layerById(b.id).color !== '#00aa66', 'undo left the other shape changed'); }
+      // the brush's colour in its bar: the layer's, one undo step
+      { selectLayer(designInk().id); setTool('brush'); draw(); await wait(60); const c = $('#bbColour'), h = hist.length; need(!c.hidden && c.value === (designInk().color || '#111111') && c.title.includes(designInk().name), 'the brush colour: ' + c.value + ' ' + c.title);
+        c.value = '#3366cc'; for (const t of ['input', 'change']) c.dispatchEvent(new Event(t, { bubbles: true })); need(designInk().color === '#3366cc' && hist.length === h + 1, 'the brush colour did not reach the layer'); undo(); await wait(30); need($('#bbColour').value !== '#3366cc', 'undo left the swatch');
+        T.setMode('font'); T.setTool('brush'); await wait(60); need(c.hidden, 'the brush colour shows in Font, where letters have none'); T.setMode('design'); T.setTool('move'); }
       // the view of a mode is kept; the Export button opens a menu with the PDF in it
       Object.assign(view, { x: 123, y: 77, z: 44, user: true }); T.setMode('font'); need(!view.user, 'Font did not start with its own fit'); T.setMode('design'); need(view.x === 123 && view.y === 77 && view.z === 44, 'Design forgot where it was: ' + JSON.stringify(view));
       need($('#exportBtn').dataset.label === 'Export' && modeHook('exportItems').some(i => /PDF/.test(i.label || '')), 'the Export button: ' + $('#exportBtn').dataset.label);

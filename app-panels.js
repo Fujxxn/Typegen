@@ -433,7 +433,25 @@ const closeBarPop = () => { if (barPop) { barPop = null; barState = ''; syncBar(
 document.addEventListener('pointerdown', e => { if (barPop && !barPopEl.contains(e.target) && !e.target.closest('.bb-chip')) closeBarPop(); }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeBarPop(); });
 
+// the brush's colour (design mode), beside its size as Text has its own: the colour of the layer the next stroke goes on (the
+// drawing layer right above a picked picture, text or shape when there is one: inkForDrawing, else the current drawing layer).
+// Not with the Tatreez brush: its threads are on its own bar
+function barInk() {
+  const sel = designSel ? layerById(designSel) : null, up = sel && !isInk(sel) ? font.design.layers[layerIndex(sel.id) + 1] : null;
+  return up && isInk(up) && up.visible && !up.locked && (up.group || '') === (sel.group || '') && (up.board || '') === (sel.board || '') ? up : designInk();
+}
+function syncBarColour() {
+  const el = $('#bbColour'), l = designing() && (tool === 'brush' || tool === 'line') && !tzBrush(brushId()) ? barInk() : null;
+  el.hidden = !l;
+  if (!l) return;
+  const c = l.color || '#111111', t = `Colour of “${l.name}”: all that is drawn on it`;
+  if (el.value !== c) el.value = c;
+  if (el.title !== t) { el.title = t; el.setAttribute('aria-label', t); }
+}
+$('#bbColour').addEventListener('input', e => { propStart(); barInk().color = e.target.value; draw(); });
+$('#bbColour').addEventListener('change', e => { propEnd(); useRecent(e.target.value); renderLayers(); renderColours(); });
 function syncBar() {
+  syncBarColour();
   const show = tool === 'brush' || tool === 'line', bid = brushId(), circ = circuitBrush(), iron = !circ && ironBrush(), wing = !circ && !iron && wingBrush();
   const name = tool === 'line' && !bid ? 'Straight line' : bid ? font.brushes.find(b => b.id === bid).name
     : (NIBS.find(n => n[0] === ui.nib) || NIBS[1])[1].split(' — ')[0];

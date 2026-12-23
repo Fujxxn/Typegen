@@ -848,7 +848,7 @@ body.lbl-icons #optTool span { display: none; }
 #textBar .tb-tog svg { width: 14px; height: 14px; }
 #textBar .tb-tog:hover { color: var(--text); background: var(--panel-2); }
 #textBar .tb-tog.on { color: #fff; background: var(--accent-fill); }
-#textBar input[type="color"] { width: 30px; height: 22px; padding: 0 2px; border: 1px solid var(--border); border-radius: 4px; background: var(--canvas); }
+#textBar input[type="color"], #bbColour { flex: none; width: 30px; height: 22px; padding: 0 2px; border: 1px solid var(--border); border-radius: 4px; background: var(--canvas); }
 /* the tools (Blender's viewport toolbar): dark buttons floating over the left edge of the canvas, a group's buttons joined
    into one rounded block; no panel behind them. Only what is used all the time (the rest is in Edit, View and Window).
    body.tools-bottom: the same buttons in a row centred along the bottom of the canvas. The classes g-a / g-z (first / last
