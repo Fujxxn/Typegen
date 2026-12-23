@@ -1557,12 +1557,15 @@ function editText(l, isNew, at) {
   ta.addEventListener('blur', () => setTimeout(() => { if (textEd && textEd.ta === ta && !textEd.keep && !textEd.hold && document.activeElement !== ta && !(drag && drag.k === 'media' && drag.typing && drag.corner >= 0)) commitText(); }, 0));
   placeTextEditor();
   draw();
-  setTimeout(() => {
-    if (!textEd || textEd.ta !== ta) return;
+  // (at once, so keys pressed right after the click are typed, not taken as the tools' shortcuts; and again after the press
+  // that opened it, which takes the focus away)
+  const start = () => {
+    if (!textEd || textEd.ta !== ta || document.activeElement === ta) return;
     ta.focus();
     if (at) textCaretTo(textHitIndex(l, at)); else ta.select();
     caretBlinkRestart(); placeTextEditor();
-  });
+  };
+  start(); setTimeout(start);
 }
 document.addEventListener('selectionchange', () => { if (textEd && document.activeElement === textEd.ta) { caretBlinkRestart(); placeTextEditor(); textPartSeen(); } });
 // The options bar, Properties and the font menu may be used while letters are selected: the typing stays open (hold) and
