@@ -1669,6 +1669,8 @@ body:not(.lbl-icons) #lyProps .ly-pbody > .ly-prow:has(.vfield) { min-width: 104
 #p-layers .ly-row:not(:hover):not(:focus-within) .ly-act,
 #p-layers .ly-row:not(:hover):not(:focus-within) .ly-btn:not(.locked):last-child,
 #p-layers .ly-row:not(:hover):not(:focus-within) .ly-op:not(.set) { display: none; }
+#p-layers .ly-rename ~ * { display: none; }      /* (what stands after a name being typed gives it its room: it had 44 px) */
+@container (max-width: 240px) { #p-layers .ly-row:has(.ly-fx, .ly-mask) .ly-op:not(.set) { display: none; } }      /* (a narrow column: under the pointer the name of a layer with effects or a mask shrank to one letter; the opacity is at the top of Layers) */
 #p-layers .ly-row .ly-act[title="Delete"]:hover { color: #ff6b6b; }
 /* (fx and play stand at the row's end: what shows on hover comes in before them, or they slid away from the pointer and the lock was pressed) */
 #p-layers .ly-row .ly-fx, #p-layers .ly-row .ly-play { order: 1; }
@@ -1848,7 +1850,8 @@ dialog.fxdlg[open] { display: flex; flex-direction: column; }
 .fxdlg-cat.opens > .fxdlg-group:hover .fxdlg-cname { text-decoration: underline; }
 .fxdlg-cat.shown > .fxdlg-group { background: var(--panel-2); }
 .fxdlg-note { margin: 2px 0 10px; font-size: 11px; line-height: 1.4; color: var(--muted); }
-.fxdlg-act { height: 24px; padding: 0 10px; font-size: 11px; }
+.fxdlg-act { height: 24px; padding: 0 10px; font-size: 11px; border: 1px solid var(--line-2); background: rgba(255, 255, 255, 0.06); }      /* (as Add modifier: with no edge Find depth read as a line of text) */
+.fxdlg-act:hover:not(:disabled) { border-color: var(--muted); background: rgba(255, 255, 255, 0.12); }
 /* a 3D object's material pictures (app-frame3d-props.js) */
 .f3p-pics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 4px 0; }
 .f3p-pic { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 10px; line-height: 12px; min-width: 0; height: auto; }
@@ -2185,8 +2188,9 @@ body.lbl-icons .grain-panel .ly-prow { grid-template-columns: 20px minmax(0, 1fr
 #lyMask, #lyAdj, #lyGroup, #lyMore, #lyAdd { width: 22px; padding: 0; margin-left: -3px; }
 body:not(.design) #menuBar [data-menu="layer"], body:not(.design) #menuBar [data-menu="select"] { display: none; }
 #lmBar { width: max-content; flex-wrap: wrap; justify-content: center; }
-#lmBar .rt-sl input { width: 56px; }
-#lmBar .rt-sl span:last-child { min-width: 38px; white-space: nowrap; }
+#lmBar .rt-sl { margin: 0 2px; }
+#lmBar .rt-sl input { width: 46px; }      /* (five of them: any wider and Done stood alone on a second line on a 1366 px screen) */
+#lmBar .rt-sl span:last-child { min-width: 34px; white-space: nowrap; }
 #lmBar .ly-btn.on { color: #fff; background: var(--accent-fill); }
 .adj-head { display: flex; align-items: center; gap: 6px; padding: 4px 0 6px; font-weight: 600; font-size: var(--fs-main); }
 .adj-head svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.2; }

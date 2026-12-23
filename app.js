@@ -1322,7 +1322,7 @@ function afterLoad(refit = true, keep = null) {
   if (font.design && typeof mediaPlaySync === 'function') mediaPlaySync();
   syncUndo();
   nodeUI.refresh();
-  if (refit) fitView();
+  if (refit) { for (const k in modeViews) delete modeViews[k]; fitView(); }
   draw();
   drawPreview();
   scheduleSave();

@@ -226,7 +226,8 @@ function f3dModalEnd(keep) {
   const now = new Map(l.scene.objects.filter(o => m.orig.has(o.id)).map(o => [o.id, { pos: o.pos, rot: o.rot, scale: o.scale }]));
   for (const o of l.scene.objects) { const or = m.orig.get(o.id); if (or) Object.assign(o, { pos: or.pos.slice(), rot: or.rot.slice(), scale: or.scale.slice() }); }
   if (keep) {
-    if (!m.joined) checkpoint();
+    const moved = [...now].some(([id, n]) => { const or = m.orig.get(id); return JSON.stringify([n.pos, n.rot, n.scale]) !== JSON.stringify([or.pos, or.rot, or.scale]); });
+    if (!m.joined && moved) checkpoint();      // (a click on an arrow that moves nothing is no undo step)
     const L = f3dLayer();
     for (const o of L.scene.objects) { const n = now.get(o.id); if (n) Object.assign(o, n); }
   }

@@ -557,6 +557,7 @@ $$('#matSeg button').forEach(b => b.onclick = () => {
   m.type = b.dataset.mat; delete m.off;
   if (TGMaterial.PRESETS[m.type]) Object.assign(m, TGMaterial.PRESETS[m.type]);      // a material button is a starting point
   syncMaterial(); matChanged();
+  if (lettering() && m.type !== 'none' && piece().letters.every(L => !L.strokes.length && !L.paths.length)) toast('The material shows on what you draw: draw over the letters with the brush (B) or the pen (P)');      // (picked before anything was drawn, nothing happened at all)
 });
 $('#matReset').onclick = () => {                                                     // every setting back to the material's tuned preset
   const m = matTarget(false);
@@ -628,7 +629,7 @@ function exportPNG(scale) {
 {
   const pngMenu = () => [...[1, 2, 4].map(s => ({ label: `PNG at ${s}×`, run: () => exportPNG(s) })), { label: 'SVG (vector)', run: exportSVG }];
   const pngFile = () => [{ label: 'Export PNG', kbd: 'Ctrl E', run: () => exportPNG(2) }, { label: 'Export SVG', run: exportSVG }];
-  const pngButton = () => ({ label: 'Export PNG', title: 'Export PNG' });
+  const pngButton = more => () => ({ label: 'Export', title: 'Export: PNG, SVG' + more });      // (it opens a menu: called "Export PNG", nobody looked in it for the PDF)
   // design mode with artboards: the exports are one artboard's (boardToExport: at its own pixel size, or that size times 2 or 4
   // with everything on it scaled with it), the whole canvas one row away
   const bName = b => '“' + b.name + '”';
@@ -641,8 +642,8 @@ function exportPNG(scale) {
   const pdfRow = label => ({ label, run: () => exportBoardPDF(null) });      // (design mode without an artboard: the canvas, app-pdf.js)
   const tzRows = prefix => (typeof tzChartExportRows === 'function' ? tzChartExportRows(prefix) : []);      // (a Tatreez piece's stitch chart: app-tatreez-chart.js)
   const selPng = label => { const ls = selLayers().filter(l => l.visible && !l.adjust && !(isInk(l) && isEmpty(l))); return ls.length && ls.length < font.design.layers.filter(l => !(isInk(l) && isEmpty(l))).length ? [{ label, run: () => exportLayersPNG(ls) }] : []; };      // (one of several things on the canvas, by itself)
-  defineMode('design', { exportButton: pngButton, exportItems: () => [...(boardToExport() ? boardMenu(boardToExport()) : [...pngMenu(), pdfRow('PDF')]), ...selPng('Selected layer PNG'), ...tzRows('')], fileExports: () => [...(boardToExport() ? boardFile(boardToExport()) : [...pngFile(), pdfRow('Export PDF')]), ...tzRows('Export ')] });
-  defineMode('lettering', { exportButton: pngButton, exportItems: pngMenu, fileExports: pngFile });
+  defineMode('design', { exportButton: pngButton(', PDF'), exportItems: () => [...(boardToExport() ? boardMenu(boardToExport()) : [...pngMenu(), pdfRow('PDF')]), ...selPng('Selected layer PNG'), ...tzRows('')], fileExports: () => [...(boardToExport() ? boardFile(boardToExport()) : [...pngFile(), pdfRow('Export PDF')]), ...tzRows('Export ')] });
+  defineMode('lettering', { exportButton: pngButton(''), exportItems: pngMenu, fileExports: pngFile });
   defineMode('font', {
     exportButton: () => ({ label: 'Export', title: 'Export font (.otf)', run: exportFont }),
     exportItems: () => [{ label: 'Font (.otf)', run: exportFont }, { label: 'Preview text as SVG', run: exportSVG }],
@@ -693,17 +694,22 @@ function syncMode() {
   if (on) scheduleMaterial();
   m3dSync();                           // the 3D mode's view opens or closes with the mode (app-mode3d.js)
 }
+const modeViews = {};                   // mode → where its canvas was left zoomed and moved to by hand (this session, this project: afterLoad)
 function setMode(mode) {
   if (font.mode === mode) return;
   if (mode === '3d' && !TGGL3D.available()) { toast('3D mode ' + GL_OFF, 7000); return; }
   finishPen();
+  if (!in3d()) { if (view.user) modeViews[font.mode] = { x: view.x, y: view.y, z: view.z, cw, chh }; else delete modeViews[font.mode]; }
   font.mode = mode;
   sel = null;
   if (lettering()) layoutPiece();
   syncMode();
   setTool(tool);
   if (firstTipOn()) firstTip();        // (the first-run message still up: this mode's own)
-  view.user = false;                   // (a mode starts with its own fit)
+  // a mode starts with its own fit, and is found again as it was left (a look at Font and back lost the place worked on)
+  const was = modeViews[mode], same = was && was.cw === cw && was.chh === chh;
+  if (same) { Object.assign(view, { x: was.x, y: was.y, z: was.z }); syncZoom(); }
+  view.user = !!same;
   relayout();
   scheduleSave();
   if (lettering() && !piece().text) $('#wordIn').focus();
