@@ -43,7 +43,7 @@ test('sniff: HEIC, AVIF, QuickTime and TIFF by their bytes', () => {
   assert.equal(io.sniff(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0])), null);
 });
 
-test('tiffRGBA: uncompressed RGB and PackBits grey, orientation kept', () => {
+test('tiffRGBA: uncompressed RGB, PackBits grey and LZW, orientation kept', () => {
   const rgb = buildTiff([{ tags: { 256: [3, [2]], 257: [3, [1]], 258: [3, [8, 8, 8]], 259: [3, [1]], 262: [3, [2]], 274: [3, [6]], 277: [3, [3]] }, data: { 273: new Uint8Array([255, 0, 0, 0, 0, 255]) } }]);
   const t = io.tiff(rgb);
   assert.equal(t.orientation, 6);
@@ -53,9 +53,14 @@ test('tiffRGBA: uncompressed RGB and PackBits grey, orientation kept', () => {
   const pb = buildTiff([{ tags: { 256: [3, [4]], 257: [3, [1]], 258: [3, [8]], 259: [3, [32773]], 262: [3, [1]], 277: [3, [1]] }, data: { 273: new Uint8Array([0xfe, 7, 0, 9]) } }]);
   const q = io.tiffRGBA(io.tiff(pb), pb);
   assert.deepEqual([...q.rgba].filter((_, i) => i % 4 === 0), [7, 7, 7, 9]);
-  // 16-bit or LZW: not read here (null, so the caller looks for a JPEG preview instead)
-  const lzw = buildTiff([{ tags: { 256: [3, [1]], 257: [3, [1]], 258: [3, [8]], 259: [3, [5]], 262: [3, [1]] }, data: { 273: new Uint8Array([0, 0]) } }]);
-  assert.equal(io.tiffRGBA(io.tiff(lzw), lzw), null);
+  // LZW with the predictor, a 4 x 3 picture as Photoshop or Pillow writes it
+  const lzw = new Uint8Array(Buffer.from('SUkqACAAAACAAoKB4BQWDPyEQKCQaCwh+QqGQ2EQEAALAAABAwABAAAABAAAAAEBAwABAAAAAwAAAAIBAwADAAAAqgAAAAMBAwABAAAABQAAAAYBAwABAAAAAgAAABEBBAABAAAACAAAABUBAwABAAAAAwAAABYBAwABAAAAAwAAABcBBAABAAAAFwAAABwBAwABAAAAAQAAAD0BAwABAAAAAgAAAAAAAAAIAAgACAA=', 'base64'));
+  const z = io.tiffRGBA(io.tiff(lzw), lzw), row = [10, 20, 30, 255, 12, 22, 32, 255, 14, 24, 34, 255, 10, 20, 30, 255];
+  assert.deepEqual([z.w, z.h, ...z.rgba], [4, 3, ...row, ...row, ...row]);
+  // 16-bit, in tiles, or LZW with nothing readable in it: not read here (null, so the caller looks for a JPEG preview instead)
+  const odd = (bits, comp, data) => { const f = buildTiff([{ tags: { 256: [3, [1]], 257: [3, [1]], 258: [3, [bits]], 259: [3, [comp]], 262: [3, [1]] }, data: { 273: data } }]); return io.tiffRGBA(io.tiff(f), f); };
+  assert.equal(odd(16, 1, new Uint8Array([0, 0])), null);
+  assert.equal(odd(8, 5, new Uint8Array([255, 255])), null);
 });
 
 test('DNG: the biggest JPEG preview, never the raw (lossless JPEG) picture', () => {

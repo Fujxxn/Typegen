@@ -58,7 +58,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `vision.js` | 540 | [vision.md](vision.md) | Typegen vision engine (TGVision): runs every picture model in the browser — depth, select object, background removal, erase — through one l… |
 | `vision-math.js` | 610 | [vision-math.md](vision-math.md) | Typegen vision maths (TGVisionMath): pure pixel maths for the picture features, no DOM, no model. - masks { w, h, data: Uint8ClampedArray }… |
 | `depth.js` | 129 | [depth.md](depth.md) | Typegen depth engine (TGDepth): how near each part of a picture is. The model (Depth Anything V2 Small, run in the browser by transformers.… |
-| `ios-media.js` | 374 | [ios-media.md](ios-media.md) | TGIos: iPhone / iPad files made readable for the canvas. Chrome and Electron draw JPEG, PNG, GIF, WebP and AVIF themselves; the rest of wha… |
+| `ios-media.js` | 399 | [ios-media.md](ios-media.md) | TGIos: iPhone / iPad files made readable for the canvas. Chrome and Electron draw JPEG, PNG, GIF, WebP and AVIF themselves; the rest of wha… |
 | `seethru.js` | 221 | [seethru.md](seethru.md) | TGSeeThru: take the backdrop out of a photo of a see-through thing (glass, a plastic bag, cling film, smoke, ice) and keep the thing at its… |
 | `retouch.js` | 400 | [retouch.md](retouch.md) | TGRetouch: the pixel maths behind the retouch tools (app-retouch.js): Spot healing, Content-aware fill and move, the Healing brush, Content… |
 | `layerfx.js` | 425 | [layerfx.md](layerfx.md) | Typegen layer style (TGLayerFx) Photoshop's layer styles as data and as pixels, with no DOM: the styles' defaults, cleaning a saved list, c… |
@@ -87,7 +87,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `svgimport.js` | 276 | [svgimport.md](svgimport.md) | TGSvgIn: an SVG file read as vector shapes, so a dropped logo comes in as editable, sharp vector layers (app-import.js). What it reads: pat… |
 | `smart.js` | 67 | [smart.md](smart.md) | TGSmart: smart objects without a page: where one is placed, how it bends, how new contents fit. clean(s) a smart object's reference from a … |
 | `app-kinds.js` | 144 | [app-kinds.md](app-kinds.md) | Typegen app: the registries of layer kinds and layer looks (design mode), as app-modes.js is for modes. KINDS. Each kind of layer (ink, tex… |
-| `app.js` | 1306 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
+| `app.js` | 1316 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 381 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-cursors.js` | 149 | [app-cursors.md](app-cursors.md) | Typegen app: the pointer's look over the canvas, one per tool. `cur(name)` names a cursor of CURSORS, `toolCursor` is the tool's own, `canv… |
 | `app-pointer.js` | 809 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
@@ -167,7 +167,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-mode3d.js` | 190 | [app-mode3d.md](app-mode3d.md) | Typegen app: the 3D mode (font.mode '3d'): a full-window 3D view of the project's own scene, font.scene3d, worked with every tool a 3D fram… |
 | `app-shapes.js` | 396 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
 | `app-wild.js` | 229 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
-| `app-tatreez.js` | 1253 | [app-tatreez.md](app-tatreez.md) | Typegen app: the Tatreez (Palestinian cross-stitch) brush on a layer. The brush engine only ever draws one stroke's own cells (tatreez.js's… |
+| `app-tatreez.js` | 1264 | [app-tatreez.md](app-tatreez.md) | Typegen app: the Tatreez (Palestinian cross-stitch) brush on a layer. The brush engine only ever draws one stroke's own cells (tatreez.js's… |
 | `app-tatreez-chart.js` | 367 | [app-tatreez-chart.md](app-tatreez-chart.md) | Typegen app: the stitch chart of a Tatreez piece (the deliverable a stitcher works from), as a PDF and a PNG. The chart is made from the sa… |
 | `app-tatreez-stitch.js` | 757 | [app-tatreez-stitch.md](app-tatreez-stitch.md) | app-tatreez-stitch.js: the Stitched look of a Tatreez layer (l.tzLook.look === 'stitched'): every stitch as floss on cloth. tzLookOf / tzLo… |
 | `app-strokes.js` | 231 | [app-strokes.md](app-strokes.md) | Typegen app: the strokes of a drawing layer as objects of their own, in design mode. With the Move tool a press on a stroke (a brush stroke… |
@@ -508,9 +508,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 17–40  what a file is, from its first bytes  _(24 lines)_
   - 41–151  inside a HEIF file: items, their properties and bytes  _(111 lines)_
   - 152–195  the depth an iPhone Portrait photo carries  _(44 lines)_
-  - 196–265  TIFF / DNG  _(70 lines)_
-  - 266–289  video, Live Photos, sidecars  _(24 lines)_
-  - 290–374  in the browser: a readable file for each  _(85 lines)_
+  - 196–290  TIFF / DNG  _(95 lines)_
+  - 291–314  video, Live Photos, sidecars  _(24 lines)_
+  - 315–399  in the browser: a readable file for each  _(85 lines)_
 
 ### retouch.js
 
@@ -616,14 +616,14 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app.js
 
-- 49–669  state  _(621 lines)_
-  - 347–669  the looks a layer may carry (app-kinds.js), checked on load in this order  _(323 lines)_
-- 670–853  history & persistence  _(184 lines)_
-- 854–1214  geometry: glyph -> contours  _(361 lines)_
-  - 971–1174  vector outlines: paths of nodes with bezier handles  _(204 lines)_
-  - 1175–1214  sizes without limits: a brush size is any positive number, kept to three figures  _(40 lines)_
-- 1215–1306  change notifications  _(92 lines)_
-  - 1217–1306  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(90 lines)_
+- 49–679  state  _(631 lines)_
+  - 357–679  the looks a layer may carry (app-kinds.js), checked on load in this order  _(323 lines)_
+- 680–863  history & persistence  _(184 lines)_
+- 864–1224  geometry: glyph -> contours  _(361 lines)_
+  - 981–1184  vector outlines: paths of nodes with bezier handles  _(204 lines)_
+  - 1185–1224  sizes without limits: a brush size is any positive number, kept to three figures  _(40 lines)_
+- 1225–1316  change notifications  _(92 lines)_
+  - 1227–1316  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(90 lines)_
 
 ### app-canvas.js
 
@@ -1254,16 +1254,16 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 108–141  a stroke let go  _(34 lines)_
 - 142–173  the piece  _(32 lines)_
 - 174–233  the look: Chart or Stitched  _(60 lines)_
-- 234–316  the Chart look  _(83 lines)_
-  - 277–316  the piece as shapes: SVG, PDF, Copy as SVG, the Layers thumbnail, clipping and masks  _(40 lines)_
-- 317–403  the motif library  _(87 lines)_
-- 404–428  the Switcher  _(25 lines)_
-- 429–447  keys while the brush is in hand  _(19 lines)_
-- 448–497  the cell cursor  _(50 lines)_
-- 498–562  threads on the strip  _(65 lines)_
-- 563–862  the symmetry builder  _(300 lines)_
-- 863–1016  typed letters  _(154 lines)_
-- 1017–1253  countable transforms  _(237 lines)_
+- 234–327  the Chart look  _(94 lines)_
+  - 281–327  the piece as shapes: SVG, PDF, Copy as SVG, the Layers thumbnail, clipping and masks  _(47 lines)_
+- 328–414  the motif library  _(87 lines)_
+- 415–439  the Switcher  _(25 lines)_
+- 440–458  keys while the brush is in hand  _(19 lines)_
+- 459–508  the cell cursor  _(50 lines)_
+- 509–573  threads on the strip  _(65 lines)_
+- 574–873  the symmetry builder  _(300 lines)_
+- 874–1027  typed letters  _(154 lines)_
+- 1028–1264  countable transforms  _(237 lines)_
 
 ### app-tatreez-chart.js
 
