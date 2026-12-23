@@ -9774,6 +9774,18 @@
         g.clearRect(0, 0, 240, 240); g.beginPath(); g.moveTo(30, 60); g.lineTo(210, 130); g.lineTo(210, 200); g.lineTo(30, 130); g.fill(); at = run();
         const top = []; for (let x = 60; x < 180; x++) { let y = 0; while (y < 239 && at(x, y) < 128) y++; const p = at(x, y), q = at(x, y - 1); top.push(y - (p - 127.5) / Math.max(1, p - q) - x * 70 / 180); }      // (where the edge is, to a part of a pixel)
         const deep = Math.max(...top) - Math.min(...top); need(deep < 0.7, 'a slanted edge through a node has teeth ' + deep.toFixed(2) + ' px deep'); }
+      // a shadow on Photo Floor's floor is there, and stays where it is for a camera a hair away (after a reload it moved)
+      { const cam = { target: [-0.3360742580867231, -1.1749494528230606, 0], rot: [-0.5295553633899514, 0.06953725319897666, 0.14071054501048755, 0.8336283524720891], dist: 6.90152629400641, lens: 60.03640973522502, ortho: false }, near = { ...cam, target: [-0.3360639631282252, -1.174920286509142, 0], rot: [-0.5295532735483344, 0.06954124008794331, 0.14070925175194432, 0.8336295657380934], dist: 6.90133265406967, lens: 60.034934578298426 };
+        const sc = f3dClean(M3D_EMPTY()); sc.objects[0].pos = [0, 0, 1]; sc.ground = { shadow: 0.6, contact: 0.6 }; sc.light = { type: 'sun', strength: 1, azimuth: 35, elevation: 50, soft: 0.3 };
+        const px = c => { const g = document.createElement('canvas').getContext('2d'); g.canvas.width = 480; g.canvas.height = 320; g.drawImage(TGGL3D.render(sc, c, 480, 320, {}), 0, 0); return g.getImageData(0, 0, 480, 320).data; }, A = px(cam), B = px(near); let dark = 0, off = 0;
+        for (let i = 3; i < A.length; i += 4) { if (A[i] > 60 && A[i] < 250) dark++; if (Math.abs(A[i] - B[i]) > 12) off++; } need(dark > 3000 && off < 60, 'the floor\'s shadow: ' + dark + ' px, ' + off + ' of them moved'); }
+      // several models at once: the damaged one is named, the others come in; a WebP picture is a PNG in the .glb
+      { setMode('3d'); await wait(100); const n = font.scene3d.objects.length, tri = 'v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n'; await f3dImportFiles([new File([tri], 'good.obj'), new File([new Uint8Array([1, 2, 3])], 'bad.glb')]);
+        need(font.scene3d.objects.length === n + 1 && /bad\.glb/.test($('#toast').textContent), 'a good and a damaged model: ' + (font.scene3d.objects.length - n) + ' in, ' + $('#toast').textContent);
+        const c = document.createElement('canvas'); c.width = c.height = 16; c.getContext('2d').fillRect(0, 0, 8, 16); await f3dPlaneFiles([new File([await new Promise(r => c.toBlob(r, 'image/webp'))], 'p.webp', { type: 'image/webp' })]);
+        const dl = download; let got = null; download = b => { got = b; }; try { await f3dExportGLB(); } finally { download = dl; }
+        const u8 = new Uint8Array(got instanceof Blob ? await got.arrayBuffer() : got.buffer || got), js = JSON.parse(new TextDecoder().decode(u8.subarray(20, 20 + new DataView(u8.buffer, u8.byteOffset).getUint32(12, true))));
+        need(js.images && js.images.every(i => i.mimeType === 'image/png'), 'a WebP picture in a .glb: ' + JSON.stringify(js.images)); setMode('design'); await wait(60); }
       if (bad.length) throw new Error('effectfinds: ' + bad.join(' | '));
       res.ok = true;
     } else if (scene === 'soakfinds') {

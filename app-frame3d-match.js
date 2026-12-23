@@ -223,6 +223,14 @@ function pmLoupe(e) {
   g.fillStyle = '#000'; g.fillRect(0, 0, 240, 240);
   g.drawImage(cv, sx - half, sy - half, half * 2, half * 2, 0, 0, 240, 240);
   if (F3D.vp && F3D.fit) g.drawImage(F3D.vp, sx - half - (F3D.el.offsetLeft - cv.offsetLeft) * k, sy - half - (F3D.el.offsetTop - cv.offsetTop) * k, half * 2, half * 2, 0, 0, 240, 240);
+  // (the photo itself, over the 3D objects that stand on it: the corner looked for is often behind one)
+  const l = f3dLayer(), pic = pmPicture(l), im = pic && !pic.rot && !pic.skx && !pic.sky && !pic.warp && !pic.mesh && !pic.flipX && !pic.flipY && MEDIA.get(pic.media.id), src = im && im.status === 'ready' && im.img;
+  if (src) {
+    const s = pmShot(), fr = F3D.el.getBoundingClientRect(), u = l.w / s.w, x = l.x + (e.clientX - fr.left - s.x) * u, y = l.y + (e.clientY - fr.top - s.y) * u;      // (the pointer on the design)
+    const kx = src.width / pic.w, ky = src.height / pic.h;
+    g.fillStyle = '#1e1e1e'; g.fillRect(0, 0, 240, 240);
+    g.drawImage(src, (x - 15 * u - pic.x) * kx, (y - 15 * u - pic.y) * ky, 30 * u * kx, 30 * u * ky, 0, 0, 240, 240);
+  }
   g.strokeStyle = '#0d99ff'; g.lineWidth = 2; g.beginPath(); g.moveTo(120, 96); g.lineTo(120, 144); g.moveTo(96, 120); g.lineTo(144, 120); g.stroke();
   const px = cv.offsetLeft + e.clientX - r.left, py = cv.offsetTop + e.clientY - r.top, up = py - 150 > cv.offsetTop;
   Object.assign(lp.style, { display: 'block', left: (px - 60) + 'px', top: (up ? py - 150 : py + 30) + 'px' });

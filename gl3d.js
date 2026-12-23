@@ -371,14 +371,17 @@ void main() { if (uTexOn > 0.5 && texture(uTex, vUV).a < 0.5) discard; o = vec4(
 // the ground (z = 0): invisible, it only darkens where the sun is blocked and where things stand close above it
 // (the contact map: the lowest surface over each spot, seen from below), and it hides what is under the floor
 const GVS = `#version 300 es
-layout(location = 0) in vec3 aPos; uniform mat4 uVP; out vec3 vW;
-void main() { vW = aPos; gl_Position = uVP * vec4(aPos, 1.0); }`;
+layout(location = 0) in vec3 aPos; uniform mat4 uVP;
+void main() { gl_Position = uVP * vec4(aPos, 1.0); }`;
 const GFS = `#version 300 es
 precision highp float;
-in vec3 vW; uniform highp sampler2D uLow; uniform mat4 uLVP; uniform float uLOn, uShadow, uContact, uSunOn2, uLSpan;
+// (where the floor is under this pixel, worked out from the pixel itself: read off the corners of a floor 4000 across, the
+// card's rounding put a shadow's edge elsewhere for a camera a hair away)
+uniform mat3 uFloor; uniform vec2 uWH; uniform highp sampler2D uLow; uniform mat4 uLVP; uniform float uLOn, uShadow, uContact, uSunOn2, uLSpan;
 out vec4 o;
 ${SHADOW_GLSL}
 void main() {
+  vec3 fq = uFloor * vec3(gl_FragCoord.xy / uWH * 2.0 - 1.0, 1.0), vW = vec3(fq.xy / fq.z, 0.0);
   float sun = uSunOn2 > 0.5 ? (1.0 - sunShadow(vW, 0.0008)) * uShadow : 0.0, occ = 0.0;
   if (uLOn > 0.5) {
     vec4 c = uLVP * vec4(vW, 1.0); vec2 p = c.xy * 0.5 + 0.5;
@@ -422,7 +425,7 @@ function setup() {
     const loc = (p, names) => Object.fromEntries(names.map(n => [n, gl.getUniformLocation(p, n)]));
     const SH = ['uSM', 'uSVP', 'uSOn', 'uSExt', 'uSDepth', 'uSoft'];
     G = { cv, gl, main, line, depth, ground, u: loc(main, ['uVP', 'uModel', 'uView', 'uPush', 'uPx', 'uColor', 'uFlat', 'uIS', 'uMat', 'uSun', 'uSunOn', 'uPower', 'uSunCol', 'uSky', 'uTex', 'uTexOn', 'uShadeless', 'uNrmT', 'uRghT', 'uMtlT', 'uEmiT', 'uMapOn', 'uRghCh', 'uMtlCh', 'uEmi', 'uLook', 'uOrtho', ...SH]), lu: loc(line, ['uVP']),
-      du: loc(depth, ['uVP', 'uModel', 'uTex', 'uTexOn']), gu: loc(ground, ['uVP', 'uLow', 'uLVP', 'uLOn', 'uShadow', 'uContact', 'uSunOn2', 'uLSpan', ...SH]), meshes: new Map(), texs: new WeakMap(), lineBuf: gl.createBuffer(), maps: {} };
+      du: loc(depth, ['uVP', 'uModel', 'uTex', 'uTexOn']), gu: loc(ground, ['uVP', 'uFloor', 'uWH', 'uLow', 'uLVP', 'uLOn', 'uShadow', 'uContact', 'uSunOn2', 'uLSpan', ...SH]), meshes: new Map(), texs: new WeakMap(), lineBuf: gl.createBuffer(), maps: {} };
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); G = null; });
   } catch (err) { glFailed = true; G = null; }
   return G;
@@ -627,6 +630,11 @@ function shadowPasses(scene, sunDir) {
   out.low = { VP, map, span: reach * 0.9 / (2 * half) };
   return out;
 }
+// from a place on the picture (-1..1, 1) to the floor's x, y (times a weight): the camera's matrix on z = 0, turned back
+function floorAt(V) {
+  const [a, d, g, b, e, h, c, f, i] = [V[0], V[1], V[3], V[4], V[5], V[7], V[12], V[13], V[15]];
+  return new Float32Array([e * i - f * h, f * g - d * i, d * h - e * g, c * h - b * i, a * i - c * g, b * g - a * h, b * f - c * e, c * d - a * f, a * e - b * d].map((v, k, m) => v / (Math.max(...m.map(Math.abs)) || 1)));
+}
 function groundQuad() {
   const gl = G.gl;
   if (G.groundVao) return G.groundVao;
@@ -770,6 +778,7 @@ function render(scene, camState, w, h, opts = {}) {
   if (ground) {                                               // the shadows it catches
     const U = G.gu;
     gl.useProgram(G.ground); gl.uniformMatrix4fv(U.uVP, false, VP);
+    gl.uniformMatrix3fv(U.uFloor, false, floorAt(VP)); gl.uniform2f(U.uWH, w, h);
     shadowUniforms(U, SHD, soft);
     gl.uniform1f(U.uSunOn2, SHD.sun ? 1 : 0);
     gl.uniform1f(U.uShadow, Math.max(0, Math.min(1, ground.shadow ?? 0.6)));
