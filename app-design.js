@@ -783,7 +783,7 @@ const rotHandle = l => { const b = boxOf(l), q = tfPoint(l, b.x + b.w / 2, b.y -
 // the round turn handle: only in a transform (Ctrl T)
 const rotAt = (p, l) => { if (!l || l.locked || !l.visible || !tfActive(l)) return false; const h = rotHandle(l).at; return Math.hypot(p.sx - h[0], p.sy - h[1]) <= HANDLE + 5; };
 function drawDesignOverlay() {
-  if (drag && drag.k === 'media' && drag.guides) {         // smart guides: what the picture snapped to
+  if (drag && ['media', 'multi', 'move'].includes(drag.k) && drag.guides) {         // smart guides: what the picture snapped to
     ctx.strokeStyle = '#ff3d9a'; ctx.lineWidth = 1;
     ctx.beginPath();
     for (const g of drag.guides) {
@@ -933,11 +933,30 @@ function layerBox(l) {
 // Every target says what it is (xs.why / ys.why, the same places: 'Word · left edge'), and pts are points that snap both
 // ways at once (a drawing's anchors and stroke ends, a layer's centre), each with its why
 const snapAdd = (a, v, why) => { if (!Number.isFinite(v)) return; a.push(v); (a.why || (a.why = []))[a.length - 1] = why; };
+// The Move tool. A hand that shakes a pixel or two in a click moves nothing (the layer went a hair, and the layer under it was
+// taken as well): true while a press has not gone anywhere yet
+let pressAt = null;
+addEventListener('pointerdown', e => { pressAt = { x: e.clientX, y: e.clientY, free: false }; }, true);
+const pressStill = e => !!pressAt && !pressAt.free && !(pressAt.free = Math.hypot(e.clientX - pressAt.x, e.clientY - pressAt.y) > 3);
+// Several layers, a group or a whole drawing dragged (d) by dx, dy: Shift keeps it straight, and its box snaps as a picture's does
+function moveSnap(d, ls, dx, dy, e) {
+  d.guides = [];
+  const across = e.shiftKey && Math.abs(dx) > Math.abs(dy), down = e.shiftKey && !across;
+  if (across) dy = 0; if (down) dx = 0;
+  if (ui.snap === false || e.altKey || d.whole) return [dx, dy];
+  if (d.sn === undefined) { const b = boundsOf(ls); d.sn = b && { b, T: snapTargets(new Set(ls.map(l => l.id))) }; }
+  if (!d.sn) return [dx, dy];
+  const { b, T } = d.sn, tol = 6 / view.z, mid = (i, v) => [b[i] + v, (b[i] + b[i + 2]) / 2 + v, b[i + 2] + v];
+  const sx = down ? null : snapOne(mid(0, dx), T.xs, tol), sy = across ? null : snapOne(mid(1, dy), T.ys, tol);
+  if (sx) { dx += sx.d; d.guides.push({ x: sx.t, why: ['left edge', 'centre', 'right edge'][sx.edge] + ' → ' + sx.why }); }
+  if (sy) { dy += sy.d; d.guides.push({ y: sy.t, why: ['top edge', 'centre', 'bottom edge'][sy.edge] + ' → ' + sy.why }); }
+  return [dx, dy];
+}
 function snapTargets(skipId) {
   const xs = [], ys = [], pts = [], to = ui.snapTo || snapToClean(null);
   snapAdd(xs, 0, 'origin'); snapAdd(ys, 0, 'origin');
   for (const l of font.design.layers) {
-    if (l.id === skipId || !l.visible) continue;
+    if (l.id === skipId || !l.visible || (skipId && skipId.has && skipId.has(l.id))) continue;
     const name = l.name || (l.kind === 'text' ? 'Text' : 'Layer');
     if (to.layers) {
       const b = layerBox(l);
@@ -1051,11 +1070,14 @@ function mediaDragMove(p, e) {
     return drawSoon();
   }
   if (drag.corner < 0) {
-    l.x = r.x + p.x - drag.at[0]; l.y = r.y + p.y - drag.at[1];
+    let mx = p.x - drag.at[0], my = p.y - drag.at[1];
+    const across = e.shiftKey && Math.abs(mx) > Math.abs(my), down = e.shiftKey && !across;      // (Shift: straight across or up and down, as several do)
+    if (across) my = 0; if (down) mx = 0;
+    l.x = r.x + mx; l.y = r.y + my;
     if (snapping) {
       // (snapped by its outline on the canvas: a turned or distorted layer's own edges and centre, not its upright box's)
       const ddx = l.x - r.x, ddy = l.y - r.y, B = r.bb || [r.x, r.y, r.x + r.w, r.y + r.h];
-      const sx = snapOne([B[0] + ddx, (B[0] + B[2]) / 2 + ddx, B[2] + ddx], T.xs, tol), sy = snapOne([B[1] + ddy, (B[1] + B[3]) / 2 + ddy, B[3] + ddy], T.ys, tol);
+      const sx = down ? null : snapOne([B[0] + ddx, (B[0] + B[2]) / 2 + ddx, B[2] + ddx], T.xs, tol), sy = across ? null : snapOne([B[1] + ddy, (B[1] + B[3]) / 2 + ddy, B[3] + ddy], T.ys, tol);
       const own = ['left edge', 'centre', 'right edge'], ownY = ['top edge', 'centre', 'bottom edge'];
       if (sx) { l.x += sx.d; drag.guides.push({ x: sx.t, why: own[sx.edge] + ' → ' + sx.why }); }
       if (sy) { l.y += sy.d; drag.guides.push({ y: sy.t, why: ownY[sy.edge] + ' → ' + sy.why }); }
@@ -1123,7 +1145,7 @@ const nudgeStep = (big, ls = []) => (big ? 10 : 1) / (ls.some(l => l.cells && l.
 function nudgeMedia(dx, dy, big) {
   const l = selMedia();
   if (!l || l.locked) return false;
-  checkpoint();
+  nudgeStep1(l.id);
   l.x += dx * nudgeStep(big); l.y += dy * nudgeStep(big);
   if (typeof adoptLayers === 'function') adoptLayers();
   draw(); scheduleSave();
@@ -1144,7 +1166,7 @@ function selectLayer(id) {
   const l = layerById(id);
   if (!l) return;
   clearBoardSel();                      // (one thing in hand: arrows and Del are the layer's now, not the artboard's)
-  if (l.kind === 'ink') { font.design.active = l.id; inkPicked(l); designSel = null; } else designSel = l.id;
+  if (l.kind === 'ink') { font.design.active = l.id; inkPicked(l); designSel = null; } else { designSel = l.id; boxMeant = inLayers() ? l.id : null; }
   // the rows stay (only their highlight moves): rebuilding them under a click would swallow a double-click (rename)
   if (!syncLayerSelection()) renderLayers();
   draw();
@@ -1168,6 +1190,8 @@ function insertLayer(l) {
 // The same with nothing selected, whatever is on the current drawing layer already, when a picture or shape covers it where
 // the stroke starts or comes to (inkHop). Only a layer picked in Layers with that picture already over it is drawn on
 // underneath: that is on purpose, and said.
+let boxMeant = null;                    // the picture or shape last picked in Layers: right above it is where its ink goes, under what is over it
+const inLayers = () => { const t = window.event && window.event.target; return !!(t && t.closest && t.closest('#p-layers')); };
 let inkMeant = null;                    // { id, under }: the drawing layer last picked in Layers, and what was over it then
 const inkOver = l => font.design.layers.slice(layerIndex(l.id) + 1).filter(b => isBox(b) && b.kind !== 'text');
 // (picked by a press on the canvas: only what is there was meant, not to draw under a picture)
@@ -1222,8 +1246,15 @@ function inkAbove(sel, held, home) {
 function inkForDrawing(p) {
   const sel = designSel ? layerById(designSel) : inkHider(p);
   if (!sel || sel.kind === 'ink') return;
-  const from = designInk(), picked = designSel, up = inkAbove(sel);
-  if (picked) inkMeant = { id: up.id, under: new Set(inkOver(up).map(b => b.id)) };      // (that picture was picked: right above it is where it was meant to go)
+  const from = designInk(), picked = designSel;
+  let up = inkAbove(sel);
+  if (picked) {
+    // (picked in Layers: right above it is where it was meant to go. Only the one in hand, pressed or placed last: ink that starts or
+    // comes to another picture over it goes above that one too)
+    inkMeant = picked === boxMeant ? { id: up.id, under: new Set(inkOver(up).map(b => b.id)) } : null;
+    const top = inkHider(p);
+    if (top) up = inkAbove(top);
+  }
   penAlong(from, up);
 }
 // (an outline half drawn goes along)

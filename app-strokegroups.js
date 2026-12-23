@@ -176,7 +176,7 @@ function sgToCurrent() {
 function sgNudge(dx, dy) {
   const q = strokeSelNow();
   if (!q || q.l.locked) return;
-  checkpoint();
+  nudgeStep1(q.l.id + ':' + q.s + ':' + q.p);
   const S = new Set(q.s), Q = new Set(q.p), l = q.l;
   l.strokes = l.strokes.map((st, i) => (S.has(i) ? { ...st, pts: st.pts.map((v, j) => v + (j % 2 ? dy : dx)) } : st));
   l.paths = l.paths.map((pt, i) => (Q.has(i) ? mapPath(pt, x => x + dx, y => y + dy) : pt));

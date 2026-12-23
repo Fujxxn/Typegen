@@ -1250,7 +1250,7 @@ document.addEventListener('keydown', e => {
     if (isEmpty(G()) || (designing() && designInk().locked)) return;
     finishPen();
     sel = null;
-    checkpoint();
+    nudgeStep1((designing() ? designInk().id : curCp) + ':ink');
     const by = designing() ? nudgeStep(e.shiftKey, [G()]) : 1;
     shiftGlyph(G(), ...arrows[k].map(v => v * by));
     glyphChanged();
