@@ -8222,7 +8222,7 @@
         await open([ink('E'), word('W')]); T.selectLayer('W'); const W = () => layerById('W'), many = n => { while (stkMake(W()).length < n) W().fx.stack.push(stkNew('array', W())); stkChanged(); };
         many(STACK_MAX - 1); csAddBoth(W()); ok(stkOf(W()).length <= STACK_MAX, '3D Render went past the limit: ' + stkOf(W()).length);
         W().fx.stack.length = 0; stkMake(W()).push(stkNew('stroke', W())); stkChanged(); stkShow(W(), 0); await wait(30);
-        const f = t => [...stkPop.querySelectorAll('input[type=number]')].find(i => i.title === t), put = (i, v) => { i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); };
+        const f = t => [...stkPop.querySelectorAll('input[type=number]')].find(i => i.getAttribute('aria-label') === t), put = (i, v) => { i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); };
         put(f('Size'), 500); const live = stkOf(W())[0].size, kept = cleanStackList([stkOf(W())[0]])[0].size;
         ok(live === kept, 'a stroke of ' + live + ' would come back as ' + kept);
         const h = T.hist.length; put(f('Opacity'), 100); put(f('Opacity'), 150); ok(T.hist.length === h, 'a setting pushed against its end took ' + (T.hist.length - h) + ' undo steps'); stkClose();

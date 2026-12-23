@@ -756,7 +756,7 @@ cv.addEventListener('wheel', e => {
 // edge, so one that starts there does not run off. A drawn line or stroke never scrolls: the hand is what it follows.
 const EDGE_DRAGS = new Set(['media', 'multi', 'move', 'strokes', 'band', 'board', 'mt', 'st', 'shpnew', 'vecnew', 'f3dnew', 'node', 'pathmove']), EDGE_PSEL = new Set(['box', 'shift', 'obj']);
 const EDGE_IN = 12, EDGE_WAIT = 180;
-const edge = { d: null, e: null, clear: false, since: 0, last: 0, raf: 0 };
+const edge = { d: null, e: null, clear: false, since: 0, last: 0, raf: 0, own: false };
 const edgeDragNow = () => (!designing() ? null : drag ? (EDGE_DRAGS.has(drag.k) && !drag.turn && !(drag.k === 'mt' && drag.mode === 'turn') && !(drag.k === 'st' && drag.h.m === 'turn') ? drag : null) : PSD && EDGE_PSEL.has(PSD.k) ? PSD : null);
 // how far past the edges' inner side the pointer is: [across, down], 0 inside
 function edgeOver(e) {
@@ -777,14 +777,15 @@ function edgeStep(now) {
   if (now - edge.since >= EDGE_WAIT) {
     fxViewMoved(); view.user = true;
     view.x -= v(ox) * dt; view.y -= v(oy) * dt;
-    dragAgain(edge.e);
+    edge.own = true;                     // (told from the hand's own moves: it started the wait anew at every step, and the canvas crept in jerks)
+    try { dragAgain(edge.e); } finally { edge.own = false; }
     drawSoon();
   }
   edge.raf = requestAnimationFrame(edgeStep);
 }
 addEventListener('pointermove', e => {
   const d = edgeDragNow();
-  if (!d || !e.isTrusted && e.target === cv && edge.raf && edge.e && e.clientX === edge.e.clientX && e.clientY === edge.e.clientY) return;      // (its own)
+  if (!d || edge.own) return;
   if (edge.d !== d) Object.assign(edge, { d, clear: false, since: 0 });
   edge.e = e;
   const [ox, oy] = edgeOver(e);
