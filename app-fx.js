@@ -832,7 +832,11 @@ function stylePaste(ls) {
   const to = ls.filter(l => !l.locked && !l.adjust);
   if (!styleClip || !to.length) return toast(styleClip ? 'Unlock the layer first' : 'Copy a layer’s style first');
   checkpoint();
-  for (const l of to) { for (const k of STYLE_KEYS) delete l[k]; Object.assign(l, JSON.parse(styleClip)); }
+  for (const l of to) {
+    for (const k of STYLE_KEYS) delete l[k];
+    Object.assign(l, JSON.parse(styleClip));
+    for (const s of (l.fx && l.fx.stack) || []) if (s.type === 'path3d' && s.v && s.v.layer === String(l.id)) s.v.layer = '';      // (on the drawing it follows: "This layer")
+  }
   renderLayers(); draw(); scheduleSave();
   toast(to.length === 1 ? `“${to[0].name}” has the same effects now` : `${to.length} layers have the same effects now`);
 }

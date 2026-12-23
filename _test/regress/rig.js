@@ -9834,6 +9834,8 @@
       { setMode('lettering'); await wait(80); const P = piece(), was = [JSON.stringify(font.fx || null)]; LT.retext(P, 'I', () => 6); for (const L of P.letters) L.strokes.push({ w: 1.4, pts: [2, -1, 2, -6] }); pieceChanged(); font.fx = null; fxRev++;
         const w0 = letteringPNG(1).width; font.fx = [{ ...TGLayerFx.make('stroke'), size: 0.5, position: 'outside' }]; fxRev++; const w1 = letteringPNG(1).width, w2 = letteringPNG(2).width; font.fx = JSON.parse(was[0]); fxRev++;
         need(Math.abs(w1 - w0 - 30) < 4 && Math.abs(w2 - 2 * w1) < 5, 'a 0.5 unit outline round the word: ' + w0 + ' px without, ' + w1 + ' with, ' + w2 + ' at 2x'); setMode('design'); await wait(60); }
+      // Paste Layer Style: a Follow path on the drawing it follows is its own ("This layer"), not a blank choice
+      { addInkLayer(); const d = designInk(); d.strokes = [{ w: 0.5, pts: [-3, 0, 3, 1] }]; designCache.delete(d); const s = put('volume', 'path3d'); s[1].v.layer = String(d.id); styleCopy(W()); stylePaste([d]); need(stkOf(d).length === 2 && stkOf(d)[1].v.layer === '', 'a pasted Follow path follows ' + JSON.stringify(stkOf(d)[1] && stkOf(d)[1].v.layer)); font.design.layers.splice(font.design.layers.indexOf(d), 1); T.selectLayer('W'); }
       if (bad.length) throw new Error('effectfinds: ' + bad.join(' | '));
       res.ok = true;
     } else if (scene === 'soakfinds') {
