@@ -48,7 +48,7 @@ function cleanGradient(g) {
   return stops.length >= 2 ? { stops: stops.sort((a, b) => a[0] - b[0]) } : null;
 }
 function cleanOne(s) {
-  if (!s || typeof s !== 'object' || !DEFAULTS[s.type]) return null;
+  if (!s || typeof s !== 'object' || !Object.hasOwn(DEFAULTS, s.type)) return null;
   const d = DEFAULTS[s.type], out = make(s.type);
   out.on = s.on !== false;
   for (const k in d) {

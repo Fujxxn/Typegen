@@ -71,6 +71,8 @@
   function pathOps(d) {
     const tok = String(d).match(/[a-df-z]|[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi) || [];
     const out = [];
+    // (an arc's two flags are one digit each and may stand against what follows, as every minifier writes them: "0 01.5.5")
+    const flag = () => { const t = tok[i] || ''; if (t.length > 1 && /^[01]/.test(t)) { tok[i] = t.slice(1); return +t[0]; } return num(); };
     let i = 0, cmd = '', x = 0, y = 0, sx = 0, sy = 0, cx = 0, cy = 0, qx = 0, qy = 0, prev = '';
     const num = () => +tok[i++];
     const more = () => i < tok.length && !/^[a-z]$/i.test(tok[i]);
@@ -100,7 +102,7 @@
         C(x + 2 / 3 * (px - x), y + 2 / 3 * (py - y), nx + 2 / 3 * (px - nx), ny + 2 / 3 * (py - ny), nx, ny);
         qx = px; qy = py;
       } else if (C1 === 'A') {
-        const rx = num(), ry = num(), rot = num(), large = num(), sweep = num(), nx = num() + ox, ny = num() + oy;
+        const rx = num(), ry = num(), rot = num(), large = flag(), sweep = flag(), nx = num() + ox, ny = num() + oy;
         for (const c of arc(x, y, rx, ry, rot, large, sweep, nx, ny)) C(...c);
         x = nx; y = ny;
       } else { i++; continue; }
@@ -242,7 +244,7 @@
       if (!body) return '';
       const clip = el.attrs['clip-path'] ? clipOps(el) : '';
       const cm = tf ? `${tf.map(N).join(' ')} cm\n` : '';
-      if (op < 1 || bm) {      // a transparency group: the whole thing faded or blended as one, as SVG does
+      if (op < 1 || bm) {      // a transparency group: the whole thing faded or blended as one, as SVG does (isolated: /I)
         const name = 'Fm' + forms.length;
         forms.push({ name, content: body });
         return `q\n${cm}${clip}/${gs(op, op, bm)} gs\n/${name} Do\nQ\n`;
@@ -327,7 +329,7 @@
       const res = add();
       for (const fm of pg.forms || []) {
         const n = add();
-        await stream(n, `/Type /XObject /Subtype /Form /BBox ${box(fm.bbox)} /Group << /S /Transparency /CS ${CS} >> /Resources ${res} 0 R`, fm.content);
+        await stream(n, `/Type /XObject /Subtype /Form /BBox ${box(fm.bbox)} /Group << /S /Transparency /I true /CS ${CS} >> /Resources ${res} 0 R`, fm.content);
         xo.push(`/${fm.name} ${n} 0 R`);
       }
       const gsd = Object.entries(pg.gstates || {}).map(([k, g]) => `/${k} << /Type /ExtGState /ca ${N(g.ca)} /CA ${N(g.CA)}${g.BM ? ` /BM /${g.BM}` : ''} >>`).join(' ');

@@ -48,7 +48,7 @@
   }
   // an adjustment read from a file, every value checked; null: not one
   function clean(a) {
-    const T = a && TYPES[a.type];
+    const T = a && Object.hasOwn(TYPES, a.type) && TYPES[a.type];
     if (!T) return null;
     const out = { type: a.type };
     if (a.type === 'levels') for (const ch of CHANNELS) { const c = (a.ch && a.ch[ch]) || {}, o = {}; for (const [k, , lo, hi, d] of T.set) o[k] = num(c[k], lo, hi, d); (out.ch || (out.ch = {}))[ch] = o; }
