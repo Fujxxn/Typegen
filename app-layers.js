@@ -86,13 +86,15 @@ function renderLayers() {
   // (a design of thousands of layers: at most LY_CHUNK rows are made in one go, top first;
   // the rest follow in the next moments, a spacer holding their room so the list does not jump, or opening the window, an
   // undo or a new project held the page for a quarter of a second)
+  // The first go makes the rows on show and some more: after an undo every row is made anew, and 300 of them were most of its time
   let built = 0, left = 0;
+  let most = lyMore ? LY_CHUNK : 0;      // (0: not worked out yet; asking a list just changed for its height lays it out)
   for (let i = ls.length - 1; i >= 0; i--) {
     const l = ls[i];
     let row = rowOf.get(l);
     const hid = !!l.group && !groupOpen(l);      // (in a folded group: no row)
     if (!hid && !rowFresh(row, l)) {
-      if (built >= LY_CHUNK) { left = i + 1; break; }
+      if (built >= 60 && built >= (most = most || Math.min(LY_CHUNK, 40 + Math.ceil((lyList.scrollTop + lyList.clientHeight) / 26)))) { left = i + 1; break; }
       row = layerRow(l); rowOf.set(l, row); built++;      // (a row whose layer did not change is kept, thumbnail and all)
     }
     if (!hid) {
