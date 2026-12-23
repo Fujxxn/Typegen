@@ -10001,6 +10001,13 @@
       { fresh(); const l = designInk(); l.name = 'مرحبا بالعالم'; togglePanel('layers', true); renderLayers(); await wait(80); const n = document.querySelector('.ly-name'); need(getComputedStyle(n).direction === 'rtl', 'an Arabic name reads from the left'); need(/\u2068مرحبا بالعالم\u2069/.test(modeHook('status').sel), 'status: ' + modeHook('status').sel); toast('“مرحبا” · 72'); need($('#toast').textContent.includes('\u2068“مرحبا”\u2069'), 'toast'); need(fileWords('Logo v1.2') === 'Logo-v1-2' && fileWords('🏳️', 'font') === 'font', 'file names: ' + fileWords('Logo v1.2') + ' ' + escape(fileWords('🏳️', 'font'))); }
       // a short window (200 % browser zoom): Layers keeps its list under Properties, whatever tab is behind it
       { const p = { slot: { ids: ['props', 'colours'], active: 'props', f: 1 }, vis: ['props', 'colours'] }, l = { slot: { ids: ['layers'], active: 'layers', f: 1.5 }, vis: ['layers'] }; for (const id of ['props', 'colours', 'layers']) togglePanel(id, true); emptyPanels.clear(); const r = slotHeights([p, l], 380, 232); need(r.open.every(Boolean) && r.hs[1] >= 130, 'a short column folds Layers away: ' + r.hs); }
+      // by keyboard: a window's tab keeps the focus on the window it opens; Down in Glyphs goes a row down
+      {
+        const key = (el, k) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true }));
+        fresh(); togglePanel('colours', true); togglePanel('props', true); await wait(60); const tab = [...document.querySelectorAll('#p-props .p-tab')].find(b => b.dataset.tabId === 'colours');
+        if (tab) { tab.focus(); key(tab, 'Enter'); tab.click(); await wait(320); need(document.activeElement.dataset.tabId === 'colours' && document.activeElement.closest('#p-colours'), 'a tab pressed from the keyboard loses the focus: ' + document.activeElement.className); } else need(false, 'no Colours tab');
+        setMode('font'); togglePanel('glyphs', true); await wait(120); const t = document.querySelectorAll('#glyphList .tile'); t[0].focus(); key(t[0], 'ArrowDown'); const r = [t[0], document.activeElement].map(e => e.getBoundingClientRect()); need(document.activeElement !== t[0] && r[1].top > r[0].top + 5 && Math.abs(r[1].left - r[0].left) < 5, 'Down in Glyphs: ' + document.activeElement.title); setMode('design'); await wait(60);
+      }
       need(!errs.length, 'errors: ' + errs.slice(0, 3).join(' | '));
       if (bad.length) throw new Error('corners: ' + bad.join(' || '));
     } else if (scene === 'soakfinds') {

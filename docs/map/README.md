@@ -43,7 +43,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `model-io.js` | 639 | [model-io.md](model-io.md) | TGModelIO: 3D models in and out of a 3D frame. OBJ (+ MTL) and glTF / GLB read into Typegen scene objects (Blender's axes: Z up), and a sce… |
 | `fbx.js` | 422 | [fbx.md](fbx.md) | TGFbx: binary FBX (7.x, the kind Blender, Maya, 3ds Max and the Revit converter write) to Typegen 3D objects, with their materials (colour,… |
 | `photomatch.js` | 244 | [photomatch.md](photomatch.md) | TGPhotoMatch: a camera found from a picture, so 3D objects stand on the picture's floor. Pin the four corners of a real rectangle on the fl… |
-| `a11y.js` | 203 | [a11y.md](a11y.md) | Typegen accessibility: reaching the interface from the keyboard. Loaded before the app and the node editor, so their key handlers can ask k… |
+| `a11y.js` | 214 | [a11y.md](a11y.md) | Typegen accessibility: reaching the interface from the keyboard. Loaded before the app and the node editor, so their key handlers can ask k… |
 | `nodes-ui.js` | 967 | [nodes-ui.md](nodes-ui.md) | Typegen brush node editor Shows one brush as a graph. Nodes are compact until selected; the selected node shows its controls. Tab (or doubl… |
 | `processor.js` | 132 | [processor.md](processor.md) | Typegen processor The Brush group of the Layer Style window (app-fx.js): extra nodes stacked onto the brush in hand, for this workspace onl… |
 | `lettering.js` | 123 | [lettering.md](lettering.md) | Typegen lettering: one hand-drawn word. Pure data and geometry, no DOM. A piece is a word; each letter holds its own drawing (strokes, path… |
@@ -432,10 +432,10 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
   - 29–35  said aloud: a line for screen readers that is not on screen  _(7 lines)_
   - 36–58  F6: the parts of the interface, in reading order  _(23 lines)_
-  - 59–89  arrows inside one group of buttons  _(31 lines)_
-  - 90–113  a control pressed from the keyboard keeps focus, even when its row is drawn again  _(24 lines)_
-  - 114–162  names and states  _(49 lines)_
-- 163–203  tooltips  _(41 lines)_
+  - 59–99  arrows inside one group of buttons  _(41 lines)_
+  - 100–124  a control pressed from the keyboard keeps focus, even when its row is drawn again  _(25 lines)_
+  - 125–173  names and states  _(49 lines)_
+- 174–214  tooltips  _(41 lines)_
 
 ### nodes-ui.js
 
