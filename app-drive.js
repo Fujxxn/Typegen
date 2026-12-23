@@ -81,12 +81,12 @@ function dvCrop() {                                  // cut out of the canvas as
   g.drawImage(cv, x0, y0, x1 - x0, y1 - y0, 0, 0, c.width, c.height);
   return c;
 }
-function dvPicture() {
+function dvPicture(only) {                         // (only: of the design set for now, or nothing: never a piece of the screen)
   try {
     if (in3d()) return null;
     if (lettering()) { const c = letteringPNG(0.35); return c && c.width > 2 ? c : null; }
     if (!designing()) return dvLetters();
-    if (dvSlow()) return dvCrop();
+    if (dvSlow()) return only ? null : dvCrop();
     const bd = boardToExport(), b = dvBox();
     if (!b) return null;
     const m = bd ? 0 : 0.04 * Math.max(b[2] - b[0], b[3] - b[1]), w = b[2] - b[0] + 2 * m, h = b[3] - b[1] + 2 * m, k = 320 / Math.max(w, h), c = skEl('canvas', { width: Math.max(8, Math.round(w * k)), height: Math.max(8, Math.round(h * k)) }), g = c.getContext('2d');

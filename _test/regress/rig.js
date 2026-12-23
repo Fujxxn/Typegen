@@ -10348,6 +10348,26 @@
       if (TGGL3D.available()) { await go('3d'); need(in3d(), '3D: not gone there'); k('F4', document.body); need(open(), 'F4 does not open it from the 3D view'); await go('design'); }
       T.setMode('design'); [sysFonts.seen, sysFonts.fams] = seen; DECK.menu = false;
       res.deck = { ms: Math.round(ms), tiles: all.length };
+    } else if (scene === 'cartridges') {
+      // Restore snapshot as a rack (app-cartridges.js): the same records, each with its picture; restored, taken away, by mouse and keys
+      const need = (ok, msg) => { if (!ok) throw new Error('cartridges: ' + msg); }, ct = () => $$('#cartRack .ct'), k = (key, el) => (el || document.activeElement).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      T.setMode('design'); await wait(150); need(!(await essSnapList()).length, 'a new profile has snapshots');
+      const S = c => font.design.layers.push({ id: layerId('S'), kind: 'vec', name: c, visible: true, locked: false, opacity: 1, x: font.design.layers.length * 4, y: 0, w: 8, h: 8, color: c, vec: TGVec.clean({ t: 'ellipse' }) });
+      S('#e3132a'); T.refresh(); await essSnapshot('manual', true); need(!(await essSnapList())[0].pic, 'a picture is kept with the skin off'); await essSnapMenu(300, 200); need(!pop.hidden && !cartEl, 'off, the menu is not the plain one'); closePop();
+      skSet('rack', true); S('#1355e4'); T.refresh(); await wait(5); await essSnapshot('manual', true); await wait(5); S('#14b92a'); T.refresh(); await essSnapshot('auto', true);
+      const l = await essSnapList(); need(l.length === 3 && /^data:image/.test(l[0].pic) && /^data:image/.test(l[1].pic) && l[1].pic.length < 60000, 'a snapshot has no picture, or a large one');
+      await essSnapMenu(300, 200); need(cartEl.open && pop.hidden && ct().length === 3, 'the rack did not open'); await until(() => ct().every(e => e.querySelector('.ct-pic img, .ct-pic canvas')), 5000, 'a cartridge stays without a picture');
+      need(/3 layers/.test(ct()[1].textContent) && /automatic/.test(ct()[0].textContent), 'the cartridges do not say what they hold: ' + ct().map(e => e.querySelector('p').textContent));
+      const drawn = ct()[2].querySelector('.ct-pic canvas'), px = drawn ? drawn.getContext('2d').getImageData(0, 0, drawn.width, drawn.height).data : [];
+      let red = false; for (let i = 0; i < px.length; i += 4) if (px[i] > 200 && px[i + 1] < 60) red = true;
+      need(red, 'one from before is not drawn from what it holds');
+      const box = cartEl.getBoundingClientRect(); need(box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight, 'the rack is off the window');
+      k('ArrowRight'); need(document.activeElement === ct()[1].querySelector('.ct-go'), 'an arrow does not step to the next');
+      const C = window.confirm; let asked = 0; window.confirm = () => (asked++, false);
+      try { k('Delete'); await wait(60); need(asked === 1 && ct().length === 3, 'Del does not ask first'); window.confirm = () => true; k('Delete'); await until(() => ct().length === 2, 3000, 'Del does not take it away'); need((await essSnapList()).length === 2, 'it is still kept'); } finally { window.confirm = C; }
+      const n = font.design.layers.length; click(ct()[1].querySelector('.ct-go')); await wait(150); need(!cartEl.open && font.design.layers.length === n - 2, 'the first one was not restored: ' + font.design.layers.length + ' layers');
+      undo(); need(font.design.layers.length === n, 'Undo does not bring the work back'); skSet('rack', false);
+      res.cartridges = 'ok';
     } else if (scene === 'touches') {
       // the small touches (app-touches.js): each comes once, takes no pointer, goes by itself, and none is there when off
       const need = (ok, msg) => { if (!ok) throw new Error('touches: ' + msg); }, tp = c => $$('.tp' + (c || ''));
