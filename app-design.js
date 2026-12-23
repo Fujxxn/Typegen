@@ -807,7 +807,7 @@ function drawSelLabel(l, k, mode) {
   drawSelLabel.at = [x, y, w, text];      // (where it went: the tflabel UI scene reads it)
   // at rest: the size field takes its place (type the size, presets in its corner), the turn / slant / mode after it
   if (!ptr && sizePillPlace(l, x + w / 2, y, parts.slice(1).filter(Boolean).join('  ·  '))) { ctx.restore(); return; }
-  ctx.fillStyle = '#0d99ff';
+  ctx.fillStyle = '#0c77d8';      // (--accent-fill: white words read on it, as on every filled button)
   ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, 4) : ctx.rect(x, y, w, h); ctx.fill();
   ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle';
   ctx.fillText(text, x + 6, y + h / 2 + 0.5);

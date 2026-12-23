@@ -787,7 +787,7 @@ function vecProps(l) {
   }
   const fill = () => l.paint; fill.color = () => vecColor(l); fill.setColor = v => { l.color = v; vecLast = v; };
   if (!(l.kind === 'vec' && l.vec.t === 'line')) paintRows(fill, v => { if (v) l.paint = v; else delete l.paint; }, 'Fill', out);      // (a line has nothing to fill)
-  out.push(pToggle('outline', 'Stroke', () => !!(l.stroke && l.stroke.on), v => { l.stroke = strokeClean({ ...STROKE_DEF, ...(l.stroke || {}), on: v }); if (v && !l.stroke.w) l.stroke.w = STROKE_DEF.w; }));
+  out.push(tools(pToggle('outline', 'Stroke', () => !!(l.stroke && l.stroke.on), v => { l.stroke = strokeClean({ ...STROKE_DEF, ...(l.stroke || {}), on: v }); if (v && !l.stroke.w) l.stroke.w = STROKE_DEF.w; })));
   if (l.stroke && l.stroke.on) {
     const s = l.stroke, put = o => { l.stroke = strokeClean({ ...l.stroke, ...o }); }, sp = () => l.stroke.paint; sp.color = () => l.stroke.color; sp.setColor = v => put({ color: v });
     out.push(pSlider('strokew', 'Width of the stroke', 0, 200, 1, () => Math.round(s.w * Z100), v => put({ w: v / Z100 }), px));

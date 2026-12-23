@@ -119,6 +119,7 @@ function renderColours() {
   const seg = mk3('div', { className: 'pf-seg col-targets', role: 'radiogroup' });
   for (const [k, name, icon] of COLOUR_TARGETS) {
     const b = mk3('button', { type: 'button', innerHTML: '<svg viewBox="0 0 16 16">' + icon + '</svg>', className: k === colourTarget ? 'on' : '', title: name });
+    if (k === colourTarget) b.append(mk3('span', { textContent: name }));      // (which colour is being picked, in words)
     b.onclick = () => { colourTarget = k; renderColours(); };
     seg.append(b);
   }

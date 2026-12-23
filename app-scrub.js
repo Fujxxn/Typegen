@@ -129,11 +129,11 @@ document.addEventListener('keydown', e => {
 // input and output, in the same order, now inside a .vfield; the name is drawn from data-name (no extra words in
 // the page, so "Icons only" stays icons) and the unseen input lies over name and box. Rows made later (wing, circuit,
 // processor) are picked up as they appear.
-// The name drawn beside a box: the real word, never a clipped one (no 'Opac', 'Contr'). Only a name of two words is
-// shortened, to the word that says it (the full name is the tooltip); two fields fit side by side in a 230 px column.
+// The name drawn beside a box: the real words, never clipped ones (no 'Opac', 'Contr'), and never one word for several
+// settings (three rows called 'Scatter' said nothing). A long name takes a whole row; short ones fit side by side.
 const TINY = { 'floor shadow': 'Shadow', 'strands': 'Strand', 'thin film thickness': 'Thin film', 'thin film index of refraction': 'Film index', 'offset x': 'X', 'offset y': 'Y', 'width': 'W', 'corner radius': 'Radius', 'cell size': 'Cell', 'halo width': 'Halo', 'pencil line': 'Line',
   'trace width': 'Trace', 'pad size': 'Pad', 'letter spacing': 'Spacing', 'line height': 'Leading', 'saturate': 'Saturation', 'bloom radius': 'Radius', 'highlights in': 'Highlights in', 'shadows out': 'Shadows out', 'highlights out': 'Highlights out' };
-const tinyName = name => { const k = String(name || '').trim(); return TINY[k.toLowerCase()] || (k.length <= 10 ? k : k.split(/\s+/)[0]); };
+const tinyName = name => { const k = String(name || '').trim(); return TINY[k.toLowerCase()] || (k.length <= 10 ? k : k.split(' of ')[0]); };
 const vfSync = field => {
   const i = field.querySelector('input[type="range"]');
   if (!i) return;
