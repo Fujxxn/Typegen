@@ -1166,7 +1166,7 @@ function selectLayer(id) {
   const l = layerById(id);
   if (!l) return;
   clearBoardSel();                      // (one thing in hand: arrows and Del are the layer's now, not the artboard's)
-  if (l.kind === 'ink') { font.design.active = l.id; inkPicked(l); designSel = null; } else designSel = l.id;
+  if (l.kind === 'ink') { font.design.active = l.id; inkPicked(l); designSel = null; } else { designSel = l.id; boxMeant = inLayers() ? l.id : null; }
   // the rows stay (only their highlight moves): rebuilding them under a click would swallow a double-click (rename)
   if (!syncLayerSelection()) renderLayers();
   draw();
@@ -1190,6 +1190,8 @@ function insertLayer(l) {
 // The same with nothing selected, whatever is on the current drawing layer already, when a picture or shape covers it where
 // the stroke starts or comes to (inkHop). Only a layer picked in Layers with that picture already over it is drawn on
 // underneath: that is on purpose, and said.
+let boxMeant = null;                    // the picture or shape last picked in Layers: right above it is where its ink goes, under what is over it
+const inLayers = () => { const t = window.event && window.event.target; return !!(t && t.closest && t.closest('#p-layers')); };
 let inkMeant = null;                    // { id, under }: the drawing layer last picked in Layers, and what was over it then
 const inkOver = l => font.design.layers.slice(layerIndex(l.id) + 1).filter(b => isBox(b) && b.kind !== 'text');
 // (picked by a press on the canvas: only what is there was meant, not to draw under a picture)
@@ -1238,8 +1240,15 @@ function inkAbove(sel, held, home) {
 function inkForDrawing(p) {
   const sel = designSel ? layerById(designSel) : inkHider(p);
   if (!sel || sel.kind === 'ink') return;
-  const from = designInk(), picked = designSel, up = inkAbove(sel);
-  if (picked) inkMeant = { id: up.id, under: new Set(inkOver(up).map(b => b.id)) };      // (that picture was picked: right above it is where it was meant to go)
+  const from = designInk(), picked = designSel;
+  let up = inkAbove(sel);
+  if (picked) {
+    // (picked in Layers: right above it is where it was meant to go. Only the one in hand, pressed or placed last: ink that starts or
+    // comes to another picture over it goes above that one too)
+    inkMeant = picked === boxMeant ? { id: up.id, under: new Set(inkOver(up).map(b => b.id)) } : null;
+    const top = inkHider(p);
+    if (top) up = inkAbove(top);
+  }
   penAlong(from, up);
 }
 // (an outline half drawn goes along)
