@@ -4,7 +4,7 @@
    IndexedDB `typegen-color`; the installed ones are listed by the watcher (autoupdate.py GET /icc: Adobe's and the
    system's), and any .icc / .icm file can be loaded. Default: Coated FOGRA39, relative colorimetric with black point
    compensation (Adobe's "Europe General Purpose 3").
-   Edit › Colour Settings… (Ctrl Shift K) opens Preferences › Colour. View › Proof colours (Ctrl Alt Y; Ctrl Y is Redo here)
+   Edit › Colour settings… (Ctrl Shift K) opens Preferences › Colour. View › Proof colours (Ctrl Alt Y; Ctrl Y is Redo here)
    shows the canvas as it prints: each colour through the CMYK profile and back, in one WebGL pass over a 33³ cube after
    the layers are drawn (`boardFocusMask` is wrapped: over the layers, under the overlays); View › Gamut warning
    (Ctrl Shift Y) greys what the press cannot print (the profile's own gamut table). PDF exports in CMYK: app-pdf.js asks
@@ -167,7 +167,7 @@ function proofCpu(c, cube, warn) {
 let colorProofMissing = false;
 function colorProofPaint() {
   if (!(COLOR.proof || COLOR.gamut) || !designing()) return;
-  if (!colorProf) { if (!colorProofMissing) { colorProofMissing = true; colorLoad().then(p => { if (p) draw(); else toast('No CMYK profile: Edit › Colour Settings… to choose one'); }); } return; }
+  if (!colorProf) { if (!colorProofMissing) { colorProofMissing = true; colorLoad().then(p => { if (p) draw(); else toast('No CMYK profile: Edit › Colour settings… to choose one'); }); } return; }
   const cube = colorCube(), out = proofGl(cv, cube, COLOR.gamut);
   if (out) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'copy'; ctx.drawImage(out, 0, 0); ctx.restore(); }
   else proofCpu(cv, cube, COLOR.gamut);
@@ -222,7 +222,7 @@ function colorRender() {
 
 /* ----- menus, keys, and the wraps (once every app file has loaded) ----- */
 function colorMenu(name) {
-  if (name === 'edit') return [{ label: 'Colour Settings…', kbd: 'Ctrl Shift K', run: () => openPrefs('color') }];
+  if (name === 'edit') return [{ label: 'Colour settings…', kbd: 'Ctrl Shift K', run: () => openPrefs('color') }];
   if (name === 'view' && designing()) return ['sep', { label: 'Proof colours', kbd: 'Ctrl Alt Y', checked: COLOR.proof, run: colorProofToggle }, { label: 'Gamut warning', kbd: 'Ctrl Shift Y', checked: COLOR.gamut, run: colorGamutToggle }];
   return [];
 }

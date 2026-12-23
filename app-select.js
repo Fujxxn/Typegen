@@ -1110,7 +1110,7 @@ function selectMenuItems() {
     { label: 'All layers', inline: 'Select', short: 'Layers', kbd: 'Ctrl Alt A', run: selectAllLayers },
     'sep',
     { label: 'Subject', run: pselSubject },
-    { label: 'Color range…', run: pcrStart },
+    { label: 'Colour range…', run: pcrStart },
     { label: 'This layer’s pixels', run: () => pselFromLayer(currentLayer()) },
     'sep',
     { label: 'Select and mask…', kbd: 'Ctrl Alt R', disabled: !s, run: psmStart },
@@ -1136,7 +1136,7 @@ addEventListener('contextmenu', e => {
   if (e.target !== cv || !pselTool() || pselBusy()) return;
   e.preventDefault(); e.stopImmediatePropagation();
   if (PLY) return plyDone();
-  const s = pselNow(), keep = s ? /^(Deselect|Inverse|Select and mask|Modify|Transform selection|Layer via|Layer mask|Hide selected|Fill|Stroke|Content-aware|Save selection)/ : /^(All$|Reselect|Subject|Color range|This layer|Load selection)/;
+  const s = pselNow(), keep = s ? /^(Deselect|Inverse|Select and mask|Modify|Transform selection|Layer via|Layer mask|Hide selected|Fill|Stroke|Content-aware|Save selection)/ : /^(All$|Reselect|Subject|Colour range|This layer|Load selection)/;
   openPop(selectMenuItems().filter(i => i !== 'sep' && keep.test(i.label)), e.clientX, e.clientY);
 }, true);
 // the next tool of a slot when one of it is in hand (Photoshop's Shift + letter), else the one last used

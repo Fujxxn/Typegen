@@ -627,7 +627,9 @@ function exportPNG(scale) {
 // what each mode exports (app-modes.js): the top bar's Export button (exportButton: a run means no menu), its menu
 // (exportItems) and the File menu's rows (fileExports); 3D's in app-mode3d.js
 {
-  const pngMenu = () => [...[1, 2, 4].map(s => ({ label: `PNG at ${s}×`, run: () => exportPNG(s) })), { label: 'SVG (vector)', run: exportSVG }];
+  const pngMenu = () => [...[1, 2, 4].map(s => ({ label: `PNG at ${s}×`, kbd: s === 2 ? 'Ctrl E' : '', run: () => exportPNG(s) })), { label: 'SVG (vector)', run: exportSVG }];
+  // (the rest of what the File menu writes: a JPEG was looked for here and not found)
+  const moreMenu = (pre = '') => ['sep', { label: pre + 'JPEG', run: () => essExportAs('image/jpeg', 'jpg') }, { label: pre + 'WebP', run: () => essExportAs('image/webp', 'webp') }, { label: 'Copy picture', kbd: 'Ctrl Shift C', run: essCopyPicture }];
   const pngFile = () => [{ label: 'Export PNG', kbd: 'Ctrl E', run: () => exportPNG(2) }, { label: 'Export SVG', run: exportSVG }];
   const pngButton = more => () => ({ label: 'Export', title: 'Export: PNG, SVG' + more });      // (it opens a menu: called "Export PNG", nobody looked in it for the PDF)
   // design mode with artboards: the exports are one artboard's (boardToExport: at its own pixel size, or that size times 2 or 4
@@ -637,13 +639,13 @@ function exportPNG(scale) {
   const bleedOf = b => boardBleed(b) ? ' with bleed' : '', dpiOf = (b, s = 1) => boardPrint(b) ? `, ${TGPrintMeta.fmt(boardPrint(b).dpi * s, 1)} dpi` : '';
   const boardMenu = b => [{ label: `${bName(b)} PNG${bleedOf(b)} (${boardOutPx(b).join(' × ')} px${dpiOf(b)})`, kbd: 'Ctrl E', run: () => exportBoardPNG(b) }, ...[2, 4].map(s => ({ label: `${bName(b)} PNG at ${s}× (${boardOutPx(b, false, s).join(' × ')} px${dpiOf(b, s)})`, run: () => exportBoardPNG(b, s) })), { label: `${bName(b)} SVG${bleedOf(b)} (vector)`, run: () => exportBoardSVG(b) }, ...pdfMenuRows(b, bName(b) + ' '),      // (PDF for print: app-pdf.js)
     ...(boardBleed(b) ? [{ label: `${bName(b)} PNG trimmed (${boardOutPx(b, true).join(' × ')} px)`, run: () => exportBoardPNG(b, 1, true) }, { label: `${bName(b)} SVG trimmed`, run: () => exportBoardSVG(b, true) }] : []),
-    'sep', { label: 'Whole canvas PNG at 2×', run: () => exportDesignPNG(2) }, { label: 'Whole canvas SVG', run: exportDesignSVG }, { label: 'Whole canvas PDF', run: () => exportBoardPDF(null) }];
+    ...moreMenu(bName(b) + ' '), 'sep', { label: 'Whole canvas PNG at 2×', run: () => exportDesignPNG(2) }, { label: 'Whole canvas SVG', run: exportDesignSVG }, { label: 'Whole canvas PDF', run: () => exportBoardPDF(null) }];
   const boardFile = b => [{ label: `Export ${bName(b)} PNG`, kbd: 'Ctrl E', run: () => exportBoardPNG(b) }, { label: `Export ${bName(b)} SVG`, run: () => exportBoardSVG(b) }, ...pdfMenuRows(b, `Export ${bName(b)} `), { label: 'Export whole canvas PNG', run: () => exportDesignPNG(2) }, { label: 'Export whole canvas PDF', run: () => exportBoardPDF(null) }];
   const pdfRow = label => ({ label, run: () => exportBoardPDF(null) });      // (design mode without an artboard: the canvas, app-pdf.js)
   const tzRows = prefix => (typeof tzChartExportRows === 'function' ? tzChartExportRows(prefix) : []);      // (a Tatreez piece's stitch chart: app-tatreez-chart.js)
   const selPng = label => { const ls = selLayers().filter(l => l.visible && !l.adjust && !(isInk(l) && isEmpty(l))); return ls.length && ls.length < font.design.layers.filter(l => !(isInk(l) && isEmpty(l))).length ? [{ label, run: () => exportLayersPNG(ls) }] : []; };      // (one of several things on the canvas, by itself)
-  defineMode('design', { exportButton: pngButton(', PDF'), exportItems: () => [...(boardToExport() ? boardMenu(boardToExport()) : [...pngMenu(), pdfRow('PDF')]), ...selPng('Selected layer PNG'), ...tzRows('')], fileExports: () => [...(boardToExport() ? boardFile(boardToExport()) : [...pngFile(), pdfRow('Export PDF')]), ...tzRows('Export ')] });
-  defineMode('lettering', { exportButton: pngButton(''), exportItems: pngMenu, fileExports: pngFile });
+  defineMode('design', { exportButton: pngButton(', PDF'), exportItems: () => [...(boardToExport() ? boardMenu(boardToExport()) : [...pngMenu(), pdfRow('PDF'), ...moreMenu()]), ...selPng('Selected layer PNG'), ...tzRows('')], fileExports: () => [...(boardToExport() ? boardFile(boardToExport()) : [...pngFile(), pdfRow('Export PDF')]), ...tzRows('Export ')] });
+  defineMode('lettering', { exportButton: pngButton(''), exportItems: () => [...pngMenu(), ...moreMenu()], fileExports: pngFile });
   defineMode('font', {
     exportButton: () => ({ label: 'Export', title: 'Export font (.otf)', run: exportFont }),
     exportItems: () => [{ label: 'Font (.otf)', run: exportFont }, { label: 'Preview text as SVG', run: exportSVG }],

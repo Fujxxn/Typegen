@@ -53,14 +53,16 @@ const ICONS = {
   sweep: '<path d="M1.5 12C5 4 10 2.5 14.5 3"/><path d="M1.5 4C6 4.5 11 7 14.5 13"/><path d="M5.2 6.6c1.6 1 2.5 1.3 4.4.3" stroke-width="2.6"/>',
 };
 const icon = name => `<svg viewBox="0 0 16 16">${ICONS[name]}</svg>`;
+// each tool: its name — what it does in a line, and its key
 const TOOL_INFO = {
-  move: ['Move', 'V'], hand: ['Hand', 'H'], text: ['Text', 'T'], board: ['Artboard', 'Shift V'], frame3d: ['3D frame — drag a box', ''], shapes: ['Shape layer — drag a box, then drag its dot (Alt: tail, Ctrl: hole, Ctrl Alt: notch)', 'U'], crop: ['Crop — click a picture, drag the handles, Enter', 'C'], pencil: ['Grid pencil', 'C'], rect: ['Grid block', 'R'], fill: ['Grid fill', 'G'], bucket: ['Paint bucket — click to fill (Alt: take the colour)', 'G'],
-  mrect: ['Rectangular marquee', 'M'], moval: ['Elliptical marquee', 'Shift M'], mrow: ['Single row marquee', ''], mcol: ['Single column marquee', ''],      // pixel selections (app-select.js)
-  lasso: ['Lasso', 'Shift L'], plasso: ['Polygonal lasso', 'Shift L'], mlasso: ['Magnetic lasso', 'Shift L'],
-  osel: ['Object selection — click a thing, or drag round it', 'Shift W'], qsel: ['Quick selection — paint over it', 'Shift W'], wand: ['Magic wand', 'Shift W'], sbrush: ['Selection brush', 'Shift W'],
-  brush: ['Brush', 'B'], line: ['Line', 'L'], eraser: ['Eraser', 'E'],
+  move: ['Move — pick something and drag it', 'V'], hand: ['Hand — drag the view (or hold Space)', 'H'], text: ['Text — click and type, or drag a box', 'T'], board: ['Artboard — draw a page, or pick a size', 'Shift V'], frame3d: ['3D frame — drag a box, then build in it', ''], shapes: ['Shape layer — drag a box; its handles round it, bend its sides, add a tail', 'U'], crop: ['Crop — click a picture, drag the handles, Enter', 'C'],
+  pencil: ['Grid pencil — fill squares one by one', 'C'], rect: ['Grid block — drag a block of squares', 'R'], fill: ['Grid fill — fill a closed area of squares', 'G'], bucket: ['Paint bucket — click to fill (Alt: take the colour)', 'G'],
+  mrect: ['Rectangular marquee — drag round an area', 'M'], moval: ['Elliptical marquee — drag round an area', 'Shift M'], mrow: ['Single row marquee — click a row one pixel high', ''], mcol: ['Single column marquee — click a column one pixel wide', ''],      // pixel selections (app-select.js)
+  lasso: ['Lasso — draw round an area by hand', 'Shift L'], plasso: ['Polygonal lasso — click corner by corner', 'Shift L'], mlasso: ['Magnetic lasso — follows edges in a picture', 'Shift L'],
+  osel: ['Object selection — click a thing, or drag round it', 'Shift W'], qsel: ['Quick selection — paint over it', 'Shift W'], wand: ['Magic wand — click a colour to select what is like it', 'Shift W'], sbrush: ['Selection brush — paint the area to select', 'Shift W'],
+  brush: ['Brush — draw by hand', 'B'], line: ['Line — a straight stroke of the brush in hand', 'L'], eraser: ['Eraser — rub out what is there', 'E'],
   stamp: ['Clone stamp — Alt + click where to copy from, then paint', 'S'], heal: ['Healing brush — copies and blends in; Alt + click where from', 'J'], spot: ['Spot healing — paint over a spot', 'J'],      // on a picture (app-retouch.js)
-  pen: ['Pen — vector outline', 'P'], node: ['Edit points', 'A'], width: ['Thickness — drag on a stroke', 'W'],
+  pen: ['Pen — click corners, drag curves', 'P'], node: ['Edit points — drag the points of a stroke or shape', 'A'], width: ['Thickness — drag on a stroke', 'W'],
   shape: ['Brush — Tribal shapes (paint; click a gap to fill; Shift-drag: line; Alt: carve)', 'K'],
   sweep: ['Shape', 'K'], paint: ['Shape', 'K'],
 };
@@ -93,9 +95,11 @@ function syncTools() {
     b.innerHTML = icon(name);
     b.classList.toggle('on', name === tool);
     if (s) {
-      const [label, key] = name === 'move' && inFont() ? ['Move glyph', 'V'] : TOOL_INFO[name];
       b.classList.toggle('has-more', more);
-      b.title = `${label.split(' — ')[0]}${key ? ` (${key})` : ''}${more ? ' — click again for more' : label.includes(' — ') ? ' — ' + label.split(' — ')[1] : ''}`;
+    }
+    if (TOOL_INFO[name]) {              // its name and key, what it does, and what else is behind the button
+      const [label, key] = name === 'move' && inFont() ? ['Move glyph — drag the letter', 'V'] : TOOL_INFO[name], [what, does] = label.split(' — '), rest = more ? slotTools(s).filter(t => t !== name && t !== 'shape').map(t => TOOL_INFO[t][0].split(' — ')[0]) : [];
+      b.title = [what + (key ? ` (${key})` : ''), does && does[0].toUpperCase() + does.slice(1), rest.length && 'Click again for ' + (rest.length > 3 ? rest.slice(0, 3).join(', ') + '…' : rest.join(', '))].filter(Boolean).join('\n');
     }
     if (TOOL_INFO[name]) b.dataset.key = TOOL_INFO[name][1];          // (the key is named in the tooltip, not on the button)
   });
@@ -375,6 +379,7 @@ function popShowSub(level, items, src, row, focus) {
   popFill(level, items.filter(Boolean));
   row.classList.add('open');
   el.hidden = false;
+  el.style.left = '0px';
   const r = row.getBoundingClientRect(), m = el.getBoundingClientRect();
   let x = r.right + 4;
   if (x + m.width > innerWidth - 8) x = Math.max(8, r.left - m.width - 4);      // (no room on the right: on the left)
@@ -415,6 +420,7 @@ function openPop(items, x, y, above = false, owner = null) {
   popOwner = owner;
   pop.removeAttribute('aria-label');
   if (popFrom && !items.some(it => it.input)) popItems()[0]?.focus();
+  pop.style.left = '0px';               // (measured with the whole width free: at its last place, near the right edge, the rows of the Export menu were broken over two lines)
   const least = owner === 'menu' ? y : y > BAR_H ? BAR_H + 4 : 8;      // (a long one scrolls rather than lie over the menu bar; the bar's own hang from its titles, which start above its lower edge)
   pop.style.maxHeight = least > 8 ? innerHeight - least - 8 + 'px' : '';
   const r = pop.getBoundingClientRect();
@@ -552,7 +558,7 @@ function shapeMenuItems() {
 }
 function openFlyout(btn, anchor = btn, owner = btn.dataset.slot) {
   const slot = btn.dataset.slot, r = anchor.getBoundingClientRect();
-  const row = t => { const [label, hint] = TOOL_INFO[t][0].split(' — '); return { icon: t, label, hint, kbd: TOOL_INFO[t][1], checked: tool === t, run: () => setTool(t) }; }, items = [];
+  const row = t => { const [label, hint] = TOOL_INFO[t][0].split(' — '); return { icon: t, label, hint: hint && hint[0].toUpperCase() + hint.slice(1), kbd: TOOL_INFO[t][1], checked: tool === t, run: () => setTool(t) }; }, items = [];
   for (const part of SLOT_LIST[slot]) {      // (Tribal shapes is listed with the brush styles)
     const ts = part.filter(t => t !== 'shape' && modeHook('toolOk', t));
     if (ts.length && items.length) items.push('sep');

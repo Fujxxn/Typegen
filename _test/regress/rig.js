@@ -757,7 +757,7 @@
       selectLayer(red); await pselFill('#00ff00'); await wait(60); need(col(px(4.3, 4.3), [0, 255, 0]) && col(px(8.3, 8.3), RED), 'fill'); T.undo(); await wait(30);
       selectLayer(red); newAdjust('invert'); await wait(40); need(col(px(4.3, 4.3), [0, 255, 255]) && col(px(8.3, 8.3), RED), 'an adjustment is not kept to the selection: ' + px(8.3, 8.3)); T.undo(); await wait(30);
       // menus
-      need(menuItems('select').some(i => i.label === 'Inverse') && cmdGather().some(c => c.group === 'Select' && c.label === 'Color range…') && cmdGather().some(c => c.label === 'Magic wand'), 'the Select menu or the palette'); openMenu('select'); await wait(30); need(pop.querySelectorAll('button').length > 15, 'the Select menu did not open'); closeMenu();
+      need(menuItems('select').some(i => i.label === 'Inverse') && cmdGather().some(c => c.group === 'Select' && c.label === 'Colour range…') && cmdGather().some(c => c.label === 'Magic wand'), 'the Select menu or the palette'); openMenu('select'); await wait(30); need(pop.querySelectorAll('button').length > 15, 'the Select menu did not open'); closeMenu();
       need($$('#toolbar [data-slot="select"]')[0].offsetParent, 'the toolbar has no selection tools'); T.setMode('font'); await wait(150); need(tool !== 'mrect' && !$$('#toolbar [data-slot="select"]')[0].offsetParent && antsCv.hidden, 'selection tools show in Font mode'); T.setMode('design'); await wait(100);
       res.ok = true;
     } else if (scene === 'modeldl') {
@@ -2063,7 +2063,7 @@
       for (const m of Object.keys(WIN)) { const st = modeHookIn(m, 'status'); need(st && typeof st.sel === 'string' && st.sel, `status in ${m}: ` + JSON.stringify(st)); }
       for (const m of Object.keys(WIN)) {
         const b = modeHookIn(m, 'exportButton'), fx = modeHookIn(m, 'fileExports'), ex = modeHookIn(m, 'exportItems');
-        need(b && b.title && b.label && fx.length && fx.every(i => i.label && i.run) && ex.length && ex.every(i => i.label && i.run), `exports in ${m}: ` + JSON.stringify([b, fx.map(i => i.label)]));
+        need(b && b.title && b.label && fx.length && fx.every(i => i.label && i.run) && ex.length && ex.every(i => i === 'sep' || i.label && i.run), `exports in ${m}: ` + JSON.stringify([b, fx.map(i => i.label)]));
       }
       need(modeHookIn('font', 'exportButton').run === exportFont && !modeHookIn('design', 'exportButton').run, 'the Export button runs a menu in font mode or none in design');
       T.setMode('lettering'); need($('#exportBtn').title === 'Export: PNG, SVG', 'the lettering Export button: ' + $('#exportBtn').title);
@@ -10835,7 +10835,7 @@
       for (const id of ['fontName', 'modeSeg', 'buildTag', 'zoomBtn', 'exportBtn']) need($('#menuBar #' + id), 'menubar: #' + id + ' is not in the bar');
       const WANT = {
         file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…', 'New 3D frame', 'New Photo Floor…', 'New wildstyle piece…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Open Photoshop file…', 'Save project', 'Save project as…', 'Take snapshot', 'Restore snapshot…', ...(T.font.mode === 'font' ? ['Export font (.otf)', 'Export preview text as SVG', 'Export this glyph as SVG', 'Export glyph sheet (PNG)'] : ['Export PNG', 'Export SVG', ...(T.font.mode === 'design' ? ['Export PDF'] : []), 'Export JPEG', 'Export WebP']), 'Copy picture', 'Print…'],
-        edit: ['Undo', 'Redo', 'History…', 'Cut', 'Copy', 'Paste', ...(T.font.mode === 'lettering' ? [] : ['Flip horizontally', 'Flip vertically']), ...(T.font.mode === 'design' ? ['Free transform'] : []), ...(T.font.mode === 'font' ? ['Go to character…', 'Duplicate glyph to…', 'Centre glyph in its width'] : []), ...(T.font.mode === 'design' ? ['Scale design…'] : []), 'Colour Settings…', 'Preferences…'],      // (Colour Settings: app-color.js)      // (History and the glyph tools: app-essentials.js)      // (Transform mode: design mode only, app-transform.js)
+        edit: ['Undo', 'Redo', 'History…', 'Cut', 'Copy', 'Paste', ...(T.font.mode === 'lettering' ? [] : ['Flip horizontally', 'Flip vertically']), ...(T.font.mode === 'design' ? ['Free transform'] : []), ...(T.font.mode === 'font' ? ['Go to character…', 'Duplicate glyph to…', 'Centre glyph in its width'] : []), ...(T.font.mode === 'design' ? ['Scale design…'] : []), 'Colour settings…', 'Preferences…'],      // (Colour Settings: app-color.js)      // (History and the glyph tools: app-essentials.js)      // (Transform mode: design mode only, app-transform.js)
         view: T.menuItems('view').filter(x => x !== 'sep').map(x => x.label),
         window: [...$$('#pop button .ml').length ? [] : [], ...(() => { const w = T.menuItems('window').filter(x => x !== 'sep').map(x => x.label); return w; })()],
         help: T.menuItems('help').filter(x => x !== 'sep').map(x => x.label),
@@ -12406,7 +12406,15 @@
           select: 'Tool: Move', grid: 'View: Show grid', guides: 'View: Show guides', layer: 'Layer: New layer', layers: 'Window: Layers', text: 'Tool: Text', font: 'Text: Font…', bold: 'Text: Bold', underline: 'Text: Underline', uppercase: 'Text: Capitals', outline: 'Layer Style: Stroke…', jpg: 'File: Export JPEG', pdf: 'Export: PDF', 'save as pdf': 'File: Export PDF', settings: 'Edit: Preferences…', hue: 'Adjustment layer: Hue/Saturation…', help: 'Help: Shortcuts and gestures', 'bring to front': 'Layer: Arrange › Bring to front', opacity: 'Layer: Opacity 75%' }))
           need(top(q) === want, 'the search for “' + q + '” finds ' + top(q) + ' first, not ' + want);
         cmdRun(cmdItems.find(it => cmdId(it) === 'Text: Capitals')); need(layerById(l.id).caps === 'all', 'Capitals does nothing'); cmdOpen(); need(cmdId(cmdShown[0]) === 'Text: Capitals', 'the command used last is not first: ' + cmdId(cmdShown[0])); cmdClose(); }
-      //MORE
+      // Layer Style and the Gradient Editor: Enter is OK from the start, Tab stays inside, Enter on Cancel cancels
+      const on = (el, k, o = {}) => { const e = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }); el.dispatchEvent(e); return e; };
+      openFx({ kind: 'layer', layer: layerById(l.id) }); need(document.activeElement === fxDlg, 'a button of Layer Style has the keys at first: ' + document.activeElement.textContent.slice(0, 20));
+      { const all = [...fxDlg.querySelectorAll('button, input, select, textarea')].filter(b => !b.disabled && b.tabIndex >= 0 && b.getClientRects().length); all[all.length - 1].focus(); on(document.activeElement, 'Tab'); need(document.activeElement === all[0], 'Tab leaves Layer Style'); on(all[0], 'Tab', { shiftKey: true }); need(document.activeElement === all[all.length - 1], 'Shift Tab leaves Layer Style'); fxDlg.focus(); on(fxDlg, 'Enter'); need(!fxDlg.open, 'Enter is not OK'); }
+      T.setTool('gradient'); await wait(30); { const g0 = JSON.stringify(GRAD.c); gradEditor(); $$('.gt-presets button')[4].click(); need(JSON.stringify(GRAD.c) !== g0, 'no preset taken'); const b = $('.gt-cancel'); b.focus(); on(b, 'Enter'); need(!gtDlg.open && JSON.stringify(GRAD.c) === g0, 'Enter on Cancel keeps the gradient'); }
+      // the tools say their key and what they do; the Export menu has what File has
+      for (const b of $$('#toolbar [data-slot], #toolbar [data-tool]').filter(b => b.offsetParent)) need(b.title.split('\n').length >= 2, 'a tool does not say what it does: ' + b.title);
+      need(['JPEG', 'WebP', 'Copy picture'].every(n => modeHook('exportItems').some(i => i.label === n)), 'the Export menu has no JPEG, WebP or Copy picture');
+      T.setTool('move');
     } else if (scene === 'firstuse') {
       // what a first-time user ran into: tools and columns that moved under the pointer, values one click did not type, Esc
       // that kept half a number, a brush size typed as the slider's place, menus without the words looked for, a lost view
