@@ -512,7 +512,7 @@ function smartDone(keep = true) {
   SMARTS.pop();
   font.design = s.design;
   hist.length = 0; hist.push(...s.hist); fut.length = 0; fut.push(...s.fut);
-  Object.assign(view, s.view);
+  Object.assign(view, s.view); syncZoom();
   let n = 0;
   if (rec && font.design.layers.some(s.T.has)) n = smartGive(s.T, rec, s.from);
   if (layerById(s.sel)) selectLayer(s.sel);

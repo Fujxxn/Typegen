@@ -12452,6 +12452,8 @@
         colourTarget = 'fill'; const E = window.EyeDropper; window.EyeDropper = class { open() { return Promise.resolve({ sRGBHex: '#abcdef' }); } }; document.dispatchEvent(new KeyboardEvent('keydown', { key: 'i', code: 'KeyI', bubbles: true })); await wait(30); window.EyeDropper = E; need(l.paint.stops[0][1] === '#abcdef', 'I is not the eyedropper: ' + l.paint.stops[0][1]); }
       // an adjustment's mask is one button away in Properties
       { newAdjust('levels'); await wait(60); const b = [...$$('#lyProps .ly-pbtn')].find(x => x.textContent === 'Paint its mask'); need(b, 'no way to the mask in an adjustment’s settings'); b.click(); await wait(30); need(LM && LM.id === currentLayer().id, 'Paint its mask did not start the mask'); lmEnd(); }
+      // back from a smart object's contents: the zoom shown is the outer design's again
+      { newShapeLayer({ x: 1, y: 1, w: 4, h: 4 }); const l = currentLayer(); view.z = 30; view.user = true; syncZoom(); draw(); smartMake(); await wait(60); const o = currentLayer(); await smartEdit(o); await wait(60); view.z = 60; syncZoom(); smartCancel(); await wait(60); need(view.z === 30 && $('#zoomBtn').textContent === '100%', 'the zoom shown after a smart object: ' + $('#zoomBtn').textContent + ' of ' + view.z); }
       // (next)
       res.ok = true;
     } else throw new Error('unknown ui scene ' + scene);

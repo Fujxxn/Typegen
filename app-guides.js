@@ -449,7 +449,7 @@ function guideMenuItems() {
     ...SNAP_KINDS.map(([k, name]) => ({ label: 'Snap to ' + name.toLowerCase(), fold: 'Snap', checked: ui.snap !== false && ui.snapTo[k], disabled: ui.snap === false, run: () => setDesignUI({ snapTo: { ...ui.snapTo, [k]: !ui.snapTo[k] } }) })),
     { label: 'Snap labels', fold: 'Snap', checked: ui.snapTo.labels !== false, disabled: ui.snap === false, run: () => setDesignUI({ snapTo: { ...ui.snapTo, labels: !ui.snapTo.labels } }) },
     { label: 'New guide…', fold: 'Guides', run: () => promptGuide(null) },
-    { label: 'Layout grid…', fold: 'Guides', disabled: !(font.design.boards || []).length, run: () => openLayoutDlg() },
+    { label: 'Layout grid…', fold: 'Guides', disabled: !(font.design.boards || []).length, why: 'An artboard has one: make one first (Shift V)', run: () => openLayoutDlg() },
     { label: 'Clear guides', fold: 'Guides', disabled: !guideList().length, run: clearGuides },
   ];
 }
