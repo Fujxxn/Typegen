@@ -58,7 +58,7 @@ function stPath(pt, m) {
   return { ...pt, ...(pt.w != null ? { w: pt.w * k } : {}), ...(pt.seed ? { seed: m.at(pt.seed[0], pt.seed[1]) } : {}),
     ...(pt.paint ? { paint: pt.paint.map(st => ({ ...st, pts: st.pts.map(q => m.at(q[0], q[1])), ...(st.w != null ? { w: st.w * k } : {}) })) } : {}),
     ...(pt.grow ? { grow: growTagMap(pt.grow, m.at) } : {}),
-    nodes: pt.nodes.map(n => { const p = two(n.x, n.y), i = two(n.ix, n.iy), o = two(n.ox, n.oy); return { ...n, x: p[0], y: p[1], ix: i[0], iy: i[1], ox: o[0], oy: o[1] }; }) };
+    nodes: dirKept(pt, pt.nodes.map(n => { const p = two(n.x, n.y), i = two(n.ix, n.iy), o = two(n.ox, n.oy); return { ...n, x: p[0], y: p[1], ix: i[0], iy: i[1], ox: o[0], oy: o[1] }; })) };
 }
 
 /* ---------------- starting, ending ---------------- */

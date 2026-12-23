@@ -1023,6 +1023,9 @@ const mapPath = (path, fx, fy) => ({
   nodes: (path.dir && (fx(1) < fx(0)) !== (fy(1) < fy(0)) ? reversedNodes : a => a)(path.nodes.map(n => ({ ...n, x: fx(n.x), ix: fx(n.ix), ox: fx(n.ox), y: fy(n.y), iy: fy(n.iy), oy: fy(n.oy) }))),      // (mirrored, an outline that keeps its direction runs the other way)
 });
 
+// (the same for a path taken through any other map: Free transform, Flip on strokes)
+const dirKept = (was, nodes) => (was.dir && polyArea(flattenPath(was.nodes)) < 0 !== polyArea(flattenPath(nodes)) < 0 ? reversedNodes(nodes) : nodes);
+
 // Counters (the hole in an O) are worked out from nesting, so drawing direction never matters.
 // A path marked `cut` (Shape tool with Alt) takes away everything drawn before it - strokes, cells and earlier
 // paths; paths drawn after it go on top. Counters among the other paths still come from nesting.

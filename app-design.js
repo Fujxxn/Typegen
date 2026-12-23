@@ -1153,7 +1153,7 @@ function inkHider(p) {
     const q = layerBox(b);
     return q && p.x >= q[0] && p.x <= q[2] && p.y >= q[1] && p.y <= q[3];
   });
-  if (!over.length) return null;
+  if (!over.length || (known && inkMeant.said && over.every(b => known.has(b.id)))) return null;      // (drawn under on purpose, and said: no need to read every layer's pixels at each move)
   const hit = pickStack(p).filter(b => over.includes(b)), top = hit.find(b => !known || !known.has(b.id)) || null;
   if (!top && hit[0] && !inkMeant.said) { inkMeant.said = true; toast(`Drawing under “${hit[0].name}”: “${l.name}” is below it in Layers`, 4000); }
   return top;
@@ -1163,20 +1163,26 @@ function inkHider(p) {
 // held: no history step of its own (the stroke in hand has taken it)
 let inkStep = null;                     // the step a new layer took: the stroke's own is the same one (checkpoint, app.js)
 function inkCheckpoint() { if (fxHold) return; checkpoint(); inkStep = hist[hist.length - 1]; }
+// (that press alone: Alt with the Shape tool over a picture draws nothing, and the next change took no step of its own: Esc in a drag put nothing back)
+for (const type of ['pointerdown', 'pointerup', 'pointercancel']) addEventListener(type, () => { inkStep = null; }, type === 'pointerdown');
+// how a drawing layer shows its ink, for a layer made in its place: its colour, a Tatreez layer's threads and stitches, the
+// Wildstyle look (a line in blue thread turned red where it came to a picture)
+const INK_LOOKS = ['color', 'tzThreads', 'tzLook', 'wildLook', 'wildParts'];
+const inkLike = (to, from, more = []) => { for (const k of [...INK_LOOKS, ...more]) if (from && from[k]) to[k] = JSON.parse(JSON.stringify(from[k])); return to; };
 function inkAbove(sel, held, home) {
-  const ls = font.design.layers, cur = designInk(), hop = !designSel, colour = l => l.color || '#111111';
+  const ls = font.design.layers, cur = designInk(), hop = !designSel, look = l => JSON.stringify([l.color || '#111111', ...[...INK_LOOKS.slice(1), 'material'].map(k => l[k] || 0)]);
   // (home: the artboard a stroke in hand began on, null for none. When the picture is on another, or on none, the stroke is on none:
   // on the picture's, what lies off that would be cut; on its own, the layers of an artboard go together, under the picture again)
   const away = home !== undefined && (home || '') !== (sel.board || ''), board = away ? null : sel.board, group = away ? null : sel.group;
   let i = ls.indexOf(away && sel.group ? groupLayers(rootGroup(sel).id).pop() : sel) + 1;
   while (ls[i] && ls[i].clip) i++;
   const next = ls[i];
-  let up = next && isInk(next) && next.visible && !next.locked && (next.group || '') === (group || '') && (next.board || '') === (board || '') && (!hop || colour(next) === colour(cur)) ? next : null;
+  let up = next && isInk(next) && next.visible && !next.locked && (next.group || '') === (group || '') && (next.board || '') === (board || '') && (!hop || look(next) === look(cur)) ? next : null;
   if (!up) {
     if (!held) inkCheckpoint();
     const spare = hop && isEmpty(cur) && isInk(cur) && !(ls[ls.indexOf(cur) + 1] || {}).clip;
     if (spare) { up = cur; ls.splice(ls.indexOf(cur), 1); i--; toast(`“${cur.name}” is now above “${sel.name}”, so what you draw shows`); }
-    else { up = newInkLayer(layerName('ink')); if (cur && cur.color) up.color = cur.color; toast('Drawing on a new layer above ' + sel.name); }
+    else { up = inkLike(newInkLayer(layerName('ink')), cur, hop ? ['material'] : []); toast('Drawing on a new layer above ' + sel.name); }
     for (const [k, v] of [['group', group], ['board', board]]) if (v) up[k] = v; else delete up[k];
     ls.splice(i, 0, up);
   }
