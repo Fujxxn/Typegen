@@ -1,0 +1,72 @@
+/* Typegen: windows with a character of their own (app-fun.js and app-fun-*.js). Loaded after skins.css. Every rule hangs on a
+   class of body, fun-<switch>, so with a switch off the plain window is untouched. Moves are short and stop under reduced motion. */
+.sk-rooms { margin-bottom: 10px; padding-bottom: 0 !important; }
+body { --fn-tape: #17161a; }                         /* label tape, in the skin's plastic when it has one */
+body.sk-drive { --fn-tape: var(--pl); --fn-tape-ink: var(--pl-ink); }
+
+/* ---------------- Colours: paint chips and stickers ---------------- */
+.fn-tape { position: absolute; left: 5px; bottom: 5px; max-width: calc(100% - 10px); padding: 0 7px; overflow: hidden; pointer-events: none; font-style: normal; font-size: var(--fs-tiny); line-height: 16px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; white-space: nowrap; color: var(--fn-tape-ink, #fff);
+  background: linear-gradient(rgba(255, 255, 255, 0.2) 0 1px, transparent 2px), var(--fn-tape); border-radius: 1px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 2px 4px rgba(0, 0, 0, 0.5); }
+.fun-chips .fn-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 7px 5px; margin-top: 2px; padding: 8px 6px 10px; border-radius: 7px; background: linear-gradient(#0e0e10, #17171a 9px, #1b1b1f); box-shadow: inset 0 1px 0 #000, inset 0 0 0 1px rgba(255, 255, 255, 0.05), 0 1px 0 rgba(255, 255, 255, 0.07); }
+.fun-chips .fn-chips .col-sw { position: relative; display: block; width: 100%; max-width: 78px; max-height: none; height: 60px; aspect-ratio: auto; padding: 0; text-align: left; overflow: visible; border: 0; border-radius: 4px;
+  background: linear-gradient(157deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.05) 34%, transparent 35%) 0 0 / 100% 30px no-repeat, linear-gradient(var(--c) 0 30px, rgba(0, 0, 0, 0.22) 30px 31px, #f3f2ee 31px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 0 0 1px rgba(255, 255, 255, 0.24), 0 2px 0 #b8b6b0, 0 4px 6px rgba(0, 0, 0, 0.55); }
+.fn-name { position: absolute; left: 0; right: 0; top: 31px; bottom: 0; padding: 2px 4px 0; overflow: hidden; color: #17161a; pointer-events: none; }
+.fn-name b, .fn-name small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-tiny); line-height: 12px; font-weight: 650; letter-spacing: -0.02em; }
+.fn-name small { font-weight: 500; color: #55525c; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+.fun-chips .fn-chips .col-sw:hover { transform: translateY(-3px); z-index: 1; }
+.fun-chips .fn-chips .col-sw:active { transform: translateY(2px); }
+/* the picked one is pushed home in the rack: lower, lit round its edge, its lamp on */
+.fun-chips .fn-chips .col-sw.on { transform: translateY(2px); outline: 2px solid var(--accent); outline-offset: 1px; box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.24); }
+.fun-chips .fn-chips .col-sw.on::after { content: ''; position: absolute; right: 5px; top: 5px; width: 7px; height: 7px; border-radius: 50%; background: #57ff7a; box-shadow: 0 0 0 1.5px #10131a, 0 0 7px #57ff7a; }
+.fun-chips .fn-chips .col-sw.fn-click { animation: fn-click 0.18s cubic-bezier(0.5, 0, 0.9, 0.6); }
+@keyframes fn-click { from { transform: translateY(-5px); } 70% { transform: translateY(4px); } to { transform: translateY(2px); } }
+.fun-chips .fn-chips .col-add { display: grid; place-items: center; border: 1.5px dashed rgba(255, 255, 255, 0.4); background: none; box-shadow: none; color: rgba(255, 255, 255, 0.8); text-align: center; font-size: 18px; }
+.fun-chips .fn-chips .col-add:hover { border-color: #fff; color: #fff; }
+.fun-chips .fn-chips.small { grid-template-columns: repeat(auto-fill, minmax(22px, 1fr)); gap: 5px 4px; }
+.fun-chips .fn-chips.small .col-sw { height: 28px; max-width: 30px; border-radius: 3px; background: linear-gradient(157deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.05) 34%, transparent 35%) 0 0 / 100% 20px no-repeat, linear-gradient(var(--c) 0 20px, #f3f2ee 20px); }
+.fun-chips .fn-chips.small .col-sw.on::after { right: 3px; top: 3px; width: 5px; height: 5px; }
+.fun-chips .fn-chips.small .col-add { background: none; font-size: 14px; }
+/* the rack in the skin's own material */
+.sk-drive.fun-chips .fn-chips { border-bottom: 3px solid var(--pl); }
+.sk-deck.fun-chips .fn-chips { border-bottom: 3px solid #ffb20f; border-radius: 0; }
+.sk-deck.fun-chips .fn-chips .col-sw { border-radius: 0; }
+/* used lately: round stickers on their waxed strip */
+.fun-chips .fn-stickers { display: flex; flex-wrap: wrap; gap: 0; margin-top: 8px; padding: 6px 5px 6px 6px; border: 0; border-radius: 4px; background: repeating-linear-gradient(115deg, rgba(40, 40, 60, 0.05) 0 1px, transparent 1px 7px), linear-gradient(#f0ede2, #dcd8ca); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55), 0 2px 5px rgba(0, 0, 0, 0.45); }
+.fun-chips .fn-stickers .col-sw { position: relative; flex: 0 0 auto; width: 27px; height: 27px; max-width: none; max-height: none; margin-right: -4px; overflow: hidden; rotate: var(--r); border: 0; border-radius: 50%; background: linear-gradient(150deg, rgba(255, 255, 255, 0.55), transparent 42%), var(--c); background-clip: border-box; box-shadow: inset 0 0 0 2.5px #fff, 0 0 0 0.5px rgba(0, 0, 0, 0.35), 0 1.5px 2.5px rgba(0, 0, 0, 0.4); transition: transform 0.12s var(--ease); }
+.fun-chips .fn-stickers .col-sw::after { content: ''; position: absolute; right: -14px; bottom: -14px; width: 22px; height: 14px; rotate: -45deg; background: linear-gradient(#fff, #bdbac6); box-shadow: 0 -2px 3px rgba(0, 0, 0, 0.35); transition: translate 0.12s var(--ease); }
+.fun-chips .fn-stickers .col-sw:is(:hover, :focus-visible) { transform: translateY(-2px) scale(1.1); z-index: 2; }
+.fun-chips .fn-stickers .col-sw:is(:hover, :focus-visible)::after { translate: -7px -7px; }
+.fun-chips .fn-stickers .col-sw.on { outline: 2px solid #0a63b8; outline-offset: 0; z-index: 1; }
+@media (prefers-reduced-motion: reduce) { .fn-chips *, .fn-stickers * { animation: none !important; transition: none !important; } }
+
+/* ---------------- Glyphs: a sticker album (app-fun-font.js) ---------------- */
+.fun-album #p-glyphs .set-title { display: flex; align-items: center; gap: 6px; padding: 8px 8px 4px; }
+.fn-count { display: flex; align-items: baseline; margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 600; color: rgba(255, 255, 255, 0.66); }
+.fn-count b { color: #fff; } .fn-count small { font-size: inherit; font-weight: 500; }
+.fn-count i, #fnPv i { align-self: center; position: relative; width: 48px; height: 7px; margin-right: 7px; border-radius: 2px; background: #0b0b0d; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16); overflow: hidden; }
+.fn-count i::before, #fnPv i::before { content: ''; position: absolute; inset: 1.5px; right: auto; width: calc((100% - 3px) * var(--k)); background: repeating-linear-gradient(90deg, var(--fn-lamp, #2f97ff) 0 4px, transparent 4px 5px); }
+.sk-drive { --fn-lamp: var(--pl-mark); } .sk-deck { --fn-lamp: #9bd61a; }
+.fun-album #p-glyphs .set-title.fn-full { color: #ffd34d; } .fn-full .fn-count b, .fn-full .fn-count small { color: #ffd34d; } .fn-full { --fn-lamp: #ffc21a; }
+.fun-album #p-glyphs:not(.peek) .tiles { grid-template-columns: repeat(auto-fill, minmax(32px, 1fr)); gap: 3px; }
+.fun-album #p-glyphs .tiles { padding: 4px; margin: 0 5px; border-radius: 6px; background: #1a1a1d; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05); }
+.fun-album #p-glyphs .set-title.fn-full + .tiles { box-shadow: inset 0 0 0 1px #c9961a, 0 0 9px rgba(255, 194, 26, 0.24); }
+.fun-album #p-glyphs .tile { padding: 0; border-radius: 5px; overflow: visible; background: none; }
+.fun-album #p-glyphs .tile.fn-slot { background: #111113; border: 1px dashed rgba(255, 255, 255, 0.2); box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.6); }
+.fun-album #p-glyphs .tile.fn-slot .ph { font-weight: 400; color: rgba(255, 255, 255, 0.6); }
+.fun-album #p-glyphs .tile.fn-in { background: radial-gradient(ellipse at 50% 60%, rgba(255, 255, 255, 0.1), transparent 70%); }
+.fun-album #p-glyphs .tile.fn-in svg { overflow: visible; rotate: var(--r, 0deg); stroke-linejoin: round; transition: scale 0.12s var(--ease); }
+.fn-edge { fill: #fff; stroke: #fff; } .fn-shade { fill: #000; stroke: #000; opacity: 0.55; } .fn-print { fill: var(--ink); }
+.fun-album #p-glyphs .tile.fn-in .tag { display: none; }
+.fun-album #p-glyphs .tile:hover { border: 1px solid rgba(255, 255, 255, 0.55); background-color: #26262b; } .fun-album #p-glyphs .tile.fn-in:hover svg { scale: 1.12; }
+.fun-album #p-glyphs .tile.on { border: 1px solid var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.fun-album #p-glyphs .tile.fn-slap svg { animation: fn-slap 0.18s cubic-bezier(0.4, 0, 0.7, 1); }
+@keyframes fn-slap { from { scale: 1.9; opacity: 0; } 75% { scale: 0.94; opacity: 1; } }
+.fn-rosette { width: 0; height: 0; animation: tp-gone 0.2s 1.95s forwards; }
+.fn-rosette > svg { position: absolute; left: -75px; top: -75px; rotate: -9deg; filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.6)); animation: fn-rose 0.2s cubic-bezier(0.4, 0, 0.7, 1); }
+@keyframes fn-rose { from { scale: 2.2; opacity: 0; rotate: 14deg; } 78% { scale: 0.93; } }
+.fn-bit { position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; translate: var(--x) var(--y); rotate: var(--r); animation: fn-bit 0.22s 0.14s cubic-bezier(0.1, 0.7, 0.3, 1) backwards; }
+.fn-bit svg { width: 100%; height: 100%; overflow: visible; stroke-linejoin: round; stroke: none; }
+@keyframes fn-bit { from { translate: 0 0; scale: 0.3; opacity: 0; } }
+#fnPv { display: flex; align-items: center; padding: 0 14px 8px; font-size: var(--fs-small); line-height: 15px; color: rgba(255, 255, 255, 0.66); } #fnPv i { flex: none; } #fnPv.fn-full { color: #ffd34d; }
+@media (prefers-reduced-motion: reduce) { .fn-rosette, .fn-rosette *, .fun-album .tile svg { animation: none !important; transition: none !important; } }

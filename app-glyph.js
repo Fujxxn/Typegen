@@ -128,6 +128,7 @@ const glyphActions = {
     checkpoint();
     const n = traceAll(true);
     toast(n ? `Filled ${n} empty glyphs` : 'No empty glyphs left to fill');
+    if (!n) return stepBack();
     fontChanged();
   },
   toPreview() {
@@ -149,7 +150,7 @@ const glyphActions = {
 const pv = $('#pvCanvas'), pctx = pv.getContext('2d');
 // what the strip was last painted in: the typeface's styles, Volume and light. draw() paints it again when they change
 // (the Layer Style window only asks for the canvas). null: never painted, or its window is closed.
-let pvLook = null;
+let pvLook = null, pvAt = null;
 const pvLookNow = () => (fontFxOn() ? JSON.stringify([font.fx, font.volume, font.design && [font.design.light, font.volume && font.design.world]]) : '');
 
 function drawPreview() {
@@ -181,6 +182,7 @@ function drawPreview() {
   const none = $('#pvNone'), hint = !items.length || items.some(it => it.has) ? '' : Object.values(font.glyphs).some(g => !isEmpty(g)) ? 'None of these letters is drawn yet: type ones you have drawn' : 'The letters you draw show here';
   if (none.textContent !== hint) none.textContent = hint;
   none.hidden = !hint;
+  pvAt = { items, k, pad, lh: size * 1.12, size };      // (where each letter lies: app-fun-font.js)
   const lh = size * 1.12, H = Math.max((line + 1) * lh + pad * 2, 10);
   pv.width = Math.round(W * dpr); pv.height = Math.round(H * dpr);
   pv.style.width = W + 'px'; pv.style.height = H + 'px';

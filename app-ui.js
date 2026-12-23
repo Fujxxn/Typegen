@@ -344,6 +344,10 @@ function popPreview(b, it) {
 // rows between: while it heads there nothing changes, wherever it passes (popAiming); it stops or turns, and the row under it counts
 let popTrail = [];                      // where the pointer was in the last moment: [x, y, time]
 document.addEventListener('pointermove', e => {
+  if (document.body.classList.contains('menu-keys') && (e.movementX || e.movementY)) {      // (the pointer has the menu again: the row the keys were on lets go)
+    document.body.classList.remove('menu-keys');
+    if (inPop(document.activeElement) && document.activeElement.matches('button')) document.activeElement.blur();
+  }
   if (popStack.length < 2) { popTrail.length = 0; return; }
   const t = performance.now();
   popTrail.push([e.clientX, e.clientY, t]);
@@ -426,6 +430,7 @@ function openPop(items, x, y, above = false, owner = null) {
   popCloseFrom(0);
   popStack = [{ el: pop, src, row: null }];
   popTyped = '';
+  document.body.classList.remove('menu-keys');
   popFill(0, items);
   pop.hidden = false;
   popOwner = owner;
@@ -476,6 +481,7 @@ function popType(list, i, ch) {
   if (at) at.focus();
 }
 function popKeys(e, el = e.currentTarget) {
+  if (!/^(Control|Shift|Alt|Meta)$/.test(e.key)) document.body.classList.add('menu-keys');      // (one row is lit, the keys': not the one under the resting pointer too)
   const level = Math.max(0, popStack.findIndex(p => p.el === el));
   const list = popItems(el), i = list.indexOf(document.activeElement), k = e.key, at = document.activeElement;
   const own = () => { e.preventDefault(); e.stopPropagation(); };
@@ -496,6 +502,20 @@ function popKeys(e, el = e.currentTarget) {
   else own();                                                  // (Del and the rest are not for the drawing while a menu is up)
 }
 pop.addEventListener('keydown', popKeys);
+// A menu opened with the mouse has no focus yet: the arrows go into it all the same (they moved the layer under it instead)
+addEventListener('keydown', e => {
+  const k = e.key;
+  if (pop.hidden || !/^(Arrow|Home$|End$)/.test(k) || e.ctrlKey || e.metaKey || e.altKey || inPop(document.activeElement) || inPop(e.target)) return;
+  if (e.target.matches?.('input, textarea, select, [contenteditable="true"]')) return;
+  const title = e.target.closest?.('[data-menu]');
+  if (title && title.dataset.menu !== menuName) return;      // (on another menu's title: Down opens that one)
+  const top = popStack[popStack.length - 1], el = top && top.el && !top.el.hidden ? top.el : pop, list = popItems(el);
+  e.preventDefault(); e.stopImmediatePropagation();
+  if ((k === 'ArrowLeft' || k === 'ArrowRight') && menuName) {
+    const names = $$('#menuBar [data-menu]').filter(b => b.offsetParent).map(b => b.dataset.menu);
+    openMenu(names[(names.indexOf(menuName) + (k === 'ArrowRight' ? 1 : -1) + names.length) % names.length]);
+  } else list[k === 'ArrowUp' || k === 'End' ? list.length - 1 : 0]?.focus();
+}, true);
 const justClosed = owner => lastClosed.owner === owner && performance.now() - lastClosed.t < 400;
 
 // A menu opened with the pointer has no focus, but the keys are its own while it is open, as in any program: the arrows start
@@ -887,7 +907,7 @@ function menuItems(name) {
       { label: 'Zoom out', inline: 'Zoom', short: '−', keep: true, kbd: '−', run: () => zoomStep(-1, viewMidPx()) },
       { label: 'Zoom in', inline: 'Zoom', short: '+', keep: true, kbd: '+', run: () => zoomStep(1, viewMidPx()) },
       { label: 'Zoom to fit', inline: 'Zoom', short: 'Fit', kbd: 'Shift 1', run: () => { fitView(); draw(); } },
-      { label: 'Zoom to drawing', inline: 'Zoom', short: 'Drawing', kbd: 'Shift 2', run: zoomToInk },
+      { label: zoomInkName(), inline: 'Zoom', short: zoomSelBox() ? 'Selection' : 'Drawing', kbd: 'Shift 2', run: zoomToInk },
       { label: 'Zoom to 100%', inline: 'Zoom', short: '100%', kbd: 'Shift 0', run: () => zoomToPct(100) },
       'sep',
       { label: 'Hide interface', inline: 'Screen', short: 'Hide interface', kbd: '\\', run: toggleZen },
@@ -998,9 +1018,11 @@ $('#fontName').addEventListener('keydown', e => { if (e.key === 'Enter') e.targe
 $('#shapeSeg').addEventListener('click', e => {
   const b = e.target.closest('[data-shape]');
   if (!b) return;
-  checkpoint();
-  font.style.shape = b.dataset.shape;
-  syncInputs(); styleChanged();
+  if (font.style.shape !== b.dataset.shape) {      // (the one it has already: no step)
+    checkpoint();
+    font.style.shape = b.dataset.shape;
+    syncInputs(); styleChanged();
+  }
   // (it is how the squares of the grid are drawn: with none drawn a press seemed to do nothing)
   if (!Object.values(font.glyphs).some(g => g.cells && g.cells.size)) toast(`“${b.dataset.label}” shows on letters drawn in squares, with the ${TOOL_INFO.pencil[0].split(' — ')[0]} tool. Pen and brush letters keep their own shape`, 5000);
 });

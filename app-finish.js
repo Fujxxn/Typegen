@@ -506,8 +506,7 @@ function drawPaintGuides(g) {
     }
   } else if (hover) {
     // the brush under the pointer
-    ctx.strokeStyle = altDown || ui.shapeCut ? 'rgba(242,72,34,0.8)' : 'rgba(13,153,255,0.8)'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.arc(X(hover.x), Y(hover.y), ui.brushW * z / 2, 0, 7); ctx.stroke();
+    ctx.beginPath(); ctx.arc(X(hover.x), Y(hover.y), ui.brushW * z / 2, 0, 7); strokeSel(1, altDown || ui.shapeCut ? '#f24822' : '#0d99ff');
   }
   ctx.restore();
 }
@@ -589,13 +588,14 @@ function snapLiveFin(d, now, quiet) {
 }
 // Esc while the button is down: what is being dragged goes back to where it was, with no undo step left (Photoshop's,
 // Illustrator's). Only drags that change nothing but the drawing; a transform's own Esc is Ctrl T's.
+const DRAG_BACK_FONT = new Set(['move', 'adv', 'metric', 'node', 'handle', 'pathmove', 'width']);      // (Font: the letter moved, its width, the guides, points; Lettering: every drag of a letter)
 const DRAG_BACK = new Set(['media', 'multi', 'board', 'strokes', 'node', 'handle', 'pathmove', 'guide', 'band', 'line', 'shpnew', 'vecnew', 'grad', 'vecr', 'shpdot', 'width', 'f3dnew']);
 let dragN = 0;
 cv.addEventListener('pointerdown', () => { dragN = histN; }, true);
 addEventListener('keydown', e => { if (e.key === 'Escape' && dragCancel()) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 function dragCancel() {
   if (fxHold) return false;            // (the Layer Style window is open: a drag has no step of its own to go back to)
-  if (!designing() || !drag || !DRAG_BACK.has(drag.k) || drag.typing || drag.turn || (drag.k === 'media' && tfActive(layerById(drag.id)))) return false;
+  if (!drag || !(designing() ? DRAG_BACK.has(drag.k) : inFont() ? DRAG_BACK_FONT.has(drag.k) : lettering() && (drag.lt || DRAG_BACK_FONT.has(drag.k))) || drag.typing || drag.turn || (drag.k === 'media' && tfActive(layerById(drag.id)))) return false;
   const n = Math.min(histN - dragN, hist.length), was = histPicked(), keep = designKeep();
   drag = null; snapShow = [];
   if (n > 0) {
@@ -699,6 +699,8 @@ function endDrag(ev) {
   ironNone = '';
   glyphChanged();
 }
+// (a drag leaves the pointer somewhere else than it was: what lies under it now is what shows as under it, not what did when it was pressed)
+addEventListener('pointerup', e => { if (drag && e.target === cv && drag.k !== 'size') hover = gpos(e); }, true);
 cv.addEventListener('pointerup', endDrag);
 cv.addEventListener('pointercancel', endDrag);
 cv.addEventListener('pointerleave', () => { hover = null; if (!drag) draw(); });
@@ -794,6 +796,16 @@ addEventListener('pointermove', e => {
 // the wheel turned while something is dragged (the view moves or zooms under a pointer that stands still): the same
 cv.addEventListener('wheel', () => { const d = edgeDragNow(); if (d && d === edge.d && edge.e) dragAgain(edge.e); }, { passive: true });
 
+// Ctrl + scroll beside the canvas: over the bars that float on it or edge it, the canvas zooms and scrolls as under them;
+// over a window or a dialog nothing (the browser zoomed the whole page, its bars out of sight)
+addEventListener('wheel', e => {
+  if (e.defaultPrevented || e.target === cv) return;
+  const zoom = e.ctrlKey || e.metaKey, bar = e.target.closest && e.target.closest('#toolbar, #statusBar');
+  if (!zoom && !bar) return;
+  e.preventDefault();
+  if (bar && !in3d()) cv.dispatchEvent(new WheelEvent('wheel', e));
+}, { passive: false });
+
 /* ----- zoom: wheel, pinch, keys, levels, the zoom menu, Z + drag ----- */
 // view.z is screen pixels per unit; 30 = 100%. Ctrl + wheel zooms about the pointer: a wheel notch moves one level on the
 // fine WHEEL_LEVELS ladder (Shift: 3% at a time), a trackpad pinch follows the fingers. + / - step through ZOOM_LEVELS
@@ -865,8 +877,16 @@ function glyphInkBox() {
   }
   return x0 <= x1 ? [x0, y0, x1, y1] : null;
 }
+// Shift 2: what is selected (layers, a group, an artboard) fills the view; nothing selected: the whole drawing (Shift 1 is
+// always all of it, and in Design the two did the same)
+function zoomSelBox() {
+  if (!designing()) return null;
+  const b = selBoard();
+  return b ? [b.x, b.y, b.x + b.w, b.y + b.h] : designSel || msIds().length || currentGroup() ? boundsOf(selLayers()) : null;
+}
+const zoomInkName = () => (zoomSelBox() ? 'Zoom to selection' : 'Zoom to drawing');
 function zoomToInk() {
-  const b = inkBox();
+  const b = zoomSelBox() || inkBox();
   if (!b) { fitView(); return draw(); }
   zoomToBox(b);
 }
@@ -921,7 +941,7 @@ function zoomMenu(anchor, above = false) {         // above: opened from the bot
     { label: 'Zoom out', kbd: '−', run: () => zoomStep(-1, viewMidPx()) },
     'sep',
     { label: 'Zoom to fit', kbd: 'Shift 1', run: () => { fitView(); draw(); } },
-    { label: 'Zoom to drawing', kbd: 'Shift 2', run: zoomToInk },
+    { label: zoomInkName(), kbd: 'Shift 2', run: zoomToInk },
     { label: 'Zoom to 100%', kbd: 'Shift 0', run: () => zoomToPct(100, viewMidPx()) },
     'sep',
     ...[25, 50, 200, 400, 800].map(l => ({ label: l + '%', checked: Math.abs(zoomPct() - l) < 0.5, run: () => zoomToPct(l, viewMidPx()) })),

@@ -231,6 +231,7 @@ kbd { font: inherit; color: var(--muted); border: 1px solid var(--border); borde
 }
 .menu button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 6px 8px; }
 .menu button:hover:not(:disabled) { background: var(--accent-fill); }
+body.menu-keys .menu button:hover:not(:focus-visible, .open, .pop-icons button) { background: none; }
 .menu button:hover kbd, .menu button:focus-visible kbd { color: #fff; }
 .menu .mi { width: 16px; height: 16px; display: grid; place-items: center; flex: none; }
 .menu .mi svg { width: 16px; height: 16px; }
@@ -257,7 +258,7 @@ kbd { font: inherit; color: var(--muted); border: 1px solid var(--border); borde
 .menu .msw::after { content: ''; position: absolute; left: 2px; top: 2px; width: 9px; height: 9px; border-radius: 50%; background: #bbb; transition: transform 0.12s, background 0.12s; }
 .menu .msw.on { background: var(--accent); }
 .menu .msw.on::after { transform: translateX(11px); background: #fff; }
-.menu .pop-inline { display: flex; align-items: center; gap: 2px; padding: 2px 4px 2px 32px; }
+.menu .pop-inline { display: flex; align-items: center; gap: 2px; padding: 2px 4px 2px 33px; }
 .menu .pop-inline .pil { flex: 1; min-width: 0; padding-right: 8px; white-space: nowrap; }
 .menu .pop-inline button { width: auto; flex: none; justify-content: center; padding: 3px 7px; min-width: 24px; color: var(--muted); border: 1px solid var(--line-2, var(--border)); border-radius: 5px; font-size: 11px; }
 .menu .pop-inline button:hover:not(:disabled) { color: #fff; }
@@ -610,6 +611,9 @@ dialog.ask p { margin: 0 0 6px; font-size: var(--fs-main); line-height: 1.45; }
 #p-layers { width: 264px; display: flex; flex-direction: column; max-height: calc(100vh - 160px); }
 #layerList { padding: 4px; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .ly-foot { flex: 0 0 auto; }
+.ly-find { flex: none; height: 22px; margin: 2px 6px 0; padding: 0 6px; box-sizing: border-box; min-width: 0; font: inherit; font-size: var(--fs-small); color: var(--text); background: var(--canvas); border: 1px solid transparent; border-radius: 5px; outline: none; user-select: text; }
+.ly-find:focus { border-color: var(--accent); }
+.ly-none { padding: 8px 6px; font-size: var(--fs-small); color: var(--muted); }
 .ly-row { display: flex; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 6px; cursor: default; border: 1px solid transparent; user-select: none; content-visibility: auto; contain-intrinsic-size: auto 26px; }      /* (rows out of view are not laid out or painted: thousands of layers scroll freely) */
 .ly-row:hover { background: var(--panel-2); }
 .ly-row.on { background: rgba(13, 153, 255, 0.22); border-color: rgba(13, 153, 255, 0.5); }
@@ -671,8 +675,8 @@ body.dropping::after { content: ''; position: fixed; top: var(--top-h); bottom: 
 .ly-num input { flex: 1; min-width: 0; width: 0; height: 24px; padding: 0 6px; background: var(--canvas); border: 1px solid transparent; border-radius: 4px; color: var(--text); font: inherit; font-size: var(--fs-main); user-select: text; }
 .ly-num input:focus { border-color: var(--accent); outline: none; }
 .ly-pbtns { display: flex; gap: 4px; padding: 4px 0; }
-.ly-pbtn { padding: 3px 8px; font-size: var(--fs-body); border-radius: 4px; background: var(--canvas); color: var(--text); }
-.ly-pbtn:hover { background: var(--panel-2); }
+.ly-pbtn { height: 22px; padding: 0 9px; font-size: var(--fs-body); border: 1px solid var(--line); border-radius: 5px; background: var(--field); color: var(--text); }
+.ly-pbtn:hover { background: #2a2a2a; border-color: var(--line-2); }
 
 /* ---------- compact, icon-first chrome: every word that can be an icon is one (its word is the tooltip) ---------- */
 #menuBar .mb-ico { width: 28px; padding: 0; display: grid; place-items: center; }

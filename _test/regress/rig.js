@@ -1947,8 +1947,15 @@
       // eyes and locks in one stroke, over layers and groups
       const sweep = async (cls, ids) => { const at = id => mid(row(id)); row(ids[0]).querySelector(cls).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, ...at(ids[0]) })); for (const id of ids.slice(1)) window.dispatchEvent(new PointerEvent('pointermove', at(id))); window.dispatchEvent(new PointerEvent('pointerup', {})); await wait(20); };
       T.togglePanel('props', false); T.togglePanel('colours', false); await wait(60);      // (room for all rows)
+      // a long list gets a field to find a layer: in folded groups and artboards too, a text by its words
+      need($('.ly-find').hidden, 'Find a layer shows over a short list'); { const n0 = D.layers.length, was = T.design.layers.slice(), f = $('.ly-find'), type = q => { f.value = q; f.dispatchEvent(new Event('input')); }, ids = () => [...lyList.querySelectorAll('.ly-row')].map(r => r.dataset.id).join();
+        for (let i = 0; i < 14; i++) T.design.layers.push({ ...JSON.parse(JSON.stringify(L('a'))), id: 'x' + i, name: 'Extra ' + i }); T.design.groups[0].open = false; renderLayers(); need(!f.hidden && !row('g1'), 'no field over a long list');
+        type('G1'); need(ids() === 'g1' && row('B1'), 'found: ' + ids()); type('grp'); need(!ids() && row('G1'), 'a group is not found by its name'); type('zzz'); need(lyList.querySelector('.ly-none'), 'nothing found, nothing said'); type(''); need(ids().includes('x13') && !row('g1'), 'the list did not come back');
+        T.design.layers.splice(0, 99, ...was); T.design.groups[0].open = true; T.selectLayer('a'); renderLayers(); need(f.hidden, 'the field stays'); }
       const h0 = hist.length; await sweep('.ly-lock', ['G1', 'b', 'a']); need(['a', 'b', 'g1', 'g2'].every(id => L(id).locked) && !L('c').locked && hist.length === h0 + 1, 'locks in one stroke'); await sweep('.ly-lock', ['a']); need(!L('a').locked && L('b').locked, 'one lock');
       await sweep('.ly-eye', ['a', 'b', 'G1']); need(['a', 'b', 'g1', 'g2'].every(id => !L(id).visible) && !T.design.groups[0].visible, 'eyes in one stroke'); T.togglePanel('props', true); await wait(100);
+      // a light layer stands on a dark plate in its thumbnail, a dark one on the white
+      { const corner = id => [...row(id).querySelector('.ly-thumb').getContext('2d').getImageData(0, 0, 1, 1).data]; L('a').color = '#fbf3df'; L('b').color = '#223344'; renderLayers(); for (const id of ['a', 'b']) { const c = row(id).querySelector('.ly-thumb'); if (c._paint) c._paint(); } need(corner('a')[3] === 255 && corner('a')[0] < 120 && corner('b')[3] === 0, 'a light layer has a blank thumbnail: ' + [corner('a'), corner('b')]); }
       // an artboard selected: Properties does not fold away under the pointer; F2 names it
       const y0 = $('#p-layers').getBoundingClientRect().top; row('B2').click(); await wait(200); need(Math.abs($('#p-layers').getBoundingClientRect().top - y0) < 2, 'Layers jumped as an artboard was selected');
       renameSel(); const f = lyList.querySelector('.ly-frame .ly-rename'); need(f && f.value === 'Two', 'F2 does not name the artboard'); f.value = 'Story'; f.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); need(T.design.boards[1].name === 'Story', 'the artboard name');
@@ -4425,15 +4432,15 @@
       T.view.user = true; await wait(200);
       const cv = $('#cv'), cr = cv.getBoundingClientRect(), O = [T.view.x, T.view.y], P = (x, y) => [cr.left + O[0] + x, cr.top + O[1] + y];      // (px from the origin, at 100 %)
       const pe = (t, [x, y], o = {}) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 4, pointerType: 'mouse', ...o }));
-      const drag = async (a, b) => { pe('pointerdown', a); pe('pointermove', [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); pe('pointermove', b); pe('pointerup', b); await wait(60); };
+      const pull = async (a, b) => { pe('pointerdown', a); pe('pointermove', [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); pe('pointermove', b); pe('pointerup', b); await wait(60); };
       const size = l => [l.w, l.h].map(v => Math.round(v * 30));
-      T.setTool('shapes'); await drag(P(-150, 0), P(50, 4));
+      T.setTool('shapes'); await pull(P(-150, 0), P(50, 4));
       const bar = selMedia(); need(bar && size(bar).join() === '200,4', 'a thin bar did not stay one: ' + (bar && size(bar)));
-      T.setTool('vrect'); await drag(P(-150, 40), P(50, 42)); need(size(selMedia()).join() === '200,2', 'a thin rectangle: ' + size(selMedia()));
-      T.setTool('shapes'); await drag(P(0, 100), P(12, 112));
+      T.setTool('vrect'); await pull(P(-150, 40), P(50, 42)); need(size(selMedia()).join() === '200,2', 'a thin rectangle: ' + size(selMedia()));
+      T.setTool('shapes'); await pull(P(0, 100), P(12, 112));
       const dot = selMedia(); T.setTool('move'); need(size(dot).join() === '12,12', 'the small one: ' + size(dot));
       need(shpShown(dot).join() === 'tail,sides', 'handles cover a small shape: ' + shpShown(dot));
-      await drag(P(6, 106), P(36, 106)); need(Math.round(dot.x * 30) === 30 && !dot.shape.hole, 'a small shape cannot be moved by its middle');
+      await pull(P(6, 106), P(36, 106)); need(Math.round(dot.x * 30) === 30 && !dot.shape.hole, 'a small shape cannot be moved by its middle');
       await ctrlT();
       const S = mediaSpots(dot); need(S.every((a, i) => S.every((b, j) => i === j || Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) > 9)), 'handles lie over each other: ' + JSON.stringify(S));
       need(cornerAt(gpos({ clientX: P(36, 106)[0], clientY: P(36, 106)[1] }), dot) < 0, 'the middle of a small layer is a handle');
@@ -4443,9 +4450,23 @@
       { const q = mediaSpots(dot)[4]; need(designCursor(gpos({ clientX: cr.left + q[0], clientY: cr.top + q[1] })) === 'nesw-resize', 'the top side of a box turned 45 degrees is pulled up and right'); }
       // the canvas scrolls while a layer is held at its edge, stops when it comes back, and one undo step takes it all back
       { delete dot.rot; dot.x = dot.y = 0; dot.w = dot.h = 2; T.view.z = 30; T.view.x = O[0]; T.view.y = O[1]; T.setTool('move'); T.selectLayer(dot.id); tfEnd(false); T.refresh(); const h0 = T.hist.length, s = insets(), right = cr.left + cr.width - s.r + 10, on = P(8, 50);
-        pe('pointerdown', on); pe('pointermove', [on[0] + 60, on[1]]); pe('pointermove', [right, on[1]]); await until(() => T.view.x < O[0] - 40, 4000, 'the canvas does not scroll at its edge'); const x = T.view.x; await wait(60);
+        pe('pointerdown', on); pe('pointermove', [on[0] + 60, on[1]]); pe('pointermove', [right, on[1]]); for (let i = 0; i < 160 && T.view.x > O[0] - 40; i++) await wait(25); need(T.view.x <= O[0] - 40, 'the canvas does not scroll at its edge: ' + JSON.stringify([T.view.x, O[0], drag && drag.k, edge, right, performance.now()])); const x = T.view.x; await wait(60);
         need(Math.abs(dot.x * T.view.z + T.view.x - (right - cr.left - 8)) < 8, 'the layer does not stay in hand: ' + (dot.x * T.view.z + T.view.x)); pe('pointermove', [on[0] + 60, on[1]]); await wait(80); const x2 = T.view.x; await wait(200); need(T.view.x === x2 && x2 <= x, 'it scrolls on away from the edge');
         const l0 = dot.x; cv.dispatchEvent(new WheelEvent('wheel', { deltaY: 0, deltaX: 60, bubbles: true, cancelable: true })); await wait(40); need(Math.abs(dot.x - l0 - 2) < 0.4, 'the wheel leaves the layer in hand behind: ' + (dot.x - l0)); pe('pointerup', [on[0] + 60, on[1]]); await wait(40); need(T.hist.length === h0 + 1, 'steps: ' + (T.hist.length - h0)); }
+      // carried over a line: what it met is written clear of the chip, its handles are away and its row is lit from the press on;
+      // resized in proportion: only the line it really met is drawn
+      { const o = newVecLayer('rect', { x: 10, y: -5, w: 4, h: 3 }), on = P(8, 50); o.name = 'Other'; Object.assign(dot, { x: 0, y: 0, w: 2, h: 2 }); T.view.x = O[0]; T.view.y = O[1]; T.selectLayer(o.id); T.refresh(); await wait(200); pe('pointerdown', on); pe('pointermove', [on[0] + 30, on[1] + 30]); res.row = [layout.layers.open, drag && drag.k, currentLayer().name, dot.id];
+        await until(() => { const row = $('#p-layers .ly-row.on'); return row && row.dataset.id === dot.id; }, 3000, 'the row of the layer in hand is not lit during the drag: ' + JSON.stringify(res.row)); pe('pointerup', on); await wait(60);
+        Object.assign(dot, { x: 0, y: 0, w: 2, h: 1 }); T.selectLayer(dot.id); T.view.x = O[0]; T.view.y = O[1]; T.refresh(); await ctrlT(); T.design.guides = [{ id: 'gA', axis: 'x', at: 4 }, { id: 'gB', axis: 'y', at: 1.6 }];
+        const c = mediaSpots(dot)[2], at = [cr.left + c[0], cr.top + c[1]]; pe('pointerdown', at); pe('pointermove', [at[0] + 40, at[1] + 10]); pe('pointermove', [at[0] + 59, at[1] + 17]); need(Math.abs(dot.w - 4) < 1e-6 && drag.guides.length === 1 && drag.guides[0].x === 4, 'a line it does not touch is drawn: ' + JSON.stringify([dot.w, dot.h, drag.guides])); pe('pointerup', at); T.design.guides = []; tfEnd(false); }
+      // Shift 2: what is selected fills the view, else the whole drawing; Ctrl + scroll beside the canvas never zooms the page
+      { const wide = () => { const s = insets(); return Math.min((cr.width - s.l - s.r - 120) / dot.w, (cr.height - s.t - s.b - 120) / dot.h); }; T.selectLayer(dot.id); zoomToInk(); need(Math.abs(T.view.z / wide() - 1) < 0.02 && zoomInkName() === 'Zoom to selection', 'Shift 2 with a layer selected: ' + [T.view.z, wide()]);
+        designSel = null; zoomToInk(); need(T.view.z < wide() * 0.9 && zoomInkName() === 'Zoom to drawing', 'Shift 2 with nothing selected'); const wh = el => { const e = new WheelEvent('wheel', { deltaY: -100, ctrlKey: true, bubbles: true, cancelable: true }); el.dispatchEvent(e); return e.defaultPrevented; };
+        const z = T.view.z; need(wh($('#p-layers')) && T.view.z === z, 'Ctrl + scroll over a window'); need(wh($('#toolbar')) && T.view.z > z, 'Ctrl + scroll over the tools does not zoom the canvas'); T.view.z = 30; T.view.x = O[0]; T.view.y = O[1]; T.refresh(); }
+      // Lettering: a press on the empty canvas goes to the word's field; a letter's corner does not hop; Esc in a drag puts it back
+      { T.setMode('lettering'); await wait(100); pe('pointerdown', P(0, 0)); pe('pointerup', P(0, 0)); await until(() => document.activeElement === $('#wordIn'), 2000, 'a press on the empty canvas does not go to the word'); $('#wordIn').value = 'Mo'; $('#wordIn').dispatchEvent(new Event('input', { bubbles: true })); await until(() => piece().letters.length === 2, 3000, 'no word'); $('#wordIn').blur(); await wait(60);
+        T.setTool('move'); selL = piece().letters[0]; draw(); const L = selL, h = hist.length, q = selHandles(L).c[2], at = [cr.left + q[0] + 5, cr.top + q[1] + 5], w0 = L.sx; pe('pointerdown', at); pe('pointermove', [at[0] + 1, at[1]]); need(Math.abs(L.sx - w0) < 0.02 && hist.length === h + 1, 'a letter hops when its corner is taken: ' + [w0, L.sx]); pe('pointermove', [at[0] + 40, at[1] + 40]); need(L.sx > w0 * 1.05, 'the corner does not size it');
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); need(hist.length === h && piece().letters[0].sx === w0, 'Esc does not put the letter back'); pe('pointerup', at); T.setMode('design'); await wait(100); }
       // a message: over the middle of the canvas, up long enough to be read, out of the way of the pointer
       { toast('x'.repeat(100), 100); const t = $('#toast'), b = t.getBoundingClientRect(), s = insets(), mid = cr.left + (s.l + cr.width - s.r) / 2; need(Math.abs((b.left + b.right) / 2 - mid) < 8, 'the message is not over the middle of the canvas');
         const go = (x, y) => dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y })); go(b.left + 9, b.top + 9); need(t.classList.contains('away'), 'the message stays under the pointer'); go(b.left, b.bottom + 90); need(!t.classList.contains('away'), 'the message does not come back'); await wait(400); need(!t.hidden, 'a long message went before it could be read'); }
@@ -9998,6 +10019,12 @@
       G().strokes = [{ w: 1, pts: [1, -1, 5, -5] }]; font.glyphs[67] = newGlyph(67); font.glyphs[67].cells.add('1,-2'); fontChanged(); { const a = gpath(66), c = gpath(67), el = $('[data-style="radius"]'); el.value = 0.3; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); need(gpath(66) === a && gpath(67).d !== c.d, 'Radius: the brushed letter was worked out again, or the one in squares was not'); }
       // the Seed library over the 3D view: Esc and Delete are not the scene's
       setMode('3d'); await wait(120); SeedLib.open(); { const n = font.scene3d.objects.length; press('Delete'); press('Escape'); await wait(30); need(!document.querySelector('.seedlib') && font.scene3d.objects.length === n, 'in 3D the Seed library does not close with Esc, or Delete reaches the scene'); } SeedLib.close(); setMode('design');
+      // a menu opened with the mouse: the arrows walk it, the layer under it stays where it is
+      setTool('move'); { const tx = newTextLayer('menu', 0, 0); insertLayer(tx); selectLayer(tx.id); document.activeElement.blur(); const x0 = tx.x, y0 = tx.y, n = hist.length; openMenu('edit'); press('ArrowDown');
+        need(tx.x === x0 && tx.y === y0 && hist.length === n && inPop(document.activeElement), 'an arrow key with a menu open moved the layer'); closePop(); }
+      // picking what is picked already takes no undo step: a shape's preset, a picture's actual size, a material, a letter's style, a fill outside the frame
+      { const n = hist.length; $('#shapeSeg .on').click(); need(hist.length === n, 'the style a letter has already took an undo step'); setMode('lettering'); await wait(60); $('#matSeg [data-mat="none"]').click(); const n1 = hist.length; $('#matSeg [data-mat="none"]').click(); need(hist.length === n1, 'the material it has already took an undo step');
+        setMode('font'); await wait(60); setTool('rect'); const n2 = hist.length; drag = { k: 'rect', c0: -40, r0: 90, c1: -38, r1: 92 }; endDrag(new PointerEvent('pointerup')); need(hist.length === n2, 'a box of squares outside the frame took an undo step'); setMode('design'); await wait(60); }
       need(!errs.length, 'errors: ' + errs.join(' ; '));
       if (bad.length) throw new Error('soakfinds: ' + bad.join(' || '));
       res.ok = true;
@@ -10308,7 +10335,7 @@
         await wait(80);
         const kinds = $$('#driveRack .dv').map(e => e.querySelector('.dv-go').getAttribute('aria-label')); need(['PNG', 'SVG', 'PDF', 'JPEG', 'WEBP'].every((k, i) => kinds[i].startsWith(k)), 'the sticks are ' + kinds);
         need($$('#driveRack .dv-sticker').length === 5 && /300 × 240 px/.test($$('#driveRack .dv-key')[0].getAttribute('aria-label')), 'the stick does not say how large the file is: ' + $$('#driveRack .dv-key')[0].getAttribute('aria-label'));
-        const have = [...$$('#driveRack .dv-key')].map(b => b.textContent).join(); need(have === '1×,2×,4×', 'the sizes are ' + have);
+        const have = [...$$('#driveRack .dv-key')].map(b => b.textContent).join(); need(have === '1×,2×,4×', 'the sizes are ' + have); { const foot = [...$$('#driveRack footer button')].map(b => b.textContent); need(new Set(foot).size === foot.length, 'a row twice at its foot: ' + foot); }
         // every row of the plain menu is in it
         const rows = popFlat(modeHook('exportItems')).filter(i => i.run).length, there = $$('#driveRack .dv-key').length + $$('#driveRack .dv').filter(e => !e.querySelector('.dv-key')).length + $$('#driveRack [data-rest]').length; need(there >= rows, `${rows} rows, ${there} in the rack`);
         const r = dvRack.getBoundingClientRect(); need(r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, 'the rack is off the window');
@@ -10400,6 +10427,41 @@
       } finally { document.documentElement.classList.add('no-motion'); }
       need(!skAudio, 'a sound was made');
       res.touches = 'ok';
+    } else if (scene === 'fun-colours') {
+      // Colours as paint chips and stickers (app-fun.js): same buttons in the same order, a name for each, plain when off
+      const need = (ok, msg) => { if (!ok) throw new Error('fun-colours: ' + msg); }, sw = () => $$('#colourBody .col-sw');
+      T.setMode('design'); togglePanel('colours', true); useRecent('#e2582a'); useRecent('#3aa17e'); renderColours(); await wait(100);
+      const was = sw().length, look = $('#colourBody').innerHTML; need(!$('.fn-chips') && !/fun-/.test(document.body.className), 'on under ?regress without being asked for');
+      skSet('play', true); await wait(60);
+      need(sw().length === was && $$('.fn-name').length === swatchesOf().length && $$('.fn-stickers .col-sw').length === recentColours.length, 'chips or stickers are missing');
+      need(funColourName('#ffd400') === 'Yellow' && funColourName('#101010') === 'Ink' && funColourName('#0b1230') === 'Midnight', 'a colour has a wrong name');
+      need(/^#0D99FF · Blue/.test(sw()[3].title), 'its tooltip: ' + sw()[3].title);
+      skSet('play', false); await wait(120); need($('#colourBody').innerHTML === look && !/fun-/.test(document.body.className), 'not the plain window again'); skSet('play', true);
+      click(sw()[3]); need(colourNow().hex === '#0d99ff' && sw()[3].classList.contains('on') && $('.fn-tape').textContent === 'Blue', 'a chip does not colour');
+      const n = T.hist.length; sw()[4].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); need(swatchesOf().length === 4 && T.hist.length === n + 1, 'a right-click does not remove');
+      font.design.swatches = Array.from({ length: 40 }, (_, i) => rgbToHex(i * 6, 90, 200)); renderColours(); need($('.fn-chips.small') && !$('.fn-name'), 'forty swatches are not small chips');
+      skSet('chips', false); need(!$('.fn-chips') && !$('.fn-tape'), 'its own switch leaves it on');
+      res.funColours = 'ok';
+    } else if (scene === 'fun-album') {
+      // Glyphs as a sticker album, Preview's slots (app-fun-font.js): what is drawn is a sticker, what is not an empty slot
+      const need = (ok, msg) => { if (!ok) throw new Error('fun-album: ' + msg); }, all = $('#glyphList');
+      T.setMode('font'); togglePanel('glyphs', true); togglePanel('preview', true); await wait(100);
+      const put = cp => { selectGlyph(cp); checkpoint(); G().strokes.push({ w: 1, pts: [1, 0, 3, -8, 5, 0] }); glyphChanged(cp); };
+      put(65); await wait(60); const plain = all.innerHTML; need(!$('.fn-in, .fn-slot, #fnPv'), 'on under ?regress without being asked for');
+      skSet('play', true); await wait(60);
+      const drawn = () => [...tiles].filter(([, el]) => el.classList.contains('fn-in')).map(([cp]) => cp).join(), real = () => [...tiles.keys()].filter(cp => font.glyphs[cp] && !isEmpty(font.glyphs[cp])).join();
+      need(drawn() === real() && $$('.tile.fn-slot').length === tiles.size - real().split(',').length, 'the slots do not say what is drawn: ' + drawn());
+      for (let cp = 66; cp < 90; cp++) put(cp); await wait(40); need(!$('.fn-full') && !$('.fn-rosette'), 'finished one letter early');
+      put(90); await wait(60); need($('.set-title').classList.contains('fn-full') && $$('.fn-rosette').length === 1 && getComputedStyle($('.fn-rosette')).pointerEvents === 'none' && drawn() === real(), 'A-Z is not celebrated');
+      T.undo(); await wait(60); need(!$('.set-title').classList.contains('fn-full') && drawn() === real(), 'an undo keeps the set complete'); redo(); await wait(60); need($$('.fn-rosette').length === 1, 'a redo celebrates again');
+      // Preview: counts, and a press on a letter goes to it
+      $('#pvText').value = 'AB xy'; drawPreview(); need($('#fnPv').textContent === '2 of 4 letters drawn', $('#fnPv').textContent);
+      const it = pvAt.items[2], r = pv.getBoundingClientRect(); pv.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.left + it.x + 3, clientY: r.top + pvAt.pad + 8 })); need(T.curCp === 120, 'a press on a slot goes to ' + T.curCp);
+      need([...tiles.values()].every(el => el.offsetWidth && el.title), 'a tile lost its name or its place');
+      for (let cp = 66; cp < 91; cp++) T.undo(); selectGlyph(65); skSet('play', false); await wait(120);
+      const bare = t => t.replace(/ (style|class|aria-pressed)="[^"]*"/g, '');
+      need(!$('.fn-in, .fn-slot, .fn-count, #fnPv') && bare(all.innerHTML) === bare(plain), 'not the plain window again');
+      res.funAlbum = 'ok';
     } else if (scene === 'switchskin') {
       // the Arcade skin of the Switcher and the Variant Switcher (app-switchskin.js): the same card, keys, wheel and clicks
       const need = (ok, msg) => { if (!ok) throw new Error('switchskin: ' + msg); };
@@ -12648,6 +12710,9 @@
       T.setTool('gradient'); await wait(30); { const g0 = JSON.stringify(GRAD.c); gradEditor(); $$('.gt-presets button')[4].click(); need(JSON.stringify(GRAD.c) !== g0, 'no preset taken'); const b = $('.gt-cancel'); b.focus(); on(b, 'Enter'); need(!gtDlg.open && JSON.stringify(GRAD.c) === g0, 'Enter on Cancel keeps the gradient'); }
       // the tools say their key and what they do; the Export menu has what File has
       for (const b of $$('#toolbar [data-slot], #toolbar [data-tool]').filter(b => b.offsetParent)) need(b.title.split('\n').length >= 2, 'a tool does not say what it does: ' + b.title);
+      // a layer's own menu fits a small screen whole, and nothing in it was lost
+      selectLayer(l.id); layerMenu(300, 300); need(pop.scrollHeight <= pop.clientHeight + 1 && pop.offsetHeight < 640, 'the layer menu is too long: ' + pop.offsetHeight);
+      { const has = popStack[0].el.innerText; for (const t of ['Rename', 'Duplicate', 'Hide', 'Lock', 'Up', 'Down', 'Layer Style…', 'Copy', 'Paste', 'Rasterize', 'Brush shape', 'New', 'Delete']) need(has.includes(t), 'the layer menu has no ' + t); } closePop();
       need(['JPEG', 'WebP', 'Copy picture'].every(n => modeHook('exportItems').some(i => i.label === n)), 'the Export menu has no JPEG, WebP or Copy picture');
       T.setTool('move');
     } else if (scene === 'firstuse') {

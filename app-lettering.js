@@ -267,6 +267,8 @@ function drawLettering() {
       ctx.beginPath(); ctx.moveTo(x - 4, view.y + 10); ctx.lineTo(x, view.y + 6); ctx.lineTo(x + 4, view.y + 10); ctx.stroke();
     }
     ctx.strokeStyle = '#0d99ff';
+    const over = hover && !drag && hover.px !== undefined && !kernAt({ x: hover.px, y: hover.py }) ? pickLetter(hover.px, hover.py, false) : null;
+    if (over && over !== selL && cueOn()) { ctx.beginPath(); boxCorners(over).map(toScreen).forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath(); strokeSel(1.5); ctx.lineWidth = 1; }      // the letter a press would take
     if (selL && p.letters.includes(selL)) {
       const h = selHandles(selL);
       ctx.beginPath(); h.c.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath(); ctx.stroke();
@@ -284,7 +286,7 @@ function drawLettering() {
     const L = drag ? active : pickLetter(hover.px, hover.py, true);
     const rad = Math.max((tool === 'eraser' ? 0.5 : ui.brushW / 2) * z * meanScale(L), 2);
     ctx.strokeStyle = '#0d99ff'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(hover.sx, hover.sy, rad, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(hover.sx, hover.sy, rad, 0, Math.PI * 2); strokeSel();
     if (drag && drag.k === 'size') { ctx.font = '11px Inter, system-ui, sans-serif'; ctx.fillStyle = '#0d99ff'; ctx.fillText(fmtSize(ui.brushW), hover.sx + rad + 8, hover.sy + 4); }
   }
   syncBar();
@@ -308,13 +310,15 @@ function fitLettering() {
 /* ----- pointer: choosing the letter, and the Move tool ----- */
 const near = (a, b, d) => Math.hypot(a[0] - b[0], a[1] - b[1]) < d;
 // Runs before the normal pointerdown. true: carry on with the tool as usual (on the active letter).
+// no word yet: a press on the canvas puts the caret in the field to type it in
+function wordFirst() { if (!piece().letters.length) setTimeout(() => $('#wordIn').focus()); }
 function letteringDown(e) {
   if (e.button === 1 || spaceDown || tool === 'hand' || e.button !== 0) return true;
   if (e.altKey && (tool === 'brush' || tool === 'line')) return true;
   const P = piecePos(e), r = cv.getBoundingClientRect(), S = [e.clientX - r.left, e.clientY - r.top];
   if (tool !== 'move') {
     if (!(penPath && active)) active = pickLetter(P.x, P.y, true);          // an outline in progress keeps its letter
-    if (!active) { toast(piece().letters.length ? 'Start the stroke on a letter' : 'Type a word first'); return false; }
+    if (!active) { toast(piece().letters.length ? 'Start the stroke on a letter' : 'Type a word first'); wordFirst(); return false; }
     selL = active;
     return true;
   }
@@ -324,14 +328,17 @@ function letteringDown(e) {
     const i = h.c.findIndex(q => near(S, q, 8));
     if (i >= 0) {
       const b = letterBox(selL), cx = [b[0], b[2], b[2], b[0]][i] - selL.px, cy = [b[1], b[1], b[3], b[3]][i] - selL.py;
-      drag = { lt: 1, k: 'lscale', L: selL, piv, cx: cx || 0.01, cy: cy || 0.01, sx0: selL.sx, sy0: selL.sy };
+      // (k: how far from the corner itself it was pressed: the letter does not change size at the first move)
+      const c = Math.cos(-selL.rot), s = Math.sin(-selL.rot), dx = P.x - piv[0], dy = P.y - piv[1], full = Math.hypot(cx * selL.sx, cy * selL.sy) || 0.01;
+      drag = { lt: 1, k: 'lscale', L: selL, piv, cx: cx || 0.01, cy: cy || 0.01, sx0: selL.sx, sy0: selL.sy, off: [cx * selL.sx - (dx * c - dy * s), cy * selL.sy - (dx * s + dy * c)], full };
       return false;
     }
   }
   const gap = kernAt(P);
   if (gap) { drag = { lt: 1, k: 'kern', L: gap.L, x0: P.x, k0: gap.L.kern }; draw(); return false; }
   selL = active = pickLetter(P.x, P.y, false);
-  if (selL) drag = { lt: 1, k: 'lmove', L: selL, ox: P.x - selL.x, oy: P.y - selL.y, sx: e.clientX, sy: e.clientY };
+  if (selL) drag = { lt: 1, k: 'lmove', L: selL, ox: P.x - selL.x, oy: P.y - selL.y, x0: selL.x, y0: selL.y, sx: e.clientX, sy: e.clientY };
+  else wordFirst();
   draw();
   return false;
 }
@@ -365,9 +372,9 @@ function letteringDrag(e) {
     L.rot = a; L.placed = true;
   } else if (d.k === 'lscale') {
     const c = Math.cos(-L.rot), s = Math.sin(-L.rot), dx = P.x - d.piv[0], dy = P.y - d.piv[1];
-    const ux = dx * c - dy * s, uy = dx * s + dy * c;                                 // the pointer, with the letter's turn taken out
+    const ux = dx * c - dy * s + d.off[0], uy = dx * s + dy * c + d.off[1];                                 // the pointer, with the letter's turn taken out
     if (e.shiftKey) { L.sx = LT.clampScale(ux / d.cx); L.sy = LT.clampScale(uy / d.cy); }
-    else { const f = Math.hypot(ux, uy) / Math.hypot(d.cx * d.sx0, d.cy * d.sy0); L.sx = LT.clampScale(d.sx0 * f); L.sy = LT.clampScale(d.sy0 * f); }
+    else { const f = Math.hypot(ux, uy) / d.full; L.sx = LT.clampScale(d.sx0 * f); L.sy = LT.clampScale(d.sy0 * f); }
     L.placed = true;
   }
   matImg = null;
@@ -556,6 +563,7 @@ $$('#matSeg button').forEach(b => b.onclick = () => {
   const m = matTarget(true);
   m.type = b.dataset.mat; delete m.off;
   if (TGMaterial.PRESETS[m.type]) Object.assign(m, TGMaterial.PRESETS[m.type]);      // a material button is a starting point
+  stepIdle();                           // (the one it has already: no step)
   syncMaterial(); matChanged();
   if (lettering() && m.type !== 'none' && piece().letters.every(L => !L.strokes.length && !L.paths.length)) toast('The material shows on what you draw: draw over the letters with the brush (B) or the pen (P)');      // (picked before anything was drawn, nothing happened at all)
 });
@@ -566,6 +574,7 @@ $('#matReset').onclick = () => {                                                
   const keep = { type: m.type, off: m.off };
   for (const k of Object.keys(m)) delete m[k];
   Object.assign(m, LT.newMaterial(), TGMaterial.PRESETS[keep.type] || {}, keep);
+  stepIdle();
   syncMaterial(); matChanged();
 };
 $$('[data-mat-k]').forEach(el => {

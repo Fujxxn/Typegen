@@ -797,9 +797,9 @@ function spotAt(pts, p) {
 // the cursor for pulling something along (dx, dy), whichever way its box is turned
 const pullCursor = (dx, dy) => ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'][((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) % 4) + 4) % 4];
 // the path in hand as a selection's outline: blue on a thin pale edge, so it shows on blue, dark and busy pictures alike
-function strokeSel(w = 1.5) {
+function strokeSel(w = 1.5, color = '#0d99ff') {
   ctx.lineWidth = w + 1.5; ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)'; ctx.stroke();
-  ctx.lineWidth = w; ctx.strokeStyle = '#0d99ff'; ctx.stroke();
+  ctx.lineWidth = w; ctx.strokeStyle = color; ctx.stroke();
 }
 const mediaCorners = l => worldQuad(l).map(q => [view.x + q[0] * view.z, view.y + q[1] * view.z]);
 // a handle in the middle of each side (top, right, bottom, left): a text box's moves that side alone
@@ -885,6 +885,7 @@ function drawSelLabel(l, k, mode) {
   else { const ol = worldOutline(l).map(q => [view.x + q[0] * view.z, view.y + q[1] * view.z]), xs = ol.map(q => q[0]); x = (Math.min(...xs) + Math.max(...xs)) / 2 - w / 2; y = Math.max(...ol.map(q => q[1]), ...(boxHandles(l) ? mediaSpots(l).map(q => q[1]) : [])) + 10; if (l === shpTarget() && Math.max(...xs) - Math.min(...xs) < 120) y += 18; }      // (under the handles that stepped off a small one, and a small shape's Tail)
   const lo = ui.rulers ? RULER + 4 : 4;
   x = Math.round(clamp(x, lo, Math.max(lo, cw - w - 4))); y = Math.round(clamp(y, lo, Math.max(lo, chh - h - 4)));
+  if (ptr && drag.corner < 0 && !drag.turn && !drag.mesh && cueOn()) return ctx.restore();      // (only moved: how far is what counts, the chip at the pointer says it: app-cues.js)
   drawSelLabel.at = [x, y, w, text];      // (where it went: the tflabel UI scene reads it)
   // at rest: the size field takes its place (type the size, presets in its corner), the turn / slant / mode after it
   if (!ptr && sizePillPlace(l, x + w / 2, y, parts.slice(1).filter(Boolean).join('  ·  '))) { ctx.restore(); return; }
@@ -1154,6 +1155,8 @@ function mediaDragMove(p, e) {
     if (l.kind === 'text') scaleText(l, r, w / r.w); else { l.w = w; l.h = h; }      // (point text: its size, and the spacing measured in units with it)
     if (r.warp) l.warp = r.warp.map((v, i) => Math.round(v * (i % 2 ? h / r.h : w / r.w) * 1000) / 1000);      // (a distorted shape keeps its shape as it is resized)
     anchorAt();
+    // (in proportion only one way can be met: a line for the other said it was on an edge it had not reached)
+    if (drag.guides.length) { const b = boxOf(l), on = (v, a, c) => Math.min(Math.abs(v - a), Math.abs(v - c)) * view.z < 0.5; drag.guides = drag.guides.filter(g => (g.x !== undefined ? on(g.x, b.x, b.x + b.w) : on(g.y, b.y, b.y + b.h))); }
   }
   drawSoon();
 }
@@ -1424,7 +1427,7 @@ function designMenu(e) {
     { icons: [
       { svg: cmSvg('copy'), label: `Copy ${many}`, kbd: 'Ctrl C', run: copyAny },
       { svg: cmSvg('paste'), label: 'Paste', kbd: 'Ctrl V', run: pasteMenu },
-      { svg: cmSvg('fit'), label: 'Zoom to drawing', kbd: 'Shift 2', run: zoomToInk },
+      { svg: cmSvg('fit'), label: zoomInkName(), kbd: 'Shift 2', run: zoomToInk },
     ] },
     ...layerMenuItems(true).filter(it => it.label !== 'Copy'),
     'sep',
@@ -1432,6 +1435,8 @@ function designMenu(e) {
   ], x, y);
   const flip = k => () => { checkpoint(); if (l[k]) delete l[k]; else l[k] = true; draw(); scheduleSave(); };
   const boxOk = l && isBox(l) && !l.locked;
+  // (nothing here yet: what can be put here comes first; else after what is there)
+  const blank = !l && isEmpty(ink), news = [{ svg: cmSvg('place'), label: 'Place image…', run: () => $('#mediaIn').click() }, { svg: cmSvg('layer'), label: 'New layer', run: addInkLayer }];
   const tf = boxOk ? tfMenuItems(l).filter(it => it !== 'sep' && !/^Flip/.test(it.label)) : [];
   openPop([
     { icons: [
@@ -1440,21 +1445,23 @@ function designMenu(e) {
       { svg: cmSvg('paste'), label: 'Paste', kbd: 'Ctrl V', run: pasteMenu },
       boxOk && { svg: cmSvg('flipH'), label: 'Flip horizontally', run: flip('flipX') },
       boxOk && { svg: cmSvg('flipV'), label: 'Flip vertically', run: flip('flipY') },
-      { svg: cmSvg('fit'), label: 'Zoom to drawing', kbd: 'Shift 2', disabled: empty, run: zoomToInk },
+      { svg: cmSvg('fit'), label: zoomInkName(), kbd: 'Shift 2', disabled: empty, run: zoomToInk },
       l ? { svg: cmSvg('trash'), label: `Delete “${l.name}”`, danger: true, run: () => deleteLayer(l.id) }
         : bd ? { svg: cmSvg('trash'), label: `Delete “${bd.name}”`, danger: true, run: () => deleteBoard(bd.id) }
         : { svg: cmSvg('trash'), label: `Delete “${ink.name}”`, kbd: 'Del', danger: true, run: () => deleteLayer(ink.id) },
     ] },
+    ...(blank ? [...news, 'sep'] : []),
     ...(!l ? strokeMenuItems() : []),      // the strokes selected in the drawing (app-strokes.js)
     ...(l ? kindHook(l, 'menu', sub) : []),      // (its kind's own: play, edit text, wildstyle, 3D frame)
     !l && inkUsesWild(ink) && !ink.locked && { label: 'Wildstyle look', more: true, run: sub([{ label: 'Off (plain ink)', checked: !ink.wildLook, run: () => setWildLook(ink, null) }, ...WILD_LOOKS.map(([k, name]) => ({ label: name, checked: ink.wildLook === k, run: () => setWildLook(ink, k) })), ink.wildLook && { label: 'Parts', more: true, run: sub(WILD_LOOK_PARTS.map(([k, name]) => ({ label: name, checked: !(ink.wildParts && ink.wildParts[k] === false), run: () => setWildPart(ink, k) }))) }]) },      // (the Wildstyle brush's strokes painted like a real piece: app-wild.js)
     ...(!l && typeof tzMenuRows === 'function' ? tzMenuRows(e) : []),      // (Tatreez brush in hand: Build motif…, app-tatreez.js)
     ...(!l && typeof tzChartRows === 'function' ? tzChartRows(ink, 'Export ') : []),      // (its stitch chart: app-tatreez-chart.js)
     depthIsPic(l) && !l.locked && { svg: picSvg('cutout'), label: 'Picture tools', more: true, run: sub(PIC_ROWS.map(p => p.row(l, x, y)).filter(Boolean).map(it => ({ ...it, run: () => { pick(); it.run(x, y); } }))) },      // (Remove background, Select object, Erase, Crop…: the Layer Style window's Picture list)
-    (l || !empty) && !msIds().length && { label: 'Layer Style…', kbd: 'Shift F', run: () => { if (l) pick(); openFx({ kind: 'layer', layer: l || currentLayer() }); } },      // (shadow, stroke, glow…: it was only in the row's menu in Layers)
     (depthIsPic(l) || fxPicBelow(l)) && { svg: picSvg('pic'), label: 'Depth Map & picture…', run: () => { pick(); openFx({ kind: 'layer', layer: l }, 'depth'); } },
     seeThruPic(l) && { svg: `<svg viewBox="0 0 16 16">${SEETHRU_ICON}</svg>`, label: seeThruLabel(l), run: () => { pick(); seeThru(l, x, y); } },
     pmPicItem(l),      // (app-frame3d-match.js)
+    'sep',
+    (l || !empty) && !msIds().length && { label: 'Layer Style…', kbd: 'Shift F', run: () => { if (l) pick(); openFx({ kind: 'layer', layer: l || currentLayer() }); } },      // (shadow, stroke, glow…: it was only in the row's menu in Layers)
     tf.length && { svg: cmSvg('tf'), label: 'Transform', kbd: 'Ctrl T', more: true, run: sub(tf) },
     ...(typeof clipAlphaItems === 'function' ? clipAlphaItems(l || ink) : []),      // (clip to the layer below, Lock transparent pixels: app-alphalock.js)
     ...(!l ? inkVecRow(ink) : []),      // (app-vector.js)
@@ -1463,8 +1470,7 @@ function designMenu(e) {
     ...(l && !msIds().length ? bsRows(l) : []),      // (Save as brush shape: app-brushshape.js)
     bd && { svg: cmSvg('board'), label: `“${bd.name}”`, more: true, run: sub(boardRows(bd, x, y)) },
     'sep',
-    { svg: cmSvg('place'), label: 'Place image…', run: () => $('#mediaIn').click() },
-    { svg: cmSvg('layer'), label: 'New layer', run: addInkLayer },
+    ...(blank ? [] : news),
     { svg: cmSvg('export'), label: 'Export', more: true, disabled: empty, run: sub([
       { label: 'PNG at 2×', run: () => exportDesignPNG(2) },
       { label: 'SVG', run: exportDesignSVG },
