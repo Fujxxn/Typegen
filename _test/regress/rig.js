@@ -1947,6 +1947,11 @@
       // eyes and locks in one stroke, over layers and groups
       const sweep = async (cls, ids) => { const at = id => mid(row(id)); row(ids[0]).querySelector(cls).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, ...at(ids[0]) })); for (const id of ids.slice(1)) window.dispatchEvent(new PointerEvent('pointermove', at(id))); window.dispatchEvent(new PointerEvent('pointerup', {})); await wait(20); };
       T.togglePanel('props', false); T.togglePanel('colours', false); await wait(60);      // (room for all rows)
+      // a long list gets a field to find a layer: in folded groups and artboards too, a text by its words
+      need($('.ly-find').hidden, 'Find a layer shows over a short list'); { const n0 = D.layers.length, was = T.design.layers.slice(), f = $('.ly-find'), type = q => { f.value = q; f.dispatchEvent(new Event('input')); }, ids = () => [...lyList.querySelectorAll('.ly-row')].map(r => r.dataset.id).join();
+        for (let i = 0; i < 14; i++) T.design.layers.push({ ...JSON.parse(JSON.stringify(L('a'))), id: 'x' + i, name: 'Extra ' + i }); T.design.groups[0].open = false; renderLayers(); need(!f.hidden && !row('g1'), 'no field over a long list');
+        type('G1'); need(ids() === 'g1' && row('B1'), 'found: ' + ids()); type('grp'); need(!ids() && row('G1'), 'a group is not found by its name'); type('zzz'); need(lyList.querySelector('.ly-none'), 'nothing found, nothing said'); type(''); need(ids().includes('x13') && !row('g1'), 'the list did not come back');
+        T.design.layers.splice(0, 99, ...was); T.design.groups[0].open = true; T.selectLayer('a'); renderLayers(); need(f.hidden, 'the field stays'); }
       const h0 = hist.length; await sweep('.ly-lock', ['G1', 'b', 'a']); need(['a', 'b', 'g1', 'g2'].every(id => L(id).locked) && !L('c').locked && hist.length === h0 + 1, 'locks in one stroke'); await sweep('.ly-lock', ['a']); need(!L('a').locked && L('b').locked, 'one lock');
       await sweep('.ly-eye', ['a', 'b', 'G1']); need(['a', 'b', 'g1', 'g2'].every(id => !L(id).visible) && !T.design.groups[0].visible, 'eyes in one stroke'); T.togglePanel('props', true); await wait(100);
       // an artboard selected: Properties does not fold away under the pointer; F2 names it

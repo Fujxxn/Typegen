@@ -336,11 +336,12 @@ const groupsPlain = () => !(font.design.groups || []).some(g => g.visible && (g.
 /* ---------------- the Layers window: group rows, indents, drops ---------------- */
 const GR_CARET = '<path d="M5.5 3.5L10.5 8l-5 4.5"/>', GR_FOLDER = '<path d="M1.8 4.2a1 1 0 011-1h3.4l1.4 1.6h5.6a1 1 0 011 1v6a1 1 0 01-1 1H2.8a1 1 0 01-1-1z"/>';
 const groupOpen = l => groupChain(l).every(g => g.open);      // its row shows (no group it is in is folded)
-const lyHid = l => (!!l.group && !groupOpen(l)) || !!(boardOf(l) || {}).folded;      // (in a folded group, or on a folded artboard: no row)
+const lyHid = l => (lyQ ? !lyFound(l) : (!!l.group && !groupOpen(l)) || !!(boardOf(l) || {}).folded);      // (in a folded group, or on a folded artboard: no row)
 const lyShown = () => font.design.layers.filter(l => !lyHid(l));
 // the row a layer is seen by: its own, or that of the outermost folded group or artboard round it
 function lyRowFor(l) {
   const q = s => lyList.querySelector(s), b = boardOf(l);
+  if (lyQ) return q(`.ly-row[data-id="${l.id}"]`);
   if (b && b.folded) return q(`.ly-frame[data-board="${b.id}"]`);
   const g = l.group && groupChain(l).find(x => !x.open);
   return g ? q(`.ly-grp[data-group="${g.id}"]`) : q(`.ly-row[data-id="${l.id}"]`);
@@ -355,7 +356,7 @@ function lyKeepFolds(was) {
 function groupRowsFor(l, seen) {
   const out = [];
   if (!l.group) return out;
-  for (const g of groupChain(l)) { if (!seen.has(g.id)) { seen.add(g.id); out.push(g); } if (!g.open) break; }
+  for (const g of groupChain(l)) { if (!seen.has(g.id)) { seen.add(g.id); if (!lyQ || lyHas(g.name)) out.push(g); } if (!g.open && !lyQ) break; }
   const field = lyList.querySelector('.ly-grp .ly-rename'), held = field && field.closest('.ly-grp');      // (its name being typed: left alone, as a layer's row is)
   return out.map(g => (held && held.dataset.group === g.id ? held : groupRow(g)));
 }

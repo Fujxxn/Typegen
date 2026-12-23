@@ -71,6 +71,7 @@ function paintThumb(c, l, row, W, H, d) {
   row._thumb = kindHook(l, 'thumb', g, k, d, row);
 }
 
+let lyQ = '';                           // what is typed in Find a layer, in small letters ('': the whole list)
 let lyInView = null;                    // the layer (its id: an undo makes every layer anew) whose row was last brought into view
 function lyScrollTo(cur) {
   const bd = selBoard(), id = bd ? bd.id : cur.id, row = lyInView === id ? null : bd ? lyList.querySelector(`.ly-frame[data-board="${id}"]`) : lyHid(cur) ? lyRowFor(cur) : rowOf.get(cur);      // (out of sight in a folded group or artboard: that row)
@@ -84,6 +85,7 @@ function renderLayers() {
   shpNames();
   if (typeof adoptLayers === 'function') adoptLayers();      // (a layer placed, pasted or moved: on which artboard it now is)
   if (!layout.layers.open) { if (layout.props.open) renderProps(); return; }
+  lyFindSync();
   const cur = currentLayer(), ls = font.design.layers;
   const rows = [], shown = new Set(), groupsSeen = new Set();
   boardRowsUsed.clear();
@@ -110,15 +112,17 @@ function renderLayers() {
     if (row._on !== (l === cur)) { row._on = l === cur; row.querySelector('.ly-name')?.setAttribute('aria-pressed', l === cur ? 'true' : 'false'); }
     if (row._gd !== gd) row.style.setProperty('--gd', row._gd = gd);
     }
+    if (lyQ && hid && !(l.group && groupChain(l).some(g => lyHas(g.name)))) continue;      // (a layer is looked for: only what is found)
     const bd = typeof boardOf === 'function' ? boardOf(l) : null;      // an artboard's layers: under its row, indented
     if (bd && bd.id !== inBoard) rows.push(boardRow(bd));
     if (!hid) row.classList.toggle('ly-in', !!bd);
     if (bd) shown.add(bd.id);
     inBoard = bd ? bd.id : null;
-    if (l.group && !(bd && bd.folded)) rows.push(...groupRowsFor(l, groupsSeen));      // the rows of the groups it is in (app-groups.js)
+    if (l.group && (lyQ || !(bd && bd.folded))) rows.push(...groupRowsFor(l, groupsSeen));      // the rows of the groups it is in (app-groups.js)
     if (!hid) rows.push(row);
   }
-  if (!left) for (const b of font.design.boards || []) if (!shown.has(b.id)) rows.push(boardRow(b));      // (artboards with nothing on them yet)
+  if (!left) for (const b of font.design.boards || []) if ((!lyQ || lyHas(b.name)) && !shown.has(b.id)) rows.push(boardRow(b));      // (artboards with nothing on them yet)
+  if (lyQ && !rows.length && !left) rows.push(mk('div', { className: 'ly-none', textContent: `Nothing called “${lyQ}”` }));
   if (left) {
     lySpacer.style.height = left * 26 + 'px'; rows.push(lySpacer);
     lyTimer = setTimeout(() => { lyMore = true; try { renderLayers(); } finally { lyMore = false; } }, 0);
@@ -151,6 +155,40 @@ function renderLayers() {
   renderColours(); syncTextBar();
   if (layout.material.open) syncMaterial();
 }
+
+/* ----- finding a layer: a field over the list once it is long (LY_FIND_FROM layers) ----- */
+// by its name, a text by its words too, an artboard or a group by its name. While something is typed the list shows only what
+// is found, folded or not. Enter selects the first, Down goes into the list, Esc empties the field. Ctrl F over Layers comes here
+const LY_FIND_FROM = 16;
+const lyFind = mk('input', { type: 'search', className: 'ly-find', placeholder: 'Find a layer', spellcheck: false, hidden: true, title: 'Find a layer by its name or its words (Ctrl F over Layers). Enter selects the first, Esc clears' });
+lyFind.setAttribute('aria-label', 'Find a layer');
+lyList.before(lyFind);
+const lyHas = t => String(t || '').toLowerCase().includes(lyQ), lyFound = l => lyHas(l.name) || (l.kind === 'text' && lyHas(l.text));
+function lyFindSync() {
+  const show = font.design.layers.length >= LY_FIND_FROM || lyFind === document.activeElement;
+  if (lyFind.hidden === show) lyFind.hidden = !show;
+  if (!show && lyQ) lyQ = lyFind.value = '';
+}
+function lyFindSet(q) {
+  if (q === lyQ) return;
+  lyQ = q; lyList.scrollTop = 0; lyInView = q ? currentLayer().id : null;      // (emptied: the list goes to the layer selected)
+  renderLayers();
+}
+lyFind.addEventListener('input', () => lyFindSet(lyFind.value.trim().toLowerCase()));
+lyFind.addEventListener('keydown', e => {
+  e.stopPropagation();
+  if (e.key === 'Escape') { e.preventDefault(); if (lyFind.value) { lyFind.value = ''; lyFindSet(''); } else lyFind.blur(); }
+  else if (e.key === 'Enter') { e.preventDefault(); (lyList.querySelector('.ly-row') || lyList.querySelector('.ly-grp, .ly-frame'))?.click(); }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); lyList.querySelector('.ly-name, .ly-frame')?.focus(); }
+});
+lyFind.addEventListener('blur', () => { if (!lyQ) lyFindSync(); });
+addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'f' || !designing() || !layout.layers.open) return;
+  const p = $('#p-layers');
+  if (!p.matches(':hover') && !p.contains(document.activeElement)) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  lyFind.hidden = false; lyFind.focus(); lyFind.select();
+}, true);
 
 /* ----- clipping masks in the list ----- */
 // which layer (or group) each clipped layer shows inside, as drawItems draws them (app-design.js): at each level of the
