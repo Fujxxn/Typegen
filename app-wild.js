@@ -119,20 +119,26 @@ function wildMenu(l, sub) {
 // layer paints them, in drawing order, through wildstyle.js's own passes (TGWild.paint) and colourways. Right-click the
 // canvas › Wildstyle look. Strokes drawn with other brushes are drawn as usual, on top.
 const WILD_LOOKS = [['ink', 'Ink: black, white rim'], ['acid', 'Acid: gradient, navy block'], ['chrome', 'Chrome: white, black block']];
-const inkUsesWild = l => !!(l && l.kind === 'ink' && (l.strokes || []).some(s => s.brush === 'wildstyle'));
+// the Wildstyle brush, or a brush made from it: any with a Wildstyle shards node
+const wildBrushOf = id => (id && (font.brushes || []).find(b => b.id === id && (id === 'wildstyle' || b.nodes.some(n => n.type === 'wildShards')))) || null;
+const wildIs = st => !!st && (st.brush === 'wildstyle' || !!wildBrushOf(st.brush));
+const inkUsesWild = l => !!(l && l.kind === 'ink' && (l.strokes || []).some(wildIs));
 const wildLookOn = l => !!(l && l.kind === 'ink' && WILD_LOOKS.some(x => x[0] === l.wildLook) && inkUsesWild(l));
+// Alt + draw carves: only where the look can show it (elsewhere Alt + drag is the brush's size, as with any brush)
+const wildCarves = () => designing() && tool === 'brush' && !!wildBrushOf(brushId()) && wildLookOn(G());
 const WILD_EM = 14.8;      // the reference: a letter's height is 14.8 shards' widest (wild_shards.py: em 193 px, widest 13 px)
 const wildDepth = () => (typeof location !== 'undefined' && typeof URLSearchParams !== 'undefined' && +new URLSearchParams(location.search).get('wilddepth')) || 0.28;      // the block's depth in em: the reference's block and rim reach a median 0.30 em below its lowest black (wild_shards.py); ?wilddepth= for measuring
 const WILD_INK_KEPT = new WeakMap();
 // The layer as a TGWild piece: every Wildstyle stroke's shards, in drawing order, in em (one letter height), with the
 // block and hatching worked out by wildstyle.js; kept until the strokes or the look change.
 function wildInkPiece(l) {
-  const key = JSON.stringify([l.wildLook, l.wildParts, l.strokes, (font.brushes || []).filter(b => b.id === 'wildstyle')]), kept = WILD_INK_KEPT.get(l);
+  const key = JSON.stringify([l.wildLook, l.wildParts, l.strokes, (font.brushes || []).filter(b => wildBrushOf(b.id))]), kept = WILD_INK_KEPT.get(l);
   if (kept && kept.key === key) return kept;
-  const B = Locks.live(), brush = font.brushes.find(b => b.id === 'wildstyle'), node = brush && brush.nodes.find(n => n.type === 'wildShards');
+  const B = Locks.live();
   const polys = [], widths = [], carves = [];      // (carves: an Alt stroke's blades, white, each after the shards drawn before it)
   for (const st of l.strokes || []) {
-    if (st.brush !== 'wildstyle' || !node) continue;
+    const brush = wildBrushOf(st.brush), node = brush && brush.nodes.find(n => n.type === 'wildShards');
+    if (!node) continue;
     const pts = []; for (let i = 0; i + 1 < st.pts.length; i += 2) pts.push([st.pts[i], st.pts[i + 1]]);
     if (pts.length < 2) continue;
     const pr = st.pr && st.pr.length === pts.length ? st.pr : pts.map(() => 1);
@@ -187,7 +193,7 @@ function wildAxis(poly) {
 function wildLookPaint(c, l) {
   const { ops, s } = wildInkPiece(l);
   TGWild.draw(c, ops, { s, x: 0, y: 0 });
-  const rest = (l.strokes || []).filter(st => st.brush !== 'wildstyle');      // other brushes' strokes: plain ink, on top
+  const rest = (l.strokes || []).filter(st => !wildIs(st));      // other brushes' strokes: plain ink, on top
   if (rest.length) { const p = new Path2D(toD(buildContours({ ...l, strokes: rest }))); c.fillStyle = l.color || '#111111'; c.fill(p, 'nonzero'); }
 }
 // The look's parts round what was drawn (l.wildParts[key] = false turns one off; saved)

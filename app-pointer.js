@@ -468,7 +468,7 @@ cv.addEventListener('pointerdown', e => {
     cv.style.cursor = 'grabbing';
     return;
   }
-  if (e.altKey && (e.button === 0 || e.button === 2) && (tool === 'brush' || tool === 'line') && !(e.button === 0 && tool === 'brush' && wingBrush()) && !(e.button === 0 && tzBrush(brushId()))) {   // with a wing blade brush, Alt + draw is a Cut instead; with Tatreez, an erase (app-tatreez.js)
+  if (e.altKey && (e.button === 0 || e.button === 2) && (tool === 'brush' || tool === 'line') && !(e.button === 0 && tool === 'brush' && wingBrush()) && !(e.button === 0 && (tzBrush(brushId()) || wildCarves()))) {   // with a wing blade brush, Alt + draw is a Cut instead; with Tatreez, an erase (app-tatreez.js); on the Wildstyle look, a carve (app-wild.js)
     drag = { k: 'size', sx: e.clientX, w0: ui.brushW, at: p };     // Alt + drag left / right: brush size, no ink
     hover = p; draw();
     return;
@@ -539,7 +539,7 @@ cv.addEventListener('pointerdown', e => {
       if (bid && ribOf(bid)) st.sty = ribSty();   // (and, after a bar, how it meets other strokes when that is not left to the brush)
       // Ribcage: the style in hand (claws / spines / bands) stays with the stroke
       if (bid && wingOf(bid) && (ui.neg || e.altKey || st.kind === 'vents') && st.kind !== 'carve' && st.kind !== 'web') st.neg = 1;   // (vents are always cut out)         // Cut is on, or Alt is held: this piece is taken away instead of added
-      if (bid === 'wildstyle' && (ui.neg || e.altKey)) st.neg = 1;      // Wildstyle: Alt (or Cut) carves, a white blade cut into the shards drawn before it (the Wildstyle look, app-wild.js)
+      if (e.altKey && wildCarves()) st.neg = 1;      // Wildstyle: Alt carves (not the Wing blade's Cut left on: nothing here shows it), a white blade cut into the shards drawn before it (the Wildstyle look, app-wild.js)
       st.id = freshStrokeId();      // (its own id: its 3D piece and placement, app-pieces.js)
       g.strokes.push(st);
       brushUsed(ui.nib);                                   // the catalogue puts the brushes used most at the top

@@ -5517,6 +5517,12 @@
         const shape = f => { const k = [...tzPiece(T.G()).cells.keys()].map(q => q.split(',').map(Number)).map(q => [f ? -q[0] : q[0], q[1]]), i = Math.min(...k.map(q => q[0])), j = Math.min(...k.map(q => q[1])); return k.map(q => [q[0] - i, q[1] - j].join()).sort().join(' '); };
         const a = shape(), am = shape(true); shiftGlyph(T.G(), 1, 0); ck(shape() === a, 'Tatreez motifs drift apart when a glyph is moved'); runAct('flipH'); ck(shape() === am && am !== a, 'Flip left the motifs as they were');
         const n = font.brushes.length; font.brushes.push({ ...JSON.parse(JSON.stringify(font.brushes.find(b => b.id === 'tatreez'))), id: 'tzcopy' }); ck(tzIs({ brush: 'tzcopy' }) && !tzIs({ brush: 'pencil' }), 'a copy of the Tatreez brush is not one'); font.brushes.length = n; T.G().strokes = []; T.refresh(); }
+      // a slider dragged away and back leaves no step, and the next drag is a step of its own
+      { T.setMode('font'); T.togglePanel('style', true); await wait(60); const n = hist.length, el = document.querySelector('input[data-style=slant]'), grip = el, at = grip.getBoundingClientRect(), was = JSON.stringify(font.style); grip.requestPointerLock = null;
+        const ev = (t, x) => (t === 'pointerdown' ? grip : document).dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, button: 0, clientX: at.left + 9 + x, clientY: at.top + 5 })), slide = (...xs) => { ev('pointerdown', 0); for (const x of xs) ev('pointermove', x); ev('pointerup', xs[xs.length - 1]); };
+        slide(15, 30, 15, 0); await wait(20); ck(hist.length === n && JSON.stringify(font.style) === was, 'a slider dragged away and back: ' + (hist.length - n) + ' steps, ' + JSON.stringify(font.style));
+        T.selectGlyph(65); checkpoint(); T.G().strokes.push({ w: 1, pts: [1, -1, 2, -5] }); glyphChanged(); slide(15, 30); ck(hist.length === n + 2, 'the drag after it is not a step of its own: ' + [hist.length - n, font.style.slant, document.querySelector('input[data-style=slant]').value]);
+        undo(); ck(JSON.stringify(font.style) === was && T.G().strokes.length, 'undo of a slider took the stroke before it too'); undo(); }
       // Lettering: what was cut is what Ctrl V puts down
       { T.setMode('lettering'); await wait(100); const ls = T.piece.letters; letterClip = { strokes: [{ w: 9, pts: [1, -1, 2, -2] }], paths: [] }; ls[0].strokes = [{ w: 1, pts: [1, -1, 3, -9] }]; ls[1].strokes = []; T.pieceChanged();
         const press = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, ctrlKey: true, bubbles: true, cancelable: true }));
@@ -6962,6 +6968,14 @@
       const saved = T.serialize(); await T.openProject(saved); await wait(150);
       need(ink().wildLook === 'ink', 'the look did not survive a save and reopen');
       { const piece = wildInkPiece(ink()); need(piece.ops.length > 10, 'the look painted nothing'); res.ops = piece.ops.length; }
+      // a copy of the brush takes the look too, and Alt + draw carves (elsewhere it is the brush's size)
+      { const n = ink().strokes.length, r = cv.getBoundingClientRect(), pe = (t, x, y) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, button: 0, buttons: t === 'pointerup' ? 0 : 1, altKey: true, clientX: r.left + x, clientY: r.top + y }));
+        font.brushes.push({ ...JSON.parse(JSON.stringify(font.brushes.find(b => b.id === 'wildstyle'))), id: 'wildcopy' });
+        for (const st of ink().strokes) st.brush = 'wildcopy'; need(wildLookOn(ink()) && wildInkPiece(ink()).ops.length > 10, 'a copy of the brush does not take the look');
+        ui.nib = 'brush:wildcopy'; setTool('brush'); const w = ui.brushW, draw1 = () => { pe('pointerdown', 300, 300); for (let i = 1; i < 9; i++) pe('pointermove', 300 + i * 20, 300 + i * 4); pe('pointerup', 460, 332); };
+        draw1(); need(ink().strokes.length === n + 1 && ink().strokes[n].neg === 1 && ui.brushW === w, 'Alt + draw did not carve');
+        undo(); setWildLook(ink(), null); draw1(); need(ink().strokes.length === n && ui.brushW !== w, 'without the look Alt + drag is not the brush size'); ui.brushW = w;
+        setWildLook(ink(), 'ink'); for (const st of ink().strokes) st.brush = 'wildstyle'; font.brushes.pop(); }
       if (typeof zoomToInk === 'function') zoomToInk();
       T.refresh(); await wait(300);
       res.strokes = ink().strokes.length; res.ok = true;
