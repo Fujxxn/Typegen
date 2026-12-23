@@ -1274,7 +1274,7 @@ body.lbl-icons #lyProps .ly-prow { position: relative; grid-template-columns: 18
 .vfield > input[data-scrub-number] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: none; }
 .vfield:has(> input[data-scrub-number]) > output { min-width: 56px; max-width: 100%; text-align: right; }
 .pc-body .gn-row:has(input[type="number"]) > span { cursor: ew-resize; touch-action: none; }
-.vfield > output, #lyProps .ly-prow .vfield > output, .row .vfield > output { position: static; flex: none; display: block; box-sizing: border-box; width: auto; min-width: 46px; max-width: 60px; height: 20px; padding: 0 5px; line-height: 18px; overflow: hidden; white-space: nowrap; text-align: left;
+.vfield > output, #lyProps .ly-prow .vfield > output, .row .vfield > output { position: static; flex: none; display: block; box-sizing: border-box; width: auto; min-width: 46px; max-width: 60px; height: 20px; padding: 0 5px; line-height: 18px; overflow: hidden; white-space: nowrap; text-align: right;
   background: var(--field); border: 1px solid var(--border); border-radius: 3px; font-size: var(--fs-small); font-weight: 400; color: var(--text); font-variant-numeric: tabular-nums; pointer-events: none; }
 .vfield:has(> input:focus-visible) > output { outline: 2px solid var(--focus); outline-offset: -1px; }
 .vfield:has(> input:disabled) { opacity: 0.4; }
@@ -2006,7 +2006,7 @@ body:not(.lbl-icons) :is(.stk-pop-body > .ly-prow, .mat-growth > .ly-prow, .grai
 :is(.stk-pop-body > .ly-prow, .mat-growth > .ly-prow, .grain-panel .ly-prow, .stk-group > .ly-prow) > .vfield[data-name]::before { content: none; }
 :is(.stk-pop-body > .ly-prow, .mat-growth > .ly-prow, .grain-panel .ly-prow, .stk-group > .ly-prow) > .vfield > output { flex: none; min-width: 76px; max-width: 100%; }
 :is(.stk-pop-body > .ly-prow, .mat-growth > .ly-prow, .grain-panel .ly-prow, .stk-group > .ly-prow) > select { height: 24px; }
-:is(.stk-pop-body > .ly-prow, .grain-panel .ly-prow) > input[type=color] { width: 56px; height: 22px; }
+:is(.stk-pop-body > .ly-prow, .grain-panel .ly-prow) > input[type=color] { width: 56px; height: 22px; justify-self: end; }
 .stk-pop-body > .ly-prow > input[type=text] { min-width: 0; width: 100%; height: 22px; padding: 0 6px; background: var(--canvas); border: 1px solid var(--border); border-radius: 4px; color: var(--text); font: inherit; letter-spacing: 0.15em; }
 .stk-ascii-tiles { display: flex; align-items: center; gap: 4px; }
 .stk-ascii-tiles canvas { width: 24px; height: 24px; background: var(--panel); }
@@ -2202,9 +2202,10 @@ body:not(.design) #menuBar [data-menu="layer"], body:not(.design) #menuBar [data
 #lmBar .ly-btn.on { color: #fff; background: var(--accent-fill); }
 .adj-head { display: flex; align-items: center; gap: 6px; padding: 4px 0 6px; font-weight: 600; font-size: var(--fs-main); }
 .adj-head svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.2; }
-.adj-seg { display: flex; gap: 2px; }
-.adj-seg button { flex: 1 1 auto; min-width: 0; height: 22px; padding: 0 2px; border-radius: 5px; font-size: var(--fs-body); color: var(--muted); background: var(--field); }
-.adj-seg button.on { color: #fff; background: var(--accent-fill); }
+.adj-seg { display: flex; padding: 1px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); }      /* (a choice of one: the segmented control of the other windows) */
+.adj-seg button { flex: 1 1 auto; min-width: 0; height: 22px; padding: 0 2px; border-radius: 5px; font-size: var(--fs-body); color: var(--muted); }
+.adj-seg button:hover:not(.on) { background: rgba(255, 255, 255, 0.05); color: var(--text); }
+.adj-seg button.on { background: #3a3a3a; color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
 .adj-flag { display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 6px; min-height: 22px; padding: 0 9px; border-radius: 5px; background: var(--field); font-size: var(--fs-body); cursor: pointer; }      /* (a tick row, as everywhere in Properties) */
 .adj-curve { width: 100%; max-width: 220px; aspect-ratio: 1; background: var(--field); border-radius: 5px; touch-action: none; cursor: crosshair; }
 
@@ -2679,9 +2680,9 @@ body.hx-scrubbing, body.hx-scrubbing * { cursor: ew-resize !important; }
 .r3-switch.on .r3-knob::after { left: 12px; background: #fff; }
 .r3-label { margin: 5px 0 1px; color: var(--muted); font-size: var(--fs-small); }
 .r3-chips { display: flex; flex-wrap: wrap; gap: 3px; padding: 2px 0; }
-.r3-chip { height: 20px; padding: 0 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel-2); color: var(--text); font-size: var(--fs-small); line-height: 18px; white-space: nowrap; cursor: pointer; }
-.r3-chip:hover { border-color: var(--muted); }
-.r3-chip.on { background: var(--accent-fill); border-color: var(--accent-fill); color: #fff; }
+.r3-chip { height: 22px; padding: 0 9px; border: 1px solid var(--line-2); border-radius: 5px; background: rgba(255, 255, 255, 0.06); color: var(--text); font-size: var(--fs-small); line-height: 20px; white-space: nowrap; cursor: pointer; }      /* (a button of the panels: only here was it a pill) */
+.r3-chip:hover { background: rgba(255, 255, 255, 0.12); }
+.r3-chip.on, .r3-chip.on:hover { background: var(--accent-fill); border-color: transparent; color: #fff; }
 .r3-swatches { display: flex; flex-wrap: wrap; gap: 6px; padding: 3px 0 4px; }
 .r3-sw { width: 22px; height: 22px; padding: 0; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 50%; cursor: pointer; }
 .r3-sw.on { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -2706,17 +2707,20 @@ body:not(.lbl-icons) :is(.r3-group, .r3-light) > .ly-prow > .ly-ico[data-label] 
 :is(.r3-group, .r3-light) > .ly-prow > .vfield { width: 100%; justify-content: flex-end; height: 24px; }
 /* (in Properties the name is inside the field, as in its other rows) */
 :is(.r3-group, .r3-light):not(#lyProps *) > .ly-prow > .vfield[data-name]::before { content: none; }
-:is(.r3-group, .r3-light) > .ly-prow > .vfield > output { flex: none; min-width: 76px; max-width: 100%; }
-:is(.r3-group, .r3-light) > .ly-prow > input[type=color] { width: 56px; height: 22px; }
+:is(.r3-group, .r3-light) > .ly-prow > .vfield > output { flex: none; max-width: 100%; }
+:is(.r3-group, .r3-light) > .ly-prow > input[type=color] { width: 56px; height: 22px; justify-self: end; }
 .r3-group { display: flex; flex-direction: column; gap: 4px; }
 
 /* ---------------- the Chrome studio (app-chromestudio.js) ---------------- */
 #csStudio { position: fixed; top: var(--bar-h); right: 0; bottom: 0; width: 400px; z-index: 60; display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--border); box-shadow: var(--shadow); color: var(--text); }
-#csStudio .cs-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px 6px; font-size: var(--fs-head); }
-#csStudio .cs-tabs { display: flex; gap: 2px; padding: 0 10px 8px; border-bottom: 1px solid var(--border); }
-#csStudio .cs-tab { flex: 1; height: 26px; border: none; border-radius: 6px; background: transparent; color: var(--muted); font-size: var(--fs-main); cursor: pointer; }
-#csStudio .cs-tab:hover { background: var(--panel-2); color: var(--text); }
-#csStudio .cs-tab.on { background: var(--accent-fill); color: #fff; }
+#csStudio .cs-head { display: flex; align-items: center; justify-content: space-between; height: 34px; padding: 0 6px 0 12px; flex: none; font-size: var(--fs-main); }
+#csStudio .cs-head b { font-weight: 600; }
+/* the docked windows' tabs: grey words, the open one white over a blue line */
+#csStudio .cs-tabs { display: flex; flex: none; gap: 0; padding: 0 5px; border-bottom: 1px solid var(--border); }
+#csStudio .cs-tab { position: relative; flex: none; height: 28px; padding: 0 9px; border: none; border-radius: 0; background: none; color: rgba(255, 255, 255, 0.55); font-size: var(--fs-body); font-weight: 600; cursor: pointer; }
+#csStudio .cs-tab:hover { color: rgba(255, 255, 255, 0.85); }
+#csStudio .cs-tab.on { color: var(--text); }
+#csStudio .cs-tab.on::after { content: ''; position: absolute; left: 7px; right: 7px; bottom: -1px; height: 2px; border-radius: 1px; background: var(--accent); }
 #csStudio .cs-body { flex: 1; overflow: auto; padding: 8px 12px 16px; display: flex; flex-direction: column; gap: 4px; }
 #csStudio .cs-word { height: 38px; padding: 0 10px; background: var(--canvas); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font: 700 20px Inter, system-ui, sans-serif; letter-spacing: 0.04em; outline: none; }
 #csStudio .cs-word:focus { border-color: var(--accent); }
@@ -2737,7 +2741,7 @@ body:not(.lbl-icons) #csStudio .ly-prow > .ly-ico[data-label] { width: auto; min
 .adj-sec .ly-pbody > .ly-prow:has(.vfield) { flex-basis: 100%; }      /* (an adjustment's settings one under another: beside each other their names were cut: 'Mage...', 'From ...') */
 #csStudio > .cs-body > .ly-prow > .vfield { width: 100%; justify-content: flex-end; height: 24px; }
 #csStudio > .cs-body > .ly-prow > .vfield[data-name]::before { content: none; }
-#csStudio > .cs-body > .ly-prow > input[type=color] { width: 56px; height: 22px; }
+#csStudio > .cs-body > .ly-prow > input[type=color] { width: 56px; height: 22px; justify-self: end; }
 #csStudio .r3-dial canvas { width: 200px !important; height: 200px !important; }
 #csStudio .cs-card.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
 #csStudio .cs-go { display: block; width: 100%; margin: 12px 0 4px; padding: 9px 0; border: 0; border-radius: 8px; background: var(--accent-fill); color: #fff; font-weight: 600; font-size: var(--fs); cursor: pointer; }
