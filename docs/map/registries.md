@@ -395,9 +395,9 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `k` | app-color.js:232 | `if (k === 'k' && e.shiftKey && !e.altKey) { e.preventDefault(); e.stopImmediatePropagation(); openPrefs('colo…` |
 | `y` | app-color.js:233 | `else if (k === 'y' && e.altKey && !e.shiftKey && designing()) { e.preventDefault(); e.stopImmediatePropagatio…` |
 | `y` | app-color.js:234 | `else if (k === 'y' && e.shiftKey && !e.altKey && designing()) { e.preventDefault(); e.stopImmediatePropagatio…` |
-| `Enter` | app-retouch.js:812 | `if (k === 'Enter') { if (st.mode === 'crop') cropApply(st); else if (st.mode === 'scale') scaleApply(st); els…` |
-| `Escape` | app-retouch.js:813 | `else if (k === 'Escape') rtEnd();` |
-| `]` `[` | app-retouch.js:815 | `else if ((k === ']' \|\| k === '[') && RT_PAINT_MODES.includes(st.mode)) rtResize(k === ']' ? 2 : -2);` |
+| `Enter` | app-retouch.js:817 | `if (k === 'Enter') { if (st.mode === 'crop') cropApply(st); else if (st.mode === 'scale') scaleApply(st); els…` |
+| `Escape` | app-retouch.js:818 | `else if (k === 'Escape') rtEnd();` |
+| `]` `[` | app-retouch.js:823 | `else if ((k === ']' \|\| k === '[') && RT_PAINT_MODES.includes(st.mode)) rtResize(k === ']' ? 2 : -2);` |
 | `depthMask` `mask` | app-seethru.js:173 | `const copy = JSON.parse(JSON.stringify(l, (k, v) => (k.startsWith('_') \|\| k === 'depthMask' \|\| k === 'mask' ?…` |
 | `ArrowDown` `ArrowUp` | app-commands.js:257 | `if (e.key === 'ArrowDown' \|\| e.key === 'ArrowUp') { e.preventDefault(); if (cmdShown.length) { cmdSel = (cmdS…` |
 | `Enter` | app-commands.js:258 | `else if (e.key === 'Enter') { e.preventDefault(); if (cmdShown[cmdSel]) cmdRun(cmdShown[cmdSel]); }` |

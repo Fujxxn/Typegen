@@ -182,13 +182,13 @@ function rtBar() {
     : st.mode === 'spot' ? 'Paint over a spot: healed when you let go · [ ] or Alt + scroll: size'
     : st.mode === 'fill' ? 'Paint what should go · Alt paints back · Enter fills it'
     : st.mode === 'rub' ? 'Rub the picture away · Alt paints it back · [ ] or Alt + scroll: size · kept when you move on'
-    : painted ? 'Drag the painted part to move it · Alt paints back' : 'Paint round what to move, then drag it';
+    : painted ? 'Drag the painted part to move it · Shift paints more · Alt paints back' : 'Paint round what to move, then drag it';
   const modes = RT_PAINT_MODES.map(m => btn(m, RT_NAMES[m], () => { st.mode = m; if (st.viaTool) rtToolShow(m); rtBar(); draw(); }, st.mode === m, st.busy));
   const extra = (st.mode === 'stamp' || st.mode === 'heal') ? [btn('align', 'Aligned: the source follows each stroke (off: every stroke starts from the source again)', () => { st.aligned = !st.aligned; st.offset = null; rtBar(); }, st.aligned, st.busy)]
     : st.mode === 'fill' ? [btn('fill', 'Fill it (Enter)', () => rtFillRun(st), false, st.busy || !painted)]
     : st.mode === 'rub' ? [btn('soft', 'Soft edge (off: a hard edge)', () => { st.rubHard = !st.rubHard; rtBar(); }, !st.rubHard, st.busy)] : [];
   visBar.replaceChildren(mk('span', { className: 'vis-msg', textContent: tip }), ...modes, mk('span', { className: 'vis-sep' }), ...extra,
-    btn('undo', 'Undo stroke (Ctrl Z)', () => rtUndo(st), false, st.busy || !st.undo.length),
+    btn('undo', 'Undo stroke (Ctrl Z; Ctrl Y puts it back)', () => rtUndo(st), false, st.busy || !st.undo.length),
     btn('ok', 'Done (Enter)', () => rtDone(st), false, st.busy),
     btn('cancel', 'Cancel (Esc)', rtEnd));
 }
@@ -203,13 +203,17 @@ function rtPainted(st) {
 const rtClearPaint = st => { rtCtx(st.paint).clearRect(0, 0, st.paint.width, st.paint.height); st.paintVer = (st.paintVer || 0) + 1; };
 // undo: a group of { x, y, w, h, data } taken before a change
 const rtGrab = (st, x, y, w, h) => { x = Math.max(0, Math.floor(x)); y = Math.max(0, Math.floor(y)); w = Math.min(st.W - x, Math.ceil(w)); h = Math.min(st.H - y, Math.ceil(h)); return w > 0 && h > 0 ? { x, y, data: rtCtx(st.work).getImageData(x, y, w, h) } : null; };
-function rtPush(st, group) { group = group.filter(Boolean); if (!group.length) return; st.undo.push(group); if (st.undo.length > 30) st.undo.shift(); st.edits++; }
-function rtUndo(st) {
-  const g = st.undo.pop();
+function rtPush(st, group) { group = group.filter(Boolean); if (!group.length) return; st.undo.push(group); st.redo = []; if (st.undo.length > 30) st.undo.shift(); st.edits++; }
+// back: a stroke taken back put on again (Ctrl Y, Ctrl Shift Z)
+function rtUndo(st, back) {
+  const from = back ? st.redo || [] : st.undo, g = !st.busy && from.pop();
   if (!g) return;
   const c = rtCtx(st.work);
+  // (what is there now, first: the other way gets it back)
+  const other = g.map(q => ({ x: q.x, y: q.y, data: c.getImageData(q.x, q.y, q.data.width, q.data.height) }));
+  if (back) st.undo.push(other); else (st.redo = st.redo || []).push(other);
   for (let i = g.length - 1; i >= 0; i--) c.putImageData(g[i].data, g[i].x, g[i].y);
-  st.edits = Math.max(0, st.edits - 1);
+  st.edits = Math.max(0, st.edits + (back ? 1 : -1));
   rtBar(); draw();
 }
 async function rtDone(st) {
@@ -523,7 +527,7 @@ function scaleBar(st, btn) {
     wrap.append(mk('span', { textContent: label }), inp, v);
     return wrap;
   };
-  visBar.replaceChildren(mk('span', { className: 'vis-msg', textContent: st.busy ? 'Working…' : 'Content-aware scale' }), sl('W', 'sx'), sl('H', 'sy'),
+  visBar.replaceChildren(mk('span', { className: 'vis-msg', textContent: st.busy ? 'Working…' : 'Content-aware scale: drag W or H' }), sl('W', 'sx'), sl('H', 'sy'),
     btn('select', st.prot ? 'Protect the subject (from Remove background)' : 'Protect the subject: run Picture tools › Remove background first', () => { st.protect = !st.protect; scalePlan(st); }, st.protect, !st.prot),
     btn('ok', 'Apply (Enter)', () => scaleApply(st), false, st.busy || !st.plan),
     btn('cancel', 'Cancel (Esc)', rtEnd));
@@ -736,7 +740,8 @@ addEventListener('pointerdown', e => {
   if (rubWanted(e)) rtToolStart(currentLayer(), RT_TOOLS[tool]);
   if (rtNoPic(e)) { e.stopImmediatePropagation(); e.preventDefault(); return; }
   const st = RT;
-  if (!st || st.mode === 'scale' || e.target !== cv || e.button === 1 || spaceDown || tool === 'hand') return;      // (a pan stays a pan)
+  if (!st || e.target !== cv || e.button === 1 || spaceDown || tool === 'hand') return;      // (a pan stays a pan)
+  if (st.mode === 'scale') { if (e.button === 0) { e.stopImmediatePropagation(); e.preventDefault(); } return; }      // (its sliders do the work: a drag would move the picture under the step)
   e.stopImmediatePropagation(); e.preventDefault();
   if (st.busy || e.button !== 0) return;
   const p = rtPx(st, e);
@@ -761,8 +766,8 @@ addEventListener('pointerdown', e => {
     stampDab(st, p.X, p.Y); draw();
     return;
   }
-  // spot, fill, move: paint (move: a drag that starts on the painted part moves it)
-  if (st.mode === 'move' && !e.altKey && rtPainted(st)) {
+  // spot, fill, move: paint (move: a drag that starts on the painted part moves it, with Shift it paints on)
+  if (st.mode === 'move' && !e.altKey && !e.shiftKey && rtPainted(st)) {
     const pm = st.paint, px = Math.floor(p.u * pm.width), py = Math.floor(p.v * pm.height);
     const on = px >= 0 && py >= 0 && px < pm.width && py < pm.height && rtCtx(pm).getImageData(px, py, 1, 1).data[3] >= 64;
     if (on) { const piece = movePiece(st); if (piece) { st.moving = { piece, p0: p, d: [0, 0] }; draw(); return; } }
@@ -811,7 +816,10 @@ addEventListener('keydown', e => {
   const k = e.key, mod = e.ctrlKey || e.metaKey;
   if (k === 'Enter') { if (st.mode === 'crop') cropApply(st); else if (st.mode === 'scale') scaleApply(st); else rtDone(st); }
   else if (k === 'Escape') rtEnd();
-  else if (mod && k.toLowerCase() === 'z' && RT_PAINT_MODES.includes(st.mode)) rtUndo(st);
+  else if (mod && !e.altKey && /^[zy]$/i.test(k)) {      // (never the drawing's own undo under an open step: crop and scale have no strokes, there it ends the step)
+    const back = k.toLowerCase() === 'y' || e.shiftKey;
+    if (st.edits !== undefined) rtUndo(st, back); else if (!back && !st.busy) rtEnd();
+  }
   else if ((k === ']' || k === '[') && RT_PAINT_MODES.includes(st.mode)) rtResize(k === ']' ? 2 : -2);
   else return;
   e.preventDefault(); e.stopImmediatePropagation();

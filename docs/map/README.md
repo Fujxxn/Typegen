@@ -126,7 +126,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-pdf.js` | 235 | [app-pdf.md](app-pdf.md) | Typegen app: PDF export for print (design mode, an artboard at a time, or the whole canvas). The board is exported as SVG first (app-svg.js… |
 | `app-color.js` | 244 | [app-color.md](app-color.md) | Typegen app: colour management for print (design mode), as Photoshop's Color Settings and Proof Colors. COLOR (kept in this browser): the w… |
 | `app-import.js` | 246 | [app-import.md](app-import.md) | Typegen app: SVG and PDF files dropped or placed (design mode). SVG: read by svgimport.js into shapes and placed as vector layers (kind 've… |
-| `app-retouch.js` | 827 | [app-retouch.md](app-retouch.md) | Typegen app: retouching pictures (design mode), from Picture tools: Clone stamp, Healing brush, Spot healing, Content-aware fill, Content-a… |
+| `app-retouch.js` | 835 | [app-retouch.md](app-retouch.md) | Typegen app: retouching pictures (design mode), from Picture tools: Clone stamp, Healing brush, Spot healing, Content-aware fill, Content-a… |
 | `app-seethru.js` | 211 | [app-seethru.md](app-seethru.md) | Typegen app: see-through background removal. One click on a picture of glass, a plastic bag, cling film, ice or smoke: the backdrop goes an… |
 | `app-commands.js` | 366 | [app-commands.md](app-commands.md) | Typegen app: ways to reach things that take no room on screen until they are wanted. - the command palette (Ctrl P): type a few letters of … |
 | `app-growth.js` | 368 | [app-growth.md](app-growth.md) | Typegen app: Growth on ink and text layers (design mode). The layer's own shape is read as a mask, growth.js grows parts from its skeleton … |
@@ -963,16 +963,16 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 34–68  the worker  _(35 lines)_
 - 69–147  shared: starting, ending, keeping  _(79 lines)_
-- 148–379  the retouch step: stamp, heal, spot, fill, move  _(232 lines)_
-  - 222–280  clone stamp and healing brush  _(59 lines)_
-  - 281–329  spot healing and content-aware fill: patches from the surroundings  _(49 lines)_
-  - 330–379  content-aware move  _(50 lines)_
-- 380–490  crop  _(111 lines)_
-- 491–564  content-aware scale  _(74 lines)_
-- 565–639  what the canvas shows  _(75 lines)_
-- 640–730  the Eraser and Crop tools on a picture  _(91 lines)_
-- 731–819  pointer and keys  _(89 lines)_
-- 820–827  Picture tools rows  _(8 lines)_
+- 148–383  the retouch step: stamp, heal, spot, fill, move  _(236 lines)_
+  - 226–284  clone stamp and healing brush  _(59 lines)_
+  - 285–333  spot healing and content-aware fill: patches from the surroundings  _(49 lines)_
+  - 334–383  content-aware move  _(50 lines)_
+- 384–494  crop  _(111 lines)_
+- 495–568  content-aware scale  _(74 lines)_
+- 569–643  what the canvas shows  _(75 lines)_
+- 644–734  the Eraser and Crop tools on a picture  _(91 lines)_
+- 735–827  pointer and keys  _(93 lines)_
+- 828–835  Picture tools rows  _(8 lines)_
 
 ### app-seethru.js
 
