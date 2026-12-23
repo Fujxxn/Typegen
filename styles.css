@@ -818,7 +818,7 @@ body.lbl-icons .ly-sechead { justify-content: flex-start; }
 .row:has(> input[type="range"], > input[type="number"]) > span:not(.spacer), .row:has(> input[type="range"]) > .row-ico, .row:has(> input[type="range"]) > output,
 .ly-prow:has(> input[type="range"]) > .ly-ico, .ly-prow:has(> input[type="range"]) > output, .ly-num > span, #bbSize > .bb-ico, #bbSize > output,
 #wordChip label:has(input[type="range"]) > .row-ico, #wordChip label:has(input[type="range"]) > .sr { cursor: ew-resize; user-select: none; }
-.scrubbing { color: var(--accent) !important; }
+.scrubbing:not(body) { color: var(--accent) !important; }      /* (the value being dragged; on the body it is only the cursor: every word of the page went blue) */
 body.scrubbing, body.scrubbing * { cursor: ew-resize !important; }
 .scrub-edit { position: fixed; z-index: 60; height: 24px; padding: 0 6px; font: inherit; font-size: var(--fs-main); color: var(--text); background: var(--canvas); border: 1px solid var(--accent); border-radius: 4px; outline: none; }
 
@@ -1670,7 +1670,7 @@ body:not(.lbl-icons) #lyProps .ly-pbody > .ly-prow:has(.vfield) { min-width: 104
 #p-layers .ly-row:not(:hover):not(:focus-within) .ly-btn:not(.locked):last-child,
 #p-layers .ly-row:not(:hover):not(:focus-within) .ly-op:not(.set) { display: none; }
 #p-layers .ly-rename ~ * { display: none; }      /* (what stands after a name being typed gives it its room: it had 44 px) */
-@container (max-width: 240px) { #p-layers .ly-row:has(.ly-fx, .ly-mask) .ly-op:not(.set) { display: none; } }      /* (a narrow column: under the pointer the name of a layer with effects or a mask shrank to one letter; the opacity is at the top of Layers) */
+@container (max-width: 240px) { #p-layers .ly-row .ly-op:not(.set) { display: none; } }      /* (a narrow column: under the pointer the name shrank to a letter or two, and a row taken by its middle to drag it had its opacity changed instead; the opacity is at the top of Layers) */
 #p-layers .ly-row .ly-act[title="Delete"]:hover { color: #ff6b6b; }
 /* (fx and play stand at the row's end: what shows on hover comes in before them, or they slid away from the pointer and the lock was pressed) */
 #p-layers .ly-row .ly-fx, #p-layers .ly-row .ly-play { order: 1; }
