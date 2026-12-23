@@ -9733,6 +9733,10 @@
       // Esc in a gradient's drag; a double-click with the Rectangle tool: one shape
       setTool('move'); selectLayer(pic.id); setTool('gradient'); { const n = hist.length; await pull([2, -5], [10, -3], true); need(hist.length === n && !L(pic.id).paint, 'Esc in a gradient\'s drag left the gradient'); }
       setTool('vrect'); { const n = font.design.layers.length; await click(-9, 8); pe('pointerdown', -9, 8); pe('pointerup', -9, 8); await wait(30); need(font.design.layers.length === n + 1, 'a double-click with the Rectangle tool made ' + (font.design.layers.length - n) + ' shapes'); }
+      // a value typed with its unit; Ctrl Z with a slider in focus; aligned twice: one step
+      setTool('move'); selectLayer(pic.id); renderLayers(); await wait(60); { const inp = $('#p-layers .vfield > input[type=range]'); inp.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true })); const ed = $('.scrub-edit'); need(!!ed, 'a double-click on the opacity opens no field');
+        if (ed) { ed.value = '50%'; press('Enter', {}, ed); await wait(40); need(L(pic.id).opacity === 0.5, '50% typed gave ' + L(pic.id).opacity); const i2 = $('#p-layers .vfield > input[type=range]'); i2.focus(); press('z', { ctrlKey: true }, i2); await wait(40); need(L(pic.id).opacity === 1, 'Ctrl Z does nothing with a slider in focus'); } }
+      { const ls = font.design.layers.filter(l => l.kind === 'vec').slice(-2).map(l => l.id); msSet(ls); alignSel('left'); const n = hist.length; alignSel('left'); need(hist.length === n, 'aligned again, already aligned: a step that undoes nothing'); }
       need(!errs.length, 'errors: ' + errs.join(' ; '));
       if (bad.length) throw new Error('posterwork: ' + bad.join(' || '));
       res.ok = true;

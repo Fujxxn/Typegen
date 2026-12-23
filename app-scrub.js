@@ -93,7 +93,7 @@ function scrubEdit(input, grip, firstKey) {
   const finish = keep => {
     if (done) return;
     done = true;
-    const v = ed.value.trim() === '' ? NaN : Number(ed.value) / scale;
+    const m = /^([-+]?(?:\d+[.,]?\d*|[.,]\d+)(?:e[-+]?\d+)?)\s*[^\d.,\s]*$/i.exec(ed.value.trim()), v = m ? Number(m[1].replace(',', '.')) / scale : NaN;      // (50%, 12 px, 12,5: the unit the field itself shows may be typed)
     ed.remove();
     if (!keep || !Number.isFinite(v)) return;
     if (input.dataset.scrubMost && input.max !== '' && v > +input.max) input.max = input.dataset.scrubMost;      // (typed past the slider's end: the slider grows)
