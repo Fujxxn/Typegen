@@ -46,10 +46,14 @@ function funLab(r, g, b) {
   const l = Math.cbrt(0.4122 * r + 0.5363 * g + 0.0815 * b), m = Math.cbrt(0.2119 * r + 0.6807 * g + 0.1074 * b), s = Math.cbrt(0.0883 * r + 0.2817 * g + 0.63 * b);
   return [0.2105 * l + 0.7936 * m - 0.0041 * s, 1.978 * l - 2.4286 * m + 0.4506 * s, 0.0259 * l + 0.7828 * m - 0.8087 * s];
 }
+const FUN_SAID = new Map();                          // (asked for every swatch at every redraw of the window)
 function funColourName(hex) {
+  if (FUN_SAID.has(hex)) return FUN_SAID.get(hex);
   const a = funLab(...hexToRgb(hex));
   let best = '', least = Infinity;
   for (const [n, b] of FUN_NAMES) { const d = (a[0] - b[0]) ** 2 + 2.2 * ((a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2); if (d < least) { least = d; best = n; } }
+  if (FUN_SAID.size > 500) FUN_SAID.clear();
+  FUN_SAID.set(hex, best);
   return best;
 }
 const FUN_CHIPS = 24;                                // more swatches than this: small chips, the name in the tooltip only
