@@ -9877,6 +9877,12 @@
       // retouching: a stroke taken back and put on again, Ctrl Z with Crop open leaves the drawing's steps alone
       { const ph = font.design.layers.find(l => l.kind === 'media'); setTool('move'); selectLayer(ph.id); rtStart(ph, 'rub'); const st = RT; need(!!st, 'the Eraser did not start'); if (st) { const g = rtGrab(st, 0, 0, 4, 4), px = () => rtCtx(st.work).getImageData(1, 1, 1, 1).data[3]; rtPush(st, [g]); rtCtx(st.work).clearRect(0, 0, 4, 4); press('z', { ctrlKey: true }, document.body); const p1 = px(); press('z', { ctrlKey: true, shiftKey: true }, document.body); need(p1 === 255 && px() === 0, 'a stroke of the Eraser taken back and put on again: ' + [p1, px()]); rtEnd(); }
         cropStart(ph); const n = hist.length; press('z', { ctrlKey: true }, document.body); await wait(30); need(!RT && hist.length === n, 'Ctrl Z with Crop open took a step of the drawing'); }
+      // the Shape builder on a letter with counters: they stay holes. A clipped layer grouped brings its base
+      { const sq = (x, y, w, h) => [[x, y, x, y, x, y], [x + w, y, x + w, y, x + w, y], [x + w, y + h, x + w, y + h, x + w, y + h], [x, y + h, x, y + h, x, y + h]], u = TGVec.fromUnits([{ op: 'add', closed: true, pts: sq(60, 0, 8, 10) }, { op: 'add', same: true, closed: true, pts: sq(62, 2, 4, 2) }, { op: 'add', same: true, closed: true, pts: sq(62, 6, 4, 2) }]);
+        const letter = newVecLayer('rect', u.box); letter.vec = u.v; const cut = newVecLayer('rect', { x: 66.5, y: 4, w: 6, h: 2 }); setTool('move'); msSet([letter.id, cut.id]); setTool('sbuild'); sbOp('front'); await wait(30);
+        const left = font.design.layers.filter(l => l.kind === 'vec' && l.x > 55), hole = left.length === 1 && left[0].vec.subs && !TGShapeBuild.covered(TGShapeBuild.build([{ parts: TGVec.parts(left[0].vec, left[0]), fill: true }]), 0).some(i => { const A = TGShapeBuild.build([{ parts: TGVec.parts(left[0].vec, left[0]), fill: true }]); return i === TGShapeBuild.faceAt(A, 64, 3); });
+        need(hole, 'Minus front filled in the counters of a letter'); setTool('move'); }
+      { const tx = newTextLayer('clip base', 60, 20); insertLayer(tx); selectLayer(tx.id); const ad = newAdjust('invert'); ad.clip = true; msSet([]); selectLayer(ad.id); groupSelected(); await wait(30); need(tx.group && tx.group === ad.group && ad.clip, 'a clipped layer was grouped without its base'); }
       need(!errs.length, 'errors: ' + errs.join(' ; '));
       if (bad.length) throw new Error('posterwork: ' + bad.join(' || '));
       res.ok = true;
