@@ -222,7 +222,7 @@ What each mode (`font.mode`) shows and handles. `modeHook(name, …)` calls the 
 | `font` | `ink` `changed` app.js:1282 · `fit` app-canvas.js:119 · `draw` app-canvas.js:234 · `inkBox` app-finish.js:868 · `toolOk` app-ui.js:99 · `canvasMenu` app-ui.js:743 · `windows` `preset` app-dock.js:164 · `exportButton` `exportItems` `fileExports` app-lettering.js:651 · `status` app-status.js:81 · `svg` app-svg.js:288 · `pieTools` `paletteTools` app-commands.js:301 · `picture` `quickExport` app-essentials.js:61 |
 | `3d` | `windows` `preset` `status` `picture` `quickExport` `exportButton` `exportItems` `fileExports` `svg` `menus` `canvasMenu` `ink` `changed` `draw` `fit` `inkBox` `toolOk` `pieTools` `paletteTools` `ownsPlainKeys` app-mode3d.js:25 |
 
-## Keyboard — every key test in the app files (310 lines)
+## Keyboard — every key test in the app files (311 lines)
 
 The main handler is the `keyboard` section of app-ui.js; lettering mode has its own (`letteringKey`, app-lettering.js); the switchers theirs (app-hud.js).
 
@@ -532,9 +532,10 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Escape` | app-gradtool.js:247 | `if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); gtClose(false); }` |
 | `Enter` | app-gradtool.js:248 | `else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (e.target.matches('input')) { e.tar…` |
 | `Delete` `Backspace` | app-gradtool.js:249 | `else if ((e.key === 'Delete' \|\| e.key === 'Backspace') && !e.target.matches('input')) { e.preventDefault(); e…` |
-| `panels` `plastic` | app-skins.js:35 | `if (k === 'panels' \|\| k === 'plastic') dispatchEvent(new Event('skinchange'));` |
-| `sound` | app-skins.js:270 | `if (k === 'sound' && SK.sound) skSound('try');` |
+| `panels` `plastic` | app-skins.js:36 | `if (k === 'panels' \|\| k === 'plastic') dispatchEvent(new Event('skinchange'));` |
+| `sound` | app-skins.js:272 | `if (k === 'sound' && SK.sound) skSound('try');` |
 | `function` | app-drive.js:212 | `window[n] = function (...a) { if (!EXP) DV.kind = typeof k === 'function' ? k(...a) : k; return f0.apply(this…` |
 | `Escape` | app-deck.js:139 | `if (e.key === 'Escape') { e.preventDefault(); return deckHide(); }` |
 | `Tab` | app-deck.js:140 | `if (e.key === 'Tab') { const all = [...DECK.el.querySelectorAll('button')], i = all.indexOf(document.activeEl…` |
 | `Enter` ` ` | app-deck.js:194 | `m.onclick = () => deckShow(); m.addEventListener('keydown', e => { if (e.key === 'Enter' \|\| e.key === ' ') { …` |
+| `Delete` `Backspace` | app-cartridges.js:63 | `if ((e.key === 'Delete' \|\| e.key === 'Backspace') && b) { e.preventDefault(); return cartDrop(+b.dataset.id);…` |
