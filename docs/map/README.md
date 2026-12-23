@@ -199,6 +199,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-touches.js` | 110 | [app-touches.md](app-touches.md) | Typegen app: playful touches: small things that answer an ordinary action, each over in less than 400 ms of movement, none of them in the w… |
 | `app-fun.js` | 96 | [app-fun.md](app-fun.md) | Typegen app: windows with a character of their own: Colours as paint chips and stickers here, and the switches of all of them. Shares one s… |
 | `app-fun-font.js` | 99 | [app-fun-font.md](app-fun-font.md) | Typegen app: Glyphs as a sticker album and Preview's empty slots (the switch 'album', app-fun.js). A letter that is drawn is a die-cut stic… |
+| `app-fun-rack.js` | 155 | [app-fun-rack.md](app-fun-rack.md) | Typegen app: Material as chips hung on a rack (the switch 'rack', app-fun.js) and Edit › History as a tape (the switch 'tape'). A chip is t… |
 | `app-boot.js` | 55 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 125 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
 | `ribwork-loop.js` | 848 | [ribwork-loop.md](ribwork-loop.md) | ribwork-loop.js: a working copy of ribwork.js (Ribwork's model) whose 3D model is being matched to OUR loop reference (references/rib/rib-r… _(not in index.html)_ |
@@ -1534,6 +1535,11 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 8–69  Glyphs: the album  _(62 lines)_
 - 70–99  Preview: empty slots, and how many letters of the text are there  _(30 lines)_
+
+### app-fun-rack.js
+
+- 9–74  Material: chips on a rack  _(66 lines)_
+- 75–155  History: a tape  _(81 lines)_
 
 ### app-boot.js
 
