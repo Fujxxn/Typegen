@@ -1275,8 +1275,9 @@ function textWarpKept(c, l, how, lay, B, hs) {
 const ctxShadowed = c => (c.shadowBlur > 0 || c.shadowOffsetX || c.shadowOffsetY) && !/^rgba\(\d+, \d+, \d+, 0\)$|^transparent$/.test(c.shadowColor);
 function textPaint(c, l, how) {
   const lay = textLayout(l), px = l.size * TS;
-  if (lay.glyphs && lay.glyphs.some(q => q.cw) && ctxShadowed(c) && c.canvas && c.canvas.width * c.canvas.height <= 64e6) {
-    // a shadow under slices would fall on the slices before it: the text is drawn whole on a page first, then laid down once
+  if (lay.glyphs && lay.glyphs.some(q => q.cw) && (ctxShadowed(c) || c !== ctx && (c.globalAlpha < 1 || c.globalCompositeOperation !== 'source-over')) && c.canvas && c.canvas.width * c.canvas.height <= 64e6) {
+    // a shadow under slices would fall on the slices before it, and faded or blended slices show where they overlap (in a file; on
+    // screen they come from the kept page): the text is drawn whole on a page first, then laid down once
     const cv = c.canvas;
     if (!warpPage) warpPage = document.createElement('canvas');
     if (warpPage.width !== cv.width || warpPage.height !== cv.height) { warpPage.width = cv.width; warpPage.height = cv.height; }

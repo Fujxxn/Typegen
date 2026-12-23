@@ -173,9 +173,9 @@ What each kind of layer is and does. `kindHook(l, name, …)` calls the layer's 
 |---|---|
 | `unknown` | app-kinds.js:121 |
 | `ink` | app.js:76 |
-| `ink` | app-design.js:437 |
-| `adjust` | app-design.js:472 |
-| `unknown` | app-design.js:473 |
+| `ink` | app-design.js:449 |
+| `adjust` | app-design.js:484 |
+| `unknown` | app-design.js:485 |
 | `adjust` | app-adjust.js:12 |
 | `text` | app-text.js:87 |
 | `media` | app-media.js:15 |
@@ -375,9 +375,9 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `_whole` | app-text.js:898 | `if (k === '_whole') return t;` |
 | `size` | app-text.js:899 | `if (sel && SPAN_SET.has(k)) { const s = textSpanAt(t, sel[0]); if (s) { if (k === 'size') return t.size * (s.…` |
 | `size` | app-text.js:904 | `else if (sel) textSpanPut(t, sel[0], sel[1], k === 'size' ? 'sizeK' : k, k === 'size' ? v / t.size : v);` |
-| `b` `i` | app-text.js:1545 | `setText(k === 'b' ? { weight: t.weight < 700 ? 700 : l.weight < 700 ? l.weight : 400, style: undefined } : k …` |
-| `a` `b` | app-text.js:1593 | `const l = textEd && textEd.l, sel = l && textSel(l), sig = sel ? JSON.stringify(textSpanAt(l, sel[0]) \|\| 1, (…` |
-| `Escape` | app-text.js:1900 | `addEventListener('keydown', e => { if (dynOpen && e.key === 'Escape') { e.stopPropagation(); dynPopClose(); }…` |
+| `b` `i` | app-text.js:1546 | `setText(k === 'b' ? { weight: t.weight < 700 ? 700 : l.weight < 700 ? l.weight : 400, style: undefined } : k …` |
+| `a` `b` | app-text.js:1594 | `const l = textEd && textEd.l, sel = l && textSel(l), sig = sel ? JSON.stringify(textSpanAt(l, sel[0]) \|\| 1, (…` |
+| `Escape` | app-text.js:1901 | `addEventListener('keydown', e => { if (dynOpen && e.key === 'Escape') { e.stopPropagation(); dynPopClose(); }…` |
 | `Enter` | app-colours.js:135 | `hex.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') hex.blur(); });` |
 | `Enter` | app-colours.js:141 | `inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); });` |
 | `v` | app-colours.js:151 | `lab.append(mk3('span', { textContent: k === 'v' ? 'B' : k.toUpperCase() }), inp); nums.append(lab);` |
