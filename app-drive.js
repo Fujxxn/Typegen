@@ -207,9 +207,11 @@ function dvSorted() {
     if (!it.run || it.disabled) continue;
     const l = it.label, kind = (l.match(/\b(PNG|SVG|PDF|JPEG|WebP)\b/i) || l.match(/\.(otf|glb)\b/i) || [])[1]?.toUpperCase();
     const odd = /selected|whole canvas|trim|chart|copy|sheet|print/i.test(bd ? l.replace(bd.name, '') : l);
-    if (!kind || odd) { rest.push(it); continue; }
+    // (the Export menu and the File menu both have some of them: once is enough)
+    if (!kind || odd) { if (!rest.some(r => r.label === l)) rest.push(it); continue; }
     if (!sticks.has(kind)) sticks.set(kind, []);
     const at = +(l.match(/ at (\d)×/) || [])[1] || (kind === 'PNG' && bd ? 1 : 0);
+    if (sticks.get(kind).some(r => r.at === at)) continue;
     sticks.get(kind).push({ at, short: at ? at + '×' : '', label: l, kbd: it.kbd, get now() { return dvSub(kind, at || (kind === 'SVG' || kind === 'PDF' ? 1 : base)); }, run: it.run });
   }
   return { sticks: [...sticks].map(([kind, runs]) => ({ kind, runs, main: runs.find(r => r.at === base) || runs[0] })), rest };

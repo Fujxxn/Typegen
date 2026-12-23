@@ -10296,7 +10296,7 @@
         await wait(80);
         const kinds = $$('#driveRack .dv').map(e => e.querySelector('.dv-go').getAttribute('aria-label')); need(['PNG', 'SVG', 'PDF', 'JPEG', 'WEBP'].every((k, i) => kinds[i].startsWith(k)), 'the sticks are ' + kinds);
         need($$('#driveRack .dv-sticker').length === 5 && /300 × 240 px/.test($$('#driveRack .dv-key')[0].getAttribute('aria-label')), 'the stick does not say how large the file is: ' + $$('#driveRack .dv-key')[0].getAttribute('aria-label'));
-        const have = [...$$('#driveRack .dv-key')].map(b => b.textContent).join(); need(have === '1×,2×,4×', 'the sizes are ' + have);
+        const have = [...$$('#driveRack .dv-key')].map(b => b.textContent).join(); need(have === '1×,2×,4×', 'the sizes are ' + have); { const foot = [...$$('#driveRack footer button')].map(b => b.textContent); need(new Set(foot).size === foot.length, 'a row twice at its foot: ' + foot); }
         // every row of the plain menu is in it
         const rows = popFlat(modeHook('exportItems')).filter(i => i.run).length, there = $$('#driveRack .dv-key').length + $$('#driveRack .dv').filter(e => !e.querySelector('.dv-key')).length + $$('#driveRack [data-rest]').length; need(there >= rows, `${rows} rows, ${there} in the rack`);
         const r = dvRack.getBoundingClientRect(); need(r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, 'the rack is off the window');

@@ -193,7 +193,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-smart.js` | 654 | [app-smart.md](app-smart.md) | Typegen app: smart objects (design mode). A layer (kind 'smart', a box layer) that shows a whole design of its own; its copies share it, an… |
 | `app-modeldl.js` | 70 | [app-modeldl.md](app-modeldl.md) | Typegen: the model card. What is happening to a picture model (vision.js, TGVision.jobs) is shown at the foot of the canvas, in every mode:… |
 | `app-skins.js` | 196 | [app-skins.md](app-skins.md) | Typegen app: skins and playful touches: the settings they share, the lettering drawn for them, their sounds, and Edit › Preferences › Skins… |
-| `app-drive.js` | 323 | [app-drive.md](app-drive.md) | Typegen app: Drive: exporting as a stick of drives. Shares one scope with the other app files (see app.js). - the drive itself, drawn here … |
+| `app-drive.js` | 325 | [app-drive.md](app-drive.md) | Typegen app: Drive: exporting as a stick of drives. Shares one scope with the other app files (see app.js). - the drive itself, drawn here … |
 | `app-deck.js` | 196 | [app-deck.md](app-deck.md) | Typegen app: the Command deck (F4, Window › Command deck, the mark at the left of the menu bar): the app's places on a tilted board of tile… |
 | `app-touches.js` | 110 | [app-touches.md](app-touches.md) | Typegen app: playful touches: small things that answer an ordinary action, each over in less than 400 ms of movement, none of them in the w… |
 | `app-boot.js` | 55 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
@@ -1497,9 +1497,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 13–125  the drive, drawn  _(113 lines)_
   - 86–125  the design as a die-cut sticker  _(40 lines)_
 - 126–171  the picture of what is exported  _(46 lines)_
-- 172–257  the rack: what can be exported  _(86 lines)_
-- 258–323  a file being written  _(66 lines)_
-  - 299–323  the file is there  _(25 lines)_
+- 172–259  the rack: what can be exported  _(88 lines)_
+- 260–325  a file being written  _(66 lines)_
+  - 301–325  the file is there  _(25 lines)_
 
 ### app-deck.js
 
