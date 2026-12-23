@@ -530,7 +530,7 @@ async function f3dImportFiles(files) {
   }
   if (failed.length && !objs.length) return toast(failed.length === 1 ? 'Could not read the model: ' + failed[0][1] : 'Could not read the models: ' + failed.map(x => x.join(': ')).join('; '), 7000);
   for (const x of failed) notes.push('could not read ' + x.join(': '));
-  if (!objs.length) return toast('No meshes found in that file');
+  if (!objs.length) return toast('There is no 3D model in that file');
   // (the same thing at several levels of detail, …_LOD0, _LOD1: only the finest is shown, the rest are there hidden)
   const lod = new Map();
   for (const o of objs) { const m = /^(.*)[_\-. ]lod[_\-. ]?(\d+)(.*)$/i.exec(o.name || ''); if (m) { o.lodOf = m[1] + '|' + m[3]; o.lodN = +m[2]; lod.set(o.lodOf, Math.min(lod.has(o.lodOf) ? lod.get(o.lodOf) : 99, o.lodN)); } }

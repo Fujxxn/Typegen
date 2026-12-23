@@ -173,7 +173,7 @@ Line numbers are as of the last map run; confirm with `grep -n "name" app-select
 - `pselColor` :865
 - `pselAware` :875 — the selected part of a picture filled from what is round it (the retouch step, app-retouch.js)
 
-## Color range  (888–918)
+## Colour range  (888–918)
 
 - `PCR` :890 [table] — PCR: { src, plus, minus, fuzz, was: the selection before }
 - `pcrStart` :891

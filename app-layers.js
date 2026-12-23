@@ -101,7 +101,7 @@ function renderLayers() {
     if (!hid) {
     // (set only when it says something else: each row touched is laid out again, thousands of them for one that changed.
     // LY_LATER: what lyClipMarks, msRows and the artboard below put on or take off themselves)
-    const cls = 'ly-row' + (l === cur ? ' on' : '') + (l.visible ? '' : ' off') + (l.kind === 'ink' && l.id === font.design.active && l !== cur ? ' ink-active' : ''), gd = l.group ? groupDepth(l) : 0;
+    const cls = 'ly-row' + (l === cur ? ' on' : '') + (l.visible ? '' : ' off') + (l.kind === 'ink' && !l.adjust && l.id === font.design.active && l !== cur ? ' ink-active' : ''), gd = l.group ? groupDepth(l) : 0;
     if (row.className.replace(LY_LATER, '') !== cls) row.className = cls;
     if (row._on !== (l === cur)) { row._on = l === cur; row.querySelector('.ly-name')?.setAttribute('aria-pressed', l === cur ? 'true' : 'false'); }
     if (row._gd !== gd) row.style.setProperty('--gd', row._gd = gd);
@@ -364,7 +364,7 @@ function syncLayerSelection() {
     const l = layerById(r.dataset.id);
     r.classList.toggle('on', l === cur);
     r.querySelector('.ly-name')?.setAttribute('aria-pressed', l === cur ? 'true' : 'false');
-    r.classList.toggle('ink-active', l.kind === 'ink' && l.id === font.design.active && l !== cur);
+    r.classList.toggle('ink-active', l.kind === 'ink' && !l.adjust && l.id === font.design.active && l !== cur);
   }
   if (layout.props.open) renderProps();
   renderColours(); syncTextBar();
@@ -634,7 +634,7 @@ function renderProps() {
   if (many) out.push(mk('div', { className: 'ly-many', textContent: `${grp ? `“${grp.name}”, ${many}` : many} layers selected. ${shapes > 1 ? `Fill and stroke are for the ${shapes} shapes, the rest` : 'These settings are'} for “${l.name}” only.` }));
   if (l.adjust && !bd) out.push(adjProps(l));      // an adjustment layer: its settings only (app-adjust.js)
   for (const [k, title] of l.adjust || bd ? [] : LY_SECTIONS) {
-    if ((k === 'vec' && !['vec', 'shape'].includes(l.kind)) || (k === 'tf' && l.kind !== 'media') || ((k === 'type' || k === 'letters') && l.kind !== 'text') || (k === 'stack' && !stkKind(l)) || (k === 'tatreez' && !(typeof tzOn === 'function' && tzOn(l)))) continue;
+    if ((k === 'vec' && !['vec', 'shape'].includes(l.kind)) || (k === 'wild' && (l.kind !== 'wild' || l.locked)) || (k === 'tf' && l.kind !== 'media') || ((k === 'type' || k === 'letters') && l.kind !== 'text') || (k === 'stack' && !stkKind(l)) || (k === 'tatreez' && !(typeof tzOn === 'function' && tzOn(l)))) continue;
     const folded = lyFolded.has(k);
     const head = mk('button', { className: 'ly-sechead' + (folded ? ' folded' : ''), title, type: 'button', innerHTML: `<svg viewBox="0 0 16 16">${PI[k]}</svg>` });
     head.dataset.label = shortName(title); head.setAttribute('aria-expanded', folded ? 'false' : 'true');

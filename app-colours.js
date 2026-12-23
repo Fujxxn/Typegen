@@ -81,11 +81,17 @@ async function addColourImages(files) {
 }
 
 /* ----- the window ----- */
+// a shape's own gradient and stroke are what Fill and Outline mean for it: a colour picked goes to the gradient's stop in hand
+// (it took the whole gradient away) and to the stroke that shows (it put a second line round it, a Layer Style stroke)
+const colStop = l => (['vec', 'shape'].includes(l.kind) && l.paint && l.paint.kind === 'gradient' ? clamp(gradStop, 0, l.paint.stops.length - 1) : -1);
+const colStroke = l => ['vec', 'shape'].includes(l.kind) && !!(l.stroke && l.stroke.on && !l.stroke.paint);
 // what the current target is now, and whether it can be coloured
 function colourNow() {
   const l = currentLayer();
   if (colourTarget === 'bg') { const b = font.design.bg || '#ffffff'; return { ok: true, hex: b === 'transparent' ? '#ffffff' : b }; }
   if (colourTarget === 'fill' && tool === 'bucket') return { ok: true, hex: BUCKET.color };      // (with the Paint bucket in hand: its colour, app-bucket.js)
+  if (colourTarget === 'fill' && colStop(l) >= 0) return { ok: true, hex: l.paint.stops[colStop(l)][1], note: 'Colour of the gradient’s stop in hand' };
+  if (colourTarget === 'outline' && colStroke(l)) return { ok: true, hex: l.stroke.color, note: 'The shape’s own stroke' };
   if (colourTarget === 'fill') return kindHook(l, 'fill') ? { ok: true, hex: l.color || '#111111' } : { ok: false, why: l.kind === 'media' ? 'Pictures have no fill colour' : `${kindHook(l, 'noun')}: it has no single fill colour` };
   if (colourTarget === 'outline') return l.kind === 'media' ? { ok: false, why: 'Pictures have no outline' } : { ok: true, hex: layerOutline(l).color };
   return { ok: true, hex: layerShadow(l).color };
@@ -98,11 +104,20 @@ function applyColour(hex, live) {
   if (live) propStart(); else checkpoint();
   const l = currentLayer();
   if (colourTarget === 'bg') font.design.bg = hex;
+  else if (colourTarget === 'fill' && colStop(l) >= 0) { const at = colStop(l), v = { ...l.paint, stops: l.paint.stops.map((s, i) => (i === at ? Object.assign([...s], { 1: hex }) : s)) }; for (const o of vecAll(l)) o.paint = TGPaint.clean(v); }
+  else if (colourTarget === 'outline' && colStroke(l)) { for (const o of vecAll(l)) if (o === l || colStroke(o)) o.stroke = { ...o.stroke, color: hex }; }
   else if (colourTarget === 'fill') { for (const o of ['vec', 'shape'].includes(l.kind) ? vecAll(l) : [l]) { o.color = hex; if (o.paint) delete o.paint; } if (l.kind === 'vec') vecLast = hex; }
   else if (colourTarget === 'outline') { const s = fxFirst(l, 'stroke', 'layer', { color: OUTLINE_DEF.color, size: OUTLINE_DEF.width, position: 'outside' }); s.color = hex; s.on = true; }
   else { const s = fxFirst(l, 'dropShadow', 'layer', { color: SHADOW_DEF.color, opacity: SHADOW_DEF.opacity, blend: 'normal', size: SHADOW_DEF.blur }); if (!s.distance) fxSetShadowXY(s, SHADOW_DEF.x, SHADOW_DEF.y); s.color = hex; s.on = true; }
   draw();
   if (!live) { useRecent(hex); scheduleSave(); renderLayers(); }
+}
+// the eyedropper, from the Colours window or the I key: the colour goes where that window's would (its Fill, Outline…)
+function colourPick() {
+  if (!window.EyeDropper) return toast('This browser has no eyedropper. In Colours, the picture button picks from a picture');
+  const now = colourNow();
+  if (!now.ok) return toast(now.why);
+  new EyeDropper().open().then(r => { const h = String(r.sRGBHex).toLowerCase(); if (isHex(h)) { applyColour(h); renderColours(); } }).catch(() => {});
 }
 function useRecent(hex) {
   if (!isHex(hex)) return;
@@ -194,8 +209,8 @@ function renderColours() {
   show(now.hex || '#111111');
   const tools = [];
   if (window.EyeDropper) {      // any pixel on screen (Edge, Chrome and the desktop program have it)
-    const b = ico('pipette', 'Pick a colour from anywhere on screen'); b.disabled = !now.ok;
-    b.onclick = () => new EyeDropper().open().then(r => { const h = String(r.sRGBHex).toLowerCase(); if (isHex(h)) { applyColour(h); renderColours(); } }).catch(() => {});
+    const b = ico('pipette', 'Pick a colour from anywhere on screen (I)'); b.disabled = !now.ok;
+    b.onclick = colourPick;
     tools.push(b);
   }
   const openFiles = () => { const f = mk3('input', { type: 'file', accept: 'image/*', multiple: true }); f.onchange = () => addColourImages([...f.files]); f.click(); };
@@ -222,10 +237,11 @@ function renderColours() {
     bar.append(x);
     imgBox = mk3('div', { className: 'col-img' }); imgBox.append(im.cv, bar);
   }
+  const recentNow = recentColours.slice(0, RECENT_MAX);
   const sw = (list, removable) => {
     const grid = mk3('div', { className: 'col-grid' });
     list.forEach((c, i) => {
-      const b = mk3('button', { type: 'button', className: 'col-sw' + (c === now.hex ? ' on' : ''), title: c.toUpperCase() + (removable ? ' (right-click to remove)' : '') });
+      const b = mk3('button', { type: 'button', className: 'col-sw' + (c === now.hex ? ' on' : ''), title: c.toUpperCase() + (removable ? ' (right-click to remove)' : list === recentNow ? ' (used lately)' : '') });
       b.style.background = c;
       b.onclick = () => { applyColour(c); renderColours(); };
       if (removable) b.oncontextmenu = e => { e.preventDefault(); checkpoint(); const s = swatchesOf().slice(); s.splice(i, 1); font.design.swatches = s; scheduleSave(); renderColours(); };
@@ -246,11 +262,11 @@ function renderColours() {
     keep.onclick = () => { checkpoint(); font.design.swatches = [...swatchesOf().filter(c => !im.pal.includes(c)), ...im.pal].slice(-96); scheduleSave(); renderColours(); };
     pal.append(keep);
   }
-  const recent = recentColours.length ? sw(recentColours.slice(0, RECENT_MAX), false) : null;
+  const recent = recentColours.length ? sw(recentNow, false) : null;
   if (recent) recent.classList.add('col-recent');
   const l = currentLayer();
   box.classList.toggle('col-off', !now.ok);
-  box.replaceChildren(seg, ...(now.ok ? [] : [mk3('div', { className: 'col-why', textContent: now.why })]), area, hue, mk3('div', { className: 'col-now' }), nums, ...(imgBox ? [imgBox] : []), ...(pal ? [pal] : []), sw(swatchesOf(), true), ...(recent ? [recent] : []));
+  box.replaceChildren(seg, ...(now.ok && !now.note ? [] : [mk3('div', { className: 'col-why', textContent: now.why || now.note })]), area, hue, mk3('div', { className: 'col-now' }), nums, ...(imgBox ? [imgBox] : []), ...(pal ? [pal] : []), sw(swatchesOf(), true), ...(recent ? [recent] : []));
   box.querySelector('.col-now').append(cur, hex, ...tools);
   if (colourTarget === 'bg') {            // the canvas can also have no background at all (a checkerboard on screen, empty in the PNG)
     const clear = font.design.bg === 'transparent';

@@ -337,8 +337,8 @@ function tzChartDialog(t) {
   d.id = 'tzChartDlg';
   d.innerHTML = `<b>Stitch chart</b>
     <label>Fabric <select class="tzc-fab">${[11, 14, 16, 18, 22, 25, 28, 32].map(v => `<option value="${v}"${v === +TZC.fabric ? ' selected' : ''}>${v}-count</option>`).join('')}</select></label>
-    <label><input type="checkbox" class="tzc-two"${TZC.overTwo ? ' checked' : ''}> Over two threads</label>
-    <label><input type="checkbox" class="tzc-sym"${TZC.symbols ? ' checked' : ''}> Symbols</label>
+    <label title="Each stitch covers two threads of the fabric each way: the piece comes out twice as large"><input type="checkbox" class="tzc-two"${TZC.overTwo ? ' checked' : ''}> Over two threads</label>
+    <label title="A sign for each thread, to follow in black and white"><input type="checkbox" class="tzc-sym"${TZC.symbols ? ' checked' : ''}> Symbols</label>
     <label><input type="checkbox" class="tzc-col"${TZC.colour ? ' checked' : ''}> Colour</label>
     <span class="tzc-page">Page: ${tzcEsc(pg.label)}</span>
     <span class="tzc-btns"><button class="tzc-pdf">PDF</button><button class="tzc-png">PNG</button><button class="tzc-x">Cancel</button></span>`;
@@ -355,7 +355,7 @@ function tzChartDialog(t) {
 // menu rows for a layer or artboard with Tatreez stitches (none otherwise)
 function tzChartRows(t, prefix = '') {
   if (!t || typeof designing !== 'function' || !designing() || !tzChartLayers(t).length) return [];
-  return [{ label: `${prefix}Stitch chart PDF…`, run: () => exportStitchChart(t) }, { label: `${prefix}Stitch chart PNG`, run: () => exportStitchChartPng(t) }];
+  return [{ label: `${prefix}${prefix ? 's' : 'S'}titch chart PDF…`, run: () => exportStitchChart(t) }, { label: `${prefix}${prefix ? 's' : 'S'}titch chart PNG`, run: () => exportStitchChartPng(t) }];
 }
 // File › Export and the Export button: the artboard being exported if it has Tatreez layers, else the current drawing layer
 function tzChartExportRows(prefix = '') {

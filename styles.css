@@ -2740,12 +2740,17 @@ body:not(.lbl-icons) #csStudio .ly-prow > .ly-ico[data-label] { width: auto; min
 #csStudio .cs-go:hover { filter: brightness(1.1); }
 /* Tatreez: the cell cursor's canvas, the thread list on the brush strip (app-tatreez.js) */
 #tzCv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#lyProps .f3p-name { width: 100%; height: 24px; padding: 0 8px; background: var(--canvas); border: 1px solid transparent; border-radius: 4px; color: var(--text); font: inherit; font-size: var(--fs-main); user-select: text; }      /* (a name or a word in Properties: a wildstyle piece has one with no 3D about) */
+#lyProps .f3p-name:focus { border-color: var(--accent); outline: none; }
+#layoutDlg::backdrop { background: transparent; }      /* (the grid is drawn on the artboard as its numbers change: not behind a veil) */
 #tzThreads { display: flex; flex-direction: column; gap: 2px; font-size: 11px; }
 #tzThreads .tz-row { display: flex; align-items: center; gap: 4px; padding: 2px 3px; border-radius: 5px; cursor: pointer; }
 #tzThreads .tz-row:hover { background: var(--panel-2); }
 #tzThreads .tz-row.on { box-shadow: 0 0 0 1px var(--accent) inset; }
 #tzThreads input[type=color] { width: 18px; height: 18px; padding: 0; border: 0; background: none; cursor: pointer; }
-#tzThreads input.tz-code, #tzThreads input.tz-name { min-width: 0; height: 18px; padding: 0 4px; font-size: 11px; }
+#tzThreads input.tz-code, #tzThreads input.tz-name { min-width: 0; height: 20px; padding: 0 5px; font: inherit; font-size: 11px; color: var(--text); background: var(--canvas); border: 1px solid transparent; border-radius: 4px; }      /* (they were the browser's own white boxes) */
+#tzThreads input.tz-code:focus, #tzThreads input.tz-name:focus { border-color: var(--accent); outline: none; }
+body #bbKinds .bb-chip.icon[data-chip="Thread"] > svg:first-child { display: block !important; width: 15px; height: 15px; }      /* (the thread's colour, with words on too: 'Thread 1' did not say it) */
 #tzThreads input.tz-code { width: 52px; }
 #tzThreads input.tz-name { flex: 1; }
 #tzBuildBar, #tzTextBar { position: fixed; z-index: 30; top: 92px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 3px; padding: 4px 6px;
@@ -2761,15 +2766,17 @@ body:not(.lbl-icons) #csStudio .ly-prow > .ly-ico[data-label] { width: auto; min
 #tzTextBar .tzt-rows { width: 44px; }
 #tzTextBar label { display: flex; align-items: center; gap: 2px; white-space: nowrap; }
 #tzTextBar input[type=checkbox] { height: auto; margin: 0; }
-#tzThreads .tz-add { align-self: flex-start; width: 22px; height: 18px; margin-top: 2px; padding: 0; font-size: 12px; line-height: 1; }
+#tzThreads .tz-add { align-self: flex-start; margin-top: 2px; padding: 3px 6px; font-size: 11px; line-height: 1.2; }
 /* the stitch chart dialog (app-tatreez-chart.js): a small glass card in the middle */
-#tzChartDlg { position: fixed; z-index: 60; left: 50%; top: 40%; transform: translate(-50%, -50%); display: flex; flex-direction: column; gap: 5px; min-width: 170px; padding: 9px 10px;
-  border-radius: 10px; font-size: 11px; color: var(--ink, #222); background: rgba(250, 250, 252, 0.78); backdrop-filter: blur(14px) saturate(1.4); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(255, 255, 255, 0.5) inset; }
+#tzChartDlg { position: fixed; z-index: 60; left: 50%; top: 40%; transform: translate(-50%, -50%); display: flex; flex-direction: column; gap: 7px; min-width: 200px; padding: 12px;
+  border-radius: 8px; font-size: 12px; color: var(--text); background: var(--panel); border: 1px solid var(--line-2); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5); }      /* (as every other window: it was a white card) */
 #tzChartDlg label { display: flex; align-items: center; gap: 5px; }
 #tzChartDlg select { margin-left: auto; font-size: 11px; }
-#tzChartDlg .tzc-page { color: #666; }
+#tzChartDlg .tzc-page { color: var(--muted); }
 #tzChartDlg .tzc-btns { display: flex; gap: 4px; justify-content: flex-end; margin-top: 2px; }
-#tzChartDlg button { font-size: 11px; padding: 2px 8px; }
+#tzChartDlg button { font-size: 12px; padding: 4px 12px; border: 1px solid var(--line-2); background: rgba(255, 255, 255, 0.06); }
+#tzChartDlg button:hover { border-color: var(--muted); }
+#tzChartDlg button.tzc-pdf { background: var(--accent-fill); border-color: transparent; color: #fff; }
 /* something that must land before anything else is done (appWait, app.js): takes every press; its label comes only when it lasts */
 .app-wait { position: fixed; inset: 0; z-index: 900; cursor: progress; display: grid; place-items: center; }
 .app-wait span { padding: 6px 12px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line-2); color: var(--text); font-size: 12px; animation: app-wait 0s 0.3s both; }

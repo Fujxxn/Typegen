@@ -120,6 +120,24 @@ function wildMenu(l, sub) {
   ];
 }
 
+/* ----- the same settings in Properties › Wildstyle (they were only in the right-click menu, where nobody looked) ----- */
+PI.wild = '<path d="M2 12l4-9 1.500 5L12 2l-2 6 4 1-8 5 1-4z"/>';
+LY_SECTIONS.unshift(['wild', 'Wildstyle: word, variation, colours, thickness, block, parts']);
+function wildRows(l) {
+  const id = l.id, w = () => layerById(id).wild, put = o => { const x = layerById(id); x.wild = wildClean({ ...x.wild, ...o }); };
+  const word = mk('input', { className: 'f3p-name', value: l.wild.text, title: 'The word (letters A to Z and numbers)', maxLength: 40 });
+  word.setAttribute('aria-label', 'The word');
+  word.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') word.blur(); });
+  word.addEventListener('change', () => { const t = wildWord(word.value); if (t && t !== w().text) wildSet(id, { text: t }); else word.value = w().text; });
+  const dial = (k, name, steps) => { const u = k === 'angle' ? 1 : 100, of = v => Math.round(v * u); return pSlider('wild', name, of(steps[0]), of(steps[steps.length - 1]), 1, () => of(w()[k]), v => put({ [k]: v / u }), v => v + (u === 1 ? '°' : '%')); };
+  return [word,
+    tools(pAction('wild', 'New variation: the same word put together another way', () => wildSet(id, { seed: 1 + Math.floor(Math.random() * 99999) }))),
+    pSelect('colour', 'Colours', WILD_COLOURS, () => w().palette, v => put({ palette: v })),
+    ...Object.entries(WILD_DIALS).map(([k, [, , steps, , name]]) => dial(k, name, steps)),
+    tools(...WILD_PARTS.map(([k, name]) => pToggle('wild', name, () => !w().off.includes(k), on => put({ off: on ? w().off.filter(q => q !== k) : [...w().off, k] }))))];
+}
+{ const rows0 = sectionRows; sectionRows = function (key, l) { return key === 'wild' ? wildRows(l) : rows0.apply(this, arguments); }; }
+
 /* ---------------- the Wildstyle look: a drawing layer painted like a real piece ---------------- */
 // A brush draws one stroke at a time in one colour, and the layer fills all strokes together, so shards melt into one
 // black mass. A piece is painted shard by shard instead: each one's block (white / grey faces, black edges, hatching),

@@ -104,7 +104,10 @@ function adjProps(l) {
   for (const f of T.flags || []) rows.push(flag(f));
   const reset = mk('button', { type: 'button', className: 'ly-pbtn', textContent: 'Reset', title: 'Back to its first settings' });
   reset.onclick = () => { const was = TGAdjust.create(a.type); if (JSON.stringify(was) === JSON.stringify(layerById(l.id).adjust)) return; checkpoint(); layerById(l.id).adjust = was; adjUi.pt = -1; propDone(); };
-  rows.push(mk('div', { className: 'ly-pbtns' }, reset));
+  // (B with an adjustment in hand draws on a new layer: that its mask is what a brush is for was nowhere to be read)
+  const part = mk('button', { type: 'button', className: 'ly-pbtn', textContent: 'Paint its mask', title: 'Brush over the parts of the picture it should leave as they were' });
+  part.onclick = () => { const o = layerById(l.id); if (!o.userMask) lmAdd(o, 'reveal'); else lmStart(o); };
+  rows.push(mk('div', { className: 'ly-pbtns' }, part, reset));
   return mk('section', { className: 'ly-sec2 adj-sec' }, mk('div', { className: 'adj-head', innerHTML: lmSvg(ADJ_ICON) }, mk('span', { textContent: T.name })), mk('div', { className: 'ly-pbody' }, ...rows));
 }
 // the curve: click adds a point, drag moves one, dragged off the box (or Delete) takes it away

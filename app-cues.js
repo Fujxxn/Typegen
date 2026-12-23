@@ -228,7 +228,7 @@ function cueFrameNow() {
   const name = id => { const o = lmOwner(id); return o ? ' · ' + o.name : ''; };
   if (LM) return ['mask', 'Layer mask' + name(LM.id)];
   if (PSM) return ['sel', 'Select and mask'];
-  if (PCR) return ['sel', 'Color range'];
+  if (PCR) return ['sel', 'Colour range'];
   if (PST) return ['sel', 'Transform selection'];
   if (MT) return ['tf', 'Free transform · ' + MT.ids.length + (MT.ids.length > 1 ? ' layers' : ' layer')];
   if (typeof RT !== 'undefined' && RT) return ['edit', (RT_NAMES[RT.mode] || 'Retouch') + ' · ' + RT.layer.name];

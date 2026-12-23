@@ -974,7 +974,7 @@ $('#fileIn').addEventListener('change', async e => {
     await openProjectFile(file);
     toast('Opened ' + file.name);
   } catch (err) {
-    toast(projectSays(err));
+    toast(projectSays(err, file), 6000);
   }
 });
 
@@ -1214,6 +1214,7 @@ document.addEventListener('keydown', e => {
   if (TOOL_KEYS[k]) return setTool(TOOL_KEYS[k]);
   if (k === 's') return togglePanel('style');
   if (designing() && k === 't' && !e.shiftKey) return setTool('text');
+  if (designing() && k === 'i' && !mod && !e.shiftKey && !e.altKey) return colourPick();      // (Photoshop's eyedropper: app-colours.js)
   if (k === 't') return togglePanel('preview');
   if (k === 'n' && e.shiftKey) return openFx({ kind: 'brush' });
   if (k === 'n') return togglePanel('brush');

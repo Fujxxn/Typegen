@@ -757,7 +757,7 @@
       selectLayer(red); await pselFill('#00ff00'); await wait(60); need(col(px(4.3, 4.3), [0, 255, 0]) && col(px(8.3, 8.3), RED), 'fill'); T.undo(); await wait(30);
       selectLayer(red); newAdjust('invert'); await wait(40); need(col(px(4.3, 4.3), [0, 255, 255]) && col(px(8.3, 8.3), RED), 'an adjustment is not kept to the selection: ' + px(8.3, 8.3)); T.undo(); await wait(30);
       // menus
-      need(menuItems('select').some(i => i.label === 'Inverse') && cmdGather().some(c => c.group === 'Select' && c.label === 'Color range…') && cmdGather().some(c => c.label === 'Magic wand'), 'the Select menu or the palette'); openMenu('select'); await wait(30); need(pop.querySelectorAll('button').length > 15, 'the Select menu did not open'); closeMenu();
+      need(menuItems('select').some(i => i.label === 'Inverse') && cmdGather().some(c => c.group === 'Select' && c.label === 'Colour range…') && cmdGather().some(c => c.label === 'Magic wand'), 'the Select menu or the palette'); openMenu('select'); await wait(30); need(pop.querySelectorAll('button').length > 15, 'the Select menu did not open'); closeMenu();
       need($$('#toolbar [data-slot="select"]')[0].offsetParent, 'the toolbar has no selection tools'); T.setMode('font'); await wait(150); need(tool !== 'mrect' && !$$('#toolbar [data-slot="select"]')[0].offsetParent && antsCv.hidden, 'selection tools show in Font mode'); T.setMode('design'); await wait(100);
       res.ok = true;
     } else if (scene === 'modeldl') {
@@ -2456,9 +2456,9 @@
       need(got.some(x => x.type === 'image/webp' && x.size > 0), 'essentials: no WebP download: ' + $('#toast').textContent);
       const before = T.hist.length;
       essHistoryMenu(100, 100); await wait(50);
-      const items = $$('#pop button .ml').map(e => e.textContent);
-      need(items.includes('Undo 2 steps'), 'essentials: history list is ' + JSON.stringify(items.slice(0, 5)));
-      click([...$$('#pop button')].find(b => b.textContent.includes('Undo 2 steps'))); await wait(100);
+      const items = $$('#pop button kbd').map(e => e.textContent);
+      need(items.includes('undo 2'), 'essentials: history list is ' + JSON.stringify(items.slice(0, 5)));
+      click([...$$('#pop button')].find(b => b.textContent.endsWith('undo 2'))); await wait(100);
       need(T.hist.length === before - 2, 'essentials: history jump went from ' + before + ' to ' + T.hist.length);
       window.download = dl; window.prompt = P;
       res.ok = true;
@@ -6471,12 +6471,12 @@
       res.size = m.size; res.cells = m.cells.size; res.threads = m.threads.map(t => ({ label: [t.code, t.name].filter(Boolean).join(' · ') || t.color, stitches: t.stitches }));
       // the menus offer it
       const labels = rows => rows.filter(Boolean).map(r => r.label || '');
-      need(labels(tzChartRows(L(), 'Export ')).join() === 'Export Stitch chart PDF…,Export Stitch chart PNG', 'layer rows: ' + labels(tzChartRows(L(), 'Export ')));
+      need(labels(tzChartRows(L(), 'Export ')).join() === 'Export stitch chart PDF…,Export stitch chart PNG', 'layer rows: ' + labels(tzChartRows(L(), 'Export ')));
       layerMenu(300, 300); await wait(20);
-      need([...$('#pop').querySelectorAll('button')].some(b => /Stitch chart PDF/.test(b.textContent)), 'no Stitch chart row in the layer menu'); closePop && closePop();
-      need(labels(modeHook('exportItems')).some(l => /^Stitch chart PDF/.test(l)) && labels(modeHook('fileExports')).some(l => /^Export Stitch chart PNG/.test(l)), 'the Export menus have no Stitch chart rows');
+      need([...$('#pop').querySelectorAll('button')].some(b => /stitch chart PDF/i.test(b.textContent)), 'no Stitch chart row in the layer menu'); closePop && closePop();
+      need(labels(modeHook('exportItems')).some(l => /^Stitch chart PDF/.test(l)) && labels(modeHook('fileExports')).some(l => /^Export stitch chart PNG/.test(l)), 'the Export menus have no Stitch chart rows');
       designMenu({ clientX: 300, clientY: 300, preventDefault() {} }); await wait(20);
-      need([...$('#pop').querySelectorAll('button')].some(b => /Stitch chart PDF/.test(b.textContent)), 'no Stitch chart row in the canvas menu'); closePop && closePop();
+      need([...$('#pop').querySelectorAll('button')].some(b => /stitch chart PDF/i.test(b.textContent)), 'no Stitch chart row in the canvas menu'); closePop && closePop();
       // the PDF and the PNG
       const got = [], dl = window.download;
       window.download = (d, n, ty) => { got.push([d, n, ty]); return Promise.resolve('completed'); };
@@ -6850,7 +6850,7 @@
       need(tzLookOf(L()).look === 'chart' && !L().tzLook, 'a new layer is not on Chart');
       selectLayer('Lt'); T.refresh();
       const h0 = T.hist.length;
-      await row('Stitched');
+      await row('Look: stitched');
       need(L().tzLook && L().tzLook.look === 'stitched' && T.hist.length === h0 + 1, 'Stitched: ' + JSON.stringify(L().tzLook) + ' steps ' + (T.hist.length - h0));
       T.undo(); await wait(20); need(!L().tzLook, 'undo did not put Chart back');
       redo(); await wait(20); need(L().tzLook && L().tzLook.look === 'stitched', 'redo');
@@ -6875,7 +6875,7 @@
       const dup = T.font.design.layers.find(l => l.id !== 'Lt' && tzOn(l));
       need(dup && dup.tzLook && dup.tzLook.look === 'stitched' && dup.tzLook !== L().tzLook, 'duplicate lost it');
       // Chart puts it back
-      selectLayer('Lt'); await row('Chart');
+      selectLayer('Lt'); await row('Look: chart');
       need(!L().tzLook || L().tzLook.look !== 'stitched', 'Chart did not put it back');
       // ---- the stitched paint (tzStitchPaint): a small piece Ls (single stitches in a checker, a half stitch, another
       // brush's stroke beside it) and a 200 x 200 fill Lb in two threads; runs on a real clock (ui.js LIVE)
@@ -12439,6 +12439,35 @@
       { T.setMode('font'); await wait(80); const g0 = T.G(), keep = g0.strokes, c2 = $('#cv').getContext('2d'), sum = () => { draw(); const d = c2.getImageData(0, 0, c2.canvas.width, c2.canvas.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i] * 3 + d[i + 1] + d[i + 2]; return n; };
         g0.strokes = [{ w: 1, pts: [2, 0, 4, -8] }]; T.refresh(); await wait(40); const plain = sum(); font.style.slant = 14; const leans = sum(); font.style.slant = 0; const back = sum();
         need(leans !== plain && back === plain, 'Slant does not show on the letter, or stays when taken off'); g0.strokes = keep; T.refresh(); T.setMode('design'); await wait(80); }
+      res.ok = true;
+    } else if (scene === 'freshjobs') {
+      // everyday jobs with colours, photo edits, smart objects, guides, history, Tatreez, wildstyle, preferences and files that fail
+      const need = (ok, msg) => { if (!ok) throw new Error('freshjobs: ' + msg); };
+      const said = () => ($('#toast').hidden ? '' : $('#toast').textContent);
+      T.setMode('design'); await wait(100);
+      // a colour picked for a gradient goes to its stop in hand, for a shape with a stroke to that stroke; the eyedropper on I
+      { newShapeLayer({ x: 1, y: 1, w: 4, h: 4 }); const l = currentLayer(); l.paint = TGPaint.make('linear', '#112233', '#ffffff'); l.stroke = strokeClean({ ...STROKE_DEF, color: '#ff0000' }); gradStop = 0;
+        colourTarget = 'fill'; need(colourNow().hex === '#112233' && colourNow().note, 'Colours does not show the stop in hand'); applyColour('#00aa66'); need(l.paint && l.paint.stops[0][1] === '#00aa66' && l.paint.stops[1][1] === '#ffffff', 'a colour picked took the gradient away: ' + JSON.stringify(l.paint));
+        colourTarget = 'outline'; need(colourNow().hex === '#ff0000', 'Outline is not the shape’s stroke'); applyColour('#0000ff'); need(l.stroke.color === '#0000ff' && !layerFx(l).layer.length, 'Outline put a second line round a shape with a stroke');
+        colourTarget = 'fill'; const E = window.EyeDropper; window.EyeDropper = class { open() { return Promise.resolve({ sRGBHex: '#abcdef' }); } }; document.dispatchEvent(new KeyboardEvent('keydown', { key: 'i', code: 'KeyI', bubbles: true })); await wait(30); window.EyeDropper = E; need(l.paint.stops[0][1] === '#abcdef', 'I is not the eyedropper: ' + l.paint.stops[0][1]); }
+      // an adjustment's mask is one button away in Properties
+      { newAdjust('levels'); await wait(60); const b = [...$$('#lyProps .ly-pbtn')].find(x => x.textContent === 'Paint its mask'); need(b, 'no way to the mask in an adjustment’s settings'); b.click(); await wait(30); need(LM && LM.id === currentLayer().id, 'Paint its mask did not start the mask'); lmEnd(); }
+      // back from a smart object's contents: the zoom shown is the outer design's again
+      { newShapeLayer({ x: 1, y: 1, w: 4, h: 4 }); const l = currentLayer(); view.z = 30; view.user = true; syncZoom(); draw(); smartMake(); await wait(60); const o = currentLayer(); await smartEdit(o); await wait(60); view.z = 60; syncZoom(); smartCancel(); await wait(60); need(view.z === 30 && $('#zoomBtn').textContent === '100%', 'the zoom shown after a smart object: ' + $('#zoomBtn').textContent + ' of ' + view.z); }
+      // Edit › History names each step by what it did
+      { newShapeLayer({ x: 1, y: 1, w: 4, h: 4 }); const l = currentLayer(); setLayer(l.id, { x: 9 }); setLayer(l.id, { name: 'Logo' }); setLayer(l.id, { visible: false }); deleteLayer(l.id); undo();
+        essHistoryMenu(200, 100); const t = [...$('#pop').querySelectorAll('button')].map(b => b.querySelector('.ml').textContent); closePop();
+        need(t[0] === 'Deleted “Logo”' && t[2] === 'Hid “Logo”' && t[3] === 'Renamed “Logo”' && t[4] === 'Moved “Square”' && t[5] === 'New “Square”', 'the history: ' + t.slice(0, 7).join(' | ')); }
+      // a file that is no project, or half of one, is named and told apart
+      { const say = async f => { try { await openProjectFile(f); return 'opened'; } catch (err) { return projectSays(err, f); } };
+        need(/^“a\.typegen\.json” is damaged/.test(await say(new File(['{"app":"typegen","ve'], 'a.typegen.json'))), 'half a project: ' + await say(new File(['{"app":"typegen","ve'], 'a.typegen.json')));
+        need(/^“p\.png” is a picture/.test(await say(new File(['x'], 'p.png', { type: 'image/png' }))) && /^“o\.json” is not/.test(await say(new File(['{"a":1}'], 'o.json'))), 'a picture, or other JSON, opened as a project'); }
+      // a wildstyle piece has its settings in Properties
+      { newWildLayer('NOVA'); renderProps(); await wait(60); const wd = $('#lyProps .f3p-name'); need(wd && wd.value === 'NOVA', 'no word in the settings of a wildstyle piece'); wd.value = 'ZED'; wd.dispatchEvent(new Event('change', { bubbles: true })); await wait(60);
+        need(currentLayer().wild.text === 'ZED' && currentLayer().name === 'Wildstyle ZED', 'the word typed in Properties: ' + currentLayer().wild.text); const h = hist.length, t = [...$$('#lyProps .ly-tog')].find(b => /^Halo/.test(b.title)); need(t, 'no parts'); t.click(); await wait(60); need(currentLayer().wild.off.includes('halo') && hist.length === h + 1, 'Halo off: ' + currentLayer().wild.off); }
+      // a layout grid starts as one that shows
+      { boardList().push({ id: 'Bfj', name: 'Card', x: 60, y: 0, w: 20, h: 28 }); const bd = boardById('Bfj'); openLayoutDlg(bd); need(bd.layout && bd.layout.cols === 12 && $('#lgPreset').value === 'cols12', 'the layout grid starts as ' + JSON.stringify(bd.layout)); $('#layoutDlg').close('cancel'); await wait(30); need(!bd.layout, 'Cancel left a grid'); }
+      // (next)
       res.ok = true;
     } else throw new Error('unknown ui scene ' + scene);
     done();
