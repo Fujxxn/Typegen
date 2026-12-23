@@ -23,9 +23,9 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `wildstyle.js` | 832 | [wildstyle.md](wildstyle.md) | TGWild: wildstyle graffiti pieces, built from parts that each do one job. A piece is made in three steps, each swappable on its own: 1. bui… |
 | `tatreez.js` | 346 | [tatreez.md](tatreez.md) | TGTatreez: the maths of Tatreez (Palestinian cross-stitch) charts, on a grid of cells. Cell (i, j) covers [i*w, (i+1)*w) x [j*w, (j+1)*w); … |
 | `tatreez-motifs.js` | 45 | [tatreez-motifs.md](tatreez-motifs.md) | Built-in tatreez motifs (TZ_MOTIFS): plain data, loaded after tatreez.js. Charted fresh for Typegen, cell by cell, from the traditional for… |
-| `ribwork.js` | 870 | [ribwork.md](ribwork.md) | ribwork.js: the Ribcage brush's Loop style, drawn with Ribwork's method and model (Ribwork.html, ChatGPT's freehand rib brush). Each joint … |
+| `ribwork.js` | 906 | [ribwork.md](ribwork.md) | ribwork.js: the Ribcage brush's Loop style, drawn with Ribwork's method and model (Ribwork.html, ChatGPT's freehand rib brush). Each joint … |
 | `rib-gpu.js` | 740 | [rib-gpu.md](rib-gpu.md) | Typegen Ribcage on the graphics card. The Ribcage brush (ribInk in brushes.js) fills a grid with a field - how far each cell is inside the … |
-| `engine-fast.js` | 803 | [engine-fast.md](engine-fast.md) | Faster engine parts, shared by every brush engine: the live one, the frozen copies brushes are locked to, and forks. Loaded before locks.js… |
+| `engine-fast.js` | 880 | [engine-fast.md](engine-fast.md) | Faster engine parts, shared by every brush engine: the live one, the frozen copies brushes are locked to, and forks. Loaded before locks.js… |
 | `locks.js` | 772 | [locks.md](locks.md) | Brush locks: snapshots, hashing and engine instances. Loaded after brushes.js and helpers.js, before app.js. Locks.hash(str) -> 16 lowercas… |
 | `cam3d.js` | 474 | [cam3d.md](cam3d.md) | TGCam3D: camera for a 3D frame. Orbit, pan, zoom, axis views, framing and smooth moves, with Blender's feel and numbers. Screen coordinates… |
 | `mods3d.js` | 171 | [mods3d.md](mods3d.md) | Typegen 3D modifiers (TGMods3D): Array, Mirror and Solidify on a triangle mesh, as Blender's modifiers do, with Blender's setting names and… |
@@ -91,7 +91,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-canvas.js` | 381 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-cursors.js` | 149 | [app-cursors.md](app-cursors.md) | Typegen app: the pointer's look over the canvas, one per tool. `cur(name)` names a cursor of CURSORS, `toolCursor` is the tool's own, `canv… |
 | `app-pointer.js` | 811 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
-| `app-finish.js` | 880 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
+| `app-finish.js` | 881 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-export.js` | 218 | [app-export.md](app-export.md) | Typegen app: a file being written (PNG, JPEG, WebP, SVG, PDF, Copy picture / Copy as SVG, Print). A file's materials are shaded at its own … |
 | `app-glyph.js` | 310 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
 | `app-ui.js` | 1296 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
@@ -281,8 +281,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### ribwork.js
 
-- 517–767  Typegen side: Ribwork's painting as ink  _(251 lines)_
-- 768–870  the brush node and the Ribcage routing  _(103 lines)_
+- 517–803  Typegen side: Ribwork's painting as ink  _(287 lines)_
+- 804–906  the brush node and the Ribcage routing  _(103 lines)_
 
 ### rib-gpu.js
 
@@ -297,8 +297,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 547–566  run: a fine Metaball stroke worked out at a size its nodes are made for  _(20 lines)_
   - 567–595  veilField: Vesper Veil's ink, kept while nothing about it changed  _(29 lines)_
   - 596–605  strokes far apart are told by their boxes (linkStrokes, measureStructure)  _(10 lines)_
-  - 606–700  plugging in  _(95 lines)_
-  - 701–803  any size: strokes outside the sizes a brush was made for are drawn at one it was, and scaled  _(103 lines)_
+  - 606–723  plugging in  _(118 lines)_
+  - 724–880  any size: strokes outside the sizes a brush was made for are drawn at one it was, and scaled  _(157 lines)_
 
 ### locks.js
 
@@ -653,7 +653,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-finish.js
 
-- 6–880  stroke finishing and the shape tools  _(875 lines)_
+- 6–881  stroke finishing and the shape tools  _(876 lines)_
   - 8–133  circuit: tidy a stroke onto the board grid  _(126 lines)_
   - 134–204  ironwork: fit a stroke to the ironwork already there, Mirror  _(71 lines)_
   - 205–311  wing blade: what a stroke turns into when let go, the ghost while drawing  _(107 lines)_
@@ -661,8 +661,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 343–440  Sweep & fill tool (sweepfill.js)  _(98 lines)_
   - 441–491  Paint & sharpen tool (paintshape.js)  _(51 lines)_
   - 492–576  tool guides drawn on the canvas (paint, sweep, shape)  _(85 lines)_
-  - 577–747  end of a drag: pointer up commits the stroke; canvas extras; zoom  _(171 lines)_
-  - 748–880  zoom: wheel, pinch, keys, levels, the zoom menu, Z + drag  _(133 lines)_
+  - 577–748  end of a drag: pointer up commits the stroke; canvas extras; zoom  _(172 lines)_
+  - 749–881  zoom: wheel, pinch, keys, levels, the zoom menu, Z + drag  _(133 lines)_
 
 ### app-export.js
 
