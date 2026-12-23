@@ -88,6 +88,9 @@ function groupsTogether() {
   };
   const out = build(ls.slice(), 0);
   if (!out.every((l, i) => l === ls[i])) { ls.splice(0, ls.length, ...out); changed = true; }
+  // (the lowest layer of a group has nothing to be clipped to and is drawn whole: said so, or its artboard was taken from a layer
+  // outside the group, and one artboard stood in Layers twice)
+  ls.forEach((l, i) => { if (l.clip && l.group && !(i && inGroup(ls[i - 1], l.group))) { delete l.clip; changed = true; } });
   return changed;
 }
 // the artboard a grouped layer is on: its whole group's (undefined: not in a group; null: on none)
@@ -168,9 +171,23 @@ function selectGroup(id) {
 /* ---------------- group, ungroup, show, duplicate ---------------- */
 // the layers selected (a group's, several, or the current one), bottom first
 const selLayers = () => { const g = currentGroup(); return g ? groupLayers(g.id) : msLayers().filter(Boolean); };
+const groupable = (base, l) => (base.group || '') === (l.group || '');
 function groupSelected() {
-  const ls = selLayers(), all = font.design.layers, cur = currentGroup();
+  let ls = selLayers();
+  const all = font.design.layers, cur = currentGroup();
   if (!ls.length) return;
+  // (a clipped layer without the one it is clipped to: that one, and what else is clipped to it, comes along. Alone in a group it
+  // would show whole, an adjustment over the whole poster)
+  if (!cur) {
+    const has = new Set(ls), more = new Set();
+    for (const l of ls) if (l.clip) {
+      let i = all.indexOf(l); while (i > 0 && all[i].clip) i--;
+      if (has.has(all[i]) || !groupable(all[i], l)) continue;
+      do more.add(all[i++]); while (all[i] && all[i].clip);
+    }
+    for (const l of has) more.delete(l);
+    if (more.size) { ls = all.filter(l => has.has(l) || more.has(l)); toast(`Grouped with “${[...more][0].name}”, which “${[...has].find(l => l.clip).name}” is clipped to`); }
+  }
   checkpoint();
   // where they all are already: the group common to them (a selected group is put in the new one whole)
   const chains = ls.map(l => groupChain(l).map(g => g.id)), top = ls[ls.length - 1], g = { id: layerId('G'), name: groupName(), visible: true, opacity: 1, open: true };

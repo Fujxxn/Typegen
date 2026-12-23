@@ -47,9 +47,12 @@ function sbPath(S, i) {
 
 /* ---------------- results ---------------- */
 const SB_DROP = ['rot', 'skx', 'sky', 'warp', 'mesh', 'flipX', 'flipY'];
+// the outline of some faces is one even-odd path: its rings inside others are holes (each a part of its own, the counters of a B
+// were filled in)
+const sbOne = subs => subs.map((s, i) => ({ ...s, op: 'add', ...(i ? { same: true } : {}) }));
 // a new shape of these outlines, in src's look
 function sbNew(src, subs) {
-  const u = TGVec.fromUnits(subs);
+  const u = TGVec.fromUnits(sbOne(subs));
   if (!u) return null;
   const n = { ...src, id: layerId('V'), kind: 'vec', name: src.name, color: vecColor(src), ...u.box, vec: u.v };
   delete n.shape; delete n.userMask; delete n.group;
@@ -62,7 +65,7 @@ function sbNew(src, subs) {
 }
 // a shape given a new outline (a shape layer becomes a vector shape)
 function sbReshape(l, subs) {
-  const u = TGVec.fromUnits(subs), ls = font.design.layers;
+  const u = TGVec.fromUnits(sbOne(subs)), ls = font.design.layers;
   if (!u) return l;
   const n = l.kind === 'vec' ? l : { ...l, kind: 'vec', color: vecColor(l) };
   if (n !== l) { delete n.shape; ls[ls.indexOf(l)] = n; }

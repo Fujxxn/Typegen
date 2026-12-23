@@ -1461,9 +1461,18 @@ function textConvert(l) {
   } else Object.assign(l, { bw: lay.w + l.size * 0.05, bh: lay.h, pv: 1 });
 }
 // Dynamic Text: '' (off), 'block', 'fit', 'circle', 'arch', 'bow'. Point text becomes a box of the size it has now.
+// (its size as typed and its box, before a shape worked them out: Off gives them back, a Circle switched off left letters three
+// times as big, cut off by the box)
+const dynWas = new WeakMap();
 function textSetShape(l, shape) {
+  const dyn = textDyn(l);
+  if (shape && !dyn) dynWas.set(l, { size: l.size, box: !!l.bw });
   delete l.fit; delete l.shape;
-  if (!shape) return;
+  if (!shape) {
+    const w = dyn && dynWas.get(l);
+    if (w) { l.size = w.size; if (!w.box) for (const k of ['bw', 'bh', 'pv']) delete l[k]; }
+    return;
+  }
   const lay = textLayout(l);
   if (!l.bw) { l.bw = lay.w; l.bh = lay.h; }
   l.pv = 1;
@@ -1895,8 +1904,9 @@ const dynPop = document.createElement('div');
 dynPop.id = 'dynPop'; dynPop.hidden = true;
 document.body.append(dynPop);
 dynPop.addEventListener('pointerdown', e => { e.stopPropagation(); if (e.target.closest('button')) e.preventDefault(); });
+let dynPlaced = '';                     // the open panel that has been put in its place
 let dynOpen = '';                       // the panel that is open: 'shape' | 'opts' | 'space' | ''
-function dynPopClose() { if (!dynOpen) return; dynPreviewEnd(); dynOpen = ''; dynPop.hidden = true; for (const b of dynBar.children) b.classList.remove('open'); }
+function dynPopClose() { if (!dynOpen) return; dynPreviewEnd(); dynOpen = dynPlaced = ''; dynPop.hidden = true; for (const b of dynBar.children) b.classList.remove('open'); }
 addEventListener('pointerdown', e => { if (dynOpen && !dynPop.contains(e.target) && !dynBar.contains(e.target)) dynPopClose(); }, true);
 addEventListener('keydown', e => { if (dynOpen && e.key === 'Escape') { e.stopPropagation(); dynPopClose(); } }, true);
 const dynSvg = icon => `<svg viewBox="0 0 16 16">${DYN_ICONS[icon]}</svg>`;
@@ -1922,7 +1932,7 @@ function dynPopBuild(l) {
   if (dynOpen === 'shape') {
     const grid = el('div', { className: 'dyn-grid' });
     for (const [v, name] of TEXT_SHAPES) {
-      const b = tile(v, v === 'fit' ? 'Fit' : v ? name : 'Off', v ? name : 'Dynamic text off', dyn === v, () => { commit(() => textSetShape(l, v)); dynPopClose(); });
+      const b = tile(v, v === 'fit' ? 'Fit' : v ? name : 'Off', v ? name : 'Dynamic text off', dyn === v, () => { commit(() => textSetShape(l, v)); dynPopClose(); placeDynBar(); });
       // resting on a shape tries it on: the text is drawn that way until the pointer leaves or the shape is chosen
       b.addEventListener('pointerenter', () => {
         if (dyn === v || drag || (textEd && textEd.l === l)) return;
@@ -1986,6 +1996,9 @@ function placeDynBar() {
   if (!show) { dynSig = ''; dynPopClose(); return; }
   const sig = dynSigOf(l);
   if (sig !== dynSig && !dynPreview && !dynPop.contains(document.activeElement)) { dynSig = sig; dynBarBuild(l); }
+  // (the open panel stays where it is under the pointer: a tile only pointed at shows the text in its shape, taller, and the panel
+  // went down with it, so the press meant for the tile landed on the canvas)
+  if (dynOpen && dynPlaced === dynOpen && (dynPreview || dynPop.matches(':hover'))) return;
   const z = view.z, r = cv.getBoundingClientRect(), b = quadBounds(l), pad = (textLayout(l).pad || 0) * z;
   const x0 = r.left + view.x + b[0] * z, x1 = r.left + view.x + b[2] * z, y0 = r.top + view.y + b[1] * z - pad, y1 = r.top + view.y + b[3] * z + pad;
   // the part of the canvas that shows: clear of the options bar, the rulers, the tools and the docked columns. Text
@@ -2003,6 +2016,7 @@ function placeDynBar() {
   if (dynOpen) {                        // the open panel: under its button, or over the bar when there is no room under
     const btn = [...dynBar.children].find(q => q.dataset.menu === dynOpen), br = btn ? btn.getBoundingClientRect() : { left, width: 0 };
     const pw = dynPop.offsetWidth, ph = dynPop.offsetHeight, under = top + h + 4 + ph <= innerHeight - 6;
+    dynPlaced = dynOpen;
     Object.assign(dynPop.style, { left: clamp(br.left + br.width / 2 - pw / 2, 6, Math.max(6, innerWidth - pw - 6)) + 'px', top: (under ? top + h + 4 : top - ph - 4) + 'px' });
   }
 }

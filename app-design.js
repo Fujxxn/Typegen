@@ -99,6 +99,35 @@ function layerPath(l) {
   }
   return e;
 }
+// The box of the curves themselves where their handles stand well out of it (an outline drawn with the Pen: its frame, its size and
+// what it is aligned by were those of the handles); a brush's fine curves keep the quick box, a hair larger
+function curveBox(cs, q) {
+  const b = [Infinity, Infinity, -Infinity, -Infinity], put = (k, v) => { if (v < b[k]) b[k] = v; if (v > b[k + 2]) b[k + 2] = v; };
+  for (const c of cs) {
+    let p = null;
+    for (const s of c) {
+      const n = s.length;
+      if (n < 3) continue;
+      const z = [s[n - 2], s[n - 1]];
+      put(0, z[0]); put(1, z[1]);
+      if (n === 7 && p) for (const k of [0, 1]) {      // a cubic: where it turns back along x or y
+        const a = p[k], h1 = s[1 + k], h2 = s[3 + k], d = z[k];
+        if (h1 >= b[k] && h1 <= b[k + 2] && h2 >= b[k] && h2 <= b[k + 2]) continue;
+        const A = -a + 3 * h1 - 3 * h2 + d, B = 2 * (a - 2 * h1 + h2), C = h1 - a, at = t => { if (t > 0 && t < 1) { const u = 1 - t; put(k, u * u * u * a + 3 * u * u * t * h1 + 3 * u * t * t * h2 + t * t * t * d); } };
+        if (Math.abs(A) < 1e-12) { if (B) at(-C / B); } else { const D = B * B - 4 * A * C; if (D >= 0) { const r = Math.sqrt(D); at((-B + r) / (2 * A)); at((-B - r) / (2 * A)); } }
+      } else if (n !== 3 && n !== 7) return q;      // (another kind of curve: the quick box)
+      p = z;
+    }
+  }
+  return b.some((v, i) => Math.abs(v - q[i]) > 0.1) ? b : q;
+}
+// a drawing's box as it is framed, measured and aligned (inkBounds: what is painted from, never too small)
+function inkFrame(l) {
+  const q = inkBounds(l), e = layerPath(l);
+  if (!q || q !== e.bb) return q;
+  if (!e.xb || e.xb.q !== q) e.xb = { q, b: curveBox(e.cs, q) };
+  return e.xb.b;
+}
 // [x0, y0, x1, y1] round a drawing layer's ink (curve handles included, so never too small), or null when empty.
 // Kept with its contours, so it is worked out once per change, not once per frame.
 function pathBox(e) {
@@ -1084,7 +1113,7 @@ function mediaDragEnd(d) {
   const l = layerById(d.id), r = d.r0;
   if (d.typing) { if (textEd && textEd.l === l) { placeTextEditor(); textEd.ta.focus(); } draw(); layersSoon(); scheduleSave(); return; }
   if (!l || (l.x === r.x && l.y === r.y && (l.rot || 0) === (r.rot || 0) && JSON.stringify(warpOf(l)) === JSON.stringify(r.warp) && JSON.stringify(meshOf(l)) === JSON.stringify(r.mesh || null) && (l.skx || 0) === (r.skx || 0) && (l.sky || 0) === (r.sky || 0) && (l.kind === 'text' ? l.size === r.size && l.bw === r.bw && l.bh === r.bh : l.w === r.w && l.h === r.h))) { stepBack(); }     // a click only: no history step
-  if (typeof adoptLayers === 'function') adoptLayers();      // (moved onto an artboard, or off one)
+  adoptMoved([l]);      // (moved onto an artboard, or off one)
   draw(); layersSoon(); scheduleSave();
 }
 // how far an arrow key goes in design mode, in units: a pixel (Shift: 10), as the X and Y fields count and as artboards and
