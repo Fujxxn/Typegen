@@ -314,7 +314,7 @@ function TGTatreezFactory() {
       params: {},
       fn: (paths, p, w) => {
         const contours = [];
-        for (const q of paths) if (q && q.pts && q.pts.length) for (const c of inkOf(compose([{ pts: q.pts, w, tz: { op: 'stitch' } }], w).cells, w)) contours.push(c);
+        for (const q of paths) if (q && q.pts && q.pts.length) for (const c of inkOf(compose([{ pts: q.pts.flat(), w, tz: { op: 'stitch' } }], w).cells, w)) contours.push(c);
         return { contours, blobs: [] };
       },
     },
