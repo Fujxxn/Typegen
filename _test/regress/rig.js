@@ -4383,6 +4383,30 @@
       hover(cr.left + B3[0], cr.top + B3[1]); await wait(400);      // (the screenshot: the icon lit, its card up)
       res.backdrop = getComputedStyle(card()).backdropFilter; res.ok = true;
       done();
+    } else if (scene === 'canvasfeel') {
+      // how the canvas answers: handles on small layers, edges that do not hop to the pointer, thin bars, cursors of turned boxes
+      const need = (ok, msg) => { if (!ok) throw new Error('canvasfeel: ' + msg); };
+      T.view.user = true; await wait(200);
+      const cv = $('#cv'), cr = cv.getBoundingClientRect(), O = [T.view.x, T.view.y], P = (x, y) => [cr.left + O[0] + x, cr.top + O[1] + y];      // (px from the origin, at 100 %)
+      const pe = (t, [x, y], o = {}) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 4, pointerType: 'mouse', ...o }));
+      const drag = async (a, b) => { pe('pointerdown', a); pe('pointermove', [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); pe('pointermove', b); pe('pointerup', b); await wait(60); };
+      const size = l => [l.w, l.h].map(v => Math.round(v * 30));
+      T.setTool('shapes'); await drag(P(-150, 0), P(50, 4));
+      const bar = selMedia(); need(bar && size(bar).join() === '200,4', 'a thin bar did not stay one: ' + (bar && size(bar)));
+      T.setTool('vrect'); await drag(P(-150, 40), P(50, 42)); need(size(selMedia()).join() === '200,2', 'a thin rectangle: ' + size(selMedia()));
+      T.setTool('shapes'); await drag(P(0, 100), P(12, 112));
+      const dot = selMedia(); T.setTool('move'); need(size(dot).join() === '12,12', 'the small one: ' + size(dot));
+      need(shpShown(dot).join() === 'tail,sides', 'handles cover a small shape: ' + shpShown(dot));
+      await drag(P(6, 106), P(36, 106)); need(Math.round(dot.x * 30) === 30 && !dot.shape.hole, 'a small shape cannot be moved by its middle');
+      await ctrlT();
+      const S = mediaSpots(dot); need(S.every((a, i) => S.every((b, j) => i === j || Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) > 9)), 'handles lie over each other: ' + JSON.stringify(S));
+      need(cornerAt(gpos({ clientX: P(36, 106)[0], clientY: P(36, 106)[1] }), dot) < 0, 'the middle of a small layer is a handle');
+      T.view.z = 60; T.view.x = O[0]; T.view.y = O[1]; T.refresh();
+      { const q = mediaSpots(dot)[2], at = [cr.left + q[0] + 3, cr.top + q[1] + 3], w0 = size(dot); pe('pointerdown', at); pe('pointermove', [at[0] + 1, at[1] + 1]); await wait(40); const w1 = size(dot); pe('pointerup', [at[0] + 1, at[1] + 1]); need(Math.abs(w1[0] - w0[0]) <= 1, 'the corner hops to the pointer: ' + w0 + ' -> ' + w1); }
+      dot.rot = 45; dot.w = dot.h = 4; T.refresh();
+      { const q = mediaSpots(dot)[4]; need(designCursor(gpos({ clientX: cr.left + q[0], clientY: cr.top + q[1] })) === 'nesw-resize', 'the top side of a box turned 45 degrees is pulled up and right'); }
+      res.ok = true;
+      done();
     } else if (scene === 'tflabel') {
       // the size / angle pill (drawSelLabel): under the outline at rest; while turning it rides beside the pointer (same offset at
       // every angle, so it does not hop between corners) and leads with the angle; pushed back into view when the layer is off screen

@@ -244,7 +244,7 @@ function boardLabelRect(b) {
 // 0-3: corners (top-left, top-right, bottom-right, bottom-left), 4-7: sides (top, right, bottom, left)
 function boardHandles(b) {
   const [x, y, w, h] = boardScreen(b);
-  return [[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x + w / 2, y], [x + w, y + h / 2], [x + w / 2, y + h], [x, y + h / 2]];
+  return boxSpots([[x, y], [x + w, y], [x + w, y + h], [x, y + h]]);      // (clear of a board that is small on screen: app-design.js)
 }
 function drawBoardsOverlay() {
   const bs = boardList();
@@ -275,15 +275,14 @@ function drawBoardsOverlay() {
   }
   if (s) {
     const [x, y, w, h] = boardScreen(s);
-    ctx.strokeStyle = '#0d99ff'; ctx.lineWidth = 1.5;
-    ctx.strokeRect(x, y, w, h);
+    ctx.beginPath(); ctx.rect(x, y, w, h); strokeSel();
     if (!s.locked) {
       ctx.lineWidth = 1; ctx.fillStyle = '#fff';
       for (const [hx, hy] of boardHandles(s)) { ctx.fillRect(hx - HANDLE, hy - HANDLE, HANDLE * 2, HANDLE * 2); ctx.strokeRect(hx - HANDLE, hy - HANDLE, HANDLE * 2, HANDLE * 2); }
     }
     const [pw, ph] = boardPx(s), txt = `${pw} × ${ph}`;
     ctx.font = BOARD_FONT;
-    const tw = ctx.measureText(txt).width + 10, tx = x + w / 2 - tw / 2, ty = y + h + 8 + Math.round(boardBleed(s) * view.z);      // (under the bleed)
+    const tw = ctx.measureText(txt).width + 10, tx = x + w / 2 - tw / 2, ty = Math.max(y + h, s.locked ? 0 : boardHandles(s)[2][1]) + 8 + Math.round(boardBleed(s) * view.z);      // (under the bleed)
     if (sizePillPlace(s, x + w / 2, ty, boardPhys(s))) { ctx.restore(); return; }      // (at rest the size is a field: app-status.js)
     ctx.fillStyle = '#0c77d8'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(tx, ty, tw, 16, 3) : ctx.rect(tx, ty, tw, 16); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.fillText(txt, tx + 5, ty + 12);
@@ -298,7 +297,7 @@ function isDarkBg() {
 /* ----- hit tests ----- */
 function boardHandleAt(p, b) {
   if (!b || b.locked) return -1;
-  return boardHandles(b).findIndex(([x, y]) => Math.abs(p.sx - x) <= HANDLE + 3 && Math.abs(p.sy - y) <= HANDLE + 3);
+  return spotAt(boardHandles(b), p);
 }
 function boardLabelAt(p) {
   const bs = boardList();
@@ -452,7 +451,8 @@ function boardDown(p, e) {
   const s = selBoard(), h = boardHandleAt(p, s);
   if (h >= 0) {
     checkpoint();
-    drag = { k: 'board', id: s.id, handle: h, at: [p.x, p.y], r0: { x: s.x, y: s.y, w: s.w, h: s.h } };
+    drag = { k: 'board', id: s.id, handle: h, at: [p.x, p.y], r0: { x: s.x, y: s.y, w: s.w, h: s.h },
+      grab: [(h === 0 || h === 3 || h === 7 ? s.x : s.x + s.w) - p.x, (h < 2 || h === 4 ? s.y : s.y + s.h) - p.y] };      // (where on the handle it was pressed: the edge does not hop to the pointer)
     return true;
   }
   let b = boardLabelAt(p) || (tool === 'board' ? boardAt(p) : null);
@@ -483,6 +483,7 @@ function boardAltDrag(b, p, made) {
 function boardDragMove(p, e) {
   const b = boardById(drag.id), r = drag.r0;
   if (!b) return;
+  if (drag.handle >= 0) p = { ...p, x: p.x + drag.grab[0], y: p.y + drag.grab[1] };
   if (drag.create || drag.handle >= 0) p = boardSnapPt(p, e, b.id);      // a corner or side drawn onto a guide or another board's edge (app-guides.js)
   if (drag.create) {
     let x1 = snapPx(p.x), y1 = snapPx(p.y);

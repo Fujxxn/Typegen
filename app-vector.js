@@ -469,7 +469,8 @@ function vecNewBox(d) {
 function vecNewEnd(d) {
   let b = vecNewBox(d);
   if (Math.max(b.w, b.h) * view.z < 5 && textPress.n > 1) return draw();      // (the second press of a double-click: one shape, not two in one place)
-  if (Math.max(b.w, b.h) * view.z < 5 || (d.t !== 'line' && Math.min(b.w, b.h) * view.z < 3)) { const s = 100 / view.z; b = d.t === 'line' ? { x: d.at[0], y: d.at[1], w: s, h: 0.001, a: 0 } : { x: d.at[0] - s / 2, y: d.at[1] - s / 2, w: s, h: s }; }
+  if (d.t !== 'line') for (const k of ['w', 'h']) b[k] = Math.max(b[k], 1 / Math.max(view.z, Z100));      // (a thin bar is a bar, a pixel thick at least; a line has no thickness)
+  if (Math.max(b.w, b.h) * view.z < 5) { const s = 100 / view.z; b = d.t === 'line' ? { x: d.at[0], y: d.at[1], w: s, h: 0.001, a: 0 } : { x: d.at[0] - s / 2, y: d.at[1] - s / 2, w: s, h: s }; }
   newVecLayer(d.t, b);
 }
 // corner dots of the selected upright rectangle

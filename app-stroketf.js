@@ -160,10 +160,10 @@ const stRows = () => [
 const stScreen = q => q.map(([x, y]) => [view.x + x * view.z, view.y + y * view.z]);
 // what a pointer at screen (x, y) would do: { m: 'corner' | 'side' | 'turn' | 'move', i }, or null
 function stHit(q, x, y) {
-  const c = stScreen(q), d = c.map(p => Math.hypot(p[0] - x, p[1] - y)), i = d.indexOf(Math.min(...d));
+  const box = stScreen(q), c = cornerSpots(box), d = c.map(p => Math.hypot(p[0] - x, p[1] - y)), i = d.indexOf(Math.min(...d));
   if (d[i] <= 9) return { m: 'corner', i };
   for (let k = 0; k < 4; k++) { const a = c[k], b = c[(k + 1) % 4]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 24 && strokeSegDist(x, y, a[0], a[1], b[0], b[1]) <= 6) return { m: 'side', i: k }; }
-  if (inQuad(c, x, y)) return { m: 'move', i: 0 };
+  if (inQuad(box, x, y)) return { m: 'move', i: 0 };
   return d[i] <= 34 ? { m: 'turn', i } : null;
 }
 function stDown(e) {
@@ -247,17 +247,15 @@ addEventListener('pointermove', e => {
 function stDraw() {
   const n = stNow();
   if (!n) return false;
-  const c = stScreen(n.t.q), d = drag && drag.k === 'st' ? drag : null, acc = '#0d99ff', H = HANDLE;
+  const c = stScreen(n.t.q), d = drag && drag.k === 'st' ? drag : null, H = HANDLE;
   ctx.save();
-  ctx.strokeStyle = acc; ctx.lineWidth = 1.5;
-  ctx.beginPath(); c.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.stroke();
+  ctx.beginPath(); c.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); strokeSel();
   ctx.lineWidth = 1; ctx.fillStyle = '#fff';
   const at = (x, y) => { ctx.fillRect(x - H, y - H, H * 2, H * 2); ctx.strokeRect(x - H, y - H, H * 2, H * 2); };
-  c.forEach(([x, y]) => at(x, y));
-  c.forEach((a, i) => { const b = c[(i + 1) % 4]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 24) at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); });
+  for (const [x, y] of boxSpots(c)) at(x, y);
   const [w, h] = stSize(n.t.q), text = d && d.h.m === 'turn' ? Math.round(d.deg * 10) / 10 + '°' : `${Math.round(w * Z100)} × ${Math.round(h * Z100)}`;
   ctx.font = '600 11px Inter, system-ui, sans-serif';
-  const tw = Math.ceil(ctx.measureText(text).width) + 12, x = Math.round(stMid(c)[0] - tw / 2), y = Math.round(Math.max(...c.map(p => p[1])) + 10);
+  const tw = Math.ceil(ctx.measureText(text).width) + 12, x = Math.round(stMid(c)[0] - tw / 2), y = Math.round(Math.max(...cornerSpots(c).map(p => p[1])) + 10);
   ctx.fillStyle = '#0c77d8'; ctx.beginPath(); ctx.roundRect(x, y, tw, 18, 4); ctx.fill();
   ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillText(text, x + tw / 2, y + 9.5);
   ctx.restore();

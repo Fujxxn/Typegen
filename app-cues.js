@@ -106,10 +106,11 @@ function cuePaint() {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const X = x => view.x + x * view.z, Y = y => view.y + y * view.z, still = cueStill(), now = performance.now();
   const outline = (l, color, width, dash) => {
-    g.strokeStyle = color; g.lineWidth = width; g.setLineDash(dash || []);
-    if (isBox(l)) { g.beginPath(); worldOutline(l).forEach((q, i) => (i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1])))); g.closePath(); g.stroke(); }
-    else { const b = layerBounds(l); if (b) g.strokeRect(X(b[0]), Y(b[1]), (b[2] - b[0]) * view.z, (b[3] - b[1]) * view.z); }
-    g.setLineDash([]);
+    g.beginPath();
+    if (isBox(l)) { worldOutline(l).forEach((q, i) => (i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1])))); g.closePath(); }
+    else { const b = layerBounds(l); if (!b) return; g.rect(X(b[0]), Y(b[1]), (b[2] - b[0]) * view.z, (b[3] - b[1]) * view.z); }
+    if (!dash) { g.strokeStyle = 'rgba(255, 255, 255, 0.7)'; g.lineWidth = width + 1.5; g.stroke(); }      // (a pale edge: it shows on blue and busy pictures too, as the selection's does)
+    g.strokeStyle = color; g.lineWidth = width; g.setLineDash(dash || []); g.stroke(); g.setLineDash([]);
   };
   // under the pointer: the layer a press would take; a row's layers
   const over = CUE.over && layerById(CUE.over);
