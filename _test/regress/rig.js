@@ -12465,6 +12465,8 @@
       // a wildstyle piece has its settings in Properties
       { newWildLayer('NOVA'); renderProps(); await wait(60); const wd = $('#lyProps .f3p-name'); need(wd && wd.value === 'NOVA', 'no word in the settings of a wildstyle piece'); wd.value = 'ZED'; wd.dispatchEvent(new Event('change', { bubbles: true })); await wait(60);
         need(currentLayer().wild.text === 'ZED' && currentLayer().name === 'Wildstyle ZED', 'the word typed in Properties: ' + currentLayer().wild.text); const h = hist.length, t = [...$$('#lyProps .ly-tog')].find(b => /^Halo/.test(b.title)); need(t, 'no parts'); t.click(); await wait(60); need(currentLayer().wild.off.includes('halo') && hist.length === h + 1, 'Halo off: ' + currentLayer().wild.off); }
+      // a layout grid starts as one that shows
+      { boardList().push({ id: 'Bfj', name: 'Card', x: 60, y: 0, w: 20, h: 28 }); const bd = boardById('Bfj'); openLayoutDlg(bd); need(bd.layout && bd.layout.cols === 12 && $('#lgPreset').value === 'cols12', 'the layout grid starts as ' + JSON.stringify(bd.layout)); $('#layoutDlg').close('cancel'); await wait(30); need(!bd.layout, 'Cancel left a grid'); }
       // (next)
       res.ok = true;
     } else throw new Error('unknown ui scene ' + scene);

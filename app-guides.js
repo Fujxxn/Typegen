@@ -222,7 +222,7 @@ let layoutDlg = null;
 const enterIsOk = dlg => dlg.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); dlg.close('ok'); } });
 function openLayoutDlg(b) {
   b = b || layoutBoard();
-  if (!b) return toast('Make an artboard first (F), then give it a layout grid');
+  if (!b) return toast('Make an artboard first (Shift V), then give it a layout grid');
   const px = 1 / Z100, was = b.layout ? JSON.parse(JSON.stringify(b.layout)) : null;
   checkpoint();
   if (!layoutDlg) {
@@ -260,8 +260,9 @@ function openLayoutDlg(b) {
     return L;
   };
   layoutDlg.querySelector('#lgTitle').textContent = `Layout grid: ${b.name}`;
-  $l('lgPreset').value = '';
-  show(b.layout);
+  // (none yet: 12 columns to start from; one column with nothing round it was a grid nobody could see)
+  $l('lgPreset').value = was ? '' : 'cols12';
+  show(was || TGLayout.PRESETS.cols12(b.w, b.h, px));
   $l('lgRemove').disabled = !was;
   const live = () => { b.layout = read(); if (ui.showGuides === false) ui.showGuides = true; draw(); };
   layoutDlg.oninput = e => { if (e.target.id === 'lgPreset') { if (!e.target.value) return; show(TGLayout.PRESETS[e.target.value](b.w, b.h, px)); } else $l('lgPreset').value = ''; live(); };
