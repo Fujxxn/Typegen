@@ -26,7 +26,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `ribwork.js` | 870 | [ribwork.md](ribwork.md) | ribwork.js: the Ribcage brush's Loop style, drawn with Ribwork's method and model (Ribwork.html, ChatGPT's freehand rib brush). Each joint … |
 | `rib-gpu.js` | 740 | [rib-gpu.md](rib-gpu.md) | Typegen Ribcage on the graphics card. The Ribcage brush (ribInk in brushes.js) fills a grid with a field - how far each cell is inside the … |
 | `engine-fast.js` | 803 | [engine-fast.md](engine-fast.md) | Faster engine parts, shared by every brush engine: the live one, the frozen copies brushes are locked to, and forks. Loaded before locks.js… |
-| `locks.js` | 771 | [locks.md](locks.md) | Brush locks: snapshots, hashing and engine instances. Loaded after brushes.js and helpers.js, before app.js. Locks.hash(str) -> 16 lowercas… |
+| `locks.js` | 772 | [locks.md](locks.md) | Brush locks: snapshots, hashing and engine instances. Loaded after brushes.js and helpers.js, before app.js. Locks.hash(str) -> 16 lowercas… |
 | `cam3d.js` | 474 | [cam3d.md](cam3d.md) | TGCam3D: camera for a 3D frame. Orbit, pan, zoom, axis views, framing and smooth moves, with Blender's feel and numbers. Screen coordinates… |
 | `mods3d.js` | 171 | [mods3d.md](mods3d.md) | Typegen 3D modifiers (TGMods3D): Array, Mirror and Solidify on a triangle mesh, as Blender's modifiers do, with Blender's setting names and… |
 | `gl3d.js` | 792 | [gl3d.md](gl3d.md) | TGGL3D: the 3D frame's renderer. Shapes (Blender's default sizes, Z up), object matrices, picking by ray, and a WebGL2 drawing of a scene i… |
@@ -44,7 +44,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `fbx.js` | 422 | [fbx.md](fbx.md) | TGFbx: binary FBX (7.x, the kind Blender, Maya, 3ds Max and the Revit converter write) to Typegen 3D objects, with their materials (colour,… |
 | `photomatch.js` | 244 | [photomatch.md](photomatch.md) | TGPhotoMatch: a camera found from a picture, so 3D objects stand on the picture's floor. Pin the four corners of a real rectangle on the fl… |
 | `a11y.js` | 201 | [a11y.md](a11y.md) | Typegen accessibility: reaching the interface from the keyboard. Loaded before the app and the node editor, so their key handlers can ask k… |
-| `nodes-ui.js` | 952 | [nodes-ui.md](nodes-ui.md) | Typegen brush node editor Shows one brush as a graph. Nodes are compact until selected; the selected node shows its controls. Tab (or doubl… |
+| `nodes-ui.js` | 953 | [nodes-ui.md](nodes-ui.md) | Typegen brush node editor Shows one brush as a graph. Nodes are compact until selected; the selected node shows its controls. Tab (or doubl… |
 | `processor.js` | 132 | [processor.md](processor.md) | Typegen processor The Brush group of the Layer Style window (app-fx.js): extra nodes stacked onto the brush in hand, for this workspace onl… |
 | `lettering.js` | 123 | [lettering.md](lettering.md) | Typegen lettering: one hand-drawn word. Pure data and geometry, no DOM. A piece is a word; each letter holds its own drawing (strokes, path… |
 | `material.js` | 2308 | [material.md](material.md) | Typegen materials: turns flat ink (an alpha mask) into a lit, rounded object. Pure pixel maths, no DOM. 1. The mask is inflated into a heig… |
@@ -90,8 +90,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app.js` | 1306 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 381 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-cursors.js` | 149 | [app-cursors.md](app-cursors.md) | Typegen app: the pointer's look over the canvas, one per tool. `cur(name)` names a cursor of CURSORS, `toolCursor` is the tool's own, `canv… |
-| `app-pointer.js` | 808 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
-| `app-finish.js` | 874 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
+| `app-pointer.js` | 809 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
+| `app-finish.js` | 879 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-export.js` | 218 | [app-export.md](app-export.md) | Typegen app: a file being written (PNG, JPEG, WebP, SVG, PDF, Copy picture / Copy as SVG, Print). A file's materials are shaded at its own … |
 | `app-glyph.js` | 310 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
 | `app-ui.js` | 1277 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
@@ -130,7 +130,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-seethru.js` | 211 | [app-seethru.md](app-seethru.md) | Typegen app: see-through background removal. One click on a picture of glass, a plastic bag, cling film, ice or smoke: the backdrop goes an… |
 | `app-commands.js` | 366 | [app-commands.md](app-commands.md) | Typegen app: ways to reach things that take no room on screen until they are wanted. - the command palette (Ctrl P): type a few letters of … |
 | `app-growth.js` | 368 | [app-growth.md](app-growth.md) | Typegen app: Growth on ink and text layers (design mode). The layer's own shape is read as a mask, growth.js grows parts from its skeleton … |
-| `app-fx.js` | 834 | [app-fx.md](app-fx.md) | Typegen app: Layer Style (Photoshop's fx), the app side. Shares one scope with the other app files: classic scripts, loaded in order by ind… |
+| `app-fx.js` | 840 | [app-fx.md](app-fx.md) | Typegen app: Layer Style (Photoshop's fx), the app side. Shares one scope with the other app files: classic scripts, loaded in order by ind… |
 | `app-stack.js` | 568 | [app-stack.md](app-stack.md) | Typegen app: the modifier stack (Blender's), in Properties › Effects. A layer's effects as cards, first applied at the top: Typegen's own e… |
 | `app-volume.js` | 181 | [app-volume.md](app-volume.md) | Typegen app: Volume, a modifier in the Effects stack (app-stack.js) that gives a drawing or text layer real depth, outside 3D frames: every… |
 | `app-volgizmo.js` | 201 | [app-volgizmo.md](app-volgizmo.md) | Typegen app: Blender's rotate and move for 3D layers in design mode. A layer whose Effects stack has a Volume (app-volume.js) is a solid se… |
@@ -166,7 +166,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-chromestudio.js` | 115 | [app-chromestudio.md](app-chromestudio.md) | The 3D Render panel (design mode): a wide panel docked on the right with the rendered (PBR) settings of the selected layer, the canvas besi… |
 | `app-mode3d.js` | 190 | [app-mode3d.md](app-mode3d.md) | Typegen app: the 3D mode (font.mode '3d'): a full-window 3D view of the project's own scene, font.scene3d, worked with every tool a 3D fram… |
 | `app-shapes.js` | 396 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
-| `app-wild.js` | 219 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
+| `app-wild.js` | 229 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
 | `app-tatreez.js` | 1253 | [app-tatreez.md](app-tatreez.md) | Typegen app: the Tatreez (Palestinian cross-stitch) brush on a layer. The brush engine only ever draws one stroke's own cells (tatreez.js's… |
 | `app-tatreez-chart.js` | 367 | [app-tatreez-chart.md](app-tatreez-chart.md) | Typegen app: the stitch chart of a Tatreez piece (the deliverable a stitcher works from), as a PDF and a PNG. The chart is made from the sa… |
 | `app-tatreez-stitch.js` | 757 | [app-tatreez-stitch.md](app-tatreez-stitch.md) | app-tatreez-stitch.js: the Stitched look of a Tatreez layer (l.tzLook.look === 'stitched'): every stitch as floss on cloth. tzLookOf / tzLo… |
@@ -304,10 +304,10 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
   - 154–244  lock keys  _(91 lines)_
   - 245–374  snapshot store: memory (sync) + IndexedDB (async)  _(130 lines)_
-  - 375–544  drawing: each stroke with the engine its lock key resolves to (Task 10)  _(170 lines)_
-  - 545–607  the lock table  _(63 lines)_
-  - 608–677  disk mirror (autoupdate.py's endpoint)  _(70 lines)_
-  - 678–771  project files  _(94 lines)_
+  - 375–545  drawing: each stroke with the engine its lock key resolves to (Task 10)  _(171 lines)_
+  - 546–608  the lock table  _(63 lines)_
+  - 609–678  disk mirror (autoupdate.py's endpoint)  _(70 lines)_
+  - 679–772  project files  _(94 lines)_
 
 ### cam3d.js
 
@@ -429,12 +429,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
   - 43–90  view: pan, zoom, fit  _(48 lines)_
   - 91–136  drawing the graph  _(46 lines)_
-  - 137–434  thumbnails: every node run on the same small sample stroke, so its picture is what it really does  _(298 lines)_
-  - 435–629  interactions  _(195 lines)_
-  - 630–774  search palette  _(145 lines)_
-  - 775–799  keyboard (only while the pointer is over the node panel)  _(25 lines)_
-  - 800–901  brush list  _(102 lines)_
-  - 902–952  live sample of the brush  _(51 lines)_
+  - 137–435  thumbnails: every node run on the same small sample stroke, so its picture is what it really does  _(299 lines)_
+  - 436–630  interactions  _(195 lines)_
+  - 631–775  search palette  _(145 lines)_
+  - 776–800  keyboard (only while the pointer is over the node panel)  _(25 lines)_
+  - 801–902  brush list  _(102 lines)_
+  - 903–953  live sample of the brush  _(51 lines)_
 
 ### material.js
 
@@ -638,7 +638,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-pointer.js
 
-- 6–808  pointer tools  _(803 lines)_
+- 6–809  pointer tools  _(804 lines)_
   - 8–96  pen and node editing  _(89 lines)_
   - 97–143  thickness tool: drag up or down on a stroke to fatten or thin it right there  _(47 lines)_
   - 144–170  magnetic tracing  _(27 lines)_
@@ -648,21 +648,21 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 242–351  finishing a stroke: smooth, thin out, split at corners  _(110 lines)_
   - 352–455  pointer helpers: glyph position, frame edges and guides, paint / erase / fill, shift  _(104 lines)_
   - 456–476  one press at a time  _(21 lines)_
-  - 477–646  canvas pointer down: what a press starts, per tool  _(170 lines)_
-  - 647–808  canvas pointer move: dragging, per tool  _(162 lines)_
+  - 477–647  canvas pointer down: what a press starts, per tool  _(171 lines)_
+  - 648–809  canvas pointer move: dragging, per tool  _(162 lines)_
 
 ### app-finish.js
 
-- 6–874  stroke finishing and the shape tools  _(869 lines)_
+- 6–879  stroke finishing and the shape tools  _(874 lines)_
   - 8–133  circuit: tidy a stroke onto the board grid  _(126 lines)_
-  - 134–202  ironwork: fit a stroke to the ironwork already there, Mirror  _(69 lines)_
-  - 203–309  wing blade: what a stroke turns into when let go, the ghost while drawing  _(107 lines)_
-  - 310–340  Shape tool (shapetool.js)  _(31 lines)_
-  - 341–438  Sweep & fill tool (sweepfill.js)  _(98 lines)_
-  - 439–489  Paint & sharpen tool (paintshape.js)  _(51 lines)_
-  - 490–574  tool guides drawn on the canvas (paint, sweep, shape)  _(85 lines)_
-  - 575–741  end of a drag: pointer up commits the stroke; canvas extras; zoom  _(167 lines)_
-  - 742–874  zoom: wheel, pinch, keys, levels, the zoom menu, Z + drag  _(133 lines)_
+  - 134–204  ironwork: fit a stroke to the ironwork already there, Mirror  _(71 lines)_
+  - 205–311  wing blade: what a stroke turns into when let go, the ghost while drawing  _(107 lines)_
+  - 312–342  Shape tool (shapetool.js)  _(31 lines)_
+  - 343–440  Sweep & fill tool (sweepfill.js)  _(98 lines)_
+  - 441–491  Paint & sharpen tool (paintshape.js)  _(51 lines)_
+  - 492–576  tool guides drawn on the canvas (paint, sweep, shape)  _(85 lines)_
+  - 577–746  end of a drag: pointer up commits the stroke; canvas extras; zoom  _(170 lines)_
+  - 747–879  zoom: wheel, pinch, keys, levels, the zoom menu, Z + drag  _(133 lines)_
 
 ### app-export.js
 
@@ -1002,12 +1002,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 10–367  drawing  _(358 lines)_
   - 20–49  live values: while a setting is dragged, styles are worked out smaller, then at full size on release  _(30 lines)_
   - 50–367  view moves: while the wheel zooms or the view pans, the last result is shown scaled and moved, sharp once it settles  _(318 lines)_
-- 368–834  the Layer Style window  _(467 lines)_
-  - 738–758  the Brush group: the brush in hand's Processor nodes (processor.js), session only  _(21 lines)_
-  - 759–801  what the keys open: the thing under the pointer  _(43 lines)_
-  - 802–808  the typeface's styles on glyphs drawn as type: the preview strip, the glyph editor, Lettering's word  _(7 lines)_
-  - 809–815  exports: how far the styles reach past the drawing (units), so a PNG / SVG leaves room for them  _(7 lines)_
-  - 816–834  Copy / Paste Layer Style (Photoshop's): a layer's effects on others  _(19 lines)_
+- 368–840  the Layer Style window  _(473 lines)_
+  - 744–764  the Brush group: the brush in hand's Processor nodes (processor.js), session only  _(21 lines)_
+  - 765–807  what the keys open: the thing under the pointer  _(43 lines)_
+  - 808–814  the typeface's styles on glyphs drawn as type: the preview strip, the glyph editor, Lettering's word  _(7 lines)_
+  - 815–821  exports: how far the styles reach past the drawing (units), so a PNG / SVG leaves room for them  _(7 lines)_
+  - 822–840  Copy / Paste Layer Style (Photoshop's): a layer's effects on others  _(19 lines)_
 
 ### app-stack.js
 
@@ -1243,8 +1243,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-wild.js
 
 - 7–74  the layer  _(68 lines)_
-- 75–112  making and changing one  _(38 lines)_
-- 113–219  the Wildstyle look: a drawing layer painted like a real piece  _(107 lines)_
+- 75–122  making and changing one  _(48 lines)_
+- 123–229  the Wildstyle look: a drawing layer painted like a real piece  _(107 lines)_
 
 ### app-tatreez.js
 

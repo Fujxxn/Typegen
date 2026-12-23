@@ -1166,7 +1166,7 @@ function stackInk(res, out, quick) {
   return out;
 }
 // Previews draw through the same plug as the letters: the strokes of a small fixed drawing in, outlines out.
-const previewRun = (strokes, brushes, opt) => engineDraw({ strokes, mine: strokes.map(() => true), brushes, metrics: font.metrics, quick: false, brain: null, drag: null, ui: { ironParams, circuitParams }, plain: strokeContours, ...opt });
+const previewRun = (strokes, brushes, opt) => engineDraw({ strokes, mine: strokes.map(() => true), brushes, metrics: font.metrics, quick: false, brain: null, drag: null, ui: { ironParams, circuitParams }, plain: strokeContours, sample: true, ...opt });
 const previewInk = (strokes, brushes, opt) => stackInk(previewRun(strokes, brushes, opt), [], !!(opt && opt.quick));
 // ...or the ink and the cuts apart, for a picture that cuts with destination-out
 const partsOf = res => ({ ink: res.pieces.flatMap(q => q.contours), cut: res.cuts.flatMap(q => q.cut) });

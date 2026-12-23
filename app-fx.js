@@ -458,13 +458,19 @@ function openFx(target, focus) {
 }
 // Never moved yet: where it hides least of what it changes (at the canvas's left or right, or the window's right edge over the
 // panels). Once moved or sized it opens where it was put.
+const FX_NARROW = '560px';
 function fxBeside(l) {
-  const b = l && layerBounds(l), r = cv.getBoundingClientRect(), w = fxDlg.offsetWidth, h = fxDlg.offsetHeight;
+  fxDlg.style.width = fxDlg.style.height = fxDlg.style.top = '';
+  // (the typeface or the brush: the letter on show, the word, or the drawing in hand)
+  const b = l ? layerBounds(l) : inFont() ? glyphInkBox() || [0, -font.metrics.cap, G().adv, 0] : lettering() ? pieceBounds() : designing() ? layerBounds(designInk()) : null, r = cv.getBoundingClientRect(), h = fxDlg.offsetHeight;
+  let w = fxDlg.offsetWidth;
   if (!b) return;
   const x0 = Math.max(r.left, r.left + view.x + b[0] * view.z), x1 = Math.min(r.right, r.left + view.x + b[2] * view.z);
   const hides = x => Math.max(0, Math.min(x1, x + w) - Math.max(x0, x));
-  const at = [r.left + 48, r.right - w - 8, innerWidth - w - 8].map(x => clamp(x, 0, Math.max(0, innerWidth - w))).reduce((a, x) => (hides(x) < hides(a) - 1 ? x : a));
-  Object.assign(fxDlg.style, { left: Math.round(at) + 'px', top: Math.round(clamp(fxDlg.getBoundingClientRect().top, 0, Math.max(0, innerHeight - h))) + 'px', margin: '0' });
+  const best = () => [r.left + 48, r.right - w - 8, innerWidth - w - 8].map(x => clamp(x, 0, Math.max(0, innerWidth - w))).reduce((a, x) => (hides(x) < hides(a) - 1 ? x : a));
+  let at = best();
+  if (!l && hides(at) > (x1 - x0) / 3) { fxDlg.style.width = FX_NARROW; w = fxDlg.offsetWidth; at = best(); }      // (a letter stands in the middle: no room beside it for the whole width)
+  Object.assign(fxDlg.style, { left: Math.round(at) + 'px', top: Math.round(clamp(fxDlg.offsetTop, 0, Math.max(0, innerHeight - h))) + 'px', margin: '0' });
 }
 function fxAdd(type) {
   const s = TGLayerFx.make(type);
@@ -717,9 +723,9 @@ addEventListener('keydown', e => {
 }, true);
 // the corner grip resizes the window; its size is kept with its place
 new ResizeObserver(() => {
-  if (!fxWin || !fxDlg.open || !fxDlg.style.width) return;
-  const b = fxDlg.getBoundingClientRect();
-  try { localStorage.setItem('typegen.fxdlg', JSON.stringify({ x: Math.round(b.left), y: Math.round(b.top), ...(fxPos() || {}), w: Math.round(b.width), h: Math.round(b.height) })); } catch (er) { /* storage off */ }
+  if (!fxWin || !fxDlg.open || !fxDlg.style.width || (fxDlg.style.width === FX_NARROW && !fxDlg.style.height)) return;
+  // (its layout size, not getBoundingClientRect: that is of the opening animation, a little smaller, and each opening shrank it)
+  try { localStorage.setItem('typegen.fxdlg', JSON.stringify({ x: fxDlg.offsetLeft, y: fxDlg.offsetTop, ...(fxPos() || {}), w: fxDlg.offsetWidth, h: fxDlg.offsetHeight })); } catch (er) { /* storage off */ }
 }).observe(fxDlg);
 fxDlg.addEventListener('cancel', e => { e.preventDefault(); closeFx(false); });
 // a select or a switch in the pane changed what it should show: draw it again (sliders redraw the canvas themselves)

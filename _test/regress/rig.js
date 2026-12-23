@@ -5553,6 +5553,20 @@
       { T.setMode('font'); T.selectGlyph(65); T.G().cells = new Set(['2,-3']); T.G().strokes = []; T.refresh(); T.setMode('design'); await wait(60); const l = designInk(), keep = [l.strokes, l.paths, l.cells]; l.strokes = []; l.paths = []; l.cells = new Set(['9,-3']); designCache.delete(l);
         shapeClick({ at: [2.5, -2.5], ws: 1 }); ck(l.paths.length === 1, 'a click over the hidden glyph painted nothing'); const n = l.paths.length; designCache.delete(l); shapeClick({ at: [9.5, -2.5], ws: 1 }); ck(l.paths.length === n, 'a click on the layer\'s own ink painted over it');
         [l.strokes, l.paths, l.cells] = keep; designCache.delete(l); font.glyphs[65].cells = new Set(); T.refresh(); }
+      // Ironwork's Fill with no gap under it makes nothing: said, no undo step; in a frame it fills
+      { T.setMode('font'); T.selectGlyph(cp('K')); T.G().strokes = []; ui.nib = 'brush:ironwork'; setTool('brush'); const w = ui.brushW, n = hist.length, drag1 = (x, y, x2, y2) => { pe('pointerdown', x, y); for (let i = 1; i < 6; i++) pe('pointermove', x + (x2 - x) * i / 5, y + (y2 - y) * i / 5); pe('pointerup', x2, y2); };
+        ui.brushW = 0.12; ui.iron = 'fill'; drag1(4, -4, 4, -4); ck(hist.length === n && /No gap/.test(said()) && !T.G().strokes.length, 'Fill with no gap: ' + (hist.length - n) + ' steps, ' + said());
+        ui.iron = 'frame'; drag1(1, -8, 7, -2); const k = T.G().strokes.length; ui.iron = 'fill'; drag1(4, -5, 4, -5); ck(k > 0 && T.G().strokes.length > k && hist.length === n + 2, 'Fill in a frame: ' + [k, T.G().strokes.length, hist.length - n]); ui.iron = ''; ui.brushW = w; ui.nib = 'ink'; T.G().strokes = []; T.refresh(); }
+      // Layer Style on the typeface or the brush leaves the letter in view, and a size given it is the size it opens at again
+      { const kept = localStorage.getItem('typegen.fxdlg'); localStorage.removeItem('typegen.fxdlg'); fxDlg.style.cssText = ''; T.setMode('font'); T.selectGlyph(65); T.G().strokes = [{ w: 1.2, pts: [1, -1, 4, -9, 7, -1] }]; T.refresh(); fitView(); draw();
+        const r = cv.getBoundingClientRect(), b = glyphInkBox(), x0 = r.left + view.x + b[0] * view.z, x1 = r.left + view.x + b[2] * view.z; T.openFx({ kind: 'typeface' }); await wait(60);
+        const d = fxDlg.offsetLeft, over = Math.max(0, Math.min(x1, d + fxDlg.offsetWidth) - Math.max(x0, d)); if (innerWidth >= 1300) ck(over < (x1 - x0) / 3, 'Layer Style covers the letter: ' + Math.round(over) + ' of ' + Math.round(x1 - x0) + ' px');
+        ck(!localStorage.getItem('typegen.fxdlg'), 'a size nobody chose was kept'); fxDlg.style.width = '700px'; fxDlg.style.height = '500px'; for (let i = 0; i < 40 && !localStorage.getItem('typegen.fxdlg'); i++) { await new Promise(requestAnimationFrame); await wait(20); } T.closeFx(false);
+        for (let i = 0; i < 2; i++) { T.openFx({ kind: 'typeface' }); await wait(250); T.closeFx(false); } T.openFx({ kind: 'typeface' }); await wait(60); ck(fxDlg.offsetWidth === 700 && fxDlg.offsetHeight === 500, 'the window came back at ' + fxDlg.offsetWidth + ' x ' + fxDlg.offsetHeight); T.closeFx(false);
+        fxDlg.style.cssText = ''; if (kept) localStorage.setItem('typegen.fxdlg', kept); else localStorage.removeItem('typegen.fxdlg'); T.G().strokes = []; T.refresh(); }
+      // a preview deals no seed: the Seed library counts what was drawn
+      { const count = () => { const s = new Set([BR]); for (const k in font.locks) { const l = font.locks[k], e = l && Locks.engineFor(l.engine, l.data); if (e) s.add(e); } let n = 0; for (const e of s) if (e.seedUse) for (const v of Object.values(e.seedUse(true))) n += v.length; return n; };
+        const st = { w: 0.4, pts: [0, 0, 2, -3, 4, -4, 7, -4, 9, -1], s: 1, seed: 5, brush: 'cybersigil', sty: 'spire|auto|0.6' }; count(); const ink = previewInk([st], font.brushes); ck(ink.length && count() === 0, 'a preview counts as dealt'); stackInk(engineDraw({ strokes: [st], mine: [true], brushes: font.brushes, metrics: font.metrics, quick: false, brain: null, drag: null, ui: { ironParams, circuitParams }, plain: strokeContours }), []); ck(count() > 0, 'a drawn stroke is not counted'); }
       // Lettering: what was cut is what Ctrl V puts down
       { T.setMode('lettering'); await wait(100); const ls = T.piece.letters; letterClip = { strokes: [{ w: 9, pts: [1, -1, 2, -2] }], paths: [] }; ls[0].strokes = [{ w: 1, pts: [1, -1, 3, -9] }]; ls[1].strokes = []; T.pieceChanged();
         const press = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, ctrlKey: true, bubbles: true, cancelable: true }));
@@ -7030,6 +7044,9 @@
         need(!T.font.brushes.some(b => b.id === 'wildstyle'), 'a deleted Wildstyle brush came back');
         await T.openProject(JSON.stringify(proj)); await wait(100); }
       const h0 = T.hist.length;
+      // letters there are no shapes for: an accent comes off, others are left out and named, a word of none makes no piece
+      need(wildWord(' café ') === 'CAFE' && wildWord('A?B') === 'AB' && /Left out: \?/.test($('#toast').textContent), 'accented or unknown letters: ' + wildWord('café') + ' / ' + $('#toast').textContent);
+      { const n = font.design.layers.length; newWildLayer('مرحبا'); need(font.design.layers.length === n && /A to Z/.test($('#toast').textContent), 'a word it has no letters for made a piece of ground strokes'); }
       newWildLayer('NOSAK'); await wait(60);
       const wl = () => T.font.design.layers.find(l => l.kind === 'wild');
       need(wl() && wl().wild.text === 'NOSAK' && T.hist.length === h0 + 1, 'no wildstyle layer, or not one undo step');
