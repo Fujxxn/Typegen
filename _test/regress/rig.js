@@ -5463,6 +5463,13 @@
       // Preferences › Brush locks: nothing past the dialog's edge
       openPrefs('locks'); await wait(80);
       { const d = $('#prefsDlg').getBoundingClientRect(), out = [...document.querySelectorAll('#prefsDlg .pf-page button, #prefsDlg .pf-foot button')].filter(b => b.offsetWidth && b.getBoundingClientRect().right > d.right).length; ck(!out, out + ' buttons of Preferences are cut off'); $('#prefsDlg').close(); }
+      // a letter of very many points (a long Ribcage stroke): the exported font is one programs open, its hairlines whole
+      { const was = font, cs = [], hair = (x, y) => { const q = [], ring = (r, d) => { for (let i = 0; i < 400; i++) { const a = d * i / 400 * Math.PI * 2; q.push([i ? 'L' : 'M', x + Math.cos(a) * r, y + Math.sin(a) * r]); } }; ring(0.4, 1); cs.push(q.splice(0)); ring(0.385, -1); cs.push(q.splice(0)); }, own = gpath;
+        for (let i = 0; i < 150; i++) hair(1 + i % 15 * 0.4, -1 - (i / 15 | 0));
+        T.setMode('font'); T.selectGlyph(cp('Z')); T.G().strokes = [{ w: 1, pts: [1, -1, 3, -9] }];
+        gpath = c => (c === cp('Z') ? { cs } : own(c));
+        try { const { otf } = buildOpenType(), buf = otf.toArrayBuffer(); await new FontFace('TGBig', buf).load(); ck(otf.unitsPerEm === 4000, 'hairlines written on the coarse grid'); }
+        catch (e) { ck(false, 'a font with a very detailed letter is not one a browser opens: ' + e.message); } finally { gpath = own; T.G().strokes = []; } }
       if (bad.length) throw new Error('fontwork: ' + bad.join(' | '));
       res.ok = true;
     } else if (scene === 'volume-type') {

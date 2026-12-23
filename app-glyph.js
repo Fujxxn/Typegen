@@ -191,8 +191,52 @@ function drawPreview() {
 
 /* ---------------- export ---------------- */
 
-function buildOpenType() {
-  const m = font.metrics, s = font.style, U = 1000 / rows(), tan = slantTan();
+// A letter of a font file holds at most 65,535 bytes of outline: one letter over it (a long Ribcage stroke) and no program
+// opens the font. Such a letter is written with fewer points, no further off than it takes to fit. A font with a letter of so
+// much detail is also written on a finer grid (4000 units, not 1000), or rounding breaks its hairlines up.
+const OTF_LETTER = 64000, OTF_FINE = 16000;
+const otfNum = v => ((v = Math.abs(v)) <= 107 ? 1 : v <= 1131 ? 2 : 3);
+function otfBytes(cmds) {
+  let n = 0, x = 0, y = 0;
+  const to = (a, b) => { n += otfNum(a - x) + otfNum(b - y); x = a; y = b; };
+  for (const c of cmds) {
+    if (c.type === 'Z') continue;
+    n++;
+    if (c.type === 'C') { to(c.x1, c.y1); to(c.x2, c.y2); to(c.x, c.y); }
+    else if (c.type === 'Q') { const x0 = x, y0 = y; to(c.x1, c.y1); to(c.x, c.y); n += otfNum(x - x0) + otfNum(y - y0); }      // (written as a cubic)
+    else to(c.x, c.y);
+  }
+  return n;
+}
+function otfPath(cs, X, Y) {
+  const path = new opentype.Path();
+  for (const c of cs) {
+    for (const q of c) {
+      if (q[0] === 'M') path.moveTo(X(q[1], q[2]), Y(q[2]));
+      else if (q[0] === 'L') path.lineTo(X(q[1], q[2]), Y(q[2]));
+      else if (q[0] === 'Q') path.quadraticCurveTo(X(q[1], q[2]), Y(q[2]), X(q[3], q[4]), Y(q[4]));
+      else path.curveTo(X(q[1], q[2]), Y(q[2]), X(q[3], q[4]), Y(q[4]), X(q[5], q[6]), Y(q[6]));
+    }
+    path.close();
+  }
+  return path;
+}
+function otfFit(path) {                 // path: its places not rounded yet
+  const rings = TGHeavyFont.lines(path.commands, 1, 0.2);
+  for (let eps = 0.4, p; ; eps *= 1.25) {
+    p = new opentype.Path();
+    for (const r of rings) {
+      const q = TGHeavyFont.simplify(r, eps), m = q.length;
+      if (m < 6) continue;             // (a speck thinner than the error)
+      for (let i = 0; i < m; i += 2) p[i ? 'lineTo' : 'moveTo'](Math.round(q[i]), Math.round(-q[i + 1]));
+      p.close();
+    }
+    if (otfBytes(p.commands) <= OTF_LETTER) return p;
+  }
+}
+
+function buildOpenType(em = 1000) {
+  const m = font.metrics, s = font.style, U = em / rows(), tan = slantTan();
   const X = (x, y) => Math.round((x * s.width - y * tan) * U), Y = y => Math.round(-y * U);
   const glyphs = [new opentype.Glyph({ name: '.notdef', unicode: 0, advanceWidth: Math.round(6 * U), path: new opentype.Path() })];
   const cps = Object.keys(font.glyphs).map(Number).filter(cp => cp !== 32 && !isEmpty(font.glyphs[cp])).sort((a, b) => a - b);
@@ -202,23 +246,18 @@ function buildOpenType() {
     advanceWidth: Math.max(0, Math.round(((sp ? sp.adv : 4) * s.width + s.tracking) * U)),
   }));
   for (const cp of cps) {
-    const g = font.glyphs[cp], path = new opentype.Path();
-    for (const c of gpath(cp).cs) {
-      for (const q of c) {
-        if (q[0] === 'M') path.moveTo(X(q[1], q[2]), Y(q[2]));
-        else if (q[0] === 'L') path.lineTo(X(q[1], q[2]), Y(q[2]));
-        else if (q[0] === 'Q') path.quadraticCurveTo(X(q[1], q[2]), Y(q[2]), X(q[3], q[4]), Y(q[4]));
-        else path.curveTo(X(q[1], q[2]), Y(q[2]), X(q[3], q[4]), Y(q[4]), X(q[5], q[6]), Y(q[6]));
-      }
-      path.close();
-    }
+    const g = font.glyphs[cp], cs = gpath(cp).cs;
+    let path = otfPath(cs, X, Y);
+    const n = otfBytes(path.commands);
+    if (n > OTF_FINE && em === 1000) return buildOpenType(4000);
+    if (n > OTF_LETTER) path = otfFit(otfPath(cs, (x, y) => (x * s.width - y * tan) * U, y => -y * U));
     glyphs.push(new opentype.Glyph({
       name: (cp > 0xffff ? 'u' : 'uni') + cp.toString(16).toUpperCase().padStart(4, '0'), unicode: cp,      // (Adobe's glyph names: uniXXXX has four digits only)
       advanceWidth: Math.max(0, Math.round((g.adv * s.width + s.tracking) * U)), path,      // (a font file has no negative widths)
     }));
   }
   const otf = new opentype.Font({
-    familyName: font.name.trim() || 'Untitled', styleName: 'Regular', unitsPerEm: 1000,
+    familyName: font.name.trim() || 'Untitled', styleName: 'Regular', unitsPerEm: em,
     ascender: Math.round(m.ascent * U), descender: -Math.round(m.descent * U), glyphs,
   });
   // Line heights on Windows, cap and x-height: the typeface's own metrics (opentype.js measures the drawn glyphs, so a font
