@@ -309,7 +309,15 @@ function essStepName(a, b) {
     return (n(y) > n(x) ? 'Drew ' : n(y) < n(x) ? 'Erased ' : 'Changed ') + t;
   }
   if (cps.length) return `Changed ${cps.length} glyphs`;
-  for (const [k, t] of [['piece', 'Lettering'], ['scene3d', '3D scene'], ['style', 'Typeface style'], ['metrics', 'Font lines'], ['brushes', 'Brush'], ['name', 'Project name'], ['fx', 'Typeface effects'], ['volume', 'Typeface effects']]) if (!same(a[k], b[k])) return t;
+  if (!same(a.piece, b.piece)) {         // the word: what was typed, which letter was drawn, its material (five steps called Lettering said nothing)
+    const x = a.piece || {}, y = b.piece || {}, n = L => (L ? (L.strokes || []).length + (L.paths || []).length : 0), Lx = x.letters || [], Ly = y.letters || [];
+    if (x.text !== y.text) return y.text ? `Typed “${String(y.text).slice(0, 24)}”` : 'Cleared the word';
+    const i = Ly.findIndex((L, k) => n(L) !== n(Lx[k])); if (i >= 0) return `${n(Ly[i]) > n(Lx[i]) ? 'Drew' : 'Erased'} “${Ly[i].ch}”`;
+    if (!same(x.material, y.material)) return 'Material of the word';
+    const mv = Ly.filter((L, k) => Lx[k] && !same([L.x, L.y, L.rot, L.sx, L.sy, L.kern], [Lx[k].x, Lx[k].y, Lx[k].rot, Lx[k].sx, Lx[k].sy, Lx[k].kern])); if (mv.length && x.spacing === y.spacing) return mv.length === 1 ? `Moved “${mv[0].ch}”` : 'Moved letters';
+    return x.spacing !== y.spacing ? 'Spacing of the word' : x.family !== y.family ? 'Guide font' : 'Lettering';
+  }
+  for (const [k, t] of [['scene3d', '3D scene'], ['style', 'Typeface style'], ['metrics', 'Font lines'], ['brushes', 'Brush'], ['name', 'Project name'], ['fx', 'Typeface effects'], ['volume', 'Typeface effects']]) if (!same(a[k], b[k])) return t;
   return 'Change';
 }
 // the names of the steps back from now (list: states, the nearest first; the first is now), or forward; of big work as many as
