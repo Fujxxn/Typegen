@@ -7,13 +7,23 @@
 
 /* ----- pen and node editing ----- */
 
+// what an outline was begun from: the steps its points took (histN), a vector shape as it was. One let go before it is an
+// outline (Esc after a point or two) leaves nothing: no steps that undo nothing, a rectangle still a rectangle
+let penFrom = null;
 function finishPen() {
   if (!penPath) return;
-  const g = G(), pt = penPath, tol = 2 / view.z;
+  const g = G(), pt = penPath, tol = 2 / view.z, from = penFrom;
+  penFrom = null;
   penPath = null;
   pt.nodes = pt.nodes.filter((n, i) => !i || Math.hypot(n.x - pt.nodes[i - 1].x, n.y - pt.nodes[i - 1].y) > tol);
   if (pt.nodes.length >= 3) pt.closed = true; else g.paths = g.paths.filter(q => q !== pt);
   glyphChanged();
+  if (pt.closed || !from) return;
+  const { steps, vec, was } = from, n = steps.length;
+  if (steps[n - 1] !== histN || histN - steps[0] + 1 !== n || hist.length < n) return;      // (something else was done in between)
+  if (vec) { for (const k of Object.keys(vec)) delete vec[k]; Object.assign(vec, was); VEC_INK.delete(vec); }
+  hist.length -= n; if (n === 1) redoBack();
+  syncUndo(); draw();
 }
 
 function hitNode(p) {
@@ -481,9 +491,9 @@ cv.addEventListener('pointerdown', e => {
     if (s && s.kind === 'text' && cornerAt(p, s) >= 0 && mediaDown(p, e)) return;
     return textDown(p);
   }
-  if (designing() && !['move', 'eraser', 'node'].includes(tool)) {      // with a picture selected: the drawing layer above it; on an artboard: one of its layers
-    inkForDrawing(tool === 'width' ? null : p);
-    if (tool !== 'width' && typeof inkForBoard === 'function' && !vecInk()) inkForBoard(p);
+  if (designing() && !['move', 'eraser', 'node', 'width'].includes(tool)) {      // with a picture selected: the drawing layer above it; on an artboard: one of its layers (Thickness draws nothing: no new layer for it)
+    inkForDrawing(p);
+    if (typeof inkForBoard === 'function' && !vecInk()) inkForBoard(p);
     g = G();
   }
   if (designing() && tool !== 'move' && !designCanDraw()) return;                  // a locked or hidden layer takes no ink
@@ -539,8 +549,10 @@ cv.addEventListener('pointerdown', e => {
       break;
     }
     case 'pen': {
-      const q = e.shiftKey ? snapHalf(p) : p;
+      const q = e.shiftKey ? snapHalf(p) : p, vec = !penPath && vecInkLayer();
       checkpoint();
+      if (!penPath) penFrom = { steps: [], vec, was: vec && { ...vec } };
+      if (penFrom) penFrom.steps.push(histN);
       if (penPath && penPath.nodes.length >= 3 && Math.hypot(p.x - penPath.nodes[0].x, p.y - penPath.nodes[0].y) < 9 / view.z) {
         penPath.closed = true;           // clicked the first point: close the shape
         penPath = null;

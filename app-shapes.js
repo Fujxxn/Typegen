@@ -200,7 +200,7 @@ function shpNewMove(p, e) {
   draw();
 }
 const shpNewBox = d => ({ x: Math.min(d.at[0], d.to[0]), y: Math.min(d.at[1], d.to[1]), w: Math.abs(d.to[0] - d.at[0]), h: Math.abs(d.to[1] - d.at[1]) });
-function shpNewEnd(d) { const b = shpNewBox(d), small = b.w * view.z < 6 || b.h * view.z < 6; newShapeLayer(small ? null : b, small ? d.at : null); }
+function shpNewEnd(d) { const b = shpNewBox(d), small = b.w * view.z < 6 || b.h * view.z < 6; if (small && textPress.n > 1) return draw(); /* (the second press of a double-click: one shape, not two in one place) */ newShapeLayer(small ? null : b, small ? d.at : null); }
 
 /* ---------------- on screen: the handles, a hovered handle's hint, the drag's guides and readout ---------------- */
 function shpOverlay() {
