@@ -385,6 +385,7 @@ function letteringKey(e, k) {
   const mod = e.ctrlKey || e.metaKey, L = selL && piece().letters.includes(selL) ? selL : null;
   if (k === 'tab') { e.preventDefault(); return true; }
   if (mod && k === 'c') { e.preventDefault(); if (L) { letterClip = cloneInk(L); toast('Drawing copied'); } return true; }
+  if (mod && k === 'x' && !e.shiftKey && !e.altKey) { e.preventDefault(); if (L && (L.strokes.length || L.paths.length)) { letterClip = cloneInk(L); clearLetter(L); toast('Drawing cut'); } return true; }      // (the font's cut went to its own clipboard: Ctrl V put an older drawing down)
   if (mod && k === 'v') { e.preventDefault(); if (L && letterClip) { checkpoint(); copyDrawing(letterClip, L); pieceChanged(L); } return true; }
   if (mod) return false;
   const arrows = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
@@ -465,7 +466,7 @@ $('#wordIn').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.
 const gesture = el => { if (!el._g) { el._g = true; checkpoint(); } };
 // a slider let go: the keyboard is the canvas's again. One moved with the arrow keys keeps it: the second press moved the drawing
 const letGo = el => { if (!kbdMode()) el.blur(); };
-const gestureEnd = el => { el._g = false; letGo(el); };
+const gestureEnd = el => { if (el._g && hist.length && hist[hist.length - 1] === serialize()) stepBack(); el._g = false; letGo(el); };      // (back where it was: no step)
 $('#wordSpacing').addEventListener('input', e => { gesture(e.target); piece().spacing = +e.target.value; layoutPiece(); pieceChanged(); });
 $('#wordSpacing').addEventListener('change', e => gestureEnd(e.target));
 $('#wordFamily').addEventListener('change', e => {
