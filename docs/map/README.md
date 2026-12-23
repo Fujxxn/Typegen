@@ -192,6 +192,10 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-shapebuild.js` | 279 | [app-shapebuild.md](app-shapebuild.md) | Typegen app: the Shape Builder tool (Illustrator's Shift M), design mode, in the Shape layer button's list (Shift U steps to it). It works … |
 | `app-smart.js` | 654 | [app-smart.md](app-smart.md) | Typegen app: smart objects (design mode). A layer (kind 'smart', a box layer) that shows a whole design of its own; its copies share it, an… |
 | `app-modeldl.js` | 70 | [app-modeldl.md](app-modeldl.md) | Typegen: the model card. What is happening to a picture model (vision.js, TGVision.jobs) is shown at the foot of the canvas, in every mode:… |
+| `app-skins.js` | 196 | [app-skins.md](app-skins.md) | Typegen app: skins and playful touches: the settings they share, the lettering drawn for them, their sounds, and Edit › Preferences › Skins… |
+| `app-drive.js` | 323 | [app-drive.md](app-drive.md) | Typegen app: Drive: exporting as a stick of drives. Shares one scope with the other app files (see app.js). - the drive itself, drawn here … |
+| `app-deck.js` | 196 | [app-deck.md](app-deck.md) | Typegen app: the Command deck (F4, Window › Command deck, the mark at the left of the menu bar): the app's places on a tilted board of tile… |
+| `app-touches.js` | 110 | [app-touches.md](app-touches.md) | Typegen app: playful touches: small things that answer an ordinary action, each over in less than 400 ms of movement, none of them in the w… |
 | `app-boot.js` | 55 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 125 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
 | `ribwork-loop.js` | 848 | [ribwork-loop.md](ribwork-loop.md) | ribwork-loop.js: a working copy of ribwork.js (Ribwork's model) whose 3D model is being matched to OUR loop reference (references/rib/rib-r… _(not in index.html)_ |
@@ -1479,6 +1483,38 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-modeldl.js
 
 - 7–70  the model card  _(64 lines)_
+
+### app-skins.js
+
+- 10–35  the settings  _(26 lines)_
+- 36–94  drawn lettering  _(59 lines)_
+- 95–115  sounds (off until asked for)  _(21 lines)_
+- 116–138  arrows between things that are not in a row  _(23 lines)_
+- 139–196  Edit › Preferences › Skins  _(58 lines)_
+
+### app-drive.js
+
+- 13–125  the drive, drawn  _(113 lines)_
+  - 86–125  the design as a die-cut sticker  _(40 lines)_
+- 126–171  the picture of what is exported  _(46 lines)_
+- 172–257  the rack: what can be exported  _(86 lines)_
+- 258–323  a file being written  _(66 lines)_
+  - 299–323  the file is there  _(25 lines)_
+
+### app-deck.js
+
+- 10–74  the places  _(65 lines)_
+  - 47–74  pictures of the work on the tiles  _(28 lines)_
+- 75–122  the board, drawn  _(48 lines)_
+- 123–196  opening, moving, leaving  _(74 lines)_
+
+### app-touches.js
+
+  - 23–48  a picture is stuck down  _(26 lines)_
+  - 49–66  a snapshot into its slot  _(18 lines)_
+  - 67–87  a layer is locked  _(21 lines)_
+  - 88–104  undo, undo, undo  _(17 lines)_
+  - 105–110  what a saved project weighs  _(6 lines)_
 
 ### app-boot.js
 
