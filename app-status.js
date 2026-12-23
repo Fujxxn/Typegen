@@ -168,9 +168,10 @@ function sizePillPlace(o, cx, top, more = '') {
   szMore.hidden = !more;
   syncSizeField();
   szEl.hidden = false;
-  const r = cv.getBoundingClientRect(), w = szEl.offsetWidth, h = szEl.offsetHeight, lo = ui.rulers ? RULER + 4 : 4;
-  szEl.style.left = Math.round(r.left + clamp(cx - w / 2, lo, Math.max(lo, r.width - w - 4))) + 'px';
-  szEl.style.top = Math.round(r.top + clamp(top, lo, Math.max(lo, r.height - h - 4))) + 'px';
+  // (inside the canvas that shows: not under the status bar or a column, where half of it was cut off)
+  const r = cv.getBoundingClientRect(), w = szEl.offsetWidth, h = szEl.offsetHeight, s = insets(), x0 = s.l - 8 + (ui.rulers ? RULER : 0), y0 = s.t - 12;
+  szEl.style.left = Math.round(r.left + clamp(cx - w / 2, x0, Math.max(x0, r.width - s.r + 8 - w))) + 'px';
+  szEl.style.top = Math.round(r.top + clamp(top, y0, Math.max(y0, r.height - s.b + 12 - h))) + 'px';
   szPlaced = true;
   return true;
 }
@@ -253,6 +254,8 @@ szCorner.addEventListener('pointerdown', e => {
   };
   document.addEventListener('pointerup', up, true);
 });
+// the right button does what a click does: a number is typed, the rest opens the sizes (nothing happened)
+szEl.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); if (szIns.includes(e.target)) e.target.focus(); else if (!justClosed('size')) szMenu(); });
 szCorner.addEventListener('click', e => { if (!e.detail) { if (!pop.hidden && popOwner === 'size') closePop(); else szMenu(); } });      // (from the keyboard)
 // force: write the numbers even into the one being typed in (after Enter / Esc)
 function syncSizeField(force) {
