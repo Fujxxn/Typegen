@@ -888,6 +888,14 @@
         ck(!localStorage.getItem(BIG_KEY) && JSON.parse(localStorage.getItem(LS_KEY)).name === 'Big one' && !await mediaStore('readonly', s2 => s2.get(BIG_ID)), 'the big copy stays when the work fits again'); otherWork = null; }
       if (bad.length) { window.__first = 'filesafe: ' + bad.join(' | '); throw new Error(window.__first); }
       res.ok = true; done();
+    } else if (scene === 'pvworker') {
+      // the brush pictures made at idle are made in the worker (app-pvwork.js), the same as on the page: what it is sent of the
+      // app's own code once named something it was not sent, and every picture was made on the page, seconds of standstill
+      const b = font.brushes.find(x => x.id === 'cybersigil'), keep = new Map(sigilSamples), got = [];
+      for (const st of ['off', 'new']) { sigilSamples.clear(); for (const k of Object.keys(pvLoad())) delete pvLoad()[k]; pvwState = st; await pvOffload(() => sigilPreviewD(b, 'blade', ''), { text: true }); got.push(sigilPreviewD(b, 'blade', '')); }
+      const i = pvwInfo(); sigilSamples.clear(); for (const [k, v] of keep) sigilSamples.set(k, v);
+      if (i.state !== 'on' || i.worker !== 1 || i.failed || got[0] !== got[1] || !got[0]) { window.__first = 'pvworker: ' + JSON.stringify({ ...i, same: got[0] === got[1], len: got.map(d => d && d.length) }); throw new Error(window.__first); }
+      res.ok = true; done();
     } else if (scene === 'pixsel-object') {
       // Object selection and Select subject (app-select.js) with the stub models: a click, a hover, a box, a lasso, adding; on a
       // flipped picture, and on all layers

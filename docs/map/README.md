@@ -141,7 +141,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-stack-thumbs.js` | 245 | [app-stack-thumbs.md](app-stack-thumbs.md) | Typegen app: Add modifier's moving previews (app-stack.js's wide menu). Hovering a tile shows a small card at the pointer, following it (a … |
 | `app-essentials.js` | 486 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
 | `app-pick.js` | 224 | [app-pick.md](app-pick.md) | Typegen app: picking layers by their pixels with the Move tool in design mode. Shares one scope with the other app files (classic scripts, … |
-| `app-frame3d.js` | 675 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
+| `app-frame3d.js` | 686 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
 | `app-frame3d-edit.js` | 688 | [app-frame3d-edit.md](app-frame3d-edit.md) | Typegen app: working inside a 3D frame (app-frame3d.js holds the layer and its drawing). Move / Rotate / Scale with Blender's behaviour: Sh… |
 | `app-frame3d-select.js` | 93 | [app-frame3d-select.md](app-frame3d-select.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): box select and the pivot point, as Blender's. Drag from empty space (or B, then… |
 | `app-frame3d-guides.js` | 52 | [app-frame3d-guides.md](app-frame3d-guides.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): the axis a Move / Rotate / Scale is locked to, drawn as a solid line in Blender… |
@@ -1106,13 +1106,13 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 7–20  plugins  _(14 lines)_
 - 21–147  the layer  _(127 lines)_
-- 148–235  drawing  _(88 lines)_
-  - 169–235  settling (the Rendered look)  _(67 lines)_
-- 236–675  working inside a frame  _(440 lines)_
-  - 348–514  fit to view, locked  _(167 lines)_
-  - 515–537  selecting  _(23 lines)_
-  - 538–574  keys  _(37 lines)_
-  - 575–675  adding, duplicating, deleting  _(101 lines)_
+- 148–246  drawing  _(99 lines)_
+  - 180–246  settling (the Rendered look)  _(67 lines)_
+- 247–686  working inside a frame  _(440 lines)_
+  - 359–525  fit to view, locked  _(167 lines)_
+  - 526–548  selecting  _(23 lines)_
+  - 549–585  keys  _(37 lines)_
+  - 586–686  adding, duplicating, deleting  _(101 lines)_
 
 ### app-frame3d-edit.js
 
