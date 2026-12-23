@@ -192,7 +192,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-shapebuild.js` | 279 | [app-shapebuild.md](app-shapebuild.md) | Typegen app: the Shape Builder tool (Illustrator's Shift M), design mode, in the Shape layer button's list (Shift U steps to it). It works … |
 | `app-smart.js` | 654 | [app-smart.md](app-smart.md) | Typegen app: smart objects (design mode). A layer (kind 'smart', a box layer) that shows a whole design of its own; its copies share it, an… |
 | `app-modeldl.js` | 70 | [app-modeldl.md](app-modeldl.md) | Typegen: the model card. What is happening to a picture model (vision.js, TGVision.jobs) is shown at the foot of the canvas, in every mode:… |
-| `app-skins.js` | 292 | [app-skins.md](app-skins.md) | Typegen app: skins and playful touches: the settings they share, the lettering drawn for them, their sounds, and Edit › Preferences › Skins… |
+| `app-skins.js` | 293 | [app-skins.md](app-skins.md) | Typegen app: skins and playful touches: the settings they share, the lettering drawn for them, their sounds, and Edit › Preferences › Skins… |
 | `app-drive.js` | 272 | [app-drive.md](app-drive.md) | Typegen app: Drive: exporting as a stick of drives. Shares one scope with the other app files (see app.js). - the drive itself, drawn here … |
 | `app-deck.js` | 196 | [app-deck.md](app-deck.md) | Typegen app: the Command deck (F4, Window › Command deck, the mark at the left of the menu bar): the app's places on a tilted board of tile… |
 | `app-cartridges.js` | 111 | [app-cartridges.md](app-cartridges.md) | Typegen app: File › Restore snapshot as a rack of cartridges: each snapshot in the plastic of the mode it was taken in, with its own pictur… |
@@ -1490,12 +1490,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-skins.js
 
-- 12–38  the settings  _(27 lines)_
-- 39–97  drawn lettering  _(59 lines)_
-- 98–189  the kit: parts any window can use  _(92 lines)_
-- 190–210  sounds (off until asked for)  _(21 lines)_
-- 211–233  arrows between things that are not in a row  _(23 lines)_
-- 234–292  Edit › Preferences › Skins  _(59 lines)_
+- 12–39  the settings  _(28 lines)_
+- 40–98  drawn lettering  _(59 lines)_
+- 99–190  the kit: parts any window can use  _(92 lines)_
+- 191–211  sounds (off until asked for)  _(21 lines)_
+- 212–234  arrows between things that are not in a row  _(23 lines)_
+- 235–293  Edit › Preferences › Skins  _(59 lines)_
 
 ### app-drive.js
 
