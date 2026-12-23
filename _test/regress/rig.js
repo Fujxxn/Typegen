@@ -796,8 +796,11 @@
         need(f.glyphs[0x1f600], 'a glyph past U+FFFF was dropped');
         await T.openProject(txt); await wait(80); checkpoint(); T.undo(); need(font.glyphs[0x1f600] && font.design.boards.length === 205, 'undo dropped content'); }
       { const set0 = Storage.prototype.setItem; Storage.prototype.setItem = function () { throw new DOMException('full', 'QuotaExceededError'); };
-        let r; try { r = T.saveNow(); } finally { Storage.prototype.setItem = set0; }
-        need(r === false, 'a failed autosave reported as ' + r); need(T.saveNow() === true, 'a good autosave reported as false'); }
+        // (null while the bigger store is tried, then false: nothing can be marked as kept there either. The work kept before stays)
+        const old = localStorage.getItem(LS_KEY); let r, refuse = true;
+        Storage.prototype.setItem = function (k, v) { if (refuse && !(k === LS_KEY && v === old)) throw new DOMException('full', 'QuotaExceededError'); return set0.call(this, k, v); };
+        try { for (let i = 0; i < 100 && (r = T.saveNow()) === null; i++) await wait(50); await until(() => !BIG.busy, 4000, 'the bigger store is still at it'); } finally { refuse = false; Storage.prototype.setItem = set0; }
+        need(r === false, 'a failed autosave reported as ' + r); need(localStorage.getItem(LS_KEY) === old, 'a failed autosave took the work kept before with it'); need(T.saveNow() === true, 'a good autosave reported as false'); }
       { const pic = await new Promise(r2 => { const c = document.createElement('canvas'); c.width = 40; c.height = 30; c.getContext('2d').fillRect(0, 0, 40, 30); c.toBlob(b => r2(new File([b], 'late.png', { type: 'image/png' }))); });
         const other = JSON.stringify({ app: 'typegen', version: 1, name: 'other', brushes: T.font.brushes, brushVersion: 42, wildBrush: 1, mode: 'design', glyphs: {}, design: { active: 'SO', bg: '#ffffff', layers: [{ id: 'SO', kind: 'ink', name: 'L', visible: true, locked: false, opacity: 1, paths: [], strokes: [] }] } });
         const d0 = decodeMedia; decodeMedia = async (...a) => { const e = await d0(...a); await T.openProject(other); return e; };
