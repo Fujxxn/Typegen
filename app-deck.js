@@ -64,7 +64,7 @@ function deckBoards(box) {                           // the artboards as they li
   box.append(skEl('i', { className: 'dk-map' }, `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${svg}</svg>`));
 }
 function deckLetters(box) {                          // letters of the font in hexagons
-  const has = Object.keys(font.glyphs).map(Number).filter(cp => !isEmpty(font.glyphs[cp])), cps = [...new Set([curCp, ...has])].filter(cp => has.includes(cp)).slice(0, 8), W = 176, H = 100, r = 24, k = r * 1.05 / rows();
+  const has = Object.keys(font.glyphs).map(Number).filter(cp => !isEmpty(font.glyphs[cp])), cps = [...new Set([curCp, ...has])].filter(cp => has.includes(cp)).slice(0, 8), W = 176, H = 100, r = 24, k = r * 1.4 / rows();
   const H8 = deckHexes(30, 27, r, 8, 4).slice(0, 7), svg = H8.map((d, i) => {
     const [x, y] = [30 + (i % 4) * r * 1.86 + (Math.floor(i / 4) % 2) * r * 0.93, 27 + Math.floor(i / 4) * r * 1.62], cp = cps[i], g = cp != null && font.glyphs[cp];
     return `<path d="${d}" fill="currentColor" fill-opacity="${g ? 0.42 : 0.2}" stroke="none"/>` + (g ? `<path transform="translate(${(x - g.adv * font.style.width * k / 2).toFixed(2)} ${(y - rows() * k / 2 + font.metrics.ascent * k).toFixed(2)}) scale(${k.toFixed(4)}) ${svgGlyphTf()}" d="${gpath(cp).d}" fill="#d9dbe1" fill-rule="nonzero" stroke="none"/>` : '');
@@ -94,7 +94,7 @@ function deckTile(t) {
   b.title = s.alert ? s.alert[0].toUpperCase() + s.alert.slice(1) : '';
   const barW = t.short ? 148 : w, bh = t.big ? 24 : 21, slope = t.hue && !t.short ? `M0 ${h - bh - 2}H${w}V${h}H0Z` : '';
   b.innerHTML = `<svg class="dk-shape" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><path class="dk-glow" d="${d}"/><path class="dk-rim" d="${d}"/><path class="dk-face" d="${d}"/>
-      <g clip-path="path('${d}')" style="clip-path:path('${d}')">${t.pale ? `<path class="dk-hatch" d="${Array.from({ length: 60 }, (_, i) => `M${i * 7 - 40} ${h - 44}l-26 30`).join('')}"/>` : `<path class="dk-lines" d="${Array.from({ length: 5 }, (_, i) => `M${w * 0.5} ${h * 0.42 + i * 6}h${w * (0.42 - (i % 3) * 0.06)}`).join('')}M${w * 0.78} 0v${h}"/>`}
+      <clipPath id="dkc-${t.id}"><path d="${d}"/></clipPath><g clip-path="url(#dkc-${t.id})">${t.pale ? `<path class="dk-hatch" d="${Array.from({ length: 60 }, (_, i) => `M${i * 7 - 40} ${h - 44}l-26 30`).join('')}"/>` : `<path class="dk-lines" d="${Array.from({ length: 5 }, (_, i) => `M${w * 0.5} ${h * 0.42 + i * 6}h${w * (0.42 - (i % 3) * 0.06)}`).join('')}M${w * 0.78} 0v${h}"/>`}
       ${t.top ? `<rect class="dk-bar" width="${w}" height="5"/>` : ''}${slope ? `<path class="dk-bar" d="${slope}"/>${t.id === 'design' ? `<path d="M${w - 40} ${h - 23}h40v23h-40z" fill="#1c1e22"/><path class="dk-bar" d="M${w - 34} ${h - 21}h34v4h-34zM${w - 34} ${h - 13}h34v4h-34zM${w - 34} ${h - 5}h26v4h-26z"/>` : `<path d="M${w - 22} ${h}l22-19v6l-15 13z" fill="#1c1e22"/>`}` : t.short ? `<rect class="dk-bar" x="16" y="${h - 36}" width="${barW}" height="${bh}"/>` : ''}<path class="dk-on" d="${d}"/></g></svg>
     ${art ? `<i class="dk-art"><svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${art}</svg></i>` : ''}<i class="dk-pics"></i>
     ${t.tag ? `<em>${t.tag}</em>` : ''}<span class="dk-num">${skEsc(s.num || '')}</span><span class="dk-note">${skEsc(s.note || '')}</span>

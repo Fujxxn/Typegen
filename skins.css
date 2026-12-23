@@ -1,11 +1,35 @@
 /* Typegen: skins and playful touches (app-skins.js, app-drive.js, app-deck.js, app-touches.js). Loaded after styles.css.
    Nothing here moves or resizes a control of the app: colours, light and shapes drawn behind them. */
 
+/* ---------------- the kit (what each is for: app-skins.js, "the kit") ---------------- */
+:where(body.sk-drive), [data-plastic] { --pl: #c00f24; --pl-lit: #ff4a5a; --pl-low: #7d0716; --pl-ink: #fff; --pl-mark: #ff5c6b; }
+[data-plastic="blue"] { --pl: #1350d6; --pl-lit: #5c97ff; --pl-low: #092e86; --pl-ink: #fff; --pl-mark: #6ba1ff; }
+[data-plastic="green"] { --pl: #18b42e; --pl-lit: #b8ff6a; --pl-low: #12a026; --pl-ink: #03190a; --pl-mark: #42e257; }
+[data-plastic="yellow"] { --pl: #e2ba08; --pl-lit: #fff6a0; --pl-low: #c19c04; --pl-ink: #1f1800; --pl-mark: #ffd92e; }
+[data-plastic="orange"] { --pl: #ee7a12; --pl-lit: #ffd9a0; --pl-low: #d06205; --pl-ink: #1d0d00; --pl-mark: #ff9d45; }
+[data-plastic="violet"] { --pl: #6b2ad0; --pl-lit: #b58aff; --pl-low: #42168a; --pl-ink: #fff; --pl-mark: #b083ff; }
+[data-plastic="smoke"] { --pl: #4c505c; --pl-lit: #aab0bf; --pl-low: #2f323b; --pl-ink: #fff; --pl-mark: #b9bfcd; }
+.sk-shell { color: var(--pl-ink); background: linear-gradient(var(--pl-lit) 0 1px, var(--pl) 1px 60%, var(--pl-low)); }
+.sk-window { color: #fff; background: linear-gradient(#25222a, #17151a 45%, #0e0c10); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2); }
+.sk-window.on { background: linear-gradient(color-mix(in srgb, var(--pl, #2f97ff) 34%, #1c1920), color-mix(in srgb, var(--pl, #2f97ff) 18%, #0c0b0e)); box-shadow: inset 0 0 0 1px var(--pl-mark, #6ba1ff), inset 3px 0 0 var(--pl-mark, #6ba1ff); }
+.sk-round { border: 0; border-radius: 50%; color: #fff; font-weight: 700; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.45);
+  background: radial-gradient(ellipse 80% 46% at 50% 20%, rgba(255, 255, 255, 0.5), transparent), linear-gradient(color-mix(in srgb, var(--ki, #1746e8) 60%, #000), var(--ki, #1746e8) 48%, color-mix(in srgb, var(--ki, #1746e8) 70%, #000)); box-shadow: inset 0 -2px 5px rgba(0, 0, 0, 0.35), 0 0 0 3px #15121a, 0 0 0 4px rgba(255, 255, 255, 0.28); }
+.sk-round:hover { filter: brightness(1.3); }
+.sk-led { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #9a95a0, #4b4752 60%); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.5); }
+.sk-led.on, .sk-led.busy { background: radial-gradient(circle at 35% 30%, #e9ffe9, #45f06a 50%); box-shadow: 0 0 6px #45f06a; } .sk-led.busy { animation: sk-led 0.62s steps(2, jump-none) infinite; } .sk-led.warn { background: radial-gradient(circle at 35% 30%, #fff0e6, #ff5a1c 50%); box-shadow: 0 0 6px #ff5a1c; }
+@keyframes sk-led { to { opacity: 0.25; } }
+.sk-tile { color: #fff; background: linear-gradient(0deg, var(--dk-hue, #2f97ff) 0 3px, transparent 3px), #282b31; }
+.sk-tile:hover { background: linear-gradient(0deg, var(--dk-hue, #2f97ff) 0 5px, transparent 5px), #363a43; }
+.sk-tile.on { background: linear-gradient(0deg, var(--dk-hue, #2f97ff) 0 5px, transparent 5px), #2f3440; box-shadow: 0 0 0 1px #fff, 0 0 10px rgba(190, 225, 255, 0.55); }
+.sk-news { display: inline-block; flex: none; width: 9px; height: 9px; rotate: 45deg; background: #ff5a1c; border: 1px solid #ffb08c; box-shadow: 0 0 6px #ff5a1c; }
+.sk-cart { display: block; stroke: none; stroke-width: 1; stroke-linecap: butt; stroke-linejoin: miter; overflow: visible; } .sk-cart text { font-family: Inter, "Segoe UI", system-ui, sans-serif; stroke: none; }
+@media (prefers-reduced-motion: reduce) { .sk-led { animation: none !important; } }
+
 /* ---------------- Drive: the stick ---------------- */
 .dv { position: relative; display: block; aspect-ratio: 1060 / 360; container-type: inline-size; }
 .dv-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; stroke: none; stroke-width: 1; stroke-linecap: butt; stroke-linejoin: miter; }
 .dv-svg text, .dv-tag text { font-family: Inter, "Segoe UI", system-ui, sans-serif; stroke: none; }
-.dv-sticker { position: absolute; left: 52.5%; top: 7%; width: 30%; height: auto; filter: drop-shadow(0 0.4cqw 0.5cqw rgba(0, 0, 0, 0.6)); pointer-events: none; }
+.dv-sticker { position: absolute; left: 57.4%; top: 13%; width: 26%; height: auto; filter: drop-shadow(0 0.4cqw 0.5cqw rgba(0, 0, 0, 0.6)); pointer-events: none; }
 .dv-key { position: absolute; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; color: #fff; font-size: 3.2cqw; font-weight: 700; line-height: 1; letter-spacing: -0.02em; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.45);
   background: radial-gradient(ellipse 80% 46% at 50% 20%, rgba(255, 255, 255, 0.5), transparent), linear-gradient(color-mix(in srgb, var(--ki) 60%, #000), var(--ki) 48%, color-mix(in srgb, var(--ki) 70%, #000)); box-shadow: inset 0 -0.5cqw 1cqw rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
 
@@ -149,7 +173,7 @@
 .tp-peel canvas { width: 100%; height: 100%; display: block; }
 .tp-peel.square canvas { animation: tp-lie 0.3s ease-in both; }
 /* (the corner that is still up: the sticker's grey back, folded over) */
-.tp-peel i { position: absolute; right: 0; bottom: 0; width: 38%; height: 38%; transform-origin: 100% 100%; background: linear-gradient(135deg, #b9bac0 0 38%, #f8f8fa 47%, #cfd0d6 50%, transparent 50.500%); animation: tp-curl 0.3s ease-in both; }
+.tp-peel i { position: absolute; right: 0; bottom: 0; width: 38%; height: 38%; transform-origin: 100% 100%; clip-path: polygon(0 0, 100% 0, 0 100%); background: linear-gradient(to bottom right, #b4b5bb, #c6c7cc 34%, #fafafc 45%, #cfd0d6 50%); animation: tp-curl 0.3s ease-in both; }
 @keyframes tp-stick { from { transform: scale(1.1) rotate(-4deg); } 72% { transform: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.4)); opacity: 1; } to { transform: none; opacity: 0; filter: none; } }
 @keyframes tp-lie { from { clip-path: polygon(0 0, 100% 0, 100% 62%, 62% 100%, 0 100%); } to { clip-path: polygon(0 0, 100% 0, 100% 100%, 100% 100%, 0 100%); } }
 @keyframes tp-curl { from { scale: 1; } to { scale: 0; } }
@@ -196,12 +220,6 @@
 /* ---------------- the windows' skins ----------------
    body.sk-drive (data-plastic) and body.sk-deck: colours and backgrounds only. Marks that are box-shadows (where a dragged row
    goes, the window in use) and the state of a row (hidden, clipped, found) stay as they are: stripes here are backgrounds. */
-body.sk-drive { --pl: #c00f24; --pl-lit: #ff4a5a; --pl-low: #7d0716; --pl-ink: #fff; --pl-mark: #ff5c6b; }
-body.sk-drive[data-plastic="blue"] { --pl: #1350d6; --pl-lit: #5c97ff; --pl-low: #092e86; --pl-mark: #6ba1ff; }
-body.sk-drive[data-plastic="green"] { --pl: #18b42e; --pl-lit: #b8ff6a; --pl-low: #12a026; --pl-ink: #03190a; --pl-mark: #42e257; }
-body.sk-drive[data-plastic="yellow"] { --pl: #e2ba08; --pl-lit: #fff6a0; --pl-low: #c19c04; --pl-ink: #1f1800; --pl-mark: #ffd92e; }
-body.sk-drive[data-plastic="violet"] { --pl: #6b2ad0; --pl-lit: #b58aff; --pl-low: #42168a; --pl-mark: #b083ff; }
-body.sk-drive[data-plastic="smoke"] { --pl: #4c505c; --pl-lit: #aab0bf; --pl-low: #2f323b; --pl-mark: #b9bfcd; }
 .sk-drive :is(.panel, #toolbar) { --panel: #18161b; --canvas: #0c0b0e; --field: #0f0e12; --panel-2: #302c36; --border: #37333d; --line: rgba(255, 255, 255, 0.12); --muted: rgba(255, 255, 255, 0.66); }
 .sk-drive .panel { background: var(--panel); }
 .sk-drive .panel > .panel-head, .sk-drive .panel.tabbed > .panel-head { --text: var(--pl-ink); --muted: var(--pl-ink); --accent: var(--pl-ink); color: var(--pl-ink);

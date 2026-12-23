@@ -1,5 +1,6 @@
 /* Typegen app: skins and playful touches: the settings they share, the lettering drawn for them, their sounds, and
    Edit › Preferences › Skins. Shares one scope with the other app files: classic scripts, loaded in order by index.html.
+     here             the kit: the parts the skins are made of, for any window (see "the kit")
      app-drive.js     Drive: exporting as a stick of drives
      app-deck.js      Command deck: the app's places on a board of tiles (F4)
      app-touches.js   the small things that answer an ordinary action
@@ -31,6 +32,7 @@ function skSet(k, v) {
   SK[k] = v;
   if (!skRegress) try { localStorage.setItem(SK_KEY, JSON.stringify(SK)); } catch (e) { /* storage off */ }
   skDress(); skPrefs();
+  if (k === 'panels' || k === 'plastic') dispatchEvent(new Event('skinchange'));
 }
 
 /* ---------------- drawn lettering ---------------- */
@@ -92,6 +94,97 @@ function skCells(name, x, y, s, n = 21) {
   return d + box(0, 0) + box(n - 7, 0) + box(0, n - 7);
 }
 
+/* ---------------- the kit: parts any window can use ---------------- */
+/* What the skins are made of, for every other file. Pictures come as SVG strings or canvases, the rest is a class in skins.css
+   ("the kit") put on an element of your own, so its size, place, name and keys stay yours.
+     data-plastic="red | blue | green | yellow | violet | smoke | orange" on an element (or one round it): its plastic, as CSS
+                     variables --pl (body), --pl-lit, --pl-low, --pl-ink (words on it, 4.5:1), --pl-mark (a line on black)
+     .sk-shell       a glossy plastic face in that plastic (a header, a cartridge)
+     .sk-window      the black label window under words and figures; .sk-window.on: the one in hand, its edge lit in the plastic
+     .sk-round       a round button (--ki: its colour)
+     skLed(state)    a lamp: '' dark, 'on', 'busy' (blinks), 'warn'
+     .sk-tile        a dark tile with a bar along its foot (--dk-hue: blue #2f97ff, amber #ffb20f, lime #9bd61a), white rim when
+                     .on, brighter bar under the pointer; .sk-news: the small orange diamond
+     skSticker(canvas, w, h, seed, { m, fit, plain }) → canvas: a picture cut out with a white edge (null: Typegen's own mark)
+     skTag(text, seed) → SVG: a price tag;  skCart({ plastic, seed, label, sub, foot }) → SVG: a cartridge with a label window
+     skType(text, { h, k, r, gap, x, y }) → { d, w }: drawn letters as one path;  skTypeFit(…, width)
+     skBars / skCells(name, x, y, …) → path data that looks like machine codes;  skRand(seed)
+     skArrows(root, event): arrow keys between buttons that are not in a row;  skSound('click' | 'stamp' | 'peel' | 'tick')
+     skStill(): nothing may move;  skOn(k): a touch is wanted;  SK.panels: 'plain' | 'drive' | 'deck'
+     addEventListener('skinchange', …): the skin or plastic changed (for what is drawn on a canvas; CSS needs nothing)
+   In CSS a window's own look is `.sk-drive #p-xyz …` / `.sk-deck #p-xyz …`: colours, backgrounds and shadows only, never a size. */
+let skN = 0;
+// per plastic: the glare, lit, body, shade, foot (almost black), ink of the wordmark
+const SK_PLASTIC = {
+  red: ['#ff8d94', '#ff2a3c', '#e3132a', '#a90a1e', '#2a0308', '#ffe9ea'],
+  blue: ['#9cc4ff', '#2f7bff', '#1355e4', '#0b37a4', '#030c2c', '#e8f0ff'],
+  green: ['#e6ff7a', '#2fe23c', '#14b92a', '#0b7f1c', '#02240a', '#0a2a10'],
+  yellow: ['#fffbc0', '#ffe11f', '#e4bb06', '#9c7c03', '#2a2101', '#33290a'],
+  violet: ['#dcb8ff', '#9a55ff', '#7a30e6', '#501ba3', '#150530', '#f3e9ff'],
+  orange: ['#ffd9a0', '#ff8f1f', '#ee6c06', '#a64604', '#2b1201', '#2e1505'],
+  smoke: ['#eef1f7', '#9aa0ae', '#6d7280', '#454955', '#111218', '#f5f6fa'],
+};
+const skLed = (state = '') => `<i class="sk-led${state ? ' ' + state : ''}" aria-hidden="true"></i>`;
+// a paper price tag: what a file weighs
+function skTag(text, seed = '') {
+  const id = 'dt' + ++skN, t = skTypeFit(text, { h: 40, k: 0.6, r: 9, gap: 8, x: 14, y: 40 }, 168);
+  return `<svg class="dv-tag" stroke="none" viewBox="0 0 196 92" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbfbfb"/><stop offset=".45" stop-color="#d7d8da"/><stop offset=".55" stop-color="#fff"/><stop offset="1" stop-color="#bfc0c4"/></linearGradient></defs>
+    <path d="M2 2H190L194 8V90H6L2 84Z" fill="url(#${id})" stroke="#8b8c92" stroke-width="1"/><path d="${skBars(seed + text, 14, 9, 112, 21)}" fill="#111"/><text x="132" y="17" font-size="8" font-weight="700" fill="#111">TYPEGEN</text><text x="132" y="27" font-size="8" fill="#111">FILE SIZE</text><path d="${t.d}" fill="none" stroke="#0b0b0d" stroke-width="4.600" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+// src: a canvas (what is see-through is cut away), or null: the app's own mark. A white edge, a dark line inside it, a tear
+// (o: m the white edge, fit the room round the picture, plain: no tear)
+function skSticker(src, W, H, seed = '', o = {}) {
+  const c = skEl('canvas', { width: W, height: H }), g = c.getContext('2d'), R = skRand('s' + seed), m = o.m || Math.round(Math.max(6, W / 34));
+  src = src || skMark();
+  const room = 2 * (o.fit || 1.7 * m), k = Math.min((W - room) / src.width, (H - room) / src.height), w = src.width * k, h = src.height * k, x = (W - w) / 2, y = (H - h) / 2;
+  g.imageSmoothingQuality = 'high';
+  const flat = (color, r) => {                       // the outline grown by r, in one colour
+    const f = skEl('canvas', { width: W, height: H }), q = f.getContext('2d'), n = Math.round(clamp(10 + r * 2.2, 14, 96));      // (enough of them that a wide edge is smooth)
+   
+    for (let i = 0; i < n; i++) q.drawImage(src, x + Math.cos(i / n * 6.2832) * r, y + Math.sin(i / n * 6.2832) * r, w, h);
+    for (let i = 0; i < 8 && r > 4; i++) q.drawImage(src, x + Math.cos(i / 8 * 6.2832) * r * 0.5, y + Math.sin(i / 8 * 6.2832) * r * 0.5, w, h);
+    q.globalCompositeOperation = 'source-in'; q.fillStyle = color; q.fillRect(0, 0, W, H);
+    return f;
+  };
+  const edge = flat('#f7f5f6', m * 1.35);
+  g.drawImage(edge, 0, 0); g.drawImage(edge, 0, 0);      // (twice: a soft edge grown is still soft)
+  g.drawImage(flat('#0c0a0e', m * 0.36), 0, 0);
+  g.drawImage(src, x, y, w, h);
+  g.globalCompositeOperation = 'source-atop';
+  const s = g.createLinearGradient(0, 0, W * 0.8, H);
+  s.addColorStop(0, 'rgba(255,255,255,.26)'); s.addColorStop(0.38, 'rgba(255,255,255,.03)'); s.addColorStop(0.5, 'rgba(255,255,255,.16)'); s.addColorStop(0.56, 'rgba(255,255,255,0)'); s.addColorStop(1, 'rgba(30,10,40,.22)');
+  g.fillStyle = s; g.fillRect(0, 0, W, H);
+  if (o.plain) return c;
+  // (a tear across one corner: the paper shows beside the crack)
+  const P = [], x0 = W * (0.8 + R() * 0.08), x1 = W * (0.62 + R() * 0.08), n = 9;
+  for (let i = 0; i <= n; i++) P.push([x0 + (x1 - x0) * i / n + (R() - 0.5) * W * 0.035, H * (0.42 + 0.62 * i / n)]);
+  const line = (dx, lw, color) => { g.beginPath(); P.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0] + dx, p[1])); g.lineWidth = lw; g.strokeStyle = color; g.lineJoin = 'round'; g.stroke(); };
+  line(m * 0.35, m * 0.5, '#fff'); line(0, m * 0.34, '#141018');
+  return c;
+}
+// the app's mark, for a file with nothing to show
+function skMark() {
+  const c = skEl('canvas', { width: 330, height: 200 }), g = c.getContext('2d'), t = skType('Tg', { h: 104, k: 0.95, r: 20, gap: 40, x: 40, y: 48 });
+  g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 34; g.strokeStyle = '#ffd21f'; g.stroke(new Path2D(t.d));
+  g.lineWidth = 8; g.strokeStyle = '#e3132a'; g.stroke(new Path2D(t.d));
+  return c;
+}
+
+// a cartridge, plug down: 200 x 236; the label window is 24..176 x 44..168 (put a picture over it), its words under the picture
+function skCart({ plastic = 'red', seed = '', label = '', sub = '', foot = 'TYPEGEN', height = 26 } = {}) {
+  const id = 'sc' + ++skN, P = SK_PLASTIC[plastic] || SK_PLASTIC.red, t = skTypeFit(label, { h: height, k: 0.6, r: 5, gap: 6, x: 26, y: 178 }, 148), R = skRand('c' + seed);
+  let scr = '';
+  for (let i = 0; i < 12; i++) scr += `M${(10 + R() * 180).toFixed(1)} ${(8 + R() * 190).toFixed(1)}l${(R() * 18 - 9).toFixed(1)} ${(R() * 18 - 9).toFixed(1)}`;
+  const W = foot ? skTypeFit(foot, { h: 10, k: 1.2, r: 3, gap: 5, x: 26, y: 25 }, 104) : { d: '' };
+  return `<svg class="sk-cart" viewBox="0 0 200 236" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">${[[0, 2], [0.03, 1], [0.075, 0], [0.1, 1], [0.2, 2], [0.62, 1], [0.76, 2], [0.88, 3], [0.94, 4], [1, 4]].map(([a, i]) => `<stop offset="${a}" stop-color="${P[i]}"/>`).join('')}</linearGradient><linearGradient id="${id}w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#28232c"/><stop offset=".5" stop-color="#0c0a0e"/><stop offset="1" stop-color="#151218"/></linearGradient></defs>
+    <path d="M36 206H164V228Q164 233 159 233H41Q36 233 36 228Z" fill="#1a1a20"/><path d="${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => `M${43 + i * 11.700} 212h7v19h-7z`).join('')}" fill="#e3bd62"/>
+    <path d="M16 3H146L154 11H184Q197 11 197 24V198Q197 210 185 210H15Q3 210 3 198V16Q3 3 16 3Z" fill="url(#${id})" stroke="${P[4]}" stroke-width="1.500"/><path d="M6 197V17Q6 6 17 6H145L153 14H183Q194 14 194 25" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2"/>
+    <path d="${W.d}" fill="none" stroke="${P[5]}" stroke-width="1.700"/><g><rect x="146" y="22" width="30" height="13" rx="6.500" fill="#08070a"/><circle cx="154" cy="28.500" r="3" fill="#57ff7a"/><circle cx="166" cy="28.500" r="3" fill="#b9b3bf"/></g>
+    <rect x="20" y="42" width="160" height="164" rx="5" fill="url(#${id}w)" stroke="#fff" stroke-opacity=".45" stroke-width="1.500"/>
+    <path d="${t.d}" fill="none" stroke="#fff" stroke-width="${(height / 8.600).toFixed(2)}" stroke-linecap="square"/>${sub ? `<text x="174" y="${178 + height - 1}" text-anchor="end" font-size="12" font-weight="600" fill="#d8d4dc">${skEsc(sub)}</text>` : ''}
+    <path d="${scr}" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width=".9"/></svg>`;
+}
+
 /* ---------------- sounds (off until asked for) ---------------- */
 let skAudio = null;
 function skSound(kind) {
@@ -139,7 +232,7 @@ function skArrows(root, e) {
 /* ---------------- Edit › Preferences › Skins ---------------- */
 // a small picture of each skin, drawn
 function skPic(kind) {
-  const P = DV_PLASTIC[SK.plastic] || DV_PLASTIC.red, w = 132, h = 76, svg = (bg, s) => `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><rect width="${w}" height="${h}" fill="${bg}"/>${s}</svg>`;
+  const P = SK_PLASTIC[SK.plastic] || SK_PLASTIC.red, w = 132, h = 76, svg = (bg, s) => `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><rect width="${w}" height="${h}" fill="${bg}"/>${s}</svg>`;
   const rows = (x, y, f) => [0, 1, 2].map(i => f(x, y + i * 14, i)).join('');
   const drive = (x, y, W, p) => `<g transform="translate(${x} ${y}) scale(${W / DV_W})">${dvStick({ plastic: p, head: 'PNG', seed: 'pic' + p, keys: ['', ''], wide: 280 }).replace(/<svg[^>]*>/, '').replace('</svg>', '')}</g>`;
   switch (kind) {

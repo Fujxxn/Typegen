@@ -10296,7 +10296,7 @@
         await wait(80);
         const kinds = $$('#driveRack .dv').map(e => e.querySelector('.dv-go').getAttribute('aria-label')); need(['PNG', 'SVG', 'PDF', 'JPEG', 'WEBP'].every((k, i) => kinds[i].startsWith(k)), 'the sticks are ' + kinds);
         need($$('#driveRack .dv-sticker').length === 5 && /300 × 240 px/.test($$('#driveRack .dv-key')[0].getAttribute('aria-label')), 'the stick does not say how large the file is: ' + $$('#driveRack .dv-key')[0].getAttribute('aria-label'));
-        const have = [...$$('#driveRack .dv-key')].map(b => b.textContent).join(); need(have === '1×,2×,4×', 'the sizes are ' + have);
+        const have = [...$$('#driveRack .dv-key')].map(b => b.textContent).join(); need(have === '1×,2×,4×', 'the sizes are ' + have); { const foot = [...$$('#driveRack footer button')].map(b => b.textContent); need(new Set(foot).size === foot.length, 'a row twice at its foot: ' + foot); }
         // every row of the plain menu is in it
         const rows = popFlat(modeHook('exportItems')).filter(i => i.run).length, there = $$('#driveRack .dv-key').length + $$('#driveRack .dv').filter(e => !e.querySelector('.dv-key')).length + $$('#driveRack [data-rest]').length; need(there >= rows, `${rows} rows, ${there} in the rack`);
         const r = dvRack.getBoundingClientRect(); need(r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, 'the rack is off the window');
@@ -12631,6 +12631,9 @@
       T.setTool('gradient'); await wait(30); { const g0 = JSON.stringify(GRAD.c); gradEditor(); $$('.gt-presets button')[4].click(); need(JSON.stringify(GRAD.c) !== g0, 'no preset taken'); const b = $('.gt-cancel'); b.focus(); on(b, 'Enter'); need(!gtDlg.open && JSON.stringify(GRAD.c) === g0, 'Enter on Cancel keeps the gradient'); }
       // the tools say their key and what they do; the Export menu has what File has
       for (const b of $$('#toolbar [data-slot], #toolbar [data-tool]').filter(b => b.offsetParent)) need(b.title.split('\n').length >= 2, 'a tool does not say what it does: ' + b.title);
+      // a layer's own menu fits a small screen whole, and nothing in it was lost
+      selectLayer(l.id); layerMenu(300, 300); need(pop.scrollHeight <= pop.clientHeight + 1 && pop.offsetHeight < 640, 'the layer menu is too long: ' + pop.offsetHeight);
+      { const has = popStack[0].el.innerText; for (const t of ['Rename', 'Duplicate', 'Hide', 'Lock', 'Up', 'Down', 'Layer Style…', 'Copy', 'Paste', 'Rasterize', 'Brush shape', 'New', 'Delete']) need(has.includes(t), 'the layer menu has no ' + t); } closePop();
       need(['JPEG', 'WebP', 'Copy picture'].every(n => modeHook('exportItems').some(i => i.label === n)), 'the Export menu has no JPEG, WebP or Copy picture');
       T.setTool('move');
     } else if (scene === 'firstuse') {

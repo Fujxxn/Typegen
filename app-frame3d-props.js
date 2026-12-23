@@ -26,7 +26,7 @@ const F3P_CSS = `#lyProps .ly-pair.f3p-3{grid-template-columns:repeat(3,minmax(0
 #lyProps .f3p-ob{display:flex;align-items:center;gap:6px;height:24px;padding:0 4px 0 8px;border-radius:6px;cursor:pointer;font-size:var(--fs-body)}#lyProps .f3p-ob:hover{background:var(--panel-2)}
 #lyProps .f3p-ob.on{background:rgba(12,119,216,.35)}#lyProps .f3p-ob.act{background:var(--accent-fill)}#lyProps .f3p-ob span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #lyProps .f3p-ob button{width:22px;height:20px;padding:0;display:grid;place-items:center;color:var(--muted)}#lyProps .f3p-ob button svg{width:14px;height:14px}
-#lyProps .f3p-name{width:100%;height:24px;padding:0 8px;background:var(--canvas);border:1px solid transparent;border-radius:4px;color:var(--text);font:inherit;font-size:var(--fs-main);user-select:text}#lyProps .f3p-name:focus{outline:none;border-color:var(--accent)}`;
+#lyProps .f3p-name{width:100%;height:22px;padding:0 8px;background:var(--field);border:1px solid var(--line);border-radius:5px;color:var(--text);font:inherit;font-size:var(--fs-body);user-select:text}#lyProps .f3p-name:focus{outline:none;border-color:var(--accent)}`;
 function f3pCss() { if (!document.getElementById('f3pCss')) document.head.appendChild(Object.assign(document.createElement('style'), { id: 'f3pCss', textContent: F3P_CSS })); }
 
 // folded by default: the less used ones (this session)
