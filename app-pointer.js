@@ -453,6 +453,27 @@ function shiftGlyph(g, dc, dr, base) {
 
 const snapHalf = p => ({ x: Math.round(p.x * 2) / 2, y: Math.round(p.y * 2) / 2 });
 
+/* ----- one press at a time ----- */
+// A palm or a second finger that touches down while the pen (or a finger) draws: the stroke in hand was cut off there and
+// went on from the palm. Until a press on the canvas is over, no other pointer is heard. A pen takes over from a palm that
+// lay down first, and the palm's stroke goes.
+let pressOwn = null;                    // { id, type } of the pointer that is down on the canvas
+for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) addEventListener(type, e => {
+  if (pressOwn && e.pointerId === pressOwn.id) { if (type === 'pointerup' || type === 'pointercancel' || (type === 'pointermove' && !e.buttons)) pressOwn = null; return; }
+  if (type === 'pointerdown' && e.target === cv && pressOwn && e.pointerType === 'pen' && pressOwn.type === 'touch') {
+    if (drag && drag.k === 'brush') {
+      if (drag.snapLive) clearInterval(drag.snapLive);
+      const g = G(), i = g.strokes.indexOf(drag.st);
+      if (i >= 0) g.strokes.splice(i, 1);
+      drag = null; stepBack(); flushDeferred(); glyphChanged();
+    } else if (drag) endDrag(e);
+    pressOwn = null;
+  }
+  if (pressOwn && (type !== 'pointerdown' || e.target === cv)) { e.stopImmediatePropagation(); if (e.target === cv) e.preventDefault(); return; }
+  if (type === 'pointerdown' && e.target === cv) pressOwn = { id: e.pointerId, type: e.pointerType };
+}, true);
+addEventListener('blur', () => { pressOwn = null; });
+
 /* ----- canvas pointer down: what a press starts, per tool ----- */
 cv.addEventListener('pointerdown', e => {
   if (in3d()) return;                  // (the 3D mode: the canvas under its view draws nothing and takes no tool)
