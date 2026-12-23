@@ -1528,11 +1528,26 @@ body:not(.lbl-icons) #lyProps .ly-tools.named > .ly-tog { flex: 1 1 auto; height
 body:not(.lbl-icons) #lyProps .ly-tools.named > .ly-tog::after { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 body:not(.lbl-icons) #lyProps .ly-tools.named > .ly-tog[aria-pressed] { flex: 1 0 100%; justify-content: flex-start; border-color: transparent; }
 body:not(.lbl-icons) #lyProps .ly-tools > .ly-tog:hover:not(:disabled) { color: var(--text); }
-body:not(.lbl-icons) #lyProps .ly-tools.named > .ly-tog[aria-pressed]::before, body:not(.lbl-icons) :is(.fxdlg-pane, .stk-pop-body, .stk-pop-body .ly-prow, .fxdlg-pane .ly-prow, .ly-pbody, #csStudio .cs-body, #csStudio .ly-prow, .r3-group, .r3-group .ly-prow) > .ly-tog[aria-pressed]::before {
+body:not(.lbl-icons) #lyProps .ly-tools.named > .ly-tog[aria-pressed]::before, body:not(.lbl-icons) #lyProps .ly-tools:not(:has(> :nth-child(2))) > .ly-tog[aria-pressed]::before, body:not(.lbl-icons) :is(.fxdlg-pane, .stk-pop-body, .stk-pop-body .ly-prow, .fxdlg-pane .ly-prow, .ly-pbody, #csStudio .cs-body, #csStudio .ly-prow, .r3-group, .r3-group .ly-prow) > .ly-tog[aria-pressed]::before {
   content: ''; order: 2; flex: none; box-sizing: border-box; width: 13px; height: 13px; margin-left: auto; border-radius: 3.5px; background: var(--field) center / 13px 13px no-repeat; border: 1px solid var(--line-2); }
-body:not(.lbl-icons) #lyProps .ly-tools.named > .ly-tog.on::before, body:not(.lbl-icons) :is(.fxdlg-pane, .stk-pop-body, .stk-pop-body .ly-prow, .fxdlg-pane .ly-prow, .ly-pbody, #csStudio .cs-body, #csStudio .ly-prow, .r3-group, .r3-group .ly-prow) > .ly-tog.on::before { border-color: transparent; background-color: var(--accent-fill);
+body:not(.lbl-icons) #lyProps .ly-tools.named > .ly-tog.on::before, body:not(.lbl-icons) #lyProps .ly-tools:not(:has(> :nth-child(2))) > .ly-tog[aria-pressed].on::before, body:not(.lbl-icons) :is(.fxdlg-pane, .stk-pop-body, .stk-pop-body .ly-prow, .fxdlg-pane .ly-prow, .ly-pbody, #csStudio .cs-body, #csStudio .ly-prow, .r3-group, .r3-group .ly-prow) > .ly-tog.on::before { border-color: transparent; background-color: var(--accent-fill);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3.2 7.3l2.5 2.5 5.1-5.4' fill='none' stroke='%23fff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 body:not(.lbl-icons) #lyProps .ly-tools.named > .ly-tog.on[aria-pressed], body:not(.lbl-icons) :is(.fxdlg-pane, .stk-pop-body, .stk-pop-body .ly-prow, .fxdlg-pane .ly-prow, .ly-pbody, #csStudio .cs-body, #csStudio .ly-prow, .r3-group, .r3-group .ly-prow) > .ly-tog.on[aria-pressed] { background: var(--field); color: var(--text); }
+
+/* one column of names, one of controls: a dropdown, a colour and a tick are laid out as a number's row is, the name plain at
+   the left edge, only the control in a box at the right (they were filled bars with the name inside, 9 px further in and in
+   larger type, so a panel's names stood on two lines) */
+body:not(.lbl-icons) #lyProps .ly-prow:has(> select, > .font-pick), body:not(.lbl-icons) .panel.panel .row:not(.check):not(.vf):has(> select) { display: flex; align-items: center; gap: 8px; }
+body:not(.lbl-icons) #lyProps .ly-prow:has(> select, > .font-pick) > .ly-ico[data-label], body:not(.lbl-icons) .panel.panel .row:not(.check):not(.vf):has(> select) > .sr { position: static !important; flex: 0 1 auto; min-width: calc(42% - 8px); max-width: 62%; height: 22px; justify-content: flex-start; }
+body:not(.lbl-icons) #lyProps .ly-prow > select, body:not(.lbl-icons) .panel .row:not(.check) > select { flex: 1 1 0; min-width: 64px; padding: 0 20px 0 7px; text-align-last: left; }
+body:not(.lbl-icons) #lyProps .ly-prow.ly-prow > .ly-ico[data-label], body:not(.lbl-icons) .panel.panel .row:not(.check):not(.vf):has(> select, > input[type="color"]) > .sr { left: 0 !important; font-size: var(--fs-small); color: var(--muted); }
+body:not(.lbl-icons) #lyProps .ly-prow > input[type="color"], body:not(.lbl-icons) .panel .row:not(.check) > input[type="color"] { background: none; border: 0; border-radius: 0; }      /* (the whole row still opens the colour) */
+body:not(.lbl-icons) #lyProps .ly-prow > input[type="color"]::-webkit-color-swatch-wrapper, body:not(.lbl-icons) .panel .row:not(.check) > input[type="color"]::-webkit-color-swatch-wrapper { padding: 1px 0 1px calc(100% - 45px); }
+body:not(.lbl-icons) .panel .row.check, body:not(.lbl-icons) #lyProps .adj-flag { padding: 0; background: none; }
+body:not(.lbl-icons) .panel .row.check > .sr, body:not(.lbl-icons) .panel .row.check > span, body:not(.lbl-icons) #lyProps .adj-flag { font-size: var(--fs-small); color: var(--muted); }
+body:not(.lbl-icons) #lyProps :is(.ly-tools.named, .ly-tools:not(:has(> :nth-child(2))), .ly-pbody, .ly-prow, .r3-group) > .ly-tog.ly-tog[aria-pressed] { padding: 0; border: 0; border-radius: 0; background: none; font-size: var(--fs-small); color: var(--muted); }
+body:not(.lbl-icons) .panel .row.check:hover { filter: none; }
+body:not(.lbl-icons) .panel .row.check:hover > :is(.sr, span), body:not(.lbl-icons) #lyProps .adj-flag:hover, body:not(.lbl-icons) #lyProps :is(.ly-tools.named, .ly-tools:not(:has(> :nth-child(2))), .ly-pbody, .ly-prow, .r3-group) > .ly-tog.ly-tog[aria-pressed]:hover:not(:disabled) { color: var(--text); }
 
 /* ---------- scrubbable fields: half width, tiny names ----------
    A value field takes half a row, so two settings sit side by side; an odd one out takes the whole row. The name inside

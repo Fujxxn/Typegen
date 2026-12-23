@@ -10771,6 +10771,13 @@
       // a 3D frame's light: its colours are named rows
       newFrame3d(); await wait(300); if (F3D) f3dLeave(); T.renderProps();
       need($$('#lyProps [data-key="f3d-light"] .ly-prow .ly-ico').some(e => e.dataset.label === 'Sky colour'), 'the light colour has no name');
+      // one hand: every row's name starts at the panel's left edge and its tick ends at the right one
+      {
+        const box = $('#lyProps .ly-pbody').getBoundingClientRect(), off = [];
+        for (const e of $$('#lyProps .ly-prow:not(.solo) > .ly-ico[data-label]')) if (e.offsetWidth > 1 && Math.abs(e.getBoundingClientRect().left - box.left) > 2) off.push(e.dataset.label);
+        for (const e of $$('#lyProps .ly-tog[aria-pressed]')) if (tick(e).width === '13px' && (getComputedStyle(e).paddingLeft !== '0px' || Math.abs(e.getBoundingClientRect().right - box.right) > 2)) off.push(e.dataset.label);
+        need(!off.length, 'rows off the two edges of the panel: ' + off);
+      }
       // an open modifier's window can be closed by its own cross
       T.insertLayer({ id: 'Sp', kind: 'shape', name: 'Shape', visible: true, locked: false, opacity: 1, x: -2, y: -2, w: 4, h: 4, color: '#e86a4a', shape: TGLiveShape.clean({ n: 4 }) });
       T.selectLayer('Sp');
