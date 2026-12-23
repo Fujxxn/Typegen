@@ -748,6 +748,52 @@ cv.addEventListener('wheel', e => {
   }
 }, { passive: false });
 
+/* ----- the canvas scrolls while something is dragged to its edge ----- */
+// Held within EDGE_IN px of the edge of the canvas that is seen, or past it (over the windows), the view moves that way,
+// faster further out, and what is dragged goes along; back inside, it stops. Only once the drag has been away from the
+// edge, so one that starts there does not run off. A drawn line or stroke never scrolls: the hand is what it follows.
+const EDGE_DRAGS = new Set(['media', 'multi', 'move', 'strokes', 'band', 'board', 'mt', 'st', 'shpnew', 'vecnew', 'f3dnew', 'node', 'pathmove']), EDGE_PSEL = new Set(['box', 'shift', 'obj']);
+const EDGE_IN = 12, EDGE_WAIT = 180;
+const edge = { d: null, e: null, clear: false, since: 0, last: 0, raf: 0 };
+const edgeDragNow = () => (!designing() ? null : drag ? (EDGE_DRAGS.has(drag.k) && !drag.turn && !(drag.k === 'mt' && drag.mode === 'turn') && !(drag.k === 'st' && drag.h.m === 'turn') ? drag : null) : PSD && EDGE_PSEL.has(PSD.k) ? PSD : null);
+// how far past the edges' inner side the pointer is: [across, down], 0 inside
+function edgeOver(e) {
+  const r = cv.getBoundingClientRect(), s = insets(), x = e.clientX - r.left, y = e.clientY - r.top, out = (v, lo, hi) => (v < lo ? v - lo : v > hi ? v - hi : 0);
+  return [out(x, s.l - 12 + EDGE_IN, cw - s.r + 12 - EDGE_IN), out(y, s.t - 16 + EDGE_IN, chh - s.b + 16 - EDGE_IN)];
+}
+// the drag told that the canvas moved under a pointer that did not
+function dragAgain(e) {
+  cv.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, pointerId: e.pointerId, pointerType: e.pointerType, buttons: e.buttons, pressure: e.pressure, shiftKey: e.shiftKey, altKey: e.altKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey }));
+}
+function edgeStep(now) {
+  edge.raf = 0;
+  const d = edgeDragNow();
+  if (!d || d !== edge.d) { edge.d = null; return; }
+  const [ox, oy] = edgeOver(edge.e), v = o => (o ? Math.sign(o) * Math.min(1800, 240 + Math.abs(o) * 18) : 0), dt = Math.min(0.12, (now - edge.last) / 1000);
+  edge.last = now;
+  if (!ox && !oy) { edge.since = 0; return; }
+  if (now - edge.since >= EDGE_WAIT) {
+    fxViewMoved(); view.user = true;
+    view.x -= v(ox) * dt; view.y -= v(oy) * dt;
+    dragAgain(edge.e);
+    drawSoon();
+  }
+  edge.raf = requestAnimationFrame(edgeStep);
+}
+addEventListener('pointermove', e => {
+  const d = edgeDragNow();
+  if (!d || !e.isTrusted && e.target === cv && edge.raf && edge.e && e.clientX === edge.e.clientX && e.clientY === edge.e.clientY) return;      // (its own)
+  if (edge.d !== d) Object.assign(edge, { d, clear: false, since: 0 });
+  edge.e = e;
+  const [ox, oy] = edgeOver(e);
+  if (!ox && !oy) { edge.clear = true; return; }
+  if (!edge.clear || edge.raf) return;
+  edge.since = edge.last = performance.now();
+  edge.raf = requestAnimationFrame(edgeStep);
+}, true);
+// the wheel turned while something is dragged (the view moves or zooms under a pointer that stands still): the same
+cv.addEventListener('wheel', () => { const d = edgeDragNow(); if (d && d === edge.d && edge.e) dragAgain(edge.e); }, { passive: true });
+
 /* ----- zoom: wheel, pinch, keys, levels, the zoom menu, Z + drag ----- */
 // view.z is screen pixels per unit; 30 = 100%. Ctrl + wheel zooms about the pointer: a wheel notch moves one level on the
 // fine WHEEL_LEVELS ladder (Shift: 3% at a time), a trackpad pinch follows the fingers. + / - step through ZOOM_LEVELS

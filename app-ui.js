@@ -14,10 +14,21 @@ function toast(msg, ms = 2600, tip = false) {
   const t = $('#toast');
   t.classList.toggle('tip', tip);
   t.textContent = msg; t.hidden = false;
+  toastAway();
   announce(msg);                        // (read out by screen readers: a11y.js)
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, ms);
+  toastTimer = setTimeout(() => { t.hidden = true; }, Math.max(ms, 1000 + 50 * msg.length));      // (long enough to be read)
 }
+// the pointer comes to where the message is (work goes on under it): it fades out of the way, and is back when the pointer leaves
+let toastAt = [-1e4, -1e4];
+function toastAway(e) {
+  if (e) toastAt = [e.clientX, e.clientY];
+  const t = $('#toast');
+  if (t.hidden) return;
+  const r = t.getBoundingClientRect(), near = 14;
+  t.classList.toggle('away', toastAt[0] > r.left - near && toastAt[0] < r.right + near && toastAt[1] > r.top - near && toastAt[1] < r.bottom + near);
+}
+for (const type of ['pointermove', 'pointerdown']) addEventListener(type, toastAway, { capture: true, passive: true });
 
 /* ----- tools ----- */
 

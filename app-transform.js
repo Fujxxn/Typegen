@@ -16,7 +16,7 @@
 /* ---------------- transform modes ---------------- */
 const TF_MODES = [['free', 'Free transform'], ['rotate', 'Rotate'], ['skew', 'Skew'], ['distort', 'Distort'], ['persp', 'Perspective'], ['warp', 'Warp']];
 const TF_TIPS = {
-  free: 'Corner: resize (Shift free, Alt from centre) · Ctrl: distort · Ctrl Alt: perspective · Ctrl + side: skew · Enter to apply, Esc to cancel',
+  free: 'drag a corner or a side, or just outside a corner to turn · Enter applies, Esc puts it back',      // (the keys are on the card beside a handle)
   rotate: 'Drag anywhere on it to turn (Shift: 15° steps) · Enter to apply',
   skew: 'Drag a side or corner to slant (Alt: about the centre) · Enter to apply',
   distort: 'Drag a corner anywhere · Enter to apply',
@@ -315,7 +315,7 @@ const ROT_BADGE = { out: 17, r: 8, corner: 1 };      // screen px: how far out f
 let rotBadgeHover = -1;                 // the corner whose turn icon the pointer is over (drawn lit)
 // where an icon would sit out from each corner (screen): from the outline's middle out through the corner
 function rotBadges(l) {
-  const k = mediaCorners(l), mx = k.reduce((s, q) => s + q[0], 0) / 4, my = k.reduce((s, q) => s + q[1], 0) / 4;
+  const k = cornerSpots(mediaCorners(l)), mx = k.reduce((s, q) => s + q[0], 0) / 4, my = k.reduce((s, q) => s + q[1], 0) / 4;
   return k.map(([x, y]) => { const dx = x - mx, dy = y - my, d = Math.hypot(dx, dy) || 1; return [x + dx / d * ROT_BADGE.out, y + dy / d * ROT_BADGE.out]; });
 }
 const rotBadgeAt = (p, l) => (!l || l.locked || !l.visible || !tfActive(l) || tfModeOf(l) === 'warp' ? -1 : rotBadges(l).findIndex(([x, y], i) => i === ROT_BADGE.corner && Math.hypot(p.sx - x, p.sy - y) <= ROT_BADGE.r + 3));
@@ -344,7 +344,8 @@ function cornerRotAt(p, l) {
   if (rotBadgeAt(p, l) >= 0) return true;
   const u = { x: (p.sx - view.x) / view.z, y: (p.sy - view.y) / view.z };
   if (inOutline(l, u.x, u.y)) return false;
-  return mediaCorners(l).some(([x, y]) => { const d = Math.hypot(p.sx - x, p.sy - y); return d > HANDLE + 3 && d <= HANDLE + 18; });
+  if (cornerAt(p, l) >= 0) return false;      // (a handle that stepped off a small box: app-design.js)
+  return cornerSpots(mediaCorners(l)).some(([x, y]) => { const d = Math.hypot(p.sx - x, p.sy - y); return d > HANDLE + 3 && d <= HANDLE + 18; });
 }
 // the pointer over a turn icon lights it
 cv.addEventListener('pointermove', e => {

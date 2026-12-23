@@ -37,7 +37,7 @@ function pickHits(l, p) {
 }
 function pickStack(p) {
   const ls = font.design.layers, key = [p.x, p.y, view.z, ls.length, hist.length, designSel, font.design.active].join('|'), now = performance.now();
-  if (pickMemo && pickMemo.key === key && now - pickMemo.t < 120) return pickMemo.out;
+  if (pickMemo && pickMemo.key === key && pickMemo.ls === ls && now - pickMemo.t < 120) return pickMemo.out;
   const r = (PICK_R + 0.5) / view.z, out = [], baseHit = new Map();
   // (a layer with an Array or a Mirror is hit on any of its copies: app-layermods.js)
   const PICK_R0 = r;
@@ -64,7 +64,7 @@ function pickStack(p) {
   if (!out.length) {                    // between a text box's letters: the box itself
     for (let i = ls.length - 1; i >= 0; i--) if (ls[i].visible && (ls[i].kind === 'text' || ls[i].kind === 'frame3d') && copies(ls[i]).some(q => inOutline(ls[i], q.x, q.y))) { out.push(ls[i]); break; }
   }
-  pickMemo = { key, t: now, out };
+  pickMemo = { key, ls, t: now, out };      // (ls: after an undo the design's layers are other objects; a press right then took hold of the old ones, and the drag moved nothing)
   return out;
 }
 // Files just placed (made: a run of layers, above the layer that was current) go over what would hide them: where most of

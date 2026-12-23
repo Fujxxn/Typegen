@@ -880,7 +880,7 @@ function mtApply(take, groups, M) {
 }
 // what a press at screen point (sx, sy) on the box does, with the keys of e
 function mtHit(b, sx, sy, e) {
-  const ps = mtPts(b).map(q => [view.x + q[0] * view.z, view.y + q[1] * view.z]), ds = ps.map(q => Math.hypot(q[0] - sx, q[1] - sy)), i = ds.indexOf(Math.min(...ds));
+  const ps = boxSpots(mtCorners(b)), ds = ps.map(q => Math.hypot(q[0] - sx, q[1] - sy)), i = ds.indexOf(Math.min(...ds));
   const inside = sx > ps[0][0] && sx < ps[2][0] && sy > ps[0][1] && sy < ps[2][1], cd = Math.min(...ds.slice(0, 4));
   if (ds[i] <= 9) return { mode: i < 4 ? 'scale' : e && (e.ctrlKey || e.metaKey) ? 'skew' : 'side', i };
   return inside ? { mode: null, inside } : cd <= 34 ? { mode: 'turn', i: ds.indexOf(cd) } : { mode: null, inside: false };
@@ -905,7 +905,9 @@ addEventListener('pointermove', e => {
   const d = drag;
   if (!d || d.k !== 'mt') return;
   e.stopImmediatePropagation();
-  const p = gpos(e), b = d.b, P = mtPts(b), mid = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], pct = v => Math.round(v * 1000) / 10 + '%', no0 = v => (Math.abs(v) < 1e-3 ? (v < 0 ? -1e-3 : 1e-3) : v);
+  const p = gpos(e), b = d.b, P = mtPts(b);
+  if (d.mode === 'scale' || d.mode === 'side') { p.x += P[d.i][0] - d.at[0]; p.y += P[d.i][1] - d.at[1]; }      // (where on the handle it was pressed: the edge does not hop to the pointer)
+  const mid = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], pct = v => Math.round(v * 1000) / 10 + '%', no0 = v => (Math.abs(v) < 1e-3 ? (v < 0 ? -1e-3 : 1e-3) : v);
   if (d.mode === 'scale') {
     const c = e.altKey ? mid : P[(d.i + 2) % 4], v = [P[d.i][0] - c[0], P[d.i][1] - c[1]];
     let sx = no0((p.x - c[0]) / v[0]), sy = no0((p.y - c[1]) / v[1]);
@@ -941,14 +943,14 @@ addEventListener('pointercancel', mtUp, true);
 function mtDraw() {
   const b = mtBox();
   if (!b) return;
-  const ps = mtPts(b).map(q => [view.x + q[0] * view.z, view.y + q[1] * view.z]), cs = ps.slice(0, 4), d = drag && drag.k === 'mt' ? drag : null;
+  const cs = mtCorners(b), ps = boxSpots(cs), d = drag && drag.k === 'mt' ? drag : null;
   ctx.save();
-  ctx.strokeStyle = '#0d99ff'; ctx.lineWidth = 1.5; ctx.strokeRect(cs[0][0], cs[0][1], cs[2][0] - cs[0][0], cs[2][1] - cs[0][1]);
+  ctx.beginPath(); ctx.rect(cs[0][0], cs[0][1], cs[2][0] - cs[0][0], cs[2][1] - cs[0][1]); strokeSel();
   ctx.lineWidth = 1; ctx.fillStyle = '#fff';
   for (const [x, y] of ps) { ctx.fillRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); ctx.strokeRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); }
   const text = d ? d.read || '100%' : `${Math.round((b[2] - b[0]) * Z100)} × ${Math.round((b[3] - b[1]) * Z100)}`;
   ctx.font = '600 11px Inter, system-ui, sans-serif';
-  const w = Math.ceil(ctx.measureText(text).width) + 12, x = Math.round((cs[0][0] + cs[2][0]) / 2 - w / 2), y = Math.round(cs[2][1] + 10);
+  const w = Math.ceil(ctx.measureText(text).width) + 12, x = Math.round((cs[0][0] + cs[2][0]) / 2 - w / 2), y = Math.round(ps[2][1] + 10);
   ctx.fillStyle = '#0c77d8'; ctx.beginPath(); ctx.roundRect(x, y, w, 18, 4); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillText(text, x + w / 2, y + 9.5);
   ctx.restore();
 }

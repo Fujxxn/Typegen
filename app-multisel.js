@@ -309,7 +309,7 @@ function msDraw() {
     const l = layerById(id), b = l && l.visible ? layerBounds(l) : null;
     if (!b) continue;
     const o = drag && drag.k === 'multi' && drag.inkIds.has(id) ? drag.off : [0, 0];
-    ctx.strokeRect(X(b[0] + o[0]), Y(b[1] + o[1]), X(b[2] + o[0]) - X(b[0] + o[0]), Y(b[3] + o[1]) - Y(b[1] + o[1]));
+    ctx.beginPath(); ctx.rect(X(b[0] + o[0]), Y(b[1] + o[1]), X(b[2] + o[0]) - X(b[0] + o[0]), Y(b[3] + o[1]) - Y(b[1] + o[1])); strokeSel(1);
   }
   if (band) {
     const x = X(Math.min(band.at[0], band.to[0])), y = Y(Math.min(band.at[1], band.to[1])), w = X(Math.max(band.at[0], band.to[0])) - x, h = Y(Math.max(band.at[1], band.to[1])) - y;
