@@ -48,7 +48,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `processor.js` | 132 | [processor.md](processor.md) | Typegen processor The Brush group of the Layer Style window (app-fx.js): extra nodes stacked onto the brush in hand, for this workspace onl… |
 | `lettering.js` | 123 | [lettering.md](lettering.md) | Typegen lettering: one hand-drawn word. Pure data and geometry, no DOM. A piece is a word; each letter holds its own drawing (strokes, path… |
 | `material.js` | 2308 | [material.md](material.md) | Typegen materials: turns flat ink (an alpha mask) into a lit, rounded object. Pure pixel maths, no DOM. 1. The mask is inflated into a heig… |
-| `growth.js` | 595 | [growth.md](growth.md) | Typegen growth: parts grown from a letter's skeleton (blades, thorns, bones, ribs, rim cord, holes). Pure maths, no DOM. 1. skeleton(): the… |
+| `growth.js` | 602 | [growth.md](growth.md) | Typegen growth: parts grown from a letter's skeleton (blades, thorns, bones, ribs, rim cord, holes). Pure maths, no DOM. 1. skeleton(): the… |
 | `shapetool.js` | 394 | [shapetool.md](shapetool.md) | Shape tool geometry: a hand-drawn line in, clean vector outlines out. loop (the line comes back to where it started) -> a filled shape. Whe… |
 | `sweepfill.js` | 277 | [sweepfill.md](sweepfill.md) | Sweep & fill: tribal shapes from crossing lines. 1. Every stroke is a SWEEP: one clean curve (a C or an S; a loop becomes a smooth closed c… |
 | `paintshape.js` | 276 | [paintshape.md](paintshape.md) | Paint & sharpen: crisp tribal shapes from loose painting. You colour the shape in with a fat round brush - any wobble, overlap, hesitation.… |
@@ -450,11 +450,11 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### growth.js
 
 - 11–42  distance to the edge  _(32 lines)_
-- 43–78  thinning  _(36 lines)_
-- 79–219  the graph  _(141 lines)_
-- 220–274  the edge  _(55 lines)_
-- 275–515  parts  _(241 lines)_
-- 516–595  grow: the whole set, in layer units  _(80 lines)_
+- 43–85  thinning  _(43 lines)_
+- 86–226  the graph  _(141 lines)_
+- 227–281  the edge  _(55 lines)_
+- 282–522  parts  _(241 lines)_
+- 523–602  grow: the whole set, in layer units  _(80 lines)_
 
 ### shapetool.js
 
