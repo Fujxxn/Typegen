@@ -292,7 +292,9 @@ function make() {
   // keep pointer events on the panel from drawing on the canvas below
   for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'wheel']) el.addEventListener(ev, e => e.stopPropagation());
 }
-function show(k, m) { if (!SF) return; if (m) mode = m === 'paint' && PSH ? 'paint' : 'sweep'; if (!el) make(); el.hidden = false; play(k || cur); }
+function show(k, m) { if (!SF) return; if (m) mode = m === 'paint' && PSH ? 'paint' : 'sweep'; if (!el) make(); el.hidden = false; place(); play(k || cur); }
+// beside the tools when they stand at the left: in the window's corner it lay over the lower tools, and in Font over the glyphs
+function place() { const t = document.getElementById('toolbar'), r = t && t.getBoundingClientRect(); el.style.left = (r && r.width && r.height > r.width ? Math.round(r.right) + 12 : 16) + 'px'; }
 function hide() { if (el) el.hidden = true; cancelAnimationFrame(raf); }
 const visible = () => !!el && !el.hidden;
 function wanted() { try { return localStorage.getItem('typegen.sweepHud') !== 'off'; } catch (err) { return true; } }

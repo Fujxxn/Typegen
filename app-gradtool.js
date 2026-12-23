@@ -177,7 +177,14 @@ function syncGradBar() {
   rev.onclick = () => gradSet({ reverse: !GRAD.reverse });
   gradToolBar.replaceChildren(mk('span', { className: 'gt-pick' }, swatch, caret), kind, mk('span', { className: 'gt-styles' }, ...styles), mode, mk('label', { className: 'tb-num', title: 'Opacity (%)' }, tbWord('◐', 'Opacity'), op), rev);
 }
-{ const opt0 = syncOptBar; syncOptBar = function () { syncGradBar(); return opt0.apply(this, arguments); }; }
+// (another tool taken: the editor closes with what was set, as its bar goes. It kept the app's keys to itself, so nothing but
+// a click back in it could close it)
+{ const opt0 = syncOptBar; syncOptBar = function () { if (tool !== 'gradient' && gtDlg && gtDlg.classList.contains('show')) gtClose(true); syncGradBar(); return opt0.apply(this, arguments); }; }
+// Esc with the focus on the canvas or a bar closes it too (with a menu open it is the menu's)
+addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !gtDlg || !gtDlg.classList.contains('show') || gtDlg.contains(e.target) || !pop.hidden || drag || document.querySelector('dialog[open]:not(#gradDlg)')) return;
+  e.preventDefault(); e.stopImmediatePropagation(); gtClose(false);
+}, true);
 // the presets as a small menu of swatches under the bar
 function gtPresetPop(x, y) {
   const all = [...GT_PRESETS.map(gtFromPreset), ...GRAD.saved];

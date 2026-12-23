@@ -9909,6 +9909,21 @@
       try { stCommand(stFlip(-1, 1)); } catch (e) { need(false, 'Flip with an outline just begun: ' + e.message); } need(designInk().strokes[0].pts[0] > 3.5, 'that flip did nothing: ' + designInk().strokes[0].pts);
       // the brush list closed, its search box undone by the browser: no error
       brushHudOpen(true); await wait(30); brushHudClose(); $('#brushHud input').dispatchEvent(new Event('input', { bubbles: true })); await wait(30);
+      // Alt + click on a layer, not moved: no copy, and the layer is still selected
+      setTool('move'); selectLayer(photo.id); { const ph = font.design.layers.find(l => l.id === photo.id); Object.assign(ph, { x: -2, y: -2, w: 4, h: 4 }); Object.assign(view, { z: 20, x: cr.width / 2, y: cr.height / 2 }); draw(); const n = font.design.layers.length, [x, y] = scr(0, 0);
+        const alt = t => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 7, pointerType: 'mouse', altKey: true })); alt('pointerdown'); alt('pointerup'); await wait(60);
+        need(font.design.layers.length === n && designSel === photo.id, 'Alt + click on a picture: ' + (font.design.layers.length - n) + ' copies, selected ' + designSel); }
+      // the Gradient Editor: Esc closes it from anywhere, another tool too
+      setTool('gradient'); gradEditor(); press('Escape'); need(!gtDlg.open, 'Esc on the canvas leaves the Gradient Editor open'); gradEditor(); setTool('move'); need(!gtDlg.open, 'the Gradient Editor stays when the tool goes');
+      // a dab under a pixel across: no shape of one point, no undo step
+      setMode('font'); await wait(60); selectGlyph(66); setTool('shape'); { const w = ui.brushW, n = hist.length; ui.brushW = 0.3 / view.z; paintFinish({ pts: [[2, -2]], ws: [ui.brushW], neg: false, gid: 'g1' }); ui.brushW = w; need(!G().paths.some(q => q.nodes.length < 2) && (hist.length === n || G().paths.length), 'a dab too small to see left a shape of one point, or an empty undo step'); }
+      need(!SweepHUD.visible() || $('#sweepHud').getBoundingClientRect().left >= $('#toolbar').getBoundingClientRect().right, 'the how-to card lies over the tools'); setTool('brush');
+      // a line drawn across at a size left from a deep zoom: drawn at once (it took a minute, or ran out of memory)
+      for (const b of ['liquid', 'outlinesketch']) { const t = performance.now(), cs = buildContours({ strokes: [{ w: 0.0005, pts: [12, -9, 2, -10, -5, -5, 4, -2, 7, -8], brush: b, s: 1, seed: 9 }], cells: new Set(), paths: [] }); need(cs.length && performance.now() - t < 12000, b + ' at a tiny size: ' + cs.length + ' outlines in ' + Math.round(performance.now() - t) + ' ms'); }
+      // Typeface style: letters drawn with a brush keep their outlines; letters in squares are made again
+      G().strokes = [{ w: 1, pts: [1, -1, 5, -5] }]; font.glyphs[67] = newGlyph(67); font.glyphs[67].cells.add('1,-2'); fontChanged(); { const a = gpath(66), c = gpath(67), el = $('[data-style="radius"]'); el.value = 0.3; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); need(gpath(66) === a && gpath(67).d !== c.d, 'Radius: the brushed letter was worked out again, or the one in squares was not'); }
+      // the Seed library over the 3D view: Esc and Delete are not the scene's
+      setMode('3d'); await wait(120); SeedLib.open(); { const n = font.scene3d.objects.length; press('Delete'); press('Escape'); await wait(30); need(!document.querySelector('.seedlib') && font.scene3d.objects.length === n, 'in 3D the Seed library does not close with Esc, or Delete reaches the scene'); } SeedLib.close(); setMode('design');
       need(!errs.length, 'errors: ' + errs.join(' ; '));
       if (bad.length) throw new Error('soakfinds: ' + bad.join(' || '));
       res.ok = true;

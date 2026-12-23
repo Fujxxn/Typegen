@@ -217,12 +217,12 @@ function altDupeDown(p, e) {
   if (!ls.length || ls.some(l => l.locked)) return false;
   const ids = new Set(ls.map(l => l.id)), gs = groupList().filter(x => { const k = groupLayers(x.id); return k.length && k.every(l => ids.has(l.id)); });
   const last = ls[ls.length - 1], at = font.design.layers.indexOf(last) + 1, parent = inG ? g.parent : last.group;
-  const before = new Set(font.design.layers.map(l => l.id));
+  const before = new Set(font.design.layers.map(l => l.id)), was = { sel: designSel, ms: msIds(), g: g ? g.id : null };
   checkpoint();
   layersIn(layersOut(ls, gs), at, parent, 0);
   const copies = font.design.layers.filter(l => !before.has(l.id)), hit = copies[ls.indexOf(top)] || copies[copies.length - 1];
   const ink = copies.filter(l => l.kind === 'ink' && !isEmpty(l));
-  drag = { k: 'multi', at: [p.x, p.y], s0: [e.clientX, e.clientY], hit: hit.id, off: [0, 0], whole: ink.some(l => l.cells.size), dupe: copies.map(l => l.id),
+  drag = { k: 'multi', at: [p.x, p.y], s0: [e.clientX, e.clientY], hit: hit.id, off: [0, 0], whole: ink.some(l => l.cells.size), dupe: copies.map(l => l.id), was,
     box: copies.filter(isBox).map(l => ({ l, x: l.x, y: l.y })),
     ink: ink.map(l => ({ l, base: { cells: [...l.cells], strokes: l.strokes, paths: l.paths } })), inkIds: new Set(ink.map(l => l.id)) };
   draw();
@@ -260,7 +260,9 @@ function msDragEnd(e) {
   if (!dx && !dy && d.dupe) {           // an Alt-click that did not move: no copy after all (back to the step made before it)
     const keep = typeof designKeep === 'function' ? designKeep() : null;
     font = keepState(deserialize(hist.pop())); redoBack();
+    designSel = d.was.sel; MS = new Set(d.was.ms);      // (what was selected before the press; it was left on the copy that went)
     afterLoad(false, keep);
+    if (d.was.g) selectGroup(d.was.g); else msRefresh();
     syncUndo();
     return;
   }

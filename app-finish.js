@@ -463,7 +463,8 @@ function paintTouched(g, strokes) {
   }
   return hit;
 }
-function paintMake(strokes, fast) { return PaintShape.paintShape(strokes, { px: 1 / view.z, smooth: ui.shapeSmooth, blade: ui.paintBlade, fast: !!fast }); }
+// (a dab under a pixel across comes back as one point: no shape, and gone when the file is read again)
+function paintMake(strokes, fast) { return PaintShape.paintShape(strokes, { px: 1 / view.z, smooth: ui.shapeSmooth, blade: ui.paintBlade, fast: !!fast }).filter(pt => pt.nodes.length > 1); }
 function paintPreview(d) {
   const now = performance.now();
   if (d.at && now - d.at < Math.max(70, 3 * (d.cost || 0))) return;      // a slow preview is spaced out further
@@ -481,12 +482,13 @@ function paintFinish(d) {
   if (d.pts.length < 2) { d.pts.push([d.pts[0][0] + 1e-3, d.pts[0][1]]); d.ws.push(d.ws[0]); }     // a click: a dab
   const mine = paintStrokesOf(d), groups = paintGroups(g), ids = paintTouched(g, mine);
   if (d.neg && !ids.length) return;                                         // carving nothing
+  const strokes = ids.flatMap(id => groups.get(id).strokes).concat(mine), made = paintMake(strokes);
+  if (!made.length && !ids.length) { toast('Too small to paint at this zoom'); return; }
   checkpoint();
-  const strokes = ids.flatMap(id => groups.get(id).strokes).concat(mine);
-  const made = paintMake(strokes), gid = 'p' + Math.floor(Math.random() * 1e9).toString(36);
+  const gid = 'p' + Math.floor(Math.random() * 1e9).toString(36);
   const gone = new Set(ids.flatMap(id => groups.get(id).paths));
   g.paths = g.paths.filter(pt => !gone.has(pt));
-  made.forEach((pt, i) => { pt.paintGroup = gid; if (i === 0) pt.paint = strokes.map(st => ({ w: st.w, neg: st.neg, pts: st.pts.map(q => [f3(q[0]), f3(q[1])]), ...(st.ws ? { ws: st.ws.map(f3) } : {}), ...(st.group !== undefined ? { group: st.group } : {}) })); g.paths.push(pt); });
+  made.forEach((pt, i) => { pt.paintGroup = gid; if (i === 0) pt.paint = strokes.map(st => { const f3 = strokeRound(st.w); return { w: st.w, neg: st.neg, pts: st.pts.map(q => [f3(q[0]), f3(q[1])]), ...(st.ws ? { ws: st.ws.map(f3) } : {}), ...(st.group !== undefined ? { group: st.group } : {}) }; }); g.paths.push(pt); });
   if (!made.length && strokes.length) toast('Nothing left of that shape');
 }
 /* ----- tool guides drawn on the canvas (paint, sweep, shape) ----- */
@@ -603,7 +605,7 @@ function dragCancel() {
   flushDeferred(); syncUndo(); syncCursor(); draw();
   return true;
 }
-const CLICK_ONLY = new Set(['erase', 'width', 'node', 'handle', 'pathmove', 'move', 'adv', 'metric']);
+const CLICK_ONLY = new Set(['erase', 'width', 'node', 'handle', 'pathmove', 'move', 'adv', 'metric', 'rect']);
 function endDrag(ev) {
   if (!drag) return;
   if (drag.k === 'strokes') return strokeDragEnd();      // strokes of a drawing layer moved by the Move tool (app-strokes.js)

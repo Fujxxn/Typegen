@@ -758,7 +758,7 @@ $('#optBar').append(tfBar);
 function tfNum(label, title, get, set) {
   const input = mk('input', { type: 'number', step: 1, value: get(), title });
   input.setAttribute('aria-label', title);
-  input.addEventListener('input', () => { const v = +input.value; if (input.value === '' || !Number.isFinite(v)) return; propStart(); set(v); draw(); });
+  input.addEventListener('input', () => { const v = +input.value; if (input.value === '' || !Number.isFinite(v)) return; propStart(); set(clamp(v, -1e8, 1e8)); draw(); });      // (typed on and on, a number went past what a file keeps)
   input.addEventListener('change', propEnd);
   input.addEventListener('keydown', ev => { if (ev.key === 'Enter') input.blur(); });
   return mk('label', { className: 'tb-num', title }, mk('span', { textContent: label }), input);
@@ -777,8 +777,8 @@ function turnInk(l, deg, slant) {
     if (dt) { const ux = c0 * dx + s0 * dy, uy = -s0 * dx + c0 * dy, sx = ux + dt * uy; dx = c0 * sx - s0 * uy; dy = s0 * sx + c0 * uy; }
     return [c[0] + co * dx - si * dy, c[1] + si * dx + co * dy];
   };
-  const r3 = v => Math.round(v * 1000) / 1000;
-  l.strokes = l.strokes.map(st => { const pts = st.pts.slice(); for (let i = 0; i + 1 < pts.length; i += 2) { const q = at(pts[i], pts[i + 1]); pts[i] = r3(q[0]); pts[i + 1] = r3(q[1]); } return { ...st, pts }; });
+  const r3 = strokeRound(Math.max(b[2] - b[0], b[3] - b[1]) / 50);      // (as fine as the drawing is small: one drawn zoomed far in went to steps)
+  l.strokes = l.strokes.map(st => { const pts = st.pts.slice(), r3 = strokeRound(st.w); for (let i = 0; i + 1 < pts.length; i += 2) { const q = at(pts[i], pts[i + 1]); pts[i] = r3(q[0]); pts[i + 1] = r3(q[1]); } return { ...st, pts }; });
   l.paths = l.paths.map(pt => ({ ...pt,
     ...(pt.seed ? { seed: at(pt.seed[0], pt.seed[1]) } : {}),
     ...(pt.paint ? { paint: pt.paint.map(st => ({ ...st, pts: st.pts.map(q => at(q[0], q[1])) })) } : {}),

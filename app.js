@@ -234,7 +234,7 @@ function cleanPaths(arr) {
         ...(typeof pt.sg === 'string' && SG_OK.test(pt.sg) ? { sg: pt.sg } : {}),
         ...(cleanGrowTag(pt.grow) ? { grow: cleanGrowTag(pt.grow) } : {}),      // (a part baked from Growth: its kind and height profile)
         ...(pt.paintGroup ? { paintGroup: String(pt.paintGroup).slice(0, 24) } : {}),
-        ...(pt.paint && Array.isArray(pt.paint) ? { paint: pt.paint.filter(st => st && Array.isArray(st.pts)).map(st => ({ w: +st.w || 0.5, neg: !!st.neg, pts: st.pts.filter(q => Array.isArray(q)).map(q => [+q[0] || 0, +q[1] || 0]), ...(Array.isArray(st.ws) && st.ws.length === st.pts.length ? { ws: st.ws.map(v => Math.max(0.01, +v || 0.01)) } : {}), ...(st.group !== undefined ? { group: String(st.group).slice(0, 24) } : {}) })) } : {}),
+        ...(pt.paint && Array.isArray(pt.paint) ? { paint: pt.paint.filter(st => st && Array.isArray(st.pts)).map(st => ({ w: +st.w || 0.5, neg: !!st.neg, pts: st.pts.filter(q => Array.isArray(q)).map(q => [+q[0] || 0, +q[1] || 0]), ...(Array.isArray(st.ws) && st.ws.length === st.pts.length ? { ws: st.ws.map(v => Math.max(SIZE_LEAST, +v || SIZE_LEAST)) } : {}), ...(st.group !== undefined ? { group: String(st.group).slice(0, 24) } : {}) })) } : {}),
         ...(pt.fill && Array.isArray(pt.seed) && pt.seed.length === 2 ? { seed: [+pt.seed[0] || 0, +pt.seed[1] || 0] } : {}),
         nodes: pt.nodes.filter(isObj).map(n => {
           const x = fileNum(n.x, 0), y = fileNum(n.y, 0);
@@ -1272,6 +1272,10 @@ function flushDeferred() {
 function glyphChanged(cp = curCp) { return modeHook('changed', 'glyph', cp); }
 function redrawAll() { return modeHook('changed', 'redraw'); }
 function fontChanged() { return modeHook('changed', 'font'); }
+// The typeface's style (Typeface style window): only letters drawn in squares get other outlines, the rest are only spaced, slanted
+// or stretched. (With every letter's strokes worked out again at each step of a scrub, a few in a heavy brush stood still for seconds.)
+let styleOnly = false;
+function styleChanged() { styleOnly = true; try { return fontChanged(); } finally { styleOnly = false; } }
 defineMode('design', { ink: () => designInk(), changed: what => { if (what === 'font') ownFontDirty = true; return what === 'glyph' ? designChanged() : designChanged(what === 'font', true); } });
 defineMode('lettering', { ink: () => letterG(), changed: what => { if (what !== 'redraw') ownFontDirty = true; return pieceChanged(what === 'glyph' ? active : undefined); } });
 defineMode('font', { ink: fontGlyph, changed: (what, cp) => glyphsChanged(what, cp) });
@@ -1279,7 +1283,8 @@ defineMode('font', { ink: fontGlyph, changed: (what, cp) => glyphsChanged(what, 
 function glyphsChanged(what, cp = curCp) {
   if (what !== 'redraw') ownFontDirty = true;
   if (what === 'glyph') return glyphRedraw(cp);
-  cache.clear();
+  if (styleOnly) { for (const cp of [...cache.keys()]) { const g = font.glyphs[cp]; if (!g || g.cells.size) cache.delete(cp); } }
+  else cache.clear();
   for (const cp of tiles.keys()) updateTile(cp);
   draw();
   drawPreview();
