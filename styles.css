@@ -611,6 +611,9 @@ dialog.ask p { margin: 0 0 6px; font-size: var(--fs-main); line-height: 1.45; }
 #p-layers { width: 264px; display: flex; flex-direction: column; max-height: calc(100vh - 160px); }
 #layerList { padding: 4px; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .ly-foot { flex: 0 0 auto; }
+.ly-find { flex: none; height: 22px; margin: 2px 6px 0; padding: 0 6px; box-sizing: border-box; min-width: 0; font: inherit; font-size: var(--fs-small); color: var(--text); background: var(--canvas); border: 1px solid transparent; border-radius: 5px; outline: none; user-select: text; }
+.ly-find:focus { border-color: var(--accent); }
+.ly-none { padding: 8px 6px; font-size: var(--fs-small); color: var(--muted); }
 .ly-row { display: flex; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 6px; cursor: default; border: 1px solid transparent; user-select: none; content-visibility: auto; contain-intrinsic-size: auto 26px; }      /* (rows out of view are not laid out or painted: thousands of layers scroll freely) */
 .ly-row:hover { background: var(--panel-2); }
 .ly-row.on { background: rgba(13, 153, 255, 0.22); border-color: rgba(13, 153, 255, 0.5); }
