@@ -88,7 +88,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `smart.js` | 67 | [smart.md](smart.md) | TGSmart: smart objects without a page: where one is placed, how it bends, how new contents fit. clean(s) a smart object's reference from a … |
 | `app-kinds.js` | 144 | [app-kinds.md](app-kinds.md) | Typegen app: the registries of layer kinds and layer looks (design mode), as app-modes.js is for modes. KINDS. Each kind of layer (ink, tex… |
 | `app.js` | 1329 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
-| `app-canvas.js` | 381 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
+| `app-canvas.js` | 396 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-cursors.js` | 149 | [app-cursors.md](app-cursors.md) | Typegen app: the pointer's look over the canvas, one per tool. `cur(name)` names a cursor of CURSORS, `toolCursor` is the tool's own, `canv… |
 | `app-pointer.js` | 811 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
 | `app-finish.js` | 881 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
@@ -628,8 +628,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-canvas.js
 
 - 6–101  glyph overview (left panel)  _(96 lines)_
-- 102–381  editor canvas  _(280 lines)_
-  - 134–381  the canvas background: kept in its own canvas, copied in each frame  _(248 lines)_
+- 102–396  editor canvas  _(295 lines)_
+  - 134–396  the canvas background: kept in its own canvas, copied in each frame  _(263 lines)_
 
 ### app-cursors.js
 

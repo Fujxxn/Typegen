@@ -248,6 +248,7 @@ function drawEditor(still) {
   ctx.translate(view.x, view.y);
   ctx.scale(z, z);
   ctx.fillStyle = '#111';
+  if (!des) drawStyleGhost(g, z);
   if (des) { fxFrameStart(); drawDesignLayers(ctx); }      // (fxFrameStart: this paint's time for new effect passes, app-fx.js)
   else if (ui.fxEdit !== false && fontFxOn()) typefaceFxPaint(ctx, g => { g.fillStyle = '#111'; g.fill(gpath(curCp).p, 'nonzero'); }, false, 'ed|' + curCp + '|' + tokenOf(gpath(curCp)));      // (the typeface's styles, app-fx.js; View › Show effects while editing)
   else ctx.fill(gpath(curCp).p, 'nonzero');
@@ -329,6 +330,20 @@ function drawEditor(still) {
   handle(fx + fw / 2 - 9.5, fy - 4.5, 19, 7);               // ascender
   handle(fx + fw / 2 - 9.5, fy + fh - 3.5, 19, 7);          // descender
   syncBar();
+}
+
+// Font mode: the letter as Stretch and Slant make it in Preview and in the exported font, a faint outline behind the one being
+// drawn (which stays upright, so the pen draws where it points), with its right edge
+function drawStyleGhost(g, z) {
+  const s = font.style, tan = slantTan();
+  if ((s.width === 1 && !tan) || isEmpty(g)) return;
+  const p = new Path2D(), m = font.metrics, x = g.adv * s.width;
+  p.addPath(gpath(curCp).p, new DOMMatrix([s.width, 0, -tan, 1, 0, 0]));
+  ctx.save();
+  ctx.fillStyle = 'rgba(13,153,255,0.14)'; ctx.fill(p, 'nonzero');
+  ctx.strokeStyle = 'rgba(13,153,255,0.6)'; ctx.lineWidth = 1 / z; ctx.stroke(p);
+  if (s.width !== 1) { ctx.setLineDash([4 / z, 3 / z]); ctx.beginPath(); ctx.moveTo(x, -m.ascent); ctx.lineTo(x, rows() - m.ascent); ctx.stroke(); }
+  ctx.restore();
 }
 
 function drawVectorOverlay(g) {

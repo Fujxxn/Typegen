@@ -12420,6 +12420,10 @@
       // the view of a mode is kept; the Export button opens a menu with the PDF in it
       Object.assign(view, { x: 123, y: 77, z: 44, user: true }); T.setMode('font'); need(!view.user, 'Font did not start with its own fit'); T.setMode('design'); need(view.x === 123 && view.y === 77 && view.z === 44, 'Design forgot where it was: ' + JSON.stringify(view));
       need($('#exportBtn').dataset.label === 'Export' && modeHook('exportItems').some(i => /PDF/.test(i.label || '')), 'the Export button: ' + $('#exportBtn').dataset.label);
+      // Font: Stretch and Slant show behind the letter being drawn, only when set
+      { T.setMode('font'); await wait(80); const g0 = T.G(), keep = g0.strokes, c2 = $('#cv').getContext('2d'), sum = () => { draw(); const d = c2.getImageData(0, 0, c2.canvas.width, c2.canvas.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i] * 3 + d[i + 1] + d[i + 2]; return n; };
+        g0.strokes = [{ w: 1, pts: [2, 0, 4, -8] }]; T.refresh(); await wait(40); const plain = sum(); font.style.slant = 14; const leans = sum(); font.style.slant = 0; const back = sum();
+        need(leans !== plain && back === plain, 'Slant does not show on the letter, or stays when taken off'); g0.strokes = keep; T.refresh(); T.setMode('design'); await wait(80); }
       res.ok = true;
     } else throw new Error('unknown ui scene ' + scene);
     done();
