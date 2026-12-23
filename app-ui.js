@@ -774,6 +774,7 @@ function helpFilter() {
     const text = (cells[i].textContent + ' ' + cells[i + 1].textContent).toLowerCase().replace(/\s+/g, ' '), hit = words.every(w => text.includes(w));
     cells[i].hidden = cells[i + 1].hidden = !hit; n += hit;
   }
+  for (const h of $('#help').querySelectorAll('.help-grid > h4')) { let c = h.nextElementSibling; while (c && c.tagName !== 'H4' && c.hidden) c = c.nextElementSibling; h.hidden = !c || c.tagName === 'H4'; }      // (a heading with nothing left under it)
   $('#helpNone').hidden = n > 0;
 }
 $('#helpFind').addEventListener('input', helpFilter);

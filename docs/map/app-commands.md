@@ -32,7 +32,7 @@ Line numbers are as of the last map run; confirm with `grep -n "name" app-comman
 
 ### the tool pie: hold `  (291–339)
 
-- `PIE_WAIT` :292 [table] — ms before the ring shows; its radius; how far the pointer must go to pick
+- `PIE_WAIT` :292 [table] — ms before the ring shows; its radius, and how much wider than high it is (the names lay over one another on a circle); how far th…
 - `pieTools` :298 — each mode's tools in the command palette (`paletteTools`) and on the tool pie (`pieTools`), app-modes.js
 - `piePick` :303 — the tool the pointer points at from the centre: the first is straight up, the rest go round clockwise
 - `pieShow` :309
