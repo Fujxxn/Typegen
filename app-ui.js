@@ -166,6 +166,7 @@ function popFold(items) {
       if (!real.length) return o.head ? { ...o.head, fold: undefined, head: undefined } : null;
       if (real.length === 1 && !o.head) return { ...real[0], fold: undefined };      // (a fold of one row: that row)
       o.disabled = !o.head && real.every(m => m.disabled);
+      if (o.disabled) o.why = menuWhy(real[0]);
       if (o.head) { o.checked = o.head.checked; o.kbd = o.head.kbd; o.hint = o.head.hint; }
     }
     if (o.inlineRow && o.members.length === 1) return { ...o.members[0], inline: undefined };
@@ -175,7 +176,7 @@ function popFold(items) {
 function popPanel(level) {
   if (!level) return pop;
   let el = popStack[level] && popStack[level].el;
-  if (!el) { el = document.createElement('div'); el.className = 'menu pop-sub'; el.setAttribute('role', 'menu'); el.addEventListener('keydown', popKeys); document.body.append(el); }
+  if (!el) { el = document.createElement('div'); el.className = 'menu pop-sub'; el.setAttribute('role', 'menu'); el.addEventListener('keydown', popKeys); el.addEventListener('mouseenter', () => clearTimeout(popHoverT)); document.body.append(el); }
   return el;
 }
 function popCloseFrom(level) {
@@ -184,7 +185,7 @@ function popCloseFrom(level) {
 // why a row is greyed: its own `why`, else the reason for its name (its tooltip here; the command palette lists the row with it)
 const MENU_WHY = [
   [/^Undo/, 'Nothing to undo yet'], [/^Redo/, 'Nothing has been undone'], [/^History/, 'Nothing has been done yet'],
-  [/^(Free transform|Transform)/, 'Select a layer that is not empty or locked'], [/^(Copy|Cut|Flip)/, 'There is nothing here yet: draw or select something first'],
+  [/^(Free transform|Transform$)/, 'Select a layer that is not empty or locked'], [/^(Copy|Cut|Flip)/, 'There is nothing here yet: draw or select something first'],
   [/^Ungroup layers/, 'Select a group, or a layer in one'], [/clipping mask|^Clip to layer below/, 'Needs a layer under this one to clip to'],
   [/^Align to artboard/, 'Select two or more layers, or put this one on an artboard (Shift V)'], [/^Distribute/, 'Select three or more layers (Shift + click)'],
   [/^Merge/, 'Needs another layer to merge with'], [/^Rasterize|^Export$/, 'There is nothing drawn yet'], [/^Lock transparent/, 'The layer is locked, or has no pixels of its own'],
@@ -192,8 +193,15 @@ const MENU_WHY = [
   [/^Reselect/, 'No selection to bring back'], [/^Content-aware/, 'Select an area of a picture first (M)'], [/^Load selection/, 'No selection has been saved'],
   [/^Grid inside|^Snap to grid/, 'Turn on Show grid (and Snap) first'], [/^Snap/, 'Turn on Snap first (Ctrl Shift ;)'], [/^Layout grid/, 'Needs an artboard (Shift V)'], [/^Clear guides/, 'There are no guides'],
   [/^(Duplicate glyph|Centre glyph|Fit width|Clear)/, 'There is nothing drawn yet'], [/^Paste glyph/, 'Copy a glyph first'], [/^Photoshop file report/, 'Open a Photoshop file first'],
+  [/^Zoom to drawing|^Reset placement/, 'There is nothing drawn yet'], [/^Copy drawing|^Clear drawing/, 'This letter has nothing drawn yet'], [/^Paste drawing/, 'Copy a letter’s drawing first'],
+  [/^Move up|^Move forward/, 'It is at the top already'], [/^Move down/, 'It is at the bottom already'], [/^Ungroup/, 'Select strokes that are in a group'],
+  [/^(Duplicate|Delete) node/, 'The brush needs this node'], [/^Reset to the original/, 'It is as it was made'], [/^(Rename|Duplicate brush|Delete brush|Fit graph|Find node)/, 'Pick a brush made of nodes first (B)'],
+  [/^Disconnect/, 'Nothing is joined to it'],
 ];
-const menuWhy = it => (it.disabled ? it.why || (MENU_WHY.find(([re]) => re.test(it.label || '')) || [])[1] || '' : '');
+// (inside a 3D scene the rows are about its objects)
+const MENU_WHY_3D = [[/^Join/, 'Select two or more objects (Shift + click)'], [/^Merge/, 'Select two or more points'], [/^Paste/, 'Copy an object first (Ctrl C)'], [/^From layer/, 'There is no drawing or text layer to make one from'],
+  [/^(Move|Rotate|Scale|Duplicate|Delete|Copy|Hide|Shade|Smooth|Flat|Apply|Set Origin|Convert|Add Modifier|Frame Selected|Edit Mode|Extrude|Colour|Selected onto)/, 'Select something first (click it)']];
+const menuWhy = it => (it.disabled ? it.why || ((F3D && MENU_WHY_3D.find(([re]) => re.test(it.label || ''))) || MENU_WHY.find(([re]) => re.test(it.label || '')) || [])[1] || '' : '');
 // the panel at level filled with items; src: how to build them again
 function popFill(level, items) {
   const el = popPanel(level);
@@ -304,7 +312,7 @@ function popFill(level, items) {
       b.onclick = () => { if (!popStack[level + 1] || popStack[level + 1].row !== b) popOpenSub(level, b, it, !b.matches(':hover')); };
       b._sub = it;
     } else b.onclick = () => run(it, 'checked' in it && !it.close);
-    b.addEventListener('mouseenter', () => popHover(level, kind && kind !== 'run' && !it.disabled ? [b, it] : null));
+    b.addEventListener('mouseenter', () => popHover(level, kind && !it.disabled ? [b, it] : null));
     popPreview(b, it);
     el.append(b);
   }
@@ -317,13 +325,35 @@ function popPreview(b, it) {
   b.addEventListener('mouseenter', on); b.addEventListener('focus', on);
   b.addEventListener('mouseleave', off); b.addEventListener('blur', off);
 }
-// hovering a row: its submenu opens after a moment, another row's closes
+// hovering a row: its submenu opens after a moment, another row's closes. A pointer on its way to the open submenu crosses the
+// rows between: while it heads there nothing changes, wherever it passes (popAiming); it stops or turns, and the row under it counts
+let popTrail = [];                      // where the pointer was in the last moment: [x, y, time]
+document.addEventListener('pointermove', e => {
+  if (popStack.length < 2) { popTrail.length = 0; return; }
+  const t = performance.now();
+  popTrail.push([e.clientX, e.clientY, t]);
+  while (t - popTrail[0][2] > 140) popTrail.shift();
+}, true);
+function popAiming(level) {
+  const p = popStack[level + 1], t = performance.now(), way = popTrail.filter(q => t - q[2] < 140);
+  if (!p || way.length < 2) return false;
+  const r = p.el.getBoundingClientRect(), [ax, ay] = way[0], [bx, by] = way[way.length - 1];
+  const edge = r.left > p.row.getBoundingClientRect().left ? r.left : r.right, run = edge - ax, dx = bx - ax;
+  if (dx * run <= 0) return false;                      // (standing still, or going the other way)
+  const at = ay + (by - ay) * run / dx;                 // (where this line meets the submenu's near side)
+  return at > r.top - 40 && at < r.bottom + 40;
+}
 function popHover(level, sub) {
   clearTimeout(popHoverT);
   const open = popStack[level + 1];
   if (sub && open && open.row === sub[0]) return;
   if (!sub && !open) return;
-  popHoverT = setTimeout(() => { if (sub) popOpenSub(level, sub[0], sub[1], false); else popCloseFrom(level + 1); }, sub ? 110 : 260);
+  const go = () => {
+    if (open && popAiming(level)) popHoverT = setTimeout(go, 60);
+    else if (sub) popOpenSub(level, sub[0], sub[1], false);
+    else popCloseFrom(level + 1);
+  };
+  popHoverT = setTimeout(go, sub ? 110 : 260);
 }
 function popOpenSub(level, row, it, focus) {
   clearTimeout(popHoverT);
@@ -379,6 +409,7 @@ function openPop(items, x, y, above = false, owner = null) {
   popFrom = kbdMode() && back && back !== document.body ? back : null;
   popCloseFrom(0);
   popStack = [{ el: pop, src, row: null }];
+  popTyped = '';
   popFill(0, items);
   pop.hidden = false;
   popOwner = owner;
@@ -412,16 +443,26 @@ function closePop() {
   pop.hidden = true;
   if (menuName) { menuName = null; syncMenuBar(); }
   if (had && popFrom && popFrom.isConnected) popFrom.focus();      // (a menu used from the keyboard: back to its button)
+  else if (had) document.activeElement.blur();
   popFrom = null;
 }
 const popItems = (el = pop) => [...el.querySelectorAll('button:not(:disabled), input')];
 const inPop = t => !!t && (pop.contains(t) || popStack.some(p => p.el.contains(t)));
 pop.setAttribute('role', 'menu');
-function popKeys(e) {
-  const el = e.currentTarget, level = Math.max(0, popStack.findIndex(p => p.el === el));
+// a letter: the next row that starts with it; more, typed on, the row that starts with them all
+let popTyped = '', popTypedAt = 0;
+function popType(list, i, ch) {
+  const now = performance.now(), name = b => (b.querySelector('.ml')?.textContent || b.getAttribute('aria-label') || b.textContent).trim().toLowerCase();
+  popTyped = (now - popTypedAt < 700 ? popTyped : '') + ch.toLowerCase(); popTypedAt = now;
+  const same = [...popTyped].every(c => c === popTyped[0]), q = same ? popTyped[0] : popTyped, from = same ? i + 1 : Math.max(0, i);      // (the same letter again: on to the next one)
+  const at = list.map((_, j) => list[(from + j) % list.length]).find(b => b.matches('button') && name(b).startsWith(q));
+  if (at) at.focus();
+}
+function popKeys(e, el = e.currentTarget) {
+  const level = Math.max(0, popStack.findIndex(p => p.el === el));
   const list = popItems(el), i = list.indexOf(document.activeElement), k = e.key, at = document.activeElement;
   const own = () => { e.preventDefault(); e.stopPropagation(); };
-  if (k === 'ArrowDown' || k === 'ArrowUp') { own(); list[(i + (k === 'ArrowDown' ? 1 : -1) + list.length) % list.length]?.focus(); }
+  if (k === 'ArrowDown' || k === 'ArrowUp') { own(); list[k === 'ArrowDown' ? (i + 1) % list.length : i < 1 ? list.length - 1 : i - 1]?.focus(); }
   else if ((k === 'Home' || k === 'End') && !e.target.matches('input')) { own(); list[k === 'Home' ? 0 : list.length - 1]?.focus(); }
   else if ((k === 'ArrowRight' || k === 'Enter') && at && at._sub && !e.target.matches('input')) { own(); popOpenSub(level, at, at._sub, true); }      // (a submenu: open it)
   else if (k === ' ' && at && at.dataset.head && !e.target.matches('input')) { own(); at.querySelector('.msw')?.click(); }      // (a fold's switch)
@@ -431,18 +472,33 @@ function popKeys(e) {
     const names = $$('#menuBar [data-menu]').filter(b => b.offsetParent).map(b => b.dataset.menu);      // (those this mode shows)
     openMenu(names[(names.indexOf(menuName) + (k === 'ArrowRight' ? 1 : -1) + names.length) % names.length]);
   } else if (k === 'Tab' || k === 'Escape') { own(); closePop(); }
+  else if (/^\S$/.test(k) && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.matches('input')) { if (popToolList()) closePop(); else { own(); popType(list, i, k); } }
   else if ((k === 'Enter' || k === ' ') && e.target.matches('button')) e.stopPropagation();      // (the item's own click runs it: the app must not see the key)
   else if (k.startsWith('Arrow')) e.stopPropagation();        // (a slider in the menu: the arrows change it, the glyph is not nudged)
+  else if (e.target.matches('input') || /^(Control|Shift|Alt|Meta|AltGraph|CapsLock|F\d+)$/.test(k)) return;
+  else own();                                                  // (Del and the rest are not for the drawing while a menu is up)
 }
 pop.addEventListener('keydown', popKeys);
 const justClosed = owner => lastClosed.owner === owner && performance.now() - lastClosed.t < 400;
 
-// Esc with a menu open closes the menu and nothing else: seen before what else takes Esc (strokes and layers selected would
-// be let go and the menu stay). A menu that has focus has its own (popKeys, a submenu first)
+// A menu opened with the pointer has no focus, but the keys are its own while it is open, as in any program: the arrows start
+// from the row under the pointer, Enter takes that row, a letter goes to the next row that starts with it. (They went to the
+// drawing behind: an arrow moved the layer, a letter took a tool, Del deleted, and the menu stayed.) Esc closes it and nothing
+// else. A Ctrl or Alt shortcut, and in a tool's list any letter, is what it always is, with the menu gone.
+const popToolList = () => popOwner in SLOTS;
 addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || pop.hidden || inPop(e.target)) return;
-  e.preventDefault(); e.stopImmediatePropagation();
-  if (popStack.length > 1) popCloseFrom(popStack.length - 1); else closePop();
+  if (pop.hidden) return;
+  if (inPop(e.target)) { if ((e.ctrlKey || e.metaKey) && !e.target.matches('input') && !/^(Control|Shift|Alt|Meta)$/.test(e.key)) closePop(); return; }
+  const k = e.key, own = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+  if (k === 'Escape') { own(); if (popStack.length > 1) popCloseFrom(popStack.length - 1); else closePop(); return; }
+  if (/^(Control|Shift|Alt|Meta|AltGraph|CapsLock|F\d+)$/.test(k) || e.target.matches?.('input, textarea, select, button')) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || popToolList() && !/^(Arrow|Home|End|Enter|Tab)/.test(k)) return closePop();
+  own();
+  const over = popStack.map(p => p.el.querySelector('button:hover:not(:disabled)')).filter(Boolean).pop() || popStack[popStack.length - 1].row;
+  const el = over && popStack.find(p => p.el.contains(over))?.el || pop;
+  if ((k === 'Enter' || k === ' ') && over && !over._sub) return over.click();
+  if (over) over.focus();
+  popKeys(e, el);
 }, true);
 document.addEventListener('pointerdown', e => {
   if (!pop.hidden && !inPop(e.target) && !(menuSlid() && e.target.closest && e.target.closest('#menuBar [data-menu].open'))) { lastClosed = { owner: popOwner, t: performance.now() }; closePop(); }

@@ -12377,6 +12377,29 @@
       await until(() => RT && RT.mode === 'crop', 5000, 'no crop frame for the screenshot');
       RT.c = { u0: 0.1, v0: 0.15, u1: 0.85, v1: 0.9 }; rtBar(); draw();      // (left on for the screenshot)
       res.ok = true;
+    } else if (scene === 'menus') {
+      // menus: the way to a submenu, keys in a menu opened with the pointer, greyed rows that say why
+      const need = (ok, msg) => { if (!ok) throw new Error('menus: ' + msg); };
+      const key = (k, o = {}) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
+      const row = t => popStack.flatMap(p => [...p.el.querySelectorAll('button')]).find(b => (b.querySelector('.ml') || b).textContent === t), word = () => document.activeElement.querySelector?.('.ml')?.textContent;
+      const move = (x, y) => document.body.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, bubbles: true })), enter = b => b.dispatchEvent(new MouseEvent('mouseenter'));
+      T.setMode('design'); await wait(100); const l = newTextLayer('Menu', 2, 2); insertLayer(l); T.setTool('move'); selectLayer(l.id); await wait(60);
+      // a slanted path from New to the last row of its submenu crosses Import: New stays open. Resting on Import opens Import
+      openMenu('file'); enter(row('New')); await wait(200); const last = row('New pixel-style font'); need(last, 'New does not open under the pointer');
+      { const a = row('New').getBoundingClientRect(), c = last.getBoundingClientRect(), ax = a.left + 40, ay = a.top + 10, n = 20;
+        for (let i = 0; i <= n; i++) { move(ax + (c.left + 10 - ax) * i / n, ay + (c.top + 10 - ay) * i / n); if (i === 5) enter(row('Import')); await wait(14); }
+        need(row('New pixel-style font'), 'the way to a submenu closed it'); await wait(400); need(row('Place image, GIF or video…'), 'resting on another row does not open its submenu'); }
+      closePop(); openMenu('layer'); enter(row('Rasterize')); await wait(250); need(row('Type'), 'Rasterize does not open under the pointer'); closePop();
+      // the keys are the menu's: nothing behind it moves, is deleted or taken
+      const was = () => [l.x, l.y, font.design.layers.length, tool].join(), w0 = was();
+      openMenu('edit'); key('ArrowDown'); key('Delete'); need(was() === w0 && !pop.hidden, 'a key with a menu open went to the drawing: ' + w0 + ' → ' + was());
+      closePop(); openMenu('edit'); key('p'); need(/^Paste|^Preferences/.test(word() || document.activeElement.textContent), 'a letter does not find its row: ' + word()); key('r'); closePop();
+      openMenu('edit'); for (const k of 'pre') key(k); need(word() === 'Preferences…', 'typed letters do not find Preferences: ' + word()); key('d', { ctrlKey: true }); need(pop.hidden, 'a shortcut leaves the menu open'); closePop(); undo();
+      openFlyout($('#toolbar [data-slot="vector"]')); key('a'); need(pop.hidden && tool === 'node', 'the key shown in a tool list does not take the tool'); T.setTool('move');
+      // every greyed row says why
+      for (const m of ['design', 'font', 'lettering']) { T.setMode(m); await wait(60); for (const n of ['file', 'edit', 'layer', 'select', 'view', 'window']) for (const it of popFlat(menuItems(n))) need(!it.disabled || menuWhy(it), m + ' ' + n + ': “' + it.label + '” is grey and does not say why'); }
+      T.setMode('design'); for (const it of [...smartMenuItems(designInk()), ...rasterMenu(designInk())]) need(it === 'sep' || !it.disabled || menuWhy(it), '“' + it.label + '” is grey and does not say why');
+      //MORE
     } else if (scene === 'firstuse') {
       // what a first-time user ran into: tools and columns that moved under the pointer, values one click did not type, Esc
       // that kept half a number, a brush size typed as the slider's place, menus without the words looked for, a lost view

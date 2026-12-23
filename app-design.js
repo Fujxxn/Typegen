@@ -1432,7 +1432,7 @@ function designMenu(e) {
     tf.length && { svg: cmSvg('tf'), label: 'Transform', kbd: 'Ctrl T', more: true, run: sub(tf) },
     ...(typeof clipAlphaItems === 'function' ? clipAlphaItems(l || ink) : []),      // (clip to the layer below, Lock transparent pixels: app-alphalock.js)
     ...(!l ? inkVecRow(ink) : []),      // (app-vector.js)
-    { svg: cmSvg('raster'), label: 'Rasterize', more: true, disabled: empty, run: () => { if (l && !msIds().length) { if (tool === 'move') pick(); else selectLayer(l.id); } setTimeout(() => openPop(rasterMenu(), x, y, false, 'rasterSub'), 0); } },      // (app-raster.js)
+    { svg: cmSvg('raster'), label: 'Rasterize', disabled: empty, sub: () => rasterMenu(msIds().length ? null : l) },      // (app-raster.js)
     l && styleHas(l) && !msIds().length && styleRows([l])[0], l && styleClip && !msIds().length && styleRows([l])[1],      // (Copy / Paste Layer Style: app-fx.js)
     ...(l && !msIds().length ? bsRows(l) : []),      // (Save as brush shape: app-brushshape.js)
     bd && { svg: cmSvg('board'), label: `“${bd.name}”`, more: true, run: sub(boardRows(bd, x, y)) },

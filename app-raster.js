@@ -115,18 +115,28 @@ async function rasterStrokes() {
   if (!strokeSeparate()) return null;
   return rasterizeLayers([designInk()], { step: false });
 }
-// the Rasterize rows: Photoshop's submenu
-function rasterMenu() {
+// why a layer has nothing to rasterize
+const rasterWhy = (ls, style) => (ls.every(l => l.locked) ? (ls.length > 1 ? 'The layers are locked' : `“${ls[0].name}” is locked`) : style ? 'There is no Layer Style on it' : ls.every(l => l.kind === 'ink' && isEmpty(l)) ? 'There is nothing drawn yet' : 'It is a picture already');
+// the Rasterize rows: Photoshop's submenu. on: the layer they are for (one pressed that is not the selected one: it is taken in
+// hand when a row is picked, not when the menu is only looked at)
+function rasterMenu(on = null) {
+  if (on && on !== currentLayer() && !on.adjust) return [
+    { label: rasterName(on), disabled: on.locked || !rasterOk(on), why: rasterWhy([on]), run: () => { selectLayer(on.id); rasterSel(false); } },
+    { label: 'Layer Style', disabled: on.locked || !rasterStyleOk(on), why: rasterWhy([on], true), run: () => { selectLayer(on.id); rasterSel(true); } },
+    'sep',
+    boardOf(on) && { label: `Artboard “${boardOf(on).name}” to one picture`, run: () => rasterBoard(boardOf(on)) },
+    { label: 'All layers', run: rasterAll },
+  ].filter(Boolean);
   const g = currentGroup(), ls = selLayers(), l = currentLayer(), many = ls.length > 1 || !!g, free = ls.filter(x => !x.locked), b = boardOf(l) || (typeof selBoard === 'function' && selBoard());
   if (!many && l.adjust) return [{ label: 'Adjustment and what it changes', run: () => rasterAdjust(l) }, { label: 'All layers', run: rasterAll }];
   return [
-    { label: many ? (g ? 'Layers of the group' : `${ls.length} layers`) : rasterName(l), disabled: !free.some(rasterOk), run: () => rasterSel(false) },
-    { label: 'Layer Style', disabled: !free.some(rasterStyleOk), run: () => rasterSel(true) },
+    { label: many ? (g ? 'Layers of the group' : `${ls.length} layers`) : rasterName(l), disabled: !free.some(rasterOk), why: rasterWhy(ls), run: () => rasterSel(false) },
+    { label: 'Layer Style', disabled: !free.some(rasterStyleOk), why: rasterWhy(ls, true), run: () => rasterSel(true) },
     many && { label: g ? 'Group to one picture' : 'To one picture', run: () => rasterOne(ls, g ? g.name : undefined) },
     !many && typeof strokeSelCount === 'function' && strokeSelCount() > 0 && { label: strokeSelCount() === 1 ? 'Stroke' : `${strokeSelCount()} strokes`, run: rasterStrokes },
     'sep',
     b && { label: `Artboard “${b.name}” to one picture`, run: () => rasterBoard(b) },
-    { label: 'All layers', disabled: !font.design.layers.some(x => !x.locked && rasterOk(x)), run: rasterAll },
+    { label: 'All layers', disabled: !font.design.layers.some(x => !x.locked && rasterOk(x)), why: 'Every layer is a picture already, empty or locked', run: rasterAll },
   ].filter(Boolean);
 }
 const rasterRow = () => ({ label: 'Rasterize', more: true, run: () => { const x = cmdAt[0], y = cmdAt[1]; setTimeout(() => openPop(rasterMenu(), x, y, false, 'rasterSub'), 0); } });
