@@ -87,13 +87,13 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `svgimport.js` | 236 | [svgimport.md](svgimport.md) | TGSvgIn: an SVG file read as vector shapes, so a dropped logo comes in as editable, sharp vector layers (app-import.js). What it reads: pat… |
 | `smart.js` | 67 | [smart.md](smart.md) | TGSmart: smart objects without a page: where one is placed, how it bends, how new contents fit. clean(s) a smart object's reference from a … |
 | `app-kinds.js` | 144 | [app-kinds.md](app-kinds.md) | Typegen app: the registries of layer kinds and layer looks (design mode), as app-modes.js is for modes. KINDS. Each kind of layer (ink, tex… |
-| `app.js` | 1275 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
+| `app.js` | 1278 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 381 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-cursors.js` | 149 | [app-cursors.md](app-cursors.md) | Typegen app: the pointer's look over the canvas, one per tool. `cur(name)` names a cursor of CURSORS, `toolCursor` is the tool's own, `canv… |
 | `app-pointer.js` | 773 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
-| `app-finish.js` | 864 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
+| `app-finish.js` | 867 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-export.js` | 218 | [app-export.md](app-export.md) | Typegen app: a file being written (PNG, JPEG, WebP, SVG, PDF, Copy picture / Copy as SVG, Print). A file's materials are shaded at its own … |
-| `app-glyph.js` | 267 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
+| `app-glyph.js` | 306 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
 | `app-ui.js` | 1254 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
 | `app-dock.js` | 697 | [app-dock.md](app-dock.md) | Typegen app: windows (the panels): float anywhere, dock in a column on the left or right edge, stack several in a column and group them as … |
 | `app-scrub.js` | 163 | [app-scrub.md](app-scrub.md) | Typegen app: scrubbable values. Drag a setting's name (or icon) or its value left / right to change it, in every panel: Shift moves 10x fas… |
@@ -618,12 +618,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 49–664  state  _(616 lines)_
   - 342–664  the looks a layer may carry (app-kinds.js), checked on load in this order  _(323 lines)_
-- 665–835  history & persistence  _(171 lines)_
-- 836–1183  geometry: glyph -> contours  _(348 lines)_
-  - 941–1143  vector outlines: paths of nodes with bezier handles  _(203 lines)_
-  - 1144–1183  sizes without limits: a brush size is any positive number, kept to three figures  _(40 lines)_
-- 1184–1275  change notifications  _(92 lines)_
-  - 1186–1275  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(90 lines)_
+- 665–838  history & persistence  _(174 lines)_
+- 839–1186  geometry: glyph -> contours  _(348 lines)_
+  - 944–1146  vector outlines: paths of nodes with bezier handles  _(203 lines)_
+  - 1147–1186  sizes without limits: a brush size is any positive number, kept to three figures  _(40 lines)_
+- 1187–1278  change notifications  _(92 lines)_
+  - 1189–1278  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(90 lines)_
 
 ### app-canvas.js
 
@@ -652,7 +652,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-finish.js
 
-- 6–864  stroke finishing and the shape tools  _(859 lines)_
+- 6–867  stroke finishing and the shape tools  _(862 lines)_
   - 8–133  circuit: tidy a stroke onto the board grid  _(126 lines)_
   - 134–202  ironwork: fit a stroke to the ironwork already there, Mirror  _(69 lines)_
   - 203–309  wing blade: what a stroke turns into when let go, the ghost while drawing  _(107 lines)_
@@ -660,8 +660,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 339–436  Sweep & fill tool (sweepfill.js)  _(98 lines)_
   - 437–487  Paint & sharpen tool (paintshape.js)  _(51 lines)_
   - 488–572  tool guides drawn on the canvas (paint, sweep, shape)  _(85 lines)_
-  - 573–731  end of a drag: pointer up commits the stroke; canvas extras; zoom  _(159 lines)_
-  - 732–864  zoom: wheel, pinch, keys, levels, the zoom menu, Z + drag  _(133 lines)_
+  - 573–734  end of a drag: pointer up commits the stroke; canvas extras; zoom  _(162 lines)_
+  - 735–867  zoom: wheel, pinch, keys, levels, the zoom menu, Z + drag  _(133 lines)_
 
 ### app-export.js
 
@@ -675,7 +675,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 6–137  glyph actions  _(132 lines)_
 - 138–191  preview strip  _(54 lines)_
-- 192–267  export  _(76 lines)_
+- 192–306  export  _(115 lines)_
 
 ### app-ui.js
 

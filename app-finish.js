@@ -599,6 +599,7 @@ function dragCancel() {
   flushDeferred(); syncUndo(); syncCursor(); draw();
   return true;
 }
+const CLICK_ONLY = new Set(['erase', 'width', 'node', 'handle', 'pathmove', 'move', 'adv', 'metric']);
 function endDrag(ev) {
   if (!drag) return;
   if (drag.k === 'strokes') return strokeDragEnd();      // strokes of a drawing layer moved by the Move tool (app-strokes.js)
@@ -672,12 +673,14 @@ function endDrag(ev) {
     syncCursor();
     return;
   } else if (d.k === 'move' && designing()) {      // a drawing layer slid while dragged: its strokes shifted now (app-pointer.js)
-    if (!d.off || (!d.off[0] && !d.off[1])) { hist.pop(); syncUndo(); draw(); return; }      // (a click: nothing moved, no history step)
+    if (!d.off || (!d.off[0] && !d.off[1])) { dropStep(); draw(); return; }      // (a click: nothing moved, no history step)
     const e = designCache.get(g);
     shiftGlyph(g, d.off[0], d.off[1], d.base);
     const moved = inkShifted(d.base, e, d.off[0], d.off[1]);      // (its contours shifted, if its brushes allow: app-design.js)
     if (moved) inkMoved = { l: g, e: moved };
   }
+  // a click that only picked or missed (a point, a guide, the frame's edge, the eraser on nothing) is no step: Undo then seemed dead
+  if (CLICK_ONLY.has(d.k) && hist.length && hist[hist.length - 1] === serialize()) dropStep();
   glyphChanged();
 }
 cv.addEventListener('pointerup', endDrag);

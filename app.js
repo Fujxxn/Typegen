@@ -675,15 +675,18 @@ function histTrim() {
 }
 let fxHold = false;                      // the Layer Style window is open: its OK / Cancel make the one undo step (app-fx.js)
 let histN = 0;                           // steps taken so far (a drag knows by it which are its own: dragCancel, app-finish.js)
+let futWas = [];                         // what could be redone before the last step was taken
 function checkpoint() {
   fxRev++;
   if (fxHold) return;
   hist.push(serialize());
   histN++; selNote();
-  fut.length = 0;
+  futWas = fut.splice(0);
   histTrim();
   syncUndo();
 }
+// the last step changed nothing after all (a click): it goes, and what could be redone still can
+function dropStep() { hist.pop(); if (!fut.length) fut.push(...futWas); futWas = []; syncUndo(); }
 // commands that each take a step of their own, run as part of the step just taken
 function inStep(fn) { const was = fxHold; fxHold = true; try { return fn(); } finally { fxHold = was; } }
 // What is selected after a step back or forward (a history step keeps the drawing layer in use, not a picked picture, text or
@@ -1258,7 +1261,7 @@ function afterLoad(refit = true, keep = null) {
   for (const cp in font.glyphs) {        // an outline left unfinished: keep drawing it, or close it
     const g = font.glyphs[cp];
     for (const pt of g.paths) {
-      if (pt.closed) continue;
+      if (pt.closed || pt.guide) continue;      // (a construction line of the Shape tool is open for good)
       if (tool === 'pen' && +cp === curCp && !penPath) penPath = pt; else pt.closed = true;
     }
     g.paths = g.paths.filter(pt => pt.nodes.length >= (pt.closed ? 2 : 1));

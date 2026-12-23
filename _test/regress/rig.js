@@ -5470,6 +5470,12 @@
         gpath = c => (c === cp('Z') ? { cs } : own(c));
         try { const { otf } = buildOpenType(), buf = otf.toArrayBuffer(); await new FontFace('TGBig', buf).load(); ck(otf.unitsPerEm === 4000, 'hairlines written on the coarse grid'); }
         catch (e) { ck(false, 'a font with a very detailed letter is not one a browser opens: ' + e.message); } finally { gpath = own; T.G().strokes = []; } }
+      // a click that changes nothing is no undo step and keeps what can be redone; a construction line stays open through undo
+      { T.setMode('font'); T.selectGlyph(cp('Q')); const g = T.G(); g.paths = [{ closed: true, nodes: [[1, -1], [4, -1], [4, -5]].map(q => mkNode(...q)) }, { closed: false, guide: true, ext: 0.3, nodes: [[1, -6], [4, -8], [7, -6]].map(q => mkNode(...q)) }]; glyphChanged();
+        checkpoint(); T.G().strokes.push({ w: 1, pts: [5, -2, 6, -2] }); glyphChanged(); undo(); ck(!T.G().paths[1].closed, 'undo closed a construction line');
+        const n = hist.length, tap = (x, y) => { pe('pointerdown', x, y); pe('pointerup', x, y); };
+        setTool('node'); tap(4, -1); tap(3, -1.4); setTool('eraser'); tap(0.5, -10.5); setTool('move'); tap(3, -3); tap(T.G().adv, -3);
+        ck(hist.length === n && fut.length === 1, 'clicks that change nothing: ' + (hist.length - n) + ' undo steps, redo ' + fut.length); T.G().paths = []; setTool('brush'); }
       if (bad.length) throw new Error('fontwork: ' + bad.join(' | '));
       res.ok = true;
     } else if (scene === 'volume-type') {
