@@ -253,6 +253,14 @@ async function bigOpen() {
   saveHold = false;
   if (savePending) scheduleSave();
 }
+// everything done is kept, or nothing more can be: for the desktop program, which asks before it closes or reloads (desktop/main.js)
+window.typegenSettle = async () => {
+  const till = performance.now() + 4000;
+  if (savePending && !drag && !saveRisk()) saveWork();
+  while ((BIG.busy || mediaComes.size) && performance.now() < till) await new Promise(r => setTimeout(r, 30));
+  if (savePending && !saveRisk()) saveWork();      // (a picture that was still being stored: in now)
+  while (BIG.busy && performance.now() < till) await new Promise(r => setTimeout(r, 30));
+};
 // another window kept its work there, or no longer does
 function bigOther(on) {
   BIG.on = on; BIG.kept = null;

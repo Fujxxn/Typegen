@@ -130,7 +130,10 @@ async function importAll() {
   let rows = 0, keysSet = 0;
   for (let i = 0; i < st.items; i++) {
     const it = await (await get('item/' + i)).json();
-    if (it.kind === 'ls') { for (const k of Object.keys(it.data)) { localStorage.setItem(k, it.data[k]); keysSet++; } }
+    if (it.kind === 'ls') {
+      for (const k of Object.keys(localStorage)) if (/^typegen\.font\./.test(k) && !(k in it.data)) localStorage.removeItem(k);      // (this program's own work goes, its mark that the latest is in the database too: app-essentials.js BIG_KEY)
+      for (const k of Object.keys(it.data)) { localStorage.setItem(k, it.data[k]); keysSet++; }
+    }
     else if (it.kind === 'db') {
       await new Promise(res => { const r = indexedDB.deleteDatabase(it.name); r.onsuccess = r.onerror = r.onblocked = () => res(); });
       const r = indexedDB.open(it.name, it.version);

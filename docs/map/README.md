@@ -139,7 +139,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-layermods-blender.js` | 721 | [app-layermods-blender.md](app-layermods-blender.md) | Typegen app: more of Blender's modifiers in a layer's Effects stack (Add modifier › Generate and Deform), beside Array, Mirror and Solidify… |
 | `app-asciimarks.js` | 364 | [app-asciimarks.md](app-asciimarks.md) | Typegen app: the ASCII modifier's poster tools (Add modifier › Surface › ASCII; the modifier itself is in app-layermods.js). Adds to its ca… |
 | `app-stack-thumbs.js` | 245 | [app-stack-thumbs.md](app-stack-thumbs.md) | Typegen app: Add modifier's moving previews (app-stack.js's wide menu). Hovering a tile shows a small card at the pointer, following it (a … |
-| `app-essentials.js` | 486 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
+| `app-essentials.js` | 494 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
 | `app-pick.js` | 232 | [app-pick.md](app-pick.md) | Typegen app: picking layers by their pixels with the Move tool in design mode. Shares one scope with the other app files (classic scripts, … |
 | `app-frame3d.js` | 686 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
 | `app-frame3d-edit.js` | 688 | [app-frame3d-edit.md](app-frame3d-edit.md) | Typegen app: working inside a 3D frame (app-frame3d.js holds the layer and its drawing). Move / Rotate / Scale with Blender's behaviour: Sh… |
@@ -1089,14 +1089,14 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 100–124  9 copy picture, 10 print  _(25 lines)_
   - 125–130  11 full screen  _(6 lines)_
   - 131–193  12-14 snapshots (IndexedDB typegen-snapshots): manual ones kept up to 20, automatic ones up to 5  _(63 lines)_
-  - 194–263  work too big for localStorage  _(70 lines)_
-  - 264–274  15 undo history  _(11 lines)_
-  - 275–323  16-18 font mode glyph tools  _(49 lines)_
-  - 324–356  19 glyph sheet  _(33 lines)_
-  - 357–375  20 project statistics  _(19 lines)_
-  - 376–433  Scale design: every layer, artboard and guide made bigger or smaller together  _(58 lines)_
-  - 434–469  the menus: app-ui.js menuItems() splices these in  _(36 lines)_
-  - 470–486  keys (capture: before app-ui.js reads Ctrl S as a plain save)  _(17 lines)_
+  - 194–271  work too big for localStorage  _(78 lines)_
+  - 272–282  15 undo history  _(11 lines)_
+  - 283–331  16-18 font mode glyph tools  _(49 lines)_
+  - 332–364  19 glyph sheet  _(33 lines)_
+  - 365–383  20 project statistics  _(19 lines)_
+  - 384–441  Scale design: every layer, artboard and guide made bigger or smaller together  _(58 lines)_
+  - 442–477  the menus: app-ui.js menuItems() splices these in  _(36 lines)_
+  - 478–494  keys (capture: before app-ui.js reads Ctrl S as a plain save)  _(17 lines)_
 
 ### app-pick.js
 
