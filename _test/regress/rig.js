@@ -10438,7 +10438,7 @@
       need(/^#0D99FF · Blue/.test(sw()[3].title), 'its tooltip: ' + sw()[3].title);
       skSet('play', false); await wait(120); need($('#colourBody').innerHTML === look && !/fun-/.test(document.body.className), 'not the plain window again'); skSet('play', true);
       click(sw()[3]); need(colourNow().hex === '#0d99ff' && sw()[3].classList.contains('on') && $('.fn-tape').textContent === 'Blue', 'a chip does not colour');
-      const n = T.hist.length; sw()[4].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); need(swatchesOf().length === 4 && T.hist.length === n + 1, 'a right-click does not remove');
+      const n = T.hist.length; sw()[4].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); [...$('#pop').querySelectorAll('button')].find(b => /^Remove/.test(b.textContent)).click(); need(swatchesOf().length === 4 && T.hist.length === n + 1, 'its menu does not remove it');
       font.design.swatches = Array.from({ length: 40 }, (_, i) => rgbToHex(i * 6, 90, 200)); renderColours(); need($('.fn-chips.small') && !$('.fn-name'), 'forty swatches are not small chips');
       skSet('chips', false); need(!$('.fn-chips') && !$('.fn-tape'), 'its own switch leaves it on');
       res.funColours = 'ok';
@@ -12838,6 +12838,11 @@
         need(currentLayer().wild.text === 'ZED' && currentLayer().name === 'Wildstyle ZED', 'the word typed in Properties: ' + currentLayer().wild.text); const h = hist.length, t = [...$$('#lyProps .ly-tog')].find(b => /^Halo/.test(b.title)); need(t, 'no parts'); t.click(); await wait(60); need(currentLayer().wild.off.includes('halo') && hist.length === h + 1, 'Halo off: ' + currentLayer().wild.off); }
       // a layout grid starts as one that shows
       { boardList().push({ id: 'Bfj', name: 'Card', x: 60, y: 0, w: 20, h: 28 }); const bd = boardById('Bfj'); openLayoutDlg(bd); need(bd.layout && bd.layout.cols === 12 && $('#lgPreset').value === 'cols12', 'the layout grid starts as ' + JSON.stringify(bd.layout)); $('#layoutDlg').close('cancel'); await wait(30); need(!bd.layout, 'Cancel left a grid'); }
+      // a swatch: named and removed from its menu, the name kept in the file; the window stays where it was scrolled to
+      { const P = window.prompt; window.prompt = () => 'Brand red'; const sw = () => $$('#colourBody .col-sw').find(b => /^#E01E5A/.test(b.title)); renderColours(); need(sw(), 'no swatch to name'); const pick = re => { sw().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 200 })); const r = [...$('#pop').querySelectorAll('button')].find(b => re.test(b.textContent)); need(r, 'the swatch menu lacks ' + re); r.click(); };
+        const n = swatchesOf().length; need((pick(/^Name/), swatchesOf().length === n) && /Brand red/.test(sw().title), 'the swatch was not named: ' + sw().title); need(deserialize(serialize()).design.swatchNames['#e01e5a'] === 'Brand red', 'a swatch name is not saved'); pick(/^Remove/); need(!sw() && swatchesOf().length === n - 1 && /Removed Brand red/.test(said()), 'the swatch was not removed, or nothing was said'); undo(); await wait(30); need(sw() && /Brand red/.test(sw().title), 'undo did not bring the named swatch back'); window.prompt = P; }
+      // the next glyph not drawn yet
+      { T.setMode('font'); await wait(60); for (const c of [65, 66]) { selectGlyph(c); G().strokes.push({ pts: [2, -8, 4, -2], w: 1.2 }); } selectGlyph(65); nextEmptyGlyph(); need(curCp === 67, 'after A the next empty glyph is ' + String.fromCodePoint(curCp)); need(menuItems('edit').some(i => i && i.label === 'Next empty glyph'), 'the Edit menu has no Next empty glyph'); T.setMode('design'); await wait(30); }
       // (next)
       res.ok = true;
     } else throw new Error('unknown ui scene ' + scene);
