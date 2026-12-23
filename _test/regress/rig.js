@@ -2456,9 +2456,9 @@
       need(got.some(x => x.type === 'image/webp' && x.size > 0), 'essentials: no WebP download: ' + $('#toast').textContent);
       const before = T.hist.length;
       essHistoryMenu(100, 100); await wait(50);
-      const items = $$('#pop button .ml').map(e => e.textContent);
-      need(items.includes('Undo 2 steps'), 'essentials: history list is ' + JSON.stringify(items.slice(0, 5)));
-      click([...$$('#pop button')].find(b => b.textContent.includes('Undo 2 steps'))); await wait(100);
+      const items = $$('#pop button kbd').map(e => e.textContent);
+      need(items.includes('undo 2'), 'essentials: history list is ' + JSON.stringify(items.slice(0, 5)));
+      click([...$$('#pop button')].find(b => b.textContent.endsWith('undo 2'))); await wait(100);
       need(T.hist.length === before - 2, 'essentials: history jump went from ' + before + ' to ' + T.hist.length);
       window.download = dl; window.prompt = P;
       res.ok = true;
@@ -12454,6 +12454,10 @@
       { newAdjust('levels'); await wait(60); const b = [...$$('#lyProps .ly-pbtn')].find(x => x.textContent === 'Paint its mask'); need(b, 'no way to the mask in an adjustment’s settings'); b.click(); await wait(30); need(LM && LM.id === currentLayer().id, 'Paint its mask did not start the mask'); lmEnd(); }
       // back from a smart object's contents: the zoom shown is the outer design's again
       { newShapeLayer({ x: 1, y: 1, w: 4, h: 4 }); const l = currentLayer(); view.z = 30; view.user = true; syncZoom(); draw(); smartMake(); await wait(60); const o = currentLayer(); await smartEdit(o); await wait(60); view.z = 60; syncZoom(); smartCancel(); await wait(60); need(view.z === 30 && $('#zoomBtn').textContent === '100%', 'the zoom shown after a smart object: ' + $('#zoomBtn').textContent + ' of ' + view.z); }
+      // Edit › History names each step by what it did
+      { newShapeLayer({ x: 1, y: 1, w: 4, h: 4 }); const l = currentLayer(); setLayer(l.id, { x: 9 }); setLayer(l.id, { name: 'Logo' }); setLayer(l.id, { visible: false }); deleteLayer(l.id); undo();
+        essHistoryMenu(200, 100); const t = [...$('#pop').querySelectorAll('button')].map(b => b.querySelector('.ml').textContent); closePop();
+        need(t[0] === 'Deleted “Logo”' && t[2] === 'Hid “Logo”' && t[3] === 'Renamed “Logo”' && t[4] === 'Moved “Square”' && t[5] === 'New “Square”', 'the history: ' + t.slice(0, 7).join(' | ')); }
       // (next)
       res.ok = true;
     } else throw new Error('unknown ui scene ' + scene);

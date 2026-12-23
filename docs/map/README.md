@@ -139,7 +139,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-layermods-blender.js` | 721 | [app-layermods-blender.md](app-layermods-blender.md) | Typegen app: more of Blender's modifiers in a layer's Effects stack (Add modifier › Generate and Deform), beside Array, Mirror and Solidify… |
 | `app-asciimarks.js` | 364 | [app-asciimarks.md](app-asciimarks.md) | Typegen app: the ASCII modifier's poster tools (Add modifier › Surface › ASCII; the modifier itself is in app-layermods.js). Adds to its ca… |
 | `app-stack-thumbs.js` | 247 | [app-stack-thumbs.md](app-stack-thumbs.md) | Typegen app: Add modifier's moving previews (app-stack.js's wide menu). Hovering a tile shows a small card at the pointer, following it (a … |
-| `app-essentials.js` | 500 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
+| `app-essentials.js` | 549 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
 | `app-pick.js` | 232 | [app-pick.md](app-pick.md) | Typegen app: picking layers by their pixels with the Move tool in design mode. Shares one scope with the other app files (classic scripts, … |
 | `app-frame3d.js` | 691 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
 | `app-frame3d-edit.js` | 705 | [app-frame3d-edit.md](app-frame3d-edit.md) | Typegen app: working inside a 3D frame (app-frame3d.js holds the layer and its drawing). Move / Rotate / Scale with Blender's behaviour: Sh… |
@@ -1090,13 +1090,13 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 125–130  11 full screen  _(6 lines)_
   - 131–193  12-14 snapshots (IndexedDB typegen-snapshots): manual ones kept up to 20, automatic ones up to 5  _(63 lines)_
   - 194–277  work too big for localStorage  _(84 lines)_
-  - 278–288  15 undo history  _(11 lines)_
-  - 289–337  16-18 font mode glyph tools  _(49 lines)_
-  - 338–370  19 glyph sheet  _(33 lines)_
-  - 371–389  20 project statistics  _(19 lines)_
-  - 390–447  Scale design: every layer, artboard and guide made bigger or smaller together  _(58 lines)_
-  - 448–483  the menus: app-ui.js menuItems() splices these in  _(36 lines)_
-  - 484–500  keys (capture: before app-ui.js reads Ctrl S as a plain save)  _(17 lines)_
+  - 278–337  15 undo history  _(60 lines)_
+  - 338–386  16-18 font mode glyph tools  _(49 lines)_
+  - 387–419  19 glyph sheet  _(33 lines)_
+  - 420–438  20 project statistics  _(19 lines)_
+  - 439–496  Scale design: every layer, artboard and guide made bigger or smaller together  _(58 lines)_
+  - 497–532  the menus: app-ui.js menuItems() splices these in  _(36 lines)_
+  - 533–549  keys (capture: before app-ui.js reads Ctrl S as a plain save)  _(17 lines)_
 
 ### app-pick.js
 
