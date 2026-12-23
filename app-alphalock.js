@@ -161,7 +161,7 @@ const clipAlphaItems = l => (l && designing() ? [
       b.onclick = ev => { ev.stopPropagation(); const t = layerById(l.id); if (t) run(t); };
       return b;
     };
-    const clip = btn('ly-qclip', LY_ICONS.clip, l.clip ? 'Clipped to the layer below: click to release (Ctrl Alt G, or Alt + click between rows)' : 'Clip to the layer below: shows only inside it (Ctrl Alt G, or Alt + click between rows)', l.clip, layerIndex(l.id) <= 0, clipToggle);
+    const clip = btn('ly-qclip', LY_ICONS.clip, l.clip ? 'Clipped to the layer below: click to release (Ctrl Alt G, or Alt + click between rows)' : 'Clip to the layer below: shows only inside it (Ctrl Alt G, or Alt + click between rows)', l.clip, font.design.layers[0] === l, clipToggle);
     const lock = btn('ly-qalpha', PI.lockalpha, l.lockAlpha ? 'Transparent pixels locked: click to unlock (/)' : 'Lock transparent pixels: painting keeps inside what is there (/)', l.lockAlpha, l.locked, alphaToggle);
     if (at) at.before(clip, lock); else row.append(clip, lock);
     return row;
