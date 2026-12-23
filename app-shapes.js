@@ -221,7 +221,7 @@ function shpOverlay() {
     return;
   }
   const dragging = drag && drag.k === 'shpdot', l = dragging ? layerById(drag.id) : shpTarget();
-  if (!l || l.kind !== 'shape') return;
+  if (!l || l.kind !== 'shape' || (drag && !dragging)) return;      // (carried or resized: its own handles are out of the way)
   const hs = shpHandles(l), s = shpClean(l.shape);
   ctx.save();
   if (dragging && drag.moved) shpGuides(l, hs);
@@ -326,7 +326,7 @@ function shpPanelBuild() {
   document.body.append(P);
   const q = r => P.querySelector(`[data-r="${r}"]`);
   const edit = fn => { const l = shpPanelLayer(); if (!l) return; if (!shpEdit) { checkpoint(); shpEdit = true; } const s = shpClean(l.shape); fn(s, l); l.shape = shpClean(s); shpPanelSync(); draw(); };
-  const done = () => { if (shpEdit) { shpEdit = false; scheduleSave(); renderLayers(); } };
+  const done = () => { if (shpEdit) { shpEdit = false; stepIdle(); scheduleSave(); renderLayers(); } };
   const once = fn => () => { edit(fn); done(); };
   const chips = (r, list) => { const el = q(r); for (const [lab, fn, val] of list) { const b = document.createElement('button'); b.textContent = lab; if (val !== undefined) b.dataset.v = val; b.onclick = once(fn); el.append(b); } };
   for (const [nm, st] of TGLiveShape.PRESETS) {          // ready-made starts, drawn by the same maths

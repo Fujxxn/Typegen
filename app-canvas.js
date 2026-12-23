@@ -98,6 +98,12 @@ function stepGlyph(dir) {
   const i = order.indexOf(curCp);
   selectGlyph(order[(i + dir + order.length) % order.length]);
 }
+// the next one with nothing drawn, in the Glyphs window's order, round to the start (the space is meant to be empty)
+function nextEmptyGlyph() {
+  const order = [...tiles.keys()], i = order.indexOf(curCp), cp = order.map((_, k) => order[(i + 1 + k) % order.length]).find(c => c !== 32 && isEmpty(font.glyphs[c]));
+  if (cp === undefined || cp === curCp) return toast(cp === undefined ? 'Every glyph is drawn' : 'This is the only empty glyph left');
+  selectGlyph(cp);
+}
 
 /* ---------------- editor canvas ---------------- */
 
@@ -303,7 +309,7 @@ function drawEditor(still) {
     ctx.beginPath();
     if (kindOn) ctx.setLineDash([3, 3]);
     ctx.arc(view.x + hover.x * z, view.y + hover.y * z, Math.max(rad, 2), 0, Math.PI * 2);
-    ctx.stroke();
+    strokeSel();                        // (seen on blue, dark and busy pictures too: app-design.js)
     ctx.setLineDash([]);
     if (threadMode) { ctx.beginPath(); ctx.arc(view.x + hover.x * z, view.y + hover.y * z, Math.max(threadW() / 2 * z, 1.5), 0, Math.PI * 2); ctx.fill(); }
     if (kindOn) { const cutting = wingBrush() && tool === 'brush' && (altDown || ui.neg); ctx.font = '11px Inter, system-ui, sans-serif'; ctx.fillStyle = cutting ? '#f24822' : '#0d99ff'; ctx.fillText((cutting ? 'Cut · ' : '') + KIND_NAMES[kindOn], view.x + hover.x * z + Math.max(rad, 2) + 8, view.y + hover.y * z - 8); }

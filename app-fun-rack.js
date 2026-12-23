@@ -114,6 +114,9 @@ function tapeOpen(x, y) {
     if (d) { e.preventDefault(); tapeGo(tapeAt() + d); }
     if (d || e.key.length === 1) e.stopPropagation();      // (a letter is not a tool while the tape has the keys)
   });
+  // (a click with the mouse leaves no focus behind, and the next arrow moved the layer on the canvas, which threw away what could be
+  // redone: while the tape is open the keys are its own)
+  el.addEventListener('focusout', () => setTimeout(() => { if (TAPE.el === el && (!document.activeElement || document.activeElement === document.body)) list.focus({ preventScroll: true }); }));
   addEventListener('pointerdown', tapeAway, true);
   tapeShow(); list.focus({ preventScroll: true });
 }

@@ -2,13 +2,13 @@
    Nothing here moves or resizes a control of the app: colours, light and shapes drawn behind them. */
 
 /* ---------------- the kit (what each is for: app-skins.js, "the kit") ---------------- */
-:where(body.sk-drive), [data-plastic] { --pl: #c00f24; --pl-lit: #ff4a5a; --pl-low: #7d0716; --pl-ink: #fff; --pl-mark: #ff5c6b; }
-[data-plastic="blue"] { --pl: #1350d6; --pl-lit: #5c97ff; --pl-low: #092e86; --pl-ink: #fff; --pl-mark: #6ba1ff; }
-[data-plastic="green"] { --pl: #18b42e; --pl-lit: #b8ff6a; --pl-low: #12a026; --pl-ink: #03190a; --pl-mark: #42e257; }
-[data-plastic="yellow"] { --pl: #e2ba08; --pl-lit: #fff6a0; --pl-low: #c19c04; --pl-ink: #1f1800; --pl-mark: #ffd92e; }
-[data-plastic="orange"] { --pl: #ee7a12; --pl-lit: #ffd9a0; --pl-low: #d06205; --pl-ink: #1d0d00; --pl-mark: #ff9d45; }
-[data-plastic="violet"] { --pl: #6b2ad0; --pl-lit: #b58aff; --pl-low: #42168a; --pl-ink: #fff; --pl-mark: #b083ff; }
-[data-plastic="smoke"] { --pl: #4c505c; --pl-lit: #aab0bf; --pl-low: #2f323b; --pl-ink: #fff; --pl-mark: #b9bfcd; }
+:where(body.sk-drive), [data-plastic], .sk-drive :is(.bh-card, .stk-shelf, .con-tile):nth-child(6n + 1) { --pl: #c00f24; --pl-fill: #c00f24; --pl-lit: #ff4a5a; --pl-low: #7d0716; --pl-ink: #fff; --pl-mark: #ff5c6b; }
+[data-plastic="blue"], .sk-drive :is(.bh-card, .stk-shelf, .con-tile):nth-child(6n + 2) { --pl: #1350d6; --pl-fill: #1350d6; --pl-lit: #5c97ff; --pl-low: #092e86; --pl-ink: #fff; --pl-mark: #6ba1ff; }
+[data-plastic="green"], .sk-drive :is(.bh-card, .stk-shelf, .con-tile):nth-child(6n + 3) { --pl: #18b42e; --pl-fill: #117e20; --pl-lit: #b8ff6a; --pl-low: #12a026; --pl-ink: #03190a; --pl-mark: #42e257; }
+[data-plastic="yellow"], .sk-drive :is(.bh-card, .stk-shelf, .con-tile):nth-child(6n + 4) { --pl: #e2ba08; --pl-fill: #876f05; --pl-lit: #fff6a0; --pl-low: #c19c04; --pl-ink: #1f1800; --pl-mark: #ffd92e; }
+[data-plastic="orange"], .sk-drive :is(.bh-card, .stk-shelf, .con-tile):nth-child(6n + 5) { --pl: #ee7a12; --pl-fill: #a85203; --pl-lit: #ffd9a0; --pl-low: #d06205; --pl-ink: #1d0d00; --pl-mark: #ff9d45; }
+[data-plastic="violet"], .sk-drive :is(.bh-card, .stk-shelf, .con-tile):nth-child(6n + 6) { --pl: #6b2ad0; --pl-fill: #6b2ad0; --pl-lit: #b58aff; --pl-low: #42168a; --pl-ink: #fff; --pl-mark: #b083ff; }
+[data-plastic="smoke"] { --pl: #4c505c; --pl-fill: #4c505c; --pl-lit: #aab0bf; --pl-low: #2f323b; --pl-ink: #fff; --pl-mark: #b9bfcd; }
 .sk-shell { color: var(--pl-ink); background: linear-gradient(var(--pl-lit) 0 1px, var(--pl) 1px 60%, var(--pl-low)); }
 .sk-window { color: #fff; background: linear-gradient(#25222a, #17151a 45%, #0e0c10); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2); }
 .sk-window.on { background: linear-gradient(color-mix(in srgb, var(--pl, #2f97ff) 34%, #1c1920), color-mix(in srgb, var(--pl, #2f97ff) 18%, #0c0b0e)); box-shadow: inset 0 0 0 1px var(--pl-mark, #6ba1ff), inset 3px 0 0 var(--pl-mark, #6ba1ff); }
@@ -34,7 +34,7 @@
   background: radial-gradient(ellipse 80% 46% at 50% 20%, rgba(255, 255, 255, 0.5), transparent), linear-gradient(color-mix(in srgb, var(--ki) 60%, #000), var(--ki) 48%, color-mix(in srgb, var(--ki) 70%, #000)); box-shadow: inset 0 -0.5cqw 1cqw rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
 
 /* ----- the rack ----- */
-#driveRack { width: min(936px, calc(100vw - 24px)); max-width: none; max-height: calc(100vh - 24px); padding: 14px 18px 14px; overflow: auto; color: #fff; border: 1px solid #2d2a31; border-radius: 14px; background: radial-gradient(ellipse at 50% 0, #17151a, #060507 62%); box-shadow: 0 24px 80px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.1); }
+#driveRack { width: min(936px, calc(100vw - 24px)); max-width: none; max-height: calc(100vh - 24px); padding: 14px 18px 14px; overflow: auto; }
 #driveRack header { display: flex; align-items: center; gap: 6px; margin-bottom: 14px; }
 #driveRack h3 { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; margin: 0; }
 #driveRack h3 svg { flex: none; }
@@ -205,6 +205,9 @@
 .sk-pic > svg { display: block; width: 100%; height: 100%; stroke: none; stroke-width: 1; stroke-linecap: butt; stroke-linejoin: miter; }
 .sk-pic text { stroke: none; }
 .sk-pic:hover { border-color: rgba(255, 255, 255, 0.6); }
+.sk-all { display: flex; gap: 8px; margin: 10px 0 2px; }
+.sk-all button { padding: 5px 12px; border: 1px solid var(--border); border-radius: 6px; }
+.sk-all button:hover { border-color: var(--muted); }
 .sk-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .sk-cards button { padding: 5px; border: 1px solid var(--border); border-radius: 9px; text-align: center; }
 .sk-cards .sk-pic { width: 100%; height: auto; aspect-ratio: 132 / 76; border: 0; }
@@ -221,12 +224,13 @@
    body.sk-drive (data-plastic) and body.sk-deck: colours and backgrounds only. Marks that are box-shadows (where a dragged row
    goes, the window in use) and the state of a row (hidden, clipped, found) stay as they are: stripes here are backgrounds. */
 .sk-drive :is(.panel, #toolbar) { --panel: #18161b; --canvas: #0c0b0e; --field: #0f0e12; --panel-2: #302c36; --border: #37333d; --line: rgba(255, 255, 255, 0.12); --muted: rgba(255, 255, 255, 0.66); }
+.sk-drive :is(.panel, #toolbar, .menu, .fxdlg, .stk-pop, #brushHud, #cmdPal, #dynPop, #menuBar, #optBar) { --accent: var(--pl-mark); --accent-fill: var(--pl-fill); }
 .sk-drive .panel { background: var(--panel); }
 .sk-drive .panel > .panel-head, .sk-drive .panel.tabbed > .panel-head { --text: var(--pl-ink); --muted: var(--pl-ink); --accent: var(--pl-ink); color: var(--pl-ink);
   background: linear-gradient(var(--pl-lit) 0 1px, var(--pl) 1px 60%, var(--pl-low)); }
 .sk-drive .panel > .panel-head:hover { background: linear-gradient(var(--pl-lit) 0 2px, var(--pl) 2px 72%, var(--pl-low)); }
 .sk-drive .panel > .panel-head > .icon-btn, .sk-drive .panel > .panel-head > .icon-btn.on { color: var(--pl-ink); opacity: 1; }
-.sk-drive .panel > .panel-head > .p-close { opacity: 0; } .sk-drive .panel > .panel-head:is(:hover, :focus-within) > .p-close, .sk-drive .panel.floating > .panel-head > .p-close { opacity: 1; }
+.sk-drive .panel > .panel-head > .p-close { opacity: 0.8; }      /* (there without the pointer, as in the plain look) */ .sk-drive .panel > .panel-head:is(:hover, :focus-within) > .p-close, .sk-drive .panel.floating > .panel-head > .p-close { opacity: 1; }
 .sk-drive .panel > .panel-head > .icon-btn:is(:hover, .on) { background: color-mix(in srgb, var(--pl-ink) 20%, transparent); }
 .sk-drive .panel > .panel-head > .icon-btn:disabled { opacity: 0.6; }
 .sk-drive .p-tab, .sk-drive .p-tab:hover, .sk-drive .p-tab.on { color: var(--pl-ink); }
@@ -253,3 +257,87 @@
 .sk-deck #toolbar button:not(.on) { background: linear-gradient(0deg, var(--dk-hue) 0 2px, transparent 2px), #26282d; }
 .sk-deck #toolbar button:not(.on):hover { background: linear-gradient(0deg, var(--dk-hue) 0 3px, transparent 3px), #3b404a; }
 .sk-deck #toolbar button.on, .sk-deck #toolbar button.on:hover { border-color: #fff; background: linear-gradient(0deg, var(--dk-hue) 0 4px, transparent 4px), #4a5160; }
+
+/* ---------------- Restore snapshot: the rack of cartridges (app-cartridges.js) ---------------- */
+#driveRack, #cartRack { border: 1px solid #2d2a31; border-radius: 14px; color: #fff; background: radial-gradient(ellipse at 50% 0, #17151a, #060507 62%); box-shadow: 0 24px 80px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.1); }
+#cartRack { width: min(984px, calc(100vw - 24px)); max-width: none; max-height: min(720px, calc(100vh - 24px)); padding: 0; overflow: hidden; }
+#cartRack[open] { display: flex; flex-direction: column; }
+#cartRack header { display: flex; align-items: center; gap: 16px; padding: 14px 18px 10px; } #cartRack header svg { flex: none; }
+#cartRack header p { flex: 1; margin: 0; color: rgba(255, 255, 255, 0.72); }
+#cartRack .dv-x { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; color: rgba(255, 255, 255, 0.72); } #cartRack .dv-x:hover { color: #fff; background: rgba(255, 255, 255, 0.12); }
+.ct-shelf { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px 14px; padding: 16px 18px 14px; }
+.ct { position: relative; min-width: 0; }
+.ct-out { position: relative; width: 140px; margin: 0 auto; transition: translate 0.16s var(--ease-pop); }
+.ct:is(:hover, :has(.ct-go:focus-visible)) .ct-out { translate: 0 -9px; }
+.ct-pic { position: absolute; left: 13%; top: 20.300%; width: 74%; aspect-ratio: 288 / 208; overflow: hidden; border-radius: 2px; background: #1b181f; } .ct-pic > * { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* (the slot it stands in hides its contacts: over the cartridge, under the button) */
+.ct-bay { position: relative; height: 24px; margin-top: -20px; border-radius: 5px; background: linear-gradient(#6b6875, #302e37 12%, #1a191e); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35); } .ct-bay::before { content: ''; position: absolute; left: 50%; top: 0; width: 100px; height: 4px; translate: -50% 0; border-radius: 0 0 3px 3px; background: #000; }
+.ct-go { position: absolute; z-index: 1; left: 0; right: 0; top: -8px; height: 176px; padding: 0; border: 0; border-radius: 10px; background: none !important; }
+.ct-go:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.ct p { margin: 8px 2px 0; text-align: center; line-height: 16px; } .ct p b, .ct p span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ct p b { font-weight: 600; } .ct p span { font-size: var(--fs-small); color: rgba(255, 255, 255, 0.7); }
+.ct-x { position: absolute; z-index: 2; right: 0; top: -8px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 50%; color: #fff; background: #3a3741; opacity: 0; } .ct:hover .ct-x, .ct-x:focus-visible { opacity: 1; } .ct-x:hover { background: #c00f24; }
+#cartRack footer { display: flex; justify-content: space-between; padding: 10px 18px 14px; border-top: 1px solid rgba(255, 255, 255, 0.12); } #cartRack footer button { height: 26px; padding: 0 12px; line-height: 24px; color: #e9e7ec; background: #1d1b21; border-color: #37343d; } #cartRack footer button:hover { background: #2e2b34; color: #fff; }
+@media (prefers-reduced-motion: reduce) { .ct-out { transition: none; } }
+
+/* ----- both skins, further windows: menus, Properties, Layer Style, Add modifier, the console's tray, the brush picker, the search ----- */
+/* (the app's own variables, for whatever stands in these) */
+.sk-drive :is(.menu, .fxdlg, .stk-pop, #brushHud, #cmdPal, #dynPop, #menuBar, #optBar, #statusBar) { --panel: #18161b; --canvas: #0c0b0e; --field: #0f0e12; --panel-2: #332f3a; --border: #3a3640; --line: rgba(255, 255, 255, 0.12); --line-2: rgba(255, 255, 255, 0.22); --muted: rgba(255, 255, 255, 0.68); }
+.sk-deck :is(.menu, .fxdlg, .stk-pop, #brushHud, #cmdPal, #dynPop, #menuBar, #optBar, #statusBar) { --panel: #1c1f25; --canvas: #14161a; --field: #14161a; --panel-2: #363b46; --border: #434955; --line: rgba(255, 255, 255, 0.13); --line-2: rgba(255, 255, 255, 0.24); --muted: rgba(255, 255, 255, 0.68); }
+.sk-drive #menuBar { background: linear-gradient(0deg, var(--pl) 0 2px, transparent 2px), linear-gradient(#2a2730, #131116); }
+.sk-drive :is(#optBar, #statusBar) { background: linear-gradient(#1f1c23, #141217); }
+.sk-drive button.primary, .sk-drive #menuBar button.primary { color: var(--pl-ink); background: linear-gradient(var(--pl-lit) 0 1px, var(--pl) 2px 62%, var(--pl-low)); } .sk-drive button.primary:hover { filter: brightness(1.14); }
+.sk-drive :is(.menu, #dynPop, #cmdPal) { background: linear-gradient(#26232b, #131116 40px); border-color: #4a4552; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.16); }
+.sk-drive .menu button:not(:disabled):is(:hover, :focus-visible), .sk-drive .cmd-row.on { --text: var(--pl-ink); --muted: var(--pl-ink); color: var(--pl-ink); background: linear-gradient(var(--pl-lit) 0 1px, var(--pl) 1px 60%, var(--pl-low)); } .sk-drive .menu button:not(:disabled):is(:hover, :focus-visible) kbd, .sk-drive .cmd-row.on kbd { color: inherit; border-color: currentColor; }
+.sk-deck #menuBar { background: linear-gradient(0deg, #2f97ff 0 2px, transparent 2px), repeating-linear-gradient(90deg, #565c69 0 1px, transparent 1px 6px) 0 100% / 120px 6px no-repeat, #202329; }
+.sk-deck :is(#optBar, #statusBar) { background: #1c1f25; }
+.sk-deck :is(.menu, #dynPop, #cmdPal) { background: linear-gradient(0deg, #ffb20f 0 3px, transparent 3px), #202329; border-color: #eef1f6; border-radius: 3px; box-shadow: 0 0 14px rgba(200, 228, 255, 0.35), 0 14px 40px rgba(0, 0, 0, 0.55); }
+.sk-deck .menu button { border-radius: 0; } .sk-deck .menu button:not(:disabled):is(:hover, :focus-visible), .sk-deck .cmd-row.on { background: linear-gradient(90deg, #2f97ff 0 4px, transparent 4px), #3b414d; }
+
+/* Properties: each section's title a small label */
+.sk-drive #lyProps .ly-sec2 > :first-child { background: linear-gradient(90deg, color-mix(in srgb, var(--pl) 46%, transparent), transparent 78%); }
+.sk-deck #lyProps .ly-sec2 > :first-child { background: linear-gradient(0deg, #2f97ff 0 1px, transparent 1px) 0 100% / 74% 100% no-repeat; }
+.sk-drive .stk-card:not(.stk-fixed) { background: linear-gradient(#2b2731, #17151a); border-color: rgba(255, 255, 255, 0.16); } .sk-drive .stk-card.open { --text: var(--pl-ink); --muted: var(--pl-ink); border-color: var(--pl-lit); background: linear-gradient(var(--pl), var(--pl-low)); }
+.sk-deck .stk-card { border-radius: 0; } .sk-deck .stk-card:not(.stk-fixed) { background: linear-gradient(0deg, #ffb20f 0 2px, transparent 2px), #282b31; } .sk-deck .stk-card.open { border-color: #fff; background: linear-gradient(0deg, #2f97ff 0 3px, transparent 3px), #3b414d; }
+.sk-drive :is(.stk-add, .fxdlg-act) { background: linear-gradient(#4d4857 0 1px, #322e39 2px, #1f1c24); } .sk-drive :is(.stk-add, .fxdlg-act):hover:not(:disabled) { background: linear-gradient(#6c6579 0 1px, #474250 2px, #2c2833); }
+.sk-deck :is(.stk-add, .fxdlg-act) { border-radius: 0; background: linear-gradient(0deg, #9bd61a 0 2px, transparent 2px), #282b31; } .sk-deck :is(.stk-add, .fxdlg-act):hover:not(:disabled) { background: linear-gradient(0deg, #9bd61a 0 4px, transparent 4px), #363a43; }
+
+/* Layer Style, and a modifier's settings beside Properties */
+.sk-drive :is(.fxdlg, .stk-pop) { border-color: #4a4552; background: #18161b; }
+.sk-drive :is(.fxdlg-head, .stk-pop-head) { --text: var(--pl-ink); --muted: var(--pl-ink); color: var(--pl-ink); background: linear-gradient(var(--pl-lit) 0 1px, var(--pl) 1px 60%, var(--pl-low)); }
+.sk-drive :is(.fxdlg-head, .stk-pop-head) :is(.seg, input) { --text: #fff; --muted: rgba(255, 255, 255, 0.7); color: #fff; }
+.sk-drive .fxdlg-row.shown { background: linear-gradient(90deg, var(--pl-mark) 0 3px, transparent 3px), color-mix(in srgb, var(--pl) 32%, #17151a); }
+.sk-drive .fxdlg-cat.shown > .fxdlg-group { background: color-mix(in srgb, var(--pl) 32%, #17151a); }
+.sk-drive :is(.fxdlg, .stk-pop) { accent-color: var(--pl-mark); }
+.sk-deck :is(.fxdlg, .stk-pop) { border-color: #eef1f6; border-radius: 4px; background: #1c1f25; box-shadow: 0 0 18px rgba(200, 228, 255, 0.4), 0 20px 60px rgba(0, 0, 0, 0.5); }
+.sk-deck :is(.fxdlg-head, .stk-pop-head) { background: linear-gradient(0deg, #2f97ff 0 3px, transparent 3px), repeating-linear-gradient(90deg, #6e7481 0 1px, transparent 1px 5px) 62% 0 / 70px 3px no-repeat, #2a2d34; }
+.sk-deck .fxdlg-row.shown { background: linear-gradient(0deg, #2f97ff 0 2px, transparent 2px), #363b46; } .sk-deck .fxdlg-cat > .fxdlg-group { background: linear-gradient(90deg, #ffb20f 0 3px, transparent 3px); } .sk-deck .fxdlg-cat.shown > .fxdlg-group { background: linear-gradient(90deg, #ffb20f 0 3px, transparent 3px), #363b46; }
+
+/* Add modifier: a plastic, or a colour, for each shelf */
+.sk-drive .stk-shelf h5 { color: var(--pl-ink); background: var(--pl); box-shadow: 0 0 0 4px var(--pl), 0 -1px 0 4px var(--pl-lit), 0 2px 0 4px var(--pl-low); border-radius: 1px; }
+.sk-drive .stk-tile svg { color: var(--pl-mark); }
+.sk-drive .stk-tile:is(:hover, :focus-visible) { --text: var(--pl-ink); color: var(--pl-ink); background: linear-gradient(var(--pl-lit) 0 1px, var(--pl) 1px 60%, var(--pl-low)); } .sk-drive .stk-tile:is(:hover, :focus-visible) svg { color: var(--pl-ink); }
+.sk-drive .stk-tile.have { box-shadow: inset 2px 0 0 var(--pl-mark); }
+.sk-deck .stk-shelf:nth-child(3n + 1) { --dk-hue: #2f97ff; } .sk-deck .stk-shelf:nth-child(3n + 2) { --dk-hue: #ffb20f; } .sk-deck .stk-shelf:nth-child(3n) { --dk-hue: #9bd61a; }
+.sk-deck .stk-shelf h5 { color: #fff; box-shadow: 0 2px 0 0 var(--dk-hue); } .sk-deck .stk-tile { border-radius: 0; } .sk-deck .stk-tile svg { color: var(--dk-hue); }
+.sk-deck .stk-tile:is(:hover, :focus-visible) { background: linear-gradient(0deg, var(--dk-hue) 0 3px, transparent 3px), #3b414d; } .sk-deck .stk-tile.have { box-shadow: inset 2px 0 0 #fff; }
+
+/* the brush picker: each brush a cartridge with its stroke in the window; or a tile */
+.sk-drive #brushHud { background: radial-gradient(ellipse at 50% 0, #1f1c24, #0b0a0d 70%); border-color: #4a4552; }
+.sk-drive #brushHud .bh-card { background: linear-gradient(var(--pl-lit) 0 2px, var(--pl) 3px 66%, var(--pl-low)); } .sk-drive #brushHud .bh-card :is(b, span) { color: var(--pl-ink); }
+.sk-drive #brushHud .bh-card:hover { background: linear-gradient(#fff 0 2px, var(--pl) 3px 66%, var(--pl-low)); } .sk-drive #brushHud .bh-card.on { border-color: #fff; box-shadow: 0 0 0 1px #000, 0 0 12px var(--pl-mark); } .sk-drive #brushHud .bh-card canvas { box-shadow: 0 0 0 2px #0b0a0d; }
+.sk-drive #brushHud .bh-tabs button.on { color: var(--pl-ink); background: linear-gradient(var(--pl-lit) 0 1px, var(--pl) 1px 60%, var(--pl-low)); }
+.sk-deck #brushHud { background: linear-gradient(0deg, #ffb20f 0 4px, transparent 4px), #1c1f25; border-color: #eef1f6; border-radius: 4px; box-shadow: 0 0 22px rgba(200, 228, 255, 0.45), 0 20px 60px rgba(0, 0, 0, 0.5); }
+.sk-deck #brushHud .bh-card { border-radius: 2px; background: linear-gradient(0deg, #5b6270 0 3px, transparent 3px), #282b31; } .sk-deck #brushHud .bh-card:hover { background: linear-gradient(0deg, #ffb20f 0 4px, transparent 4px), #363a43; }
+.sk-deck #brushHud .bh-card.on { border-color: #fff; background: linear-gradient(0deg, #ffb20f 0 5px, transparent 5px), #363b46; box-shadow: 0 0 12px rgba(200, 228, 255, 0.6); }
+.sk-deck #brushHud .bh-tabs button { border-radius: 0; } .sk-deck #brushHud .bh-tabs button.on { background: linear-gradient(0deg, #ffb20f 0 3px, transparent 3px), #3b414d; }
+/* (a stripe along the foot is measured from the edge, border and all, or it comes round again at the top) */
+:is(.sk-drive, .sk-deck) :is(.stk-card, .stk-add, .fxdlg-act, .bh-card, .ly-row, #toolbar button, .bh-tabs button, .menu button), .sk-tile { background-origin: border-box !important; }
+
+/* the Modifier console: cast in the plastic; its tray to match */
+.sk-drive .con-deck { filter: brightness(var(--con-lit, 1.55)) sepia(1) hue-rotate(var(--con-hue, -48deg)) saturate(var(--con-sat, 7)) contrast(1.15); }
+.sk-drive[data-plastic="blue"] { --con-hue: 178deg; --con-lit: 2; } .sk-drive[data-plastic="green"] { --con-hue: 78deg; --con-lit: 2; } .sk-drive[data-plastic="yellow"] { --con-hue: 6deg; --con-lit: 2.6; --con-sat: 5.5; } .sk-drive[data-plastic="violet"] { --con-hue: 218deg; --con-sat: 4.5; --con-lit: 1.8; } .sk-drive[data-plastic="smoke"] { --con-hue: 190deg; --con-sat: 0.4; --con-lit: 2.3; }
+.sk-drive .con-tray { border-color: var(--pl-mark); background: linear-gradient(var(--pl) 0 3px, #0a090c 4px); }
+.sk-deck .con { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 7px rgba(205, 230, 255, 0.75)) drop-shadow(0 14px 26px rgba(0, 0, 0, 0.5)); }
+.sk-deck .con-tray { border-color: #eef1f6; border-radius: 4px; background: linear-gradient(0deg, #ffb20f 0 4px, transparent 4px), #101216; box-shadow: 0 0 18px rgba(200, 228, 255, 0.45), 0 14px 34px rgba(0, 0, 0, 0.5); }
+:is(.sk-drive, .sk-deck) #lyProps .ly-sec2 > :first-child { background-origin: border-box; background-repeat: no-repeat; }
+.sk-drive .con-empty { color: rgba(255, 255, 255, 0.75); }

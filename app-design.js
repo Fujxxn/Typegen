@@ -797,9 +797,9 @@ function spotAt(pts, p) {
 // the cursor for pulling something along (dx, dy), whichever way its box is turned
 const pullCursor = (dx, dy) => ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'][((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) % 4) + 4) % 4];
 // the path in hand as a selection's outline: blue on a thin pale edge, so it shows on blue, dark and busy pictures alike
-function strokeSel(w = 1.5) {
+function strokeSel(w = 1.5, color = '#0d99ff') {
   ctx.lineWidth = w + 1.5; ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)'; ctx.stroke();
-  ctx.lineWidth = w; ctx.strokeStyle = '#0d99ff'; ctx.stroke();
+  ctx.lineWidth = w; ctx.strokeStyle = color; ctx.stroke();
 }
 const mediaCorners = l => worldQuad(l).map(q => [view.x + q[0] * view.z, view.y + q[1] * view.z]);
 // a handle in the middle of each side (top, right, bottom, left): a text box's moves that side alone
@@ -885,6 +885,7 @@ function drawSelLabel(l, k, mode) {
   else { const ol = worldOutline(l).map(q => [view.x + q[0] * view.z, view.y + q[1] * view.z]), xs = ol.map(q => q[0]); x = (Math.min(...xs) + Math.max(...xs)) / 2 - w / 2; y = Math.max(...ol.map(q => q[1]), ...(boxHandles(l) ? mediaSpots(l).map(q => q[1]) : [])) + 10; if (l === shpTarget() && Math.max(...xs) - Math.min(...xs) < 120) y += 18; }      // (under the handles that stepped off a small one, and a small shape's Tail)
   const lo = ui.rulers ? RULER + 4 : 4;
   x = Math.round(clamp(x, lo, Math.max(lo, cw - w - 4))); y = Math.round(clamp(y, lo, Math.max(lo, chh - h - 4)));
+  if (ptr && drag.corner < 0 && !drag.turn && !drag.mesh && cueOn()) return ctx.restore();      // (only moved: how far is what counts, the chip at the pointer says it: app-cues.js)
   drawSelLabel.at = [x, y, w, text];      // (where it went: the tflabel UI scene reads it)
   // at rest: the size field takes its place (type the size, presets in its corner), the turn / slant / mode after it
   if (!ptr && sizePillPlace(l, x + w / 2, y, parts.slice(1).filter(Boolean).join('  ·  '))) { ctx.restore(); return; }
@@ -1154,6 +1155,8 @@ function mediaDragMove(p, e) {
     if (l.kind === 'text') scaleText(l, r, w / r.w); else { l.w = w; l.h = h; }      // (point text: its size, and the spacing measured in units with it)
     if (r.warp) l.warp = r.warp.map((v, i) => Math.round(v * (i % 2 ? h / r.h : w / r.w) * 1000) / 1000);      // (a distorted shape keeps its shape as it is resized)
     anchorAt();
+    // (in proportion only one way can be met: a line for the other said it was on an edge it had not reached)
+    if (drag.guides.length) { const b = boxOf(l), on = (v, a, c) => Math.min(Math.abs(v - a), Math.abs(v - c)) * view.z < 0.5; drag.guides = drag.guides.filter(g => (g.x !== undefined ? on(g.x, b.x, b.x + b.w) : on(g.y, b.y, b.y + b.h))); }
   }
   drawSoon();
 }
@@ -1424,7 +1427,7 @@ function designMenu(e) {
     { icons: [
       { svg: cmSvg('copy'), label: `Copy ${many}`, kbd: 'Ctrl C', run: copyAny },
       { svg: cmSvg('paste'), label: 'Paste', kbd: 'Ctrl V', run: pasteMenu },
-      { svg: cmSvg('fit'), label: 'Zoom to drawing', kbd: 'Shift 2', run: zoomToInk },
+      { svg: cmSvg('fit'), label: zoomInkName(), kbd: 'Shift 2', run: zoomToInk },
     ] },
     ...layerMenuItems(true).filter(it => it.label !== 'Copy'),
     'sep',
@@ -1442,7 +1445,7 @@ function designMenu(e) {
       { svg: cmSvg('paste'), label: 'Paste', kbd: 'Ctrl V', run: pasteMenu },
       boxOk && { svg: cmSvg('flipH'), label: 'Flip horizontally', run: flip('flipX') },
       boxOk && { svg: cmSvg('flipV'), label: 'Flip vertically', run: flip('flipY') },
-      { svg: cmSvg('fit'), label: 'Zoom to drawing', kbd: 'Shift 2', disabled: empty, run: zoomToInk },
+      { svg: cmSvg('fit'), label: zoomInkName(), kbd: 'Shift 2', disabled: empty, run: zoomToInk },
       l ? { svg: cmSvg('trash'), label: `Delete “${l.name}”`, danger: true, run: () => deleteLayer(l.id) }
         : bd ? { svg: cmSvg('trash'), label: `Delete “${bd.name}”`, danger: true, run: () => deleteBoard(bd.id) }
         : { svg: cmSvg('trash'), label: `Delete “${ink.name}”`, kbd: 'Del', danger: true, run: () => deleteLayer(ink.id) },

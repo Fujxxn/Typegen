@@ -431,7 +431,7 @@ function drawSnapLabels(list) {
   ctx.save();
   ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.textBaseline = 'middle';
   const w = Math.max(...rows.map(t => ctx.measureText(t).width)) + 10, h = rows.length * 15 + 4;
-  let x = mouseAt[0] + 14, y = mouseAt[1] + 16;
+  let x = mouseAt[0] + 14, y = mouseAt[1] + 48;      // (under the chip and the size pill, which ride there: it lay behind them)
   if (x + w > cw - 4) x = mouseAt[0] - 14 - w;
   if (y + h > chh - 4) y = mouseAt[1] - 16 - h;
   ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect(x, y, w, h);

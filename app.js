@@ -109,7 +109,7 @@ function designInk() {
 // embed: a project file (saveProject) also carries the frozen engines, helpers and data its locks use (Locks.embed);
 // autosave and undo store the lock table only. A lock key seen for the first time is locked here, on sight.
 // a design as it is saved
-const designOut = d => ({ active: d.active, bg: d.bg, swatches: d.swatches, ...((d.boards || []).length ? { boards: d.boards } : {}), ...((d.groups || []).length ? { groups: d.groups } : {}), ...(d.pxsel ? { pxsel: d.pxsel } : {}), ...((d.channels || []).length ? { channels: d.channels } : {}), ...((d.guides || []).length ? { guides: d.guides } : {}), ...(d.light ? { light: d.light } : {}), ...(d.world ? { world: d.world } : {}), ...(d.render ? { render: d.render } : {}), layers: d.layers.map(layerOut) });
+const designOut = d => ({ active: d.active, bg: d.bg, swatches: d.swatches, ...(d.swatchNames ? { swatchNames: d.swatchNames } : {}), ...((d.boards || []).length ? { boards: d.boards } : {}), ...((d.groups || []).length ? { groups: d.groups } : {}), ...(d.pxsel ? { pxsel: d.pxsel } : {}), ...((d.channels || []).length ? { channels: d.channels } : {}), ...((d.guides || []).length ? { guides: d.guides } : {}), ...(d.light ? { light: d.light } : {}), ...(d.world ? { world: d.world } : {}), ...(d.render ? { render: d.render } : {}), layers: d.layers.map(layerOut) });
 // the whole project as text, for saving (while a smart object's contents are open font.design is theirs: app-smart.js)
 let projectText = embed => serialize(embed);
 function serialize(embed) {
@@ -483,6 +483,7 @@ function cleanDesign(od) {
   const d = newDesign();
   if (isHex(od.bg) || od.bg === 'transparent') d.bg = od.bg;
   if (Array.isArray(od.swatches)) d.swatches = od.swatches.filter(isHex).slice(0, 96);
+  if (od.swatchNames && typeof od.swatchNames === 'object') for (const h in od.swatchNames) if (isHex(h) && (d.swatches || []).includes(h) && typeof od.swatchNames[h] === 'string') (d.swatchNames = d.swatchNames || {})[h] = od.swatchNames[h].slice(0, 30);
   if (od.light && typeof od.light === 'object') d.light = TGLayerFx.cleanLight(od.light);      // the global light of Layer Style
   if (od.world && typeof od.world === 'object') d.world = TGRender.cleanWorld(od.world);      // the world Rendered Volumes reflect (app-volrender.js)
   if (od.render && typeof od.render === 'object') d.render = TGRender.cleanRender(od.render);

@@ -604,6 +604,15 @@ function syncOptBar() {
   if (typeof syncBoardBar === 'function') syncBoardBar();
   if (typeof syncBucketBar === 'function') syncBucketBar();
   syncOptRoom();
+  optHintSync();
+}
+// a tool with nothing to set: what it does, in the empty row (the line of its tooltip)
+const optHint = Object.assign(document.createElement('span'), { id: 'optHint', hidden: true });
+optBar.append(optHint);
+function optHintSync() {
+  const says = !in3d() && TOOL_INFO[tool] && TOOL_INFO[tool][0].split(' — ')[1], bare = says && ![...optBar.children].some(c => c !== optHint && c.id !== 'optTool' && c.offsetWidth > 0);
+  if (bare) { const t = says[0].toUpperCase() + says.slice(1); if (optHint.textContent !== t) optHint.textContent = t; }
+  if (optHint.hidden !== !bare) optHint.hidden = !bare;
 }
 // The options bar keeps its row whatever tool is in hand (with nothing to offer, it says the tool's name). It used to go away
 // then, and the tools and the columns moved up and down by its height under the pointer: the second click on Artboard ("click
@@ -619,7 +628,7 @@ function syncOptRoom() {
   applyPanels();
   if (typeof draw === 'function') draw();
 }
-new MutationObserver(() => { if (!optRoomRaf) optRoomRaf = requestAnimationFrame(() => { optRoomRaf = 0; if (window.typegen) syncOptRoom(); }); })
+new MutationObserver(() => { if (!optRoomRaf) optRoomRaf = requestAnimationFrame(() => { optRoomRaf = 0; if (window.typegen) { syncOptRoom(); optHintSync(); } }); })
   .observe(optBar, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'style', 'class'] });
 
 /* ----- which window is being worked in (highlighted, in front), folding, resetting ----- */

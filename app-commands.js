@@ -74,7 +74,7 @@ const CMD_WORDS = [
   [/^Select: Select and mask/, 'refine edge, hair'], [/^Select: Colour range/, 'color range, by colour, similar colour'],
   [/^View: Show grid/, 'gridlines, hide grid, squares, lines on the background'], [/^View: Show rulers/, 'measure, units'],
   [/^View: Snap/, 'smart guides, magnet, stick'], [/^View: New guide/, 'margin, line'], [/^View: Layout grid/, 'columns, margins, baseline'],
-  [/^View: Zoom to (fit|drawing)/, 'fit to screen, see everything, centre view, find my drawing, lost, show all'], [/^View: Zoom to 100/, 'actual size, real size'],
+  [/^View: Zoom to (fit|drawing|selection)/, 'zoom to selection, fit to screen, see everything, centre view, find my drawing, lost, show all'], [/^View: Zoom to 100/, 'actual size, real size'],
   [/^View: Hide interface/, 'hide panels, distraction free, zen, preview, presentation'], [/^View: Full screen/, 'presentation, bigger window'],
   [/^File: Place in design/, 'use in a poster, put 3d in my design, send to design, insert, copy to design'],
   [/^View: Proof/, 'proof colors, cmyk preview, soft proof'],
@@ -103,7 +103,7 @@ const CMD_WORDS = [
   [/^Layer Style: Layer Style/, 'effects, fx, blending options'], [/^Layer Style: Stroke/, 'outline, border, edge'], [/^Layer Style: Drop Shadow/, 'shadow, elevation'], [/^Layer Style: Bevel/, 'emboss, 3d, raised'], [/^Layer Style: Outer Glow/, 'neon, light'], [/^Layer Style: Colour Overlay/, 'recolour, tint, change colour'],
   [/^Effect: Volume/, 'extrude, 3d text, make 3d, depth, thickness'], [/^Effect: 3D Model/, 'inflate, make 3d, mesh'], [/^Effect: Colour & blur/, 'gaussian blur, soften, saturation, grayscale, hue'], [/^Effect: Array/, 'repeat, pattern, tile, copies, step and repeat'],
   [/^Effect: Mirror/, 'symmetry, reflect, flip'], [/^Effect: Solidify/, 'outline, offset path, thicken'], [/^Effect: Grain/, 'noise, texture, film'], [/^Effect: ASCII/, 'halftone, text art, dither'], [/^Effect: Dot matrix/, 'halftone, dots'], [/^Effect: Material/, 'chrome, gold, metal, plastic, texture'], [/^Effect: (Displace|Wave|Warp)/, 'distort, liquify, ripple'], [/^Effect: Block shadow/, 'long shadow, extrude'], [/^Effect: Smooth/, 'round corners, soften'], [/^Effect: Fractal/, 'reeded glass, ribbed glass, blur'],
-  [/^Preferences: Interface/, 'theme, skin, dark mode, settings'], [/^Preferences: Brush AI/, 'snap brain'],
+  [/^Preferences: Interface/, 'theme, dark mode, settings'], [/^Preferences: Skins/, 'theme, skin, look, playful, fun, gimmicks, plain'], [/^Skin: Everything plain/, 'turn off fun, no gimmicks, simple, serious, boring, playful off'], [/^Skin: Everything playful/, 'fun, gimmicks on'], [/^Skin: (Plain|Drive|Command)/, 'theme, look, colours of the windows'], [/^Preferences: Brush AI/, 'snap brain'],
 ];
 // Everyday words that are in many names, and the row they mean most often: it comes first when it can be run (typed alone)
 const CMD_FIRST = [
@@ -193,7 +193,9 @@ function cmdGather() {
   for (const [m, name] of [['design', 'Design'], ['font', 'Font'], ['lettering', 'Lettering'], ['3d', '3D']]) add('Mode', name, () => setMode(m), '', font.mode === m);
   if (!in3d()) cmdMore(add);
   for (const b of font.brushes) add('Brush', b.name, () => { ui.nib = 'brush:' + b.id; setTool('brush'); nodeUI.refresh(); }, '', ui.nib === 'brush:' + b.id);
-  add('Preferences', 'Brush locks', () => openPrefs('locks')); add('Preferences', 'Interface', () => openPrefs('interface')); add('Preferences', 'Brush AI', () => openPrefs('brain'));
+  add('Preferences', 'Brush locks', () => openPrefs('locks')); add('Preferences', 'Interface', () => openPrefs('interface')); add('Preferences', 'Brush AI', () => openPrefs('brain')); add('Preferences', 'Skins', () => openPrefs('skins'));
+  for (const [k, n] of [['plain', 'Plain'], ['drive', 'Drive'], ['deck', 'Command deck']]) add('Skin', n, () => skSet('panels', k), '', SK.panels === k);
+  add('Skin', 'Everything plain (playful touches off)', () => skAll(false)); add('Skin', 'Everything playful', () => skAll(true));
   if (designing()) for (const it of adjustMenuItems()) if (it !== 'sep') add('Adjustment layer', it.label, it.run);
   if (designing()) { add('Layer Style', 'Layer Style…', () => openFx({ kind: 'layer' }), 'Shift F'); for (const t of TGLayerFx.TYPES) add('Layer Style', FX_NAMES[t] + '…', () => openFx({ kind: 'layer' }, t)); }
   else add('Layer Style', 'Typeface styles…', () => openFx({ kind: 'typeface' }), 'F');
@@ -289,7 +291,7 @@ cmdIn.addEventListener('keydown', e => {
 addEventListener('pointerdown', e => { if (!cmdBox.hidden && !cmdBox.contains(e.target)) cmdClose(); }, true);
 
 /* ----- the tool pie: hold ` ----- */
-const PIE_WAIT = 170, PIE_R = 74, PIE_DEAD = 22;      // ms before the ring shows; its radius; how far the pointer must go to pick
+const PIE_WAIT = 170, PIE_R = 92, PIE_W = 1.3, PIE_DEAD = 22;      // ms before the ring shows; its radius, and how much wider than high it is (the names lay over one another on a circle); how far the pointer must go to pick
 const pieEl = document.createElement('div');
 pieEl.id = 'toolPie'; pieEl.className = 'ui'; pieEl.hidden = true; pieEl.setAttribute('aria-hidden', 'true');
 document.body.append(pieEl);
@@ -312,7 +314,7 @@ function pieShow() {
   pieEl.replaceChildren(...pie.tools.map((t, i) => {
     const a = -Math.PI / 2 + i * Math.PI * 2 / n, b = document.createElement('div');
     b.className = 'pie-item' + (t === tool ? ' cur' : '');
-    b.style.left = (Math.cos(a) * PIE_R) + 'px'; b.style.top = (Math.sin(a) * PIE_R) + 'px';
+    b.style.left = (Math.cos(a) * PIE_R * PIE_W) + 'px'; b.style.top = (Math.sin(a) * PIE_R) + 'px';
     b.innerHTML = icon(t) + '<span></span><kbd></kbd>';
     b.querySelector('span').textContent = TOOL_INFO[t][0].split(' — ')[0];
     b.querySelector('kbd').textContent = TOOL_INFO[t][1];

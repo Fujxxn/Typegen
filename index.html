@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Typegen</title>
-<link rel="stylesheet" href="styles.css?v=20261223-0gb3li">
-<link rel="stylesheet" href="skins.css?v=20261223-0gaeih">
-<link rel="stylesheet" href="fun.css?v=20261223-0h7usv">
+<link rel="stylesheet" href="styles.css?v=20261223-0h7n7l">
+<link rel="stylesheet" href="skins.css?v=20261223-0h7i83">
+<link rel="stylesheet" href="fun.css?v=20261223-0h7n7l">
 </head>
 <body>
 
@@ -68,7 +68,7 @@
   <button id="dZoom" class="design-only" title="Zoom — click to type an exact value or pick a level">100%</button>
   <button id="dZoomIn" class="design-only" title="Zoom in (+)"><svg viewBox="0 0 16 16"><path d="M3.5 8h9M8 3.5v9"/></svg></button>
   <button id="dLayers" class="design-only" title="Layers (Y)"><svg viewBox="0 0 16 16"><path d="M8 2l6 3.2-6 3.2-6-3.2z"/><path d="M2 8.2l6 3.2 6-3.2M2 11l6 3.2 6-3.2"/></svg></button>
-  <button id="dFit" class="design-only" title="Zoom to drawing (Shift 2)"><svg viewBox="0 0 16 16"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/><circle cx="8" cy="8" r="2"/></svg></button>
+  <button id="dFit" class="design-only" title="Zoom to selection, or the drawing (Shift 2)"><svg viewBox="0 0 16 16"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/><circle cx="8" cy="8" r="2"/></svg></button>
   <span class="sep design-only"></span>
   <button id="styleBtn" title="Typeface style (S)"><svg viewBox="0 0 16 16"><path d="M2 4.5h6M12 4.5h2M2 11.5h2M8 11.5h6"/><circle cx="10" cy="4.5" r="1.8"/><circle cx="6" cy="11.5" r="1.8"/></svg></button>
   <button id="previewBtn" title="Preview text (T)"><span class="aa">Aa</span></button>
@@ -265,57 +265,69 @@
     <input id="helpFind" class="help-find" type="search" placeholder="Search: a key, a tool, what you want to do" aria-label="Search shortcuts" spellcheck="false" autocomplete="off">
     <p id="helpNone" class="help-none" hidden>Nothing here. Ctrl P searches every command.</p>
     <div class="help-grid">
+      <h4>Everywhere</h4>
       <div><kbd>Ctrl</kbd> <kbd>P</kbd></div><div>Find any command, tool or setting by name (Photoshop's, Illustrator's and Figma's names work too)</div>
+      <div><kbd>F4</kbd></div><div>Command deck: every place of the app on one board, with live numbers</div>
       <div><kbd>Ctrl</kbd> <kbd>Z</kbd> · <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Z</kbd></div><div>Undo · Redo</div>
       <div><kbd>Ctrl</kbd> <kbd>X</kbd> · <kbd>C</kbd> · <kbd>V</kbd></div><div>Cut · Copy · Paste (layers, strokes, a glyph, pictures from other programs)</div>
       <div><kbd>Ctrl</kbd> <kbd>O</kbd> · <kbd>S</kbd> · <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>S</kbd> · <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>N</kbd></div><div>Open a project · Save it · Save it under a new name · New design canvas</div>
       <div><kbd>Ctrl</kbd> <kbd>E</kbd> · <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>C</kbd></div><div>Export (PNG, or .otf in font mode) · Copy the picture to the clipboard</div>
       <div><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>S</kbd></div><div>Take a snapshot (File › Restore snapshot brings it back; a backup is also kept every 5 minutes)</div>
-      <div><kbd>Ctrl</kbd> <kbd>G</kbd> · <kbd>F11</kbd></div><div>Go to a character (font mode) · Full screen</div>
-      <div><kbd>F4</kbd></div><div>Command deck: every place of the app on one board, with live numbers</div>
-      <div><kbd>Tab</kbd> hold</div><div>Peek at all glyphs; release over one to open it</div>
-      <div><kbd>[</kbd> <kbd>]</kbd></div><div>Brush size while a brush is in hand (otherwise previous / next glyph; <kbd>,</kbd> <kbd>.</kbd> always step glyphs)</div>
+      <div>Click a tool again</div><div>The other tools of its button (also: hold it, right-click it, or click its corner tick)</div>
+      <div><kbd>`</kbd> hold</div><div>The tool pie: the tools in a ring round the pointer; let go over one to take it. A quick flick in a tool's direction takes it without the ring showing</div>
+      <div><kbd>\</kbd></div><div>Hide or show the whole interface. <kbd>Shift</kbd> <kbd>\</kbd>: the window in use fills the work area, and back</div>
+      <div>Drag a panel title</div><div>Float it, or drop on a screen edge to dock</div>
+      <div>Drag a setting</div><div>Changes it (<kbd>Shift</kbd> 10 times faster, <kbd>Alt</kbd> finer); click its value to type, double-click its name to put it back to what it starts as</div>
+      <h4>Getting around</h4>
+      <div><kbd>Space</kbd> drag · scroll</div><div>Pan</div>
+      <div><kbd>Ctrl</kbd> + scroll · <kbd>+</kbd> <kbd>-</kbd> · <kbd>Shift</kbd> <kbd>0</kbd> <kbd>1</kbd> <kbd>2</kbd></div><div>Zoom about the pointer (Shift: finer) · step through levels · 100%, fit, zoom to what is selected (nothing: the drawing). Click the % in the bar to type an exact zoom</div>
+      <div><kbd>Z</kbd> + drag · <kbd>Z</kbd> + click</div><div>Zoom smoothly (drag right in, left out) · zoom in a step there (Alt: out)</div>
+      <h4>Drawing</h4>
+      <div><kbd>B</kbd> brush</div><div>Hold B for the brush catalogue: scroll or click, let go to draw. Start typing to search; it then stays open. It opens on All, with the brushes you draw with most at the top (most strokes first). Families on the left, stars for Favourites, your last picks under Recent, large cards or compact rows. <kbd>Shift</kbd> <kbd>B</kbd> opens it ready to search; double tap and hold <kbd>B</kbd> opens it and keeps it open.</div>
+      <div><kbd>[</kbd> <kbd>]</kbd></div><div>Brush size while a brush is in hand (otherwise previous / next glyph; <kbd>,</kbd> <kbd>.</kbd> always step glyphs; <kbd>Shift</kbd> <kbd>.</kbd> the next one not drawn yet)</div>
+      <div><kbd>Alt</kbd> + scroll</div><div>The size of the brush in hand: drawing, mask, Clone stamp, Healing, Eraser on a picture, Quick selection, Selection brush</div>
       <div><kbd>Alt</kbd> + drag</div><div>Brush size: drag left or right, the ring shows the size</div>
+      <div><kbd>1</kbd> – <kbd>5</kbd></div><div>Brush size presets, hairline to trunk</div>
       <div><kbd>Shift</kbd> + <kbd>[</kbd> <kbd>]</kbd></div><div>Thin or fatten the stroke under the pointer</div>
+      <div><kbd>P</kbd> pen</div><div>Click for corners, drag for curves; click the first point or press <kbd>Enter</kbd> to close</div>
+      <div><kbd>A</kbd> edit points</div><div>Drag points and handles; double-click a point to switch corner / smooth, double-click a curve to add a point; <kbd>Del</kbd> removes; <kbd>Alt</kbd> bends one side only</div>
+      <div><kbd>W</kbd> thickness</div><div>Drag up or down on a brush stroke to fatten or thin it at that spot; hold <kbd>Shift</kbd> for the whole stroke</div>
+      <div><kbd>L</kbd> <kbd>E</kbd> <kbd>V</kbd></div><div>Line, eraser, move</div>
       <div>Hold a key and draw</div><div>The stroke is that kind while the key is down. Tap the key instead to keep it on; tap again or press <kbd>B</kbd> for a plain blade. These belong to Cyber sigil; other brushes show their own tools in the strip. Hover a kind in the bar under the menus to watch how it is used.<br><kbd>X</kbd> thread: thin strand strung between blades &nbsp; <kbd>D</kbd> spindle: pointed at both ends &nbsp; <kbd>F</kbd> body: full width, no taper &nbsp; <kbd>Q</kbd> thorn: tapers the whole way &nbsp; <kbd>O</kbd> carve: cuts a slit out of the ink</div>
       <div><kbd>Tab</kbd> with Cyber sigil</div><div>The Switcher: hold and scroll to pick a style. Blade is the original stroke, Precise keeps it exactly where you draw, Bramble grows thorned spines, scroll vines and webbing from what you draw, Spire grows barbed spires, sparkles, bead chains and star swags in the same ink line, Marble grows a marbled web of rounded ink cells around the stroke, Snap draws solid blade lettering whose strokes snap to the baseline, x-height and cap lines, to 15-degree angles, to one width and onto each other. With Snap, how you finish a stroke picks its end: flick off quickly for a needle lash, pause a moment (about a third of a second) before lifting for a blunt round end. It stays until you pick another.</div>
       <div><kbd>Shift</kbd> <kbd>Tab</kbd> with Cyber sigil</div><div>The Variant Switcher: variations of the style in hand. While either is up, <kbd>Shift</kbd> (or <kbd>←</kbd> <kbd>→</kbd>) moves between the Style and Variation tabs without letting Tab go. Click in the card, or double tap and hold Tab, to keep it open after Tab is let go; <kbd>Esc</kbd>, a tap on Tab or a click outside puts it away.</div>
-      <div><kbd>1</kbd> – <kbd>5</kbd></div><div>Brush size presets, hairline to trunk</div>
-      <div>Click a tool again</div><div>The other tools of its button (also: hold it, right-click it, or click its corner tick)</div>
-      <div>Right-click</div><div>Glyph actions: copy, flip, fit, starter shape, clear</div>
-      <div><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>T</kbd></div><div>The Text window, in Design with the Text tool or a text selected: drag any value or name (<kbd>Shift</kbd> fast, <kbd>Alt</kbd> fine), click a value to type it, double-click a name for its default; rest on a row for its finer settings. While typing: <kbd>Ctrl</kbd> <kbd>B</kbd> <kbd>I</kbd> <kbd>U</kbd> make the selected letters bold, italic, underlined</div>
-      <div>Lettering mode</div><div>Type a word, then draw over the guide letters: a stroke goes to the letter it starts on. With Move (<kbd>V</kbd>): drag a letter, drag a corner to scale (<kbd>Shift</kbd> stretches), drag the round handle to turn (<kbd>Shift</kbd> snaps), drag the lines between letters to kern (<kbd>Alt</kbd> + <kbd>←</kbd> <kbd>→</kbd>). <kbd>M</kbd> opens materials. Right-click a letter for more.</div>
-      <div>Drag frame edges</div><div>Glyph width, ascender and descender</div>
-      <div>Drag guide labels</div><div>Cap height and x-height</div>
-      <div><kbd>Alt</kbd> + scroll</div><div>The size of the brush in hand: drawing, mask, Clone stamp, Healing, Eraser on a picture, Quick selection, Selection brush</div>
-      <div><kbd>P</kbd> pen</div><div>Click for corners, drag for curves; click the first point or press <kbd>Enter</kbd> to close</div>
-      <div><kbd>A</kbd> edit points</div><div>Drag points and handles; double-click a point to switch corner / smooth, double-click a curve to add a point; <kbd>Del</kbd> removes; <kbd>Alt</kbd> bends one side only</div>
-      <div><kbd>B</kbd> brush</div><div>Hold B for the brush catalogue: scroll or click, let go to draw. Start typing to search; it then stays open. It opens on All, with the brushes you draw with most at the top (most strokes first). Families on the left, stars for Favourites, your last picks under Recent, large cards or compact rows. <kbd>Shift</kbd> <kbd>B</kbd> opens it ready to search; double tap and hold <kbd>B</kbd> opens it and keeps it open.</div>
-      <div><kbd>W</kbd> thickness</div><div>Drag up or down on a brush stroke to fatten or thin it at that spot; hold <kbd>Shift</kbd> for the whole stroke</div>
       <div><kbd>N</kbd> brush nodes</div><div>Build brushes from small effects. Keyboard only: <kbd>Tab</kbd> to a node, <kbd>←</kbd> <kbd>→</kbd> follow its wires, <kbd>↑</kbd> <kbd>↓</kbd> step through the nodes, <kbd>Alt</kbd> + arrows move it, the menu key (or <kbd>Shift</kbd> <kbd>F10</kbd>) connects it to another node, disconnects it or adds one after it. Click a node to see its controls. <kbd>Tab</kbd> searches for a node to add; drag from a node's right dot onto another node to connect, or into empty space to add the next one; drop a loose node on a wire to insert it. Scroll zooms, <kbd>F</kbd> fits, <kbd>Ctrl F</kbd> finds a node, <kbd>Del</kbd> removes the selected one</div>
       <div><kbd>Shift</kbd> <kbd>N</kbd> processor</div><div>Stack temporary nodes onto the brush in hand. They change that brush only while this project is open and are never saved into the brush</div>
-      <div><kbd>L</kbd> <kbd>E</kbd> <kbd>V</kbd></div><div>Line, eraser, move</div>
-      <div><kbd>C</kbd> <kbd>R</kbd> <kbd>G</kbd></div><div>Grid pencil, block, fill (pixel-style letters)</div>
+      <h4>Design: tools</h4>
+      <div><kbd>Shift</kbd> <kbd>V</kbd> Artboard</div><div>Design mode: drag on the canvas to draw a white artboard, click to place one at the size in the options bar (pick a resolution there). Drag an artboard or its name to move it, a handle to resize it (<kbd>Shift</kbd>: keep its shape). The lock in the options bar keeps its size. Right-click it to export it as a PNG at its own size</div>
+      <div><kbd>T</kbd> · <kbd>U</kbd> · <kbd>Shift</kbd> <kbd>U</kbd></div><div>Text (click, or drag a box) · Shape layer · the next of Rectangle, Ellipse, Line shape, Shape builder</div>
       <div><kbd>G</kbd> <kbd>C</kbd> in design mode</div><div>Paint bucket (click to fill; <kbd>Alt</kbd> takes a colour) · Crop (under the Artboard button)</div>
       <div><kbd>I</kbd> in design mode</div><div>Eyedropper: takes a colour from anywhere on screen, for what the Colours window has picked (Fill, Outline…)</div>
+      <div><kbd>M</kbd> · <kbd>Shift</kbd> <kbd>L</kbd> · <kbd>Shift</kbd> <kbd>W</kbd></div><div>Select an area: marquee · lassos · Object, Quick selection, Magic wand and Selection brush. <kbd>Ctrl</kbd> <kbd>A</kbd> all, <kbd>Ctrl</kbd> <kbd>D</kbd> none</div>
       <div><kbd>S</kbd> <kbd>J</kbd> in design mode</div><div>Clone stamp (<kbd>Alt</kbd> + click where to copy from) · Healing brushes: <kbd>J</kbd> again for the next</div>
-      <div><kbd>Ctrl</kbd> <kbd>T</kbd> on strokes</div><div>Free transform of the selected strokes or groups together, or of the whole drawing; <kbd>Enter</kbd> keeps, <kbd>Esc</kbd> puts back</div>
-      <div><kbd>S</kbd> <kbd>T</kbd></div><div>Style panel, preview panel</div>
-      <div>Drag a setting</div><div>Changes it (<kbd>Shift</kbd> 10 times faster, <kbd>Alt</kbd> finer); click its value to type, double-click its name to put it back to what it starts as</div>
-      <div>Drag a panel title</div><div>Float it, or drop on a screen edge to dock</div>
-      <div><kbd>Space</kbd> drag · scroll</div><div>Pan</div>
-      <div><kbd>Ctrl</kbd> + scroll · <kbd>+</kbd> <kbd>-</kbd> · <kbd>Shift</kbd> <kbd>0</kbd> <kbd>1</kbd> <kbd>2</kbd></div><div>Zoom about the pointer (Shift: finer) · step through levels · 100%, fit, zoom to drawing. Click the % in the bar to type an exact zoom</div>
-      <div><kbd>F</kbd> Layer Style</div><div>Tap over a text, picture or drawing: its own styles (drop shadow, stroke, bevel, glows, overlays…). <kbd>Shift</kbd> <kbd>F</kbd>: the styles of the selected layer, wherever the pointer is. Over a glyph: the typeface's styles. <kbd>Shift</kbd> <kbd>N</kbd>: the Brush group (the brush's temporary nodes).</div>
-      <div><kbd>Shift</kbd> <kbd>V</kbd> Artboard</div><div>Design mode: drag on the canvas to draw a white artboard, click to place one at the size in the options bar (pick a resolution there). Drag an artboard or its name to move it, a handle to resize it (<kbd>Shift</kbd>: keep its shape). The lock in the options bar keeps its size. Right-click it to export it as a PNG at its own size</div>
       <div>Move tool on a picture or text</div><div>Drag to move (<kbd>Esc</kbd> before letting go: back where it was). <kbd>Ctrl</kbd> <kbd>T</kbd> shows the transform handles (<kbd>Enter</kbd> applies, <kbd>Esc</kbd> cancels): a corner to resize, the round handle above it to turn (<kbd>Shift</kbd>: steps of 15°). Corner: proportional (<kbd>Shift</kbd>: free, <kbd>Alt</kbd>: from the centre); side: one way; just outside a corner: turn. <kbd>Ctrl</kbd> + drag a corner pulls that corner alone (free distort); <kbd>Ctrl</kbd> <kbd>Alt</kbd> + drag a corner is perspective; <kbd>Ctrl</kbd> + drag a side skews. <kbd>Ctrl</kbd> <kbd>T</kbd> (or right-click › Transform) steps through Rotate, Skew, Distort, Perspective and Warp (a grid to bend it); <kbd>Enter</kbd> goes back. Turn and slant are also numbers in the options bar, where Reset shape puts it back. A drawing layer has Turn and Slant there too. With the Text tool, drag to make a text box; Fit to box (Properties › Type) makes the text fill it</div>
+      <div><kbd>Ctrl</kbd> <kbd>T</kbd> on strokes</div><div>Free transform of the selected strokes or groups together, or of the whole drawing; <kbd>Enter</kbd> keeps, <kbd>Esc</kbd> puts back</div>
+      <div><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>T</kbd></div><div>The Text window, in Design with the Text tool or a text selected: drag any value or name (<kbd>Shift</kbd> fast, <kbd>Alt</kbd> fine), click a value to type it, double-click a name for its default; rest on a row for its finer settings. While typing: <kbd>Ctrl</kbd> <kbd>B</kbd> <kbd>I</kbd> <kbd>U</kbd> make the selected letters bold, italic, underlined</div>
+      <h4>Design: layers and guides</h4>
+      <div>Layers</div><div>Drag down the eyes to show or hide several layers in one stroke; Ctrl + click an eye to zoom to that layer; drag a layer's % to change its opacity; <b>fx</b> on a row opens its effects. <kbd>Del</kbd> deletes the selected layer; <kbd>F2</kbd> or a double-click on the name renames it; right-click a row to duplicate it (<kbd>Ctrl</kbd> <kbd>J</kbd>)</div>
+      <div><kbd>Ctrl</kbd> <kbd>J</kbd> · <kbd>Ctrl</kbd> <kbd>G</kbd></div><div>Duplicate the layer · group the selected layers (<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>G</kbd> ungroups)</div>
+      <div><kbd>Ctrl</kbd> <kbd>[</kbd> · <kbd>Ctrl</kbd> <kbd>]</kbd></div><div>Send backward · bring forward (with <kbd>Shift</kbd>: to the back, to the front)</div>
+      <div><kbd>F</kbd> Layer Style</div><div>Tap over a text, picture or drawing: its own styles (drop shadow, stroke, bevel, glows, overlays…). <kbd>Shift</kbd> <kbd>F</kbd>: the styles of the selected layer, wherever the pointer is. Over a glyph: the typeface's styles. <kbd>Shift</kbd> <kbd>N</kbd>: the Brush group (the brush's temporary nodes).</div>
       <div><kbd>Y</kbd> · drop files</div><div>Design: Layers panel · drop pictures, GIFs or videos anywhere to place them (Move tool: drag to move, corners to resize, Shift: free shape; Del removes the selected one)</div>
       <div><kbd>Shift</kbd> <kbd>R</kbd> · <kbd>Alt</kbd> drag</div><div>Design: rulers on / off · move a picture without snapping to the pink guides. The Layers panel sets each layer's colour, blend, clipping (Clip to the layer below), shadow, outline, adjustments, position and size, and the canvas background</div>
       <div>Drag out of a ruler · <kbd>Ctrl</kbd> <kbd>;</kbd></div><div>Design: a guide (top ruler: horizontal, left: vertical); with Move drag it, drop it on its ruler to delete it, right-click to type its place · guides on / off (<kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>;</kbd> locks them, <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>;</kbd> snapping on / off). Strokes, pen points, pictures, text and artboards snap to guides, layout grids (View › Layout grid…), artboard and layer edges; <kbd>Alt</kbd>: no snapping. Right-click a picture › Extract layout grid: its columns, margins and text placed as guides, a layout grid and text boxes</div>
-      <div><kbd>Z</kbd> + drag · <kbd>Z</kbd> + click</div><div>Zoom smoothly (drag right in, left out) · zoom in a step there (Alt: out)</div>
+      <h4>Font</h4>
+      <div><kbd>Tab</kbd> hold</div><div>Peek at all glyphs; release over one to open it</div>
+      <div><kbd>Ctrl</kbd> <kbd>G</kbd> · <kbd>F11</kbd></div><div>Go to a character (font mode) · Full screen</div>
+      <div>Right-click the letter</div><div>Glyph actions: copy, flip, fit, starter shape, clear</div>
+      <div>Drag frame edges</div><div>Glyph width, ascender and descender</div>
+      <div>Drag guide labels</div><div>Cap height and x-height</div>
+      <div><kbd>C</kbd> <kbd>R</kbd> <kbd>G</kbd></div><div>Grid pencil, block, fill (pixel-style letters)</div>
+      <div><kbd>S</kbd> <kbd>T</kbd></div><div>Typeface style window, Preview window</div>
+      <h4>Lettering and 3D</h4>
+      <div>Lettering mode</div><div>Type a word, then draw over the guide letters: a stroke goes to the letter it starts on. With Move (<kbd>V</kbd>): drag a letter, drag a corner to scale (<kbd>Shift</kbd> stretches), drag the round handle to turn (<kbd>Shift</kbd> snaps), drag the lines between letters to kern (<kbd>Alt</kbd> + <kbd>←</kbd> <kbd>→</kbd>). <kbd>M</kbd> opens materials. Right-click a letter for more.</div>
       <div>3D view and 3D frames</div><div><kbd>G</kbd> <kbd>R</kbd> <kbd>S</kbd> move, rotate, scale (then <kbd>X</kbd> <kbd>Y</kbd> <kbd>Z</kbd> for one axis, or type a number; click keeps, <kbd>Esc</kbd> puts back) · <kbd>Shift</kbd> <kbd>A</kbd> add · <kbd>Shift</kbd> <kbd>D</kbd> duplicate · <kbd>X</kbd> delete · <kbd>A</kbd> select all · <kbd>H</kbd> hide · <kbd>Tab</kbd> Edit Mode (there <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> points, edges, faces; <kbd>E</kbd> extrude) · <kbd>Z</kbd> shading · numpad <kbd>1</kbd> <kbd>3</kbd> <kbd>7</kbd> front, right, top, <kbd>0</kbd> camera, <kbd>.</kbd> frame what is selected · middle drag turns the view (<kbd>Shift</kbd>: slides it), scroll zooms. A frame on the design: double-click it to work inside</div>
-      <div><kbd>`</kbd> hold</div><div>The tool pie: the tools in a ring round the pointer; let go over one to take it. A quick flick in a tool's direction takes it without the ring showing</div>
-      <div><kbd>\</kbd></div><div>Hide or show the whole interface. <kbd>Shift</kbd> <kbd>\</kbd>: the window in use fills the work area, and back</div>
-      <div>Layers</div><div>Drag down the eyes to show or hide several layers in one stroke; Ctrl + click an eye to zoom to that layer; drag a layer's % to change its opacity; <b>fx</b> on a row opens its effects. <kbd>Del</kbd> deletes the selected layer; <kbd>F2</kbd> or a double-click on the name renames it; right-click a row to duplicate it (<kbd>Ctrl</kbd> <kbd>J</kbd>)</div>
+      <h4>Keyboard only</h4>
       <div><kbd>F6</kbd> · <kbd>Shift</kbd> <kbd>F6</kbd></div><div>Keyboard only: step through the menu bar, the options bar, the tools and each open window, then back to the canvas. Once there, <kbd>Tab</kbd> moves between controls, the arrow keys step along a row of buttons or a menu, <kbd>Enter</kbd> or <kbd>Space</kbd> presses, the menu key (or <kbd>Alt</kbd> <kbd>↓</kbd>) opens a tool's extra menu, <kbd>Esc</kbd> returns to the canvas. On a divider between docked windows the arrow keys resize</div>
     </div>
   </div>
@@ -493,27 +505,27 @@
 <script src="svgimport.js?v=20261223-06o6ly"></script>
 <script src="smart.js?v=20261125-s1"></script>
 <script src="app-kinds.js?v=20261125-vmoa9d"></script>
-<script src="app.js?v=20261223-0fxnl9"></script>
-<script src="app-canvas.js?v=20261223-0eqon5"></script>
+<script src="app.js?v=20261223-0h7i83"></script>
+<script src="app-canvas.js?v=20261223-0h7i81"></script>
 <script src="app-cursors.js?v=20261222-z9qaq9"></script>
-<script src="app-pointer.js?v=20261223-09fdi9"></script>
-<script src="app-finish.js?v=20261223-0fxu7i"></script>
+<script src="app-pointer.js?v=20261223-0gctlv"></script>
+<script src="app-finish.js?v=20261223-0giilg"></script>
 
 <script src="app-export.js?v=20261222-exp1"></script>
-<script src="app-glyph.js?v=20261223-0gfoqx"></script>
-<script src="app-ui.js?v=20261223-0gb3li"></script>
-<script src="app-dock.js?v=20261223-0cs5mb"></script>
+<script src="app-glyph.js?v=20261223-0gikhr"></script>
+<script src="app-ui.js?v=20261223-0h7i83"></script>
+<script src="app-dock.js?v=20261223-0go825"></script>
 <script src="app-scrub.js?v=20261223-0fxnl9"></script>
 
 <script src="app-panels.js?v=20261223-0do5yj"></script>
 <script src="app-prefs.js?v=20261223-0fwxi8"></script>
-<script src="app-lettering.js?v=20261223-0fxsmk"></script>
+<script src="app-lettering.js?v=20261223-0go9br"></script>
 <script src="app-hud.js?v=20261223-0do5yi"></script>
 <script src="app-switchskin.js?v=20261125-arc4"></script>
 <script src="app-pvwork.js?v=20261223-07h31o"></script>
-<script src="app-design.js?v=20261223-0gb3li"></script>
-<script src="app-transform.js?v=20261223-0fxu7p"></script>
-<script src="app-layers.js?v=20261223-0fxnl8"></script>
+<script src="app-design.js?v=20261223-0gcune"></script>
+<script src="app-transform.js?v=20261223-0gcjrs"></script>
+<script src="app-layers.js?v=20261223-0gfhor"></script>
 
 <script src="app-layermask.js?v=20261223-07btrv"></script>
 <script src="app-blend.js?v=20261125-b1"></script>
@@ -522,15 +534,15 @@
 <script src="heavyfont.js?v=20261125-vrm3a6"></script>
 <script src="fontfeat.js?v=20261125-holo1"></script>
 <script src="app-fonts.js?v=20261125-vribdt"></script>
-<script src="app-text.js?v=20261223-0eorxn"></script>
-<script src="app-colours.js?v=20261223-0fwxi0"></script>
+<script src="app-text.js?v=20261223-0go825"></script>
+<script src="app-colours.js?v=20261223-0h7i81"></script>
 
 <script src="app-status.js?v=20261223-0fwxia"></script>
 <script src="app-media.js?v=20261223-0fxu7j"></script>
 <script src="app-depth.js?v=20261124-uc7kod"></script>
 <script src="app-vision.js?v=20261223-0do5yl"></script>
 <script src="app-depthfx.js?v=20261223-0do5yg"></script>
-<script src="app-guides.js?v=20261223-0fwxi7"></script>
+<script src="app-guides.js?v=20261223-0gcjrr"></script>
 <script src="app-boards.js?v=20261223-0fxu7i"></script>
 <script src="app-svg.js?v=20261223-0c9y36"></script>
 <script src="app-pdf.js?v=20261223-06o6lq"></script>
@@ -538,7 +550,7 @@
 <script src="app-import.js?v=20261223-06o6lq"></script>
 <script src="app-retouch.js?v=20261223-0a213r"></script>
 <script src="app-seethru.js?v=20261123-seh33m"></script>
-<script src="app-commands.js?v=20261223-0gb3lh"></script>
+<script src="app-commands.js?v=20261223-0h7i81"></script>
 <script src="app-growth.js?v=20261222-zc82a1"></script>
 <script src="app-fx.js?v=20261223-0fxsmk"></script>
 <script src="app-stack.js?v=20261223-0fxnl9"></script>
@@ -549,7 +561,7 @@
 <script src="app-layermods-blender.js?v=20261127-yze89d"></script>
 <script src="app-asciimarks.js?v=20261223-0859nd"></script>
 <script src="app-stack-thumbs.js?v=20261223-0a7o1l"></script>
-<script src="app-essentials.js?v=20261223-0fxsmk"></script>
+<script src="app-essentials.js?v=20261223-0h7i81"></script>
 <script src="app-pick.js?v=20261223-0fxu7o"></script>
 <script src="app-frame3d.js?v=20261223-0c9y35"></script>
 <script src="app-frame3d-edit.js?v=20261223-0fwxi1"></script>
@@ -575,7 +587,7 @@
 <script src="app-vortex.js?v=20261202-62vaaf"></script>
 <script src="app-chromestudio.js?v=20261223-0b3zj8"></script>
 <script src="app-mode3d.js?v=20261223-0g2ncg"></script>
-<script src="app-shapes.js?v=20261223-0fxu7o"></script>
+<script src="app-shapes.js?v=20261223-0gctlv"></script>
 <script src="app-wild.js?v=20261223-0fwxif"></script>
 <script src="app-tatreez.js?v=20261223-0fwxib"></script>
 <script src="app-tatreez-chart.js?v=20261223-0fx75y"></script>
@@ -585,13 +597,13 @@
 <script src="app-console-gl.js?v=20261125-con1"></script>
 <script src="app-console.js?v=20261223-07btru"></script>
 <script src="app-multisel.js?v=20261223-0fxu7n"></script>
-<script src="app-groups.js?v=20261223-0fxu7j"></script>
+<script src="app-groups.js?v=20261223-0gcsgg"></script>
 <script src="app-strokegroups.js?v=20261223-09fdia"></script>
 <script src="app-raster.js?v=20261223-0fxsml"></script>
 <script src="app-bucket.js?v=20261223-06el9g"></script>
 <script src="app-stroketf.js?v=20261223-0fxu7p"></script>
 <script src="app-cues.js?v=20261223-0fxu7i"></script>
-<script src="app-cues-tools.js?v=20261223-0fxnl6"></script>
+<script src="app-cues-tools.js?v=20261223-0giilf"></script>
 <script src="app-psd.js?v=20261223-07h31o"></script>
 <script src="typeholo-sfx.js?v=20261125-sfx1"></script>
 <script src="app-typeholo.js?v=20261223-0a21z0"></script>
@@ -602,18 +614,19 @@
 <script src="app-shapebuild.js?v=20261223-0do5yj"></script>
 <script src="app-smart.js?v=20261223-0fxsml"></script>
 <script src="app-modeldl.js?v=20261125-mdl001"></script>
-<script src="app-skins.js?v=20261223-0gaeig"></script>
-<script src="app-drive.js?v=20261223-0gaeig"></script>
+<script src="app-skins.js?v=20261223-0h7i82"></script>
+<script src="app-drive.js?v=20261223-0h7i81"></script>
 <script src="app-deck.js?v=20261223-0gaeig"></script>
-<script src="app-touches.js?v=20261223-0gaeih"></script>
-<script src="app-fun.js?v=20261223-0h7usv"></script>
-<script src="app-fun-font.js?v=20261223-fn1"></script>
-<script src="app-fun-rack.js?v=20261223-fn1"></script>
-<script src="app-fun-3d.js?v=20261223-fn1"></script>
-<script src="app-fun-packs.js?v=20261223-fn1"></script>
-<script src="app-fun-start.js?v=20261223-fn1"></script>
-<script src="app-fun-text.js?v=20261223-fn1"></script>
-<script src="app-boot.js?v=20261223-0h0zm1"></script>
+<script src="app-cartridges.js?v=20261223-0go6qa"></script>
+<script src="app-touches.js?v=20261223-0h7i82"></script>
+<script src="app-fun.js?v=20261223-0h8i1q"></script>
+<script src="app-fun-font.js?v=20261223-0gikhr"></script>
+<script src="app-fun-rack.js?v=20261223-0h8i1q"></script>
+<script src="app-fun-3d.js?v=20261223-0h7n7l"></script>
+<script src="app-fun-packs.js?v=20261223-0h7n7l"></script>
+<script src="app-fun-start.js?v=20261223-0h7n7l"></script>
+<script src="app-fun-text.js?v=20261223-0h7n7l"></script>
+<script src="app-boot.js?v=20261223-0h7n7l"></script>
 
 <script src="autoupdate.js?v=20261222-zcww0a"></script>
 <script>if (/regress/.test(location.search)) { const t = Date.now(); document.write('<script src="_test/regress/cases.js?t=' + t + '"><'+'/script><script src="_test/regress/rig.js?t=' + t + '"><'+'/script>'); }      // (test mode only: always the scripts on disk, never a cached copy)</script>

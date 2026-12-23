@@ -514,7 +514,7 @@ addEventListener('keydown', e => {
   if (inPop(e.target)) { if ((e.ctrlKey || e.metaKey) && !e.target.matches('input') && !/^(Control|Shift|Alt|Meta)$/.test(e.key)) closePop(); return; }
   const k = e.key, own = () => { e.preventDefault(); e.stopImmediatePropagation(); };
   if (k === 'Escape') { own(); if (popStack.length > 1) popCloseFrom(popStack.length - 1); else closePop(); return; }
-  if (/^(Control|Shift|Alt|Meta|AltGraph|CapsLock|F\d+)$/.test(k) || e.target.matches?.('input, textarea, select, button')) return;
+  if (/^(Control|Shift|Alt|Meta|AltGraph|CapsLock|F\d+)$/.test(k) || e.target.matches?.('input, textarea, select, button, [contenteditable="true"]') && !(menuName && e.target.dataset.menu === menuName)) return;      // (a control that has focus keeps its keys; the open menu's own title gives them to the menu)
   if (e.ctrlKey || e.metaKey || e.altKey || popToolList() && !/^(Arrow|Home|End|Enter|Tab)/.test(k)) return closePop();
   own();
   const over = popStack.map(p => p.el.querySelector('button:hover:not(:disabled)')).filter(Boolean).pop() || popStack[popStack.length - 1].row;
@@ -785,6 +785,7 @@ function helpFilter() {
     const text = (cells[i].textContent + ' ' + cells[i + 1].textContent).toLowerCase().replace(/\s+/g, ' '), hit = words.every(w => text.includes(w));
     cells[i].hidden = cells[i + 1].hidden = !hit; n += hit;
   }
+  for (const h of $('#help').querySelectorAll('.help-grid > h4')) { let c = h.nextElementSibling; while (c && c.tagName !== 'H4' && c.hidden) c = c.nextElementSibling; h.hidden = !c || c.tagName === 'H4'; }      // (a heading with nothing left under it)
   $('#helpNone').hidden = n > 0;
 }
 $('#helpFind').addEventListener('input', helpFilter);
@@ -834,6 +835,15 @@ const clipHas = () => !!(menuTyped && menuTyped.b > menuTyped.a) || !in3d() && (
 function flipRows() {
   const l = currentLayer(), rows = l.locked || msIds().length ? [] : isBox(l) ? tfMenuItems(l) : isInk(l) && !isEmpty(l) ? stRows() : [];
   return ['Horizontal', 'Vertical'].map(d => { const it = rows.find(r => r !== 'sep' && r.label === `Flip ${d.toLowerCase()}ly`); return { label: `Flip ${d.toLowerCase()}ly`, inline: 'Flip', short: d, disabled: !it, why: msIds().length ? 'One layer at a time: group or merge them first' : l.locked ? `“${l.name}” is locked` : '', run: it ? it.run : () => {} }; });
+}
+
+// the Window menu's windows: in Design those a design is made with first, the font's after them
+const WIN_DESIGN = ['Layers', 'Properties', 'Colours', 'Text', 'Brush nodes', 'Modifier console', '3D Render'];
+function windowRows() {
+  const all = windowMenuItems(), i = all.indexOf('sep');
+  if (!designing() || i < 0) return all;
+  const wins = all.slice(0, i), at = w => WIN_DESIGN.indexOf(w.label);
+  return [...wins.filter(w => at(w) >= 0).sort((a, b) => at(a) - at(b)), 'sep', ...wins.filter(w => at(w) < 0), ...all.slice(i)];
 }
 
 function menuItems(name) {
@@ -893,14 +903,14 @@ function menuItems(name) {
       { label: 'Zoom out', inline: 'Zoom', short: '−', keep: true, kbd: '−', run: () => zoomStep(-1, viewMidPx()) },
       { label: 'Zoom in', inline: 'Zoom', short: '+', keep: true, kbd: '+', run: () => zoomStep(1, viewMidPx()) },
       { label: 'Zoom to fit', inline: 'Zoom', short: 'Fit', kbd: 'Shift 1', run: () => { fitView(); draw(); } },
-      { label: 'Zoom to drawing', inline: 'Zoom', short: 'Drawing', kbd: 'Shift 2', run: zoomToInk },
+      { label: zoomInkName(), inline: 'Zoom', short: zoomSelBox() ? 'Selection' : 'Drawing', kbd: 'Shift 2', run: zoomToInk },
       { label: 'Zoom to 100%', inline: 'Zoom', short: '100%', kbd: 'Shift 0', run: () => zoomToPct(100) },
       'sep',
       { label: 'Hide interface', inline: 'Screen', short: 'Hide interface', kbd: '\\', run: toggleZen },
       ...essentialsMenu('view'),
     ],
     window: () => [
-      ...windowMenuItems(),
+      ...windowRows(),
       'sep',
       { label: 'Maximize the window in use', kbd: 'Shift \\', checked: !!document.querySelector('.panel.maxed'), run: () => cmdMaximize() },
       { label: 'Seed library…', run: () => window.SeedLib && SeedLib.open() },
@@ -1004,9 +1014,11 @@ $('#fontName').addEventListener('keydown', e => { if (e.key === 'Enter') e.targe
 $('#shapeSeg').addEventListener('click', e => {
   const b = e.target.closest('[data-shape]');
   if (!b) return;
-  checkpoint();
-  font.style.shape = b.dataset.shape;
-  syncInputs(); styleChanged();
+  if (font.style.shape !== b.dataset.shape) {      // (the one it has already: no step)
+    checkpoint();
+    font.style.shape = b.dataset.shape;
+    syncInputs(); styleChanged();
+  }
   // (it is how the squares of the grid are drawn: with none drawn a press seemed to do nothing)
   if (!Object.values(font.glyphs).some(g => g.cells && g.cells.size)) toast(`“${b.dataset.label}” shows on letters drawn in squares, with the ${TOOL_INFO.pencil[0].split(' — ')[0]} tool. Pen and brush letters keep their own shape`, 5000);
 });
@@ -1321,6 +1333,7 @@ document.addEventListener('keydown', e => {
   }
   if (k === '{' || k === '}') return resizeHovered(k === '}' ? 1 : -1);     // Shift + [ ]: the stroke under the pointer
   if (k === ',' || k === '.') return stepGlyph(k === '.' ? 1 : -1);
+  if (inFont() && (k === '>' || (k === '.' && e.shiftKey))) return nextEmptyGlyph();
   if (HOLD_KEYS[k] && !e.shiftKey) {
     if (designing() && tool !== 'brush' && !flowBrush()) return;      // (D, X, Q… with another tool in hand and a brush without these strokes: nothing to hold, so the tool stays)
     if (!e.repeat) { kindKey = { k, t: performance.now(), drew: false }; if (tool !== 'brush') setTool('brush'); }
