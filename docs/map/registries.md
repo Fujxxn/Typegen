@@ -337,14 +337,14 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Tab` | app-hud.js:968 | `if (e.key.toLowerCase() === 'b' \|\| e.key === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); }` |
 | `KeyB` | app-hud.js:981 | `addEventListener('keyup', e => { if (e.code === 'KeyB') { bHeld = false; if (!brushHud && e.timeStamp - bDown…` |
 | `sg` | app-design.js:190 | `const inkKey = l => JSON.stringify([[...l.cells].sort(), cleanStrokes(l.strokes), cleanPaths(l.paths)], (k, v…` |
-| `Escape` | app-layers.js:189 | `if (e.key === 'Escape') { e.preventDefault(); if (lyFind.value) { lyFind.value = ''; lyFindSet(''); } else ly…` |
-| `Enter` | app-layers.js:190 | `else if (e.key === 'Enter') { e.preventDefault(); (lyList.querySelector('.ly-row') \|\| lyList.querySelector('.…` |
-| `ArrowDown` | app-layers.js:191 | `else if (e.key === 'ArrowDown') { e.preventDefault(); lyList.querySelector('.ly-name, .ly-frame')?.focus(); }` |
-| `F2` | app-layers.js:409 | `if (k === 'F2') boardRename(b);` |
-| `ArrowUp` `ArrowDown` | app-layers.js:410 | `else if (k === 'ArrowUp' \|\| k === 'ArrowDown') lyStep(row, k === 'ArrowDown');` |
-| `ArrowLeft` `ArrowRight` | app-layers.js:411 | `else if (k === 'ArrowLeft' \|\| k === 'ArrowRight') { boardFold(b, k === 'ArrowLeft'); lyList.querySelector('.l…` |
-| `vec` `wild` `tf` `type` `letters` `stack` `tatreez` | app-layers.js:767 | `if ((k === 'vec' && !['vec', 'shape'].includes(l.kind)) \|\| (k === 'wild' && (l.kind !== 'wild' \|\| l.locked)) …` |
-| `stack` | app-layers.js:769 | `out.push(mk('section', { className: 'ly-sec2' }, head, ...(folded ? [] : [mk('div', { className: 'ly-pbody' +…` |
+| `Escape` | app-layers.js:200 | `if (e.key === 'Escape') { e.preventDefault(); if (lyFind.value) { lyFind.value = ''; lyFindSet(''); } else ly…` |
+| `Enter` | app-layers.js:201 | `else if (e.key === 'Enter') { e.preventDefault(); (lyList.querySelector('.ly-row') \|\| lyList.querySelector('.…` |
+| `ArrowDown` | app-layers.js:202 | `else if (e.key === 'ArrowDown') { e.preventDefault(); lyList.querySelector('.ly-name, .ly-frame')?.focus(); }` |
+| `F2` | app-layers.js:420 | `if (k === 'F2') boardRename(b);` |
+| `ArrowUp` `ArrowDown` | app-layers.js:421 | `else if (k === 'ArrowUp' \|\| k === 'ArrowDown') lyStep(row, k === 'ArrowDown');` |
+| `ArrowLeft` `ArrowRight` | app-layers.js:422 | `else if (k === 'ArrowLeft' \|\| k === 'ArrowRight') { boardFold(b, k === 'ArrowLeft'); lyList.querySelector('.l…` |
+| `vec` `wild` `tf` `type` `letters` `stack` `tatreez` | app-layers.js:778 | `if ((k === 'vec' && !['vec', 'shape'].includes(l.kind)) \|\| (k === 'wild' && (l.kind !== 'wild' \|\| l.locked)) …` |
+| `stack` | app-layers.js:780 | `out.push(mk('section', { className: 'ly-sec2' }, head, ...(folded ? [] : [mk('div', { className: 'ly-pbody' +…` |
 | `i` | app-layermask.js:467 | `if (mod && k === 'i' && !e.shiftKey && !e.altKey) { take(); return lmInvert(o); }` |
 | `escape` `enter` | app-layermask.js:470 | `if (k === 'escape' \|\| k === 'enter') { take(); if (!pop.hidden) closePop(); if (LM.live) { LM.live = null; re…` |
 | `x` | app-layermask.js:472 | `else if (k === 'x') { take(); LM.v = LM.v ? 0 : 1; LM.only = false; }` |
