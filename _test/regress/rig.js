@@ -5534,6 +5534,10 @@
       { T.setMode('font'); T.selectGlyph(65); T.G().cells = new Set(['2,-3']); T.G().strokes = []; T.refresh(); T.setMode('design'); await wait(60); const l = designInk(), keep = [l.strokes, l.paths, l.cells]; l.strokes = []; l.paths = []; l.cells = new Set(['9,-3']); designCache.delete(l);
         shapeClick({ at: [2.5, -2.5], ws: 1 }); ck(l.paths.length === 1, 'a click over the hidden glyph painted nothing'); const n = l.paths.length; designCache.delete(l); shapeClick({ at: [9.5, -2.5], ws: 1 }); ck(l.paths.length === n, 'a click on the layer\'s own ink painted over it');
         [l.strokes, l.paths, l.cells] = keep; designCache.delete(l); font.glyphs[65].cells = new Set(); T.refresh(); }
+      // Ironwork's Fill with no gap under it makes nothing: said, no undo step; in a frame it fills
+      { T.setMode('font'); T.selectGlyph(cp('K')); T.G().strokes = []; ui.nib = 'brush:ironwork'; setTool('brush'); const w = ui.brushW, n = hist.length, drag1 = (x, y, x2, y2) => { pe('pointerdown', x, y); for (let i = 1; i < 6; i++) pe('pointermove', x + (x2 - x) * i / 5, y + (y2 - y) * i / 5); pe('pointerup', x2, y2); };
+        ui.brushW = 0.12; ui.iron = 'fill'; drag1(4, -4, 4, -4); ck(hist.length === n && /No gap/.test(said()) && !T.G().strokes.length, 'Fill with no gap: ' + (hist.length - n) + ' steps, ' + said());
+        ui.iron = 'frame'; drag1(1, -8, 7, -2); const k = T.G().strokes.length; ui.iron = 'fill'; drag1(4, -5, 4, -5); ck(k > 0 && T.G().strokes.length > k && hist.length === n + 2, 'Fill in a frame: ' + [k, T.G().strokes.length, hist.length - n]); ui.iron = ''; ui.brushW = w; ui.nib = 'ink'; T.G().strokes = []; T.refresh(); }
       // Lettering: what was cut is what Ctrl V puts down
       { T.setMode('lettering'); await wait(100); const ls = T.piece.letters; letterClip = { strokes: [{ w: 9, pts: [1, -1, 2, -2] }], paths: [] }; ls[0].strokes = [{ w: 1, pts: [1, -1, 3, -9] }]; ls[1].strokes = []; T.pieceChanged();
         const press = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, ctrlKey: true, bubbles: true, cancelable: true }));

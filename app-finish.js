@@ -136,6 +136,7 @@ function circuitFinish(st) {
 // What is stored is the finished centre line; curls and collars are worked out again on every rebuild.
 const FILL_CYCLE = ['heart', 'lyre', 'cees', 'quatre', 's', 'rings'];
 // Returns the finished strokes: the stroke itself, or the several pieces a Pales / Fill / ornament-row stroke became.
+let ironNone = '';                      // the piece that found nowhere to go in the drag just ended
 function ironFinish(st, keep) {
   const f3 = strokeRound(st.w);
   const brush = ironOf(st.brush);
@@ -167,6 +168,7 @@ function ironFinish(st, keep) {
       return o;
     });
     if (at >= 0) g.strokes.splice(at, 1, ...made);
+    if (!made.length) ironNone = st.kind;      // (said when the drag ends: endDrag)
     return made;
   }
   const pts = BR.ironFinish(ironParams(brush), st, st.pts, others);
@@ -683,7 +685,10 @@ function endDrag(ev) {
     if (moved) inkMoved = { l: g, e: moved };
   }
   // a click that only picked or missed (a point, a guide, the frame's edge, the eraser on nothing) is no step: Undo then seemed dead
-  if (CLICK_ONLY.has(d.k) && hist.length && hist[hist.length - 1] === serialize()) stepBack();
+  // (Ironwork's Fill outside a gap, or a Gate with no box, makes nothing: said, and no step either)
+  if (ironNone) toast(ironNone === 'gate' ? 'Drag a box from corner to corner: the gate fills it' : ironNone === 'fill' ? 'No gap here: click inside a frame, an arch or closed ironwork' : 'No room for that piece here');
+  if ((ironNone || CLICK_ONLY.has(d.k)) && hist.length && hist[hist.length - 1] === serialize()) stepBack();
+  ironNone = '';
   glyphChanged();
 }
 cv.addEventListener('pointerup', endDrag);
