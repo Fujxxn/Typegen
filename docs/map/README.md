@@ -113,7 +113,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `heavyfont.js` | 179 | [heavyfont.md](heavyfont.md) | Typegen: fonts with enormous glyphs (traced textures, sigil letters: ten thousand points a letter and more). The browser takes seconds to m… |
 | `fontfeat.js` | 117 | [fontfeat.md](fontfeat.md) | Typegen: OpenType features of a font file. A canvas has no font-feature-settings, so a feature that is off by default (discretionary ligatu… |
 | `app-fonts.js` | 238 | [app-fonts.md](app-fonts.md) | Typegen app: installed fonts. Every font on the computer, for text layers: the list, each face loaded from its own file when it is first wa… |
-| `app-text.js` | 2002 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
+| `app-text.js` | 2003 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
 | `app-colours.js` | 261 | [app-colours.md](app-colours.md) | Typegen app: the Colours window of design mode. A colour area (saturation across, brightness up), a hue strip, a hex field and H S B / R G … |
 | `app-status.js` | 274 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
 | `app-media.js` | 527 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
@@ -844,15 +844,15 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-text.js
 
-- 10–2002  text layers  _(1993 lines)_
+- 10–2003  text layers  _(1994 lines)_
   - 810–1098  part of a text: letters with settings of their own  _(289 lines)_
   - 1099–1180  warped letters: drawn once, laid down in slices  _(82 lines)_
-  - 1181–1360  warped letters kept  _(180 lines)_
-  - 1361–1479  the background: a panel behind the text  _(119 lines)_
-  - 1480–1602  typing on the canvas  _(123 lines)_
-  - 1603–1796  the caret: where each place between the letters is drawn  _(194 lines)_
-  - 1797–1839  the options bar while the Text tool is in hand or a text layer is selected  _(43 lines)_
-  - 1840–2002  the Dynamic Text bar: its settings beside the selected text, on the canvas  _(163 lines)_
+  - 1181–1361  warped letters kept  _(181 lines)_
+  - 1362–1480  the background: a panel behind the text  _(119 lines)_
+  - 1481–1603  typing on the canvas  _(123 lines)_
+  - 1604–1797  the caret: where each place between the letters is drawn  _(194 lines)_
+  - 1798–1840  the options bar while the Text tool is in hand or a text layer is selected  _(43 lines)_
+  - 1841–2003  the Dynamic Text bar: its settings beside the selected text, on the canvas  _(163 lines)_
 
 ### app-colours.js
 

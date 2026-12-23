@@ -886,6 +886,10 @@
         const f = document.createElement('iframe'); f.src = 'index.html?regress'; document.body.append(f); let got = ''; for (let i = 0; i < 200 && got !== 'Big one'; i++) { await wait(100); try { got = f.contentWindow.typegen.font.name; } catch (e) { /* not up yet */ } } f.remove();
         ck(got === 'Big one', 'the next start opened “' + got + '”, not the last work'); saveWork(); await wait(200);
         ck(!localStorage.getItem(BIG_KEY) && JSON.parse(localStorage.getItem(LS_KEY)).name === 'Big one' && !await mediaStore('readonly', s2 => s2.get(BIG_ID)), 'the big copy stays when the work fits again'); otherWork = null; }
+      // warped letters are laid down in slices that overlap by half a pixel: faded, a file showed each overlap as a stripe
+      { await T.openProject(file([{ id: 'Tw', kind: 'text', name: 'W', visible: true, opacity: 0.5, text: 'WAR', color: '#000000', family: 'Arial, Helvetica, sans-serif', size: 3, weight: 700, tracking: 0, leading: 1.2, align: 'left', x: 1, y: 1, bw: 8, bh: 5, shape: 'warp', warp: 'disc', warpAmt: 0.6 }, ink('La', { strokes: [] })]));
+        const c = Object.assign(document.createElement('canvas'), { width: 600, height: 420 }), g = c.getContext('2d', { willReadFrequently: true }); g.setTransform(60, 0, 0, 60, 0, 0); T.drawDesignLayers(g, true);
+        const d = g.getImageData(0, 0, 600, 420).data; let on = 0, over = 0; for (let i = 3; i < d.length; i += 4) { if (d[i] > 100) on++; if (d[i] > 135) over++; } ck(on > 2000 && over < on / 200, `warped text at half opacity: ${over} of ${on} pixels darker, in stripes`); }
       if (bad.length) { window.__first = 'filesafe: ' + bad.join(' | '); throw new Error(window.__first); }
       res.ok = true; done();
     } else if (scene === 'pvworker') {
