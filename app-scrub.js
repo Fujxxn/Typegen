@@ -1,6 +1,6 @@
 /* Typegen app: scrubbable values. Drag a setting's name (or icon) or its value left / right to change it, in every
    panel: Shift moves 10x faster, Alt 10x finer. The pointer is locked while dragging, so a long drag never runs into the
-   screen edge. Double-click a value to type it. Works on any range or number input in a labelled row, including rows
+   screen edge. Click a value (or double-click its name) to type it. Works on any range or number input in a labelled row, including rows
    built later (one delegated listener).
    Shares one scope with the other app files: classic scripts, loaded in order by index.html (see app.js).
 */
@@ -51,7 +51,13 @@ function endScrub() {
   document.body.classList.remove('scrubbing');
   if (document.pointerLockElement) document.exitPointerLock();
   if (s.moved) fire(s.input, 'change');      // (also when it was dragged back to where it was: what began with the drag ends with it)
-  scrubClick = !s.moved && s.grip.matches('.fxdlg-pane output') ? s : null;
+  scrubClick = !s.moved && onValue(s) ? s : null;
+}
+// pressed on the value itself, the small box: not on the name, which the unseen slider of a row in a window lies over too
+function onValue(s) {
+  if (s.grip.matches('output, input[data-scrub-number]')) return true;
+  const out = s.grip.matches('.vfield > input') && s.grip.parentElement.querySelector('output');
+  return !!out && s.sx >= out.getBoundingClientRect().left;
 }
 // a real slider dragged away and back: the browser says nothing at the end, so its undo step stayed open for whatever came next
 let slid = null;
@@ -62,7 +68,7 @@ document.addEventListener('pointerup', endScrub, true);
 document.addEventListener('pointercancel', endScrub, true);
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement && !scrub) document.exitPointerLock(); });      // (granted only after a quick click was over: the pointer would stay caught)
 
-// the Layer Style window's values are boxes beside a slider, Photoshop's: one click types (at the click, its default stopped:
+// a value in its box looks like something to type in, so one click types, in every window (at the click, its default stopped:
 // the row is a label, which would take the focus to the slider)
 document.addEventListener('click', e => {
   const s = scrubClick;
@@ -87,6 +93,7 @@ function scrubEdit(input, grip, firstKey) {
   const width = Math.max(72, r.width + 16);
   Object.assign(ed.style, { left: clamp(r.right - width, 0, Math.max(0, innerWidth - width)) + 'px', top: (r.top + r.height / 2 - 12) + 'px', width: width + 'px', boxSizing: 'border-box' });
   (input.closest('dialog[open]') || document.body).append(ed);      // (over a dialog, which the page's own things lie under)
+  const was = ed.value;
   ed.focus(); ed.select();
   if (firstKey !== undefined) ed.value = firstKey;
   let done = false;
@@ -94,8 +101,9 @@ function scrubEdit(input, grip, firstKey) {
     if (done) return;
     done = true;
     const m = /^([-+]?(?:\d+[.,]?\d*|[.,]\d+)(?:e[-+]?\d+)?)\s*[^\d.,\s]*$/i.exec(ed.value.trim()), v = m ? Number(m[1].replace(',', '.')) / scale : NaN;      // (50%, 12 px, 12,5: the unit the field itself shows may be typed)
+    const same = ed.value === was;
     ed.remove();
-    if (!keep || !Number.isFinite(v)) return;
+    if (!keep || same || !Number.isFinite(v)) return;
     if (input.dataset.scrubMost && input.max !== '' && v > +input.max) input.max = input.dataset.scrubMost;      // (typed past the slider's end: the slider grows)
     input.value = String(clamp(v, input.min === '' ? -Infinity : +input.min, input.max === '' ? Infinity : +input.max));
     fire(input, 'input'); fire(input, 'change');
@@ -120,6 +128,20 @@ document.addEventListener('keydown', e => {
   const typing = !e.ctrlKey && !e.metaKey && !e.altKey && /^[0-9.+-]$/.test(e.key);
   if (!typing && e.key !== 'Enter' && e.key !== 'F2') return;
   e.preventDefault(); e.stopPropagation(); scrubEdit(input, input, typing ? e.key : undefined);
+}, true);
+
+// Esc in a number of the options bar puts back what stood there and leaves it, as it does in every window: these are plain
+// number fields that act while they are typed in, and Esc kept half a number (typing 1200 over 60 left 12)
+let typedFrom = null;
+const typedNumber = e => (e.target.matches?.('#optBar input[type="number"]') ? e.target : null);
+document.addEventListener('focusin', e => { const el = typedNumber(e); typedFrom = el && { el, v: el.value }; }, true);
+document.addEventListener('change', e => { if (typedFrom && typedFrom.el === e.target) typedFrom.v = e.target.value; }, true);      // (an arrow key's step is kept)
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !typedNumber(e) || !typedFrom || typedFrom.el !== e.target) return;
+  e.preventDefault(); e.stopPropagation();
+  const { el, v } = typedFrom;
+  if (el.value !== v) { el.value = v; fire(el, 'input'); }
+  el.blur();
 }, true);
 
 /* ---------------- value fields: every slider row in a window ---------------- */

@@ -605,11 +605,13 @@ function syncOptBar() {
   if (typeof syncBucketBar === 'function') syncBucketBar();
   syncOptRoom();
 }
-// An options bar with nothing to offer (a tool without options) is not shown, and its row goes to the canvas and the columns.
+// The options bar keeps its row whatever tool is in hand (with nothing to offer, it says the tool's name). It used to go away
+// then, and the tools and the columns moved up and down by its height under the pointer: the second click on Artboard ("click
+// again for more") took the Shape tool, and a double-click on a layer to rename it landed between two rows.
 let optRoomRaf = 0;
 function syncOptRoom() {
   if (!window.typegen) return;           // (a frame between two scripts still loading: boot does it)
-  const shown = in3d() ? !!optBar.querySelector('.f3d-bar') : [...optBar.children].some(c => c.id !== 'optTool' && !c.hidden && getComputedStyle(c).display !== 'none');      // (the 3D mode: the bar holds its menus, app-frame3d-ui.js)
+  const shown = in3d() ? !!optBar.querySelector('.f3d-bar') : true;      // (the 3D mode: the bar holds its menus, app-frame3d-ui.js)
   if (optBar.hidden === !shown) return;
   optBar.hidden = !shown;
   TOP_H = BAR_H + (shown ? OPT_H : 0);
