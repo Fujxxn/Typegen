@@ -925,7 +925,19 @@ function capsuleContours(st, out) {
   if (!drew && p.length >= 2) out.push(circleContour(p[0], p[1], r));
 }
 
+// A stroke of the plain pen that has not changed hands back the outlines it had (never changed once made: toD): all of a
+// drawing's were made and written out again at every move of the pen
+const PLAIN_INK = new WeakMap(), sameNums = (a, b) => { if (!a || !b) return a === b; if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
 function strokeContours(st, out) {
+  let e = PLAIN_INK.get(st);
+  if (!e || e.w !== st.w || e.s !== st.s || e.nib !== st.nib || e.a !== st.a || !sameNums(e.pts, st.pts) || !sameNums(e.pr, st.pr)) {
+    e = { w: st.w, s: st.s, nib: st.nib, a: st.a, pts: st.pts.slice(), pr: st.pr && st.pr.slice(), ink: [] };
+    plainContours(st, e.ink);
+    PLAIN_INK.set(st, e);
+  }
+  for (const c of e.ink) out.push(c);
+}
+function plainContours(st, out) {
   const p = st.pts, w = st.w / 2;
   if (!st.s || p.length < 6) return capsuleContours(st, out);
   if (st.nib === 'flat') {             // calligraphy: a flat nib held at a fixed angle

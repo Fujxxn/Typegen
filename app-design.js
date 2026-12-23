@@ -76,13 +76,26 @@ function squareToQuad(q) {
 }
 const designEmpty = () => !(font.design.boards || []).length && font.design.layers.every(l => l.kind === 'ink' && isEmpty(l));
 
+// The path of a drawing while a stroke of it is in hand: the outlines at its start that are the ones of the last paint (the
+// finished strokes, most often all but one) are kept as a path, and only the rest is read from its text again
+const DRAG_PATH = new WeakMap();
+function dragPath(l, cs) {
+  const k = DRAG_PATH.get(l);
+  let n = 0;
+  if (k) while (n < k.cs.length && k.cs[n] === cs[n]) n++;
+  if (!k || n < 60) { DRAG_PATH.set(l, { cs, p: null }); return new Path2D(toD(cs)); }
+  if (!k.p || n < k.cs.length) { k.cs = cs.slice(0, n); k.p = new Path2D(toD(k.cs)); }
+  const p = new Path2D(k.p);
+  p.addPath(new Path2D(toD(cs.slice(n))));
+  return p;
+}
 function layerPath(l) {
   let e = designCache.get(l);
   if (!e) {
     // (a contour with a NaN in it is dropped, as in gpath: one bad number blanks every outline after it)
     const cs = buildContours(l).filter(goodContour);
-    e = { cs, p: new Path2D(toD(cs)) };
-    if (!drag) designCache.set(l, e);    // (mid-drag contours are the quick kind: never kept)
+    e = { cs, p: drag ? dragPath(l, cs) : new Path2D(toD(cs)) };
+    if (!drag) { designCache.set(l, e); DRAG_PATH.delete(l); }    // (mid-drag contours are the quick kind: never kept)
   }
   return e;
 }
