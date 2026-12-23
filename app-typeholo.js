@@ -136,6 +136,7 @@ const HT_GROUPS = [
   ] },
   { id: 'align', title: 'Paragraph', main: () => hxFlags('align', 'Alignment', HT_ALIGNS.slice(0, 3).map(hxAlign), { radio: 1 }), rows: t => [
     [hxFlags('just', 'Justify', HT_ALIGNS.slice(3).filter(a => hxFlow(t) || (textCurveOf(t) && a[0] === 'justify')).map(hxAlign), { radio: 1 })],
+    [hxFlags('dir', 'Direction', TEXT_DIRS.map(([v, n, title]) => ({ id: v || 'auto', name: { '': 'Auto', ltr: 'Left to right', rtl: 'Right to left' }[v], title, get: q => (q.dir || '') === v, set: q => textSetDir(q, v) })), { radio: 1, chips: 1 })],
     [hxFlags('valign', 'In the box', t.bw && ['', 'block'].includes(hxDyn(t)) ? ['top', 'middle', 'bottom'].map(v => ({ id: v, name: hxIcon('v' + v), title: { top: 'Top', middle: 'Middle', bottom: 'Bottom' }[v] + ' of the box', get: q => (q.valign || 'top') === v, set: q => hxPut(q, 'valign', v, 'top') })) : [], { radio: 1 })],
     [hxFlags('flow', 'Lines', [
       hxFlow(t) && { ...hxFlag('hyph', 'Hyphens', 'hyphenate'), title: 'Hyphenate: long words may break' }, hxFlow(t) && { ...hxFlag('hang', 'Hang', 'hang'), title: 'Hanging punctuation' },
@@ -185,7 +186,7 @@ const HT_GROUPS = [
       [u('bgdx', 'Drop X', 'Offset shadow across', 'dropX', -200, 200), u('bgdy', 'Drop Y', 'Offset shadow down', 'dropY', -200, 200)]];
   } },
 ];
-const hxAlign = ([v, icon, title]) => ({ id: v, name: hxIcon(icon), title, get: q => (q.align || 'left') === v, set: q => { q.align = v; } });
+const hxAlign = ([v, icon, title]) => ({ id: v, name: hxIcon(icon), title, get: q => textAlign(q) === v, set: q => { q.align = v; } });
 const HT_AREA = hxArea('ink', t => t.color || '#111111', (t, v) => { t.color = v; });
 const HT_COLOUR = hxColour('ink', t => t.color || '#111111', (t, v) => { t.color = v; });
 // the window's own values (not part of the drawing), hidden behind its name

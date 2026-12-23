@@ -154,6 +154,7 @@ function cmdMore(add) {
   add('Text', 'Font…', txt && !l.locked ? () => { setTool('text'); selectLayer(l.id); setTool('text'); setTimeout(() => $('#textBar .font-pick')?.click(), 0); } : null, '', false, 'Select a text first', 'change font, typeface, font family, choose a font');
   setT('Bold', { weight: 700, style: undefined }, 'heavy, strong, font weight'); setT('Regular weight', { weight: 400, style: undefined }, 'not bold, normal'); setT('Italic', { italic: !(txt && l.italic), style: undefined }, 'slanted, oblique');
   setT('Align left', { align: 'left' }, 'left align'); setT('Align centre', { align: 'center' }, 'center text'); setT('Align right', { align: 'right' }, 'right align');
+  for (const [v, n] of TEXT_DIRS) add('Text', 'Direction: ' + n, txt && !l.locked ? () => { checkpoint(); for (const o of textAll(l)) textSetDir(o, v); draw(); renderLayers(); syncTextBar(); scheduleSave(); } : null, '', txt && (l.dir || '') === v, 'Select a text first', 'right to left, rtl, hebrew, arabic, bidi, reading direction');
   setT('Capitals', { caps: txt && l.caps === 'all' ? undefined : 'all' }, 'uppercase, all caps, upper case'); setT('Underline', { under: !(txt && l.under) }, 'underlined, line under text'); setT('Strikethrough', { strike: !(txt && l.strike) }, 'crossed out, line through');
   const each = f => (l.locked ? null : f), locked = `“${l.name}” is locked`;
   const has = !l.adjust && (!isInk(l) || !isEmpty(l));

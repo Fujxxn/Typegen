@@ -100,8 +100,10 @@ function vtRecord(l, K = 1) {
   const pos = t => { const out = [], one = new Map(); let pre = ''; for (const ch of Array.from(t)) { pre += ch; if (!one.has(ch)) one.set(ch, g.measureText(ch).width); out.push(g.measureText(pre).width - one.get(ch)); } return out; };
   const run = (kind, t, x, y) => ({ kind, t: String(t), x, y, m: M(), alpha: g.globalAlpha, base: alpha(String(t)), pos: pos(String(t)), font: g.font, ls: parseFloat(g.letterSpacing) || 0,
     ws: parseFloat(g.wordSpacing) || 0, kern: g.fontKerning !== 'none', caps: g.fontVariantCaps, color: kind === 'fill' ? g.fillStyle : g.strokeStyle, lw: g.lineWidth, join: g.lineJoin });
-  g.fillText = (t, x, y) => { ops.push(run('fill', t, x, y)); };
-  g.strokeText = (t, x, y) => { ops.push(run('stroke', t, x, y)); };
+  // letters that read right to left are given as they stand from left to right (app-text-rtl.js draws each piece in one direction)
+  const seen = t => { if (TGBidi.hasJoined(String(t))) bad = bad || 'joined script'; return g.direction === 'rtl' ? TGBidi.visual(String(t), 1) : t; };
+  g.fillText = (t, x, y) => { ops.push(run('fill', seen(t), x, y)); };
+  g.strokeText = (t, x, y) => { ops.push(run('stroke', seen(t), x, y)); };
   g.fillRect = (x, y, w, h) => { ops.push({ kind: 'rect', x, y, w, h, m: M(), alpha: g.globalAlpha, color: g.fillStyle }); };
   for (const k of ['fill', 'stroke', 'drawImage', 'putImageData', 'strokeRect', 'fillPath']) g[k] = () => { bad = bad || k; };
   try { paintLayer(g, l, true); } catch (e) { bad = 'error'; }

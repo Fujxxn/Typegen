@@ -280,7 +280,7 @@ setInterval(() => { if (essChanges !== essBackedAt && !/[?&]regress/.test(locati
 // What a step did, told by the two states it lies between (what serialize kept): nothing is noted while working. a, b: before
 // and after, parsed. → 'Moved “Square”', 'Drew on “Layer 1”', 'Drew “A”'…
 const STEP_WORDS = [      // the first of these that changed names the step
-  [['userMask'], 'Mask of'], [['fx', 'shadow', 'outline', 'material', 'growth', 'adj', 'relight', 'plane', 'behind', 'depthOff'], 'Effects of'], [['text'], 'Typed in'], [['spans', 'family', 'style', 'weight', 'italic', 'size', 'tracking', 'leading', 'align', 'fit'], 'Type of'],
+  [['userMask'], 'Mask of'], [['fx', 'shadow', 'outline', 'material', 'growth', 'adj', 'relight', 'plane', 'behind', 'depthOff'], 'Effects of'], [['text'], 'Typed in'], [['spans', 'family', 'style', 'weight', 'italic', 'size', 'tracking', 'leading', 'align', 'dir', 'fit'], 'Type of'],
   [['adjust'], 'Settings of'], [['media', 'smart'], 'Contents of'], [['shape', 'vec', 'wild', 'scene', 'tzLook', 'tzThreads'], 'Changed'], [['w', 'h', 'bw', 'bh'], 'Resized'], [['rot', 'skx', 'sky', 'warp', 'mesh', 'flipX', 'flipY'], 'Transformed'],
   [['color', 'paint', 'fill'], 'Coloured'], [['stroke'], 'Stroke of'], [['x', 'y'], 'Moved'], [['opacity'], 'Opacity of'], [['blend'], 'Blend mode of'], [['clip'], 'Clipping of'], [['group'], 'Grouped'], [['name'], 'Renamed']];
 function essStepName(a, b) {
