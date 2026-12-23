@@ -79,8 +79,9 @@ function strokeDown(l, p, e) {
     strokeSelect(l, u.s, u.p, true);
   } else if (!on) { const u = sgUnit(l, hit); strokeSelect(l, u.s, u.p); }
   const q = strokeSelNow();
+  const sb = q && inkSelBox(q);          // (its ink's box, slid along while it is dragged)
   checkpoint();
-  drag = { k: 'strokes', id: l.id, at: [p.x, p.y], s: q.s, p: q.p, base: { s: q.s.map(i => l.strokes[i]), p: q.p.map(i => l.paths[i]) }, off: [0, 0] };
+  drag = { k: 'strokes', sb, id: l.id, at: [p.x, p.y], s: q.s, p: q.p, base: { s: q.s.map(i => l.strokes[i]), p: q.p.map(i => l.paths[i]) }, off: [0, 0] };
   return true;
 }
 function strokeDragMove(p, e) {
@@ -202,8 +203,14 @@ addEventListener('pointerup', e => { if (drag && drag.k === 'band' && sgBandEnd(
 function strokeSelOverlay() {
   sgOverlay();                          // the isolated group, the rest veiled (app-strokegroups.js)
   const q = tool === 'move' && !(drag && drag.k === 'band' && sgBandPick(drag)) && strokeSelNow();
+  strokeSelShown = q;
+  if (designing() && tool === 'move' && !drag && !ST) {      // the options bar's X Y W H follow what is selected and where it is
+    const l = designSel || msIds().length ? null : designInk(), b = l && !isEmpty(l) && inkSelBox(inkSel(l)), key = b ? l.id + '|' + strokeSelCount() + '|' + b.join() : '';
+    if (key !== inkBarKey) { inkBarKey = key; if (key) setTimeout(syncTfBar, 0); }
+  }
   if (q) strokeSelDraw(q);
 }
+let inkBarKey = '', strokeSelShown = null;              // the selection itself being drawn (a selection box in the making has no size pill)
 function strokeSelDraw(q) {
   const X = x => view.x + x * view.z, Y = y => view.y + y * view.z, acc = '#2f8cff';
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -224,8 +231,12 @@ function strokeSelDraw(q) {
     ctx.stroke();
   }
   if (x0 <= x1 && !ST) {                // (a Free Transform draws its own box: app-stroketf.js)
-    ctx.setLineDash([4, 3]); ctx.lineWidth = 1;
-    ctx.strokeRect(Math.round(X(x0)) - 3.5, Math.round(Y(y0)) - 3.5, Math.round((x1 - x0) * view.z) + 7, Math.round((y1 - y0) * view.z) + 7);
+    // round the ink itself, not half a brush width out from the line (a tapered end is thinner than the brush); a whole
+    // drawing gets every layer's outline, a part of it a dashed one. The size goes under it, as under any layer
+    const b = inkSelBox(q) || [x0, y0, x1, y1];
+    ctx.beginPath(); ctx.rect(X(b[0]), Y(b[1]), (b[2] - b[0]) * view.z, (b[3] - b[1]) * view.z);
+    if (inkSelWhole(q)) strokeSel(); else { ctx.setLineDash([4, 3]); ctx.lineWidth = 1; ctx.stroke(); }
+    if (q === strokeSelShown) sizePillPlace(q.l, X((b[0] + b[2]) / 2), Y(b[3]) + 10);
   }
   ctx.restore();
 }

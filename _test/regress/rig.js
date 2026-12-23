@@ -4841,6 +4841,26 @@
         T.setMode('design'); await wait(60); exportPNG(4); await until(() => !card.hidden, 'no card for the picture');
       } finally { window.download = dl; window.toast = tl; clearInterval(tick); }
       res.ok = true;
+    } else if (scene === 'openitems') {
+      // small gaps closed in one round, a block each
+      const need = (ok, msg) => { if (!ok) throw new Error('openitems: ' + msg); };
+      const open = async (layers, more = {}) => { await T.openProject(JSON.stringify({ app: 'typegen', version: 1, name: 'open', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: layers[0].id, bg: '#ffffff', layers, ...more } })); await wait(200); T.setTool('move'); await wait(60); };
+      const base = { visible: true, locked: false, opacity: 1 }, ink = (id, strokes) => ({ ...base, id, kind: 'ink', name: id, color: '#e0402a', cells: [], strokes, paths: [] });
+      {   // a drawing's place and size: the options bar and the pill say its ink's, and set it
+        await open([ink('Oa', [{ w: 1, pts: [-10, -3, -6, 3] }, { w: 1, pts: [4, -3, 8, 3] }])]);
+        const l = () => layerById('Oa'), F = () => [...document.querySelectorAll('#tfBar input')], b = () => inkSelBox(inkSel(l())), type = async (i, v) => { const f = F()[i]; f.focus(); f.value = v; f.dispatchEvent(new Event('input', { bubbles: true })); f.dispatchEvent(new Event('change')); f.blur(); await wait(60); };
+        need(F().length === 6, 'no X Y W H for a drawing: ' + F().length);
+        strokeSelect(l(), [0]); await wait(60);
+        const one = b(), W = Math.round((one[2] - one[0]) * Z100);
+        need(+F()[2].value === W && !szEl.hidden && +szIns[0].value === W, 'the bar and the pill do not say the stroke’s width ' + W);
+        const n = hist.length, two = l().strokes[1].pts.join();
+        await type(2, W * 2);
+        need(Math.abs((b()[2] - b()[0]) * Z100 - W * 2) < 1 && Math.abs(b()[0] - one[0]) < 0.02 && l().strokes[1].pts.join() === two, 'W did not make the selected stroke twice as wide where it is');
+        need(hist.length === n + 1, 'more than one undo step for a width');
+        await type(0, 0);
+        need(Math.abs(b()[0]) < 0.02, 'X did not move it');
+      }
+      res.ok = true;
     } else if (scene === 'strokes') {
       // the strokes of a drawing layer as objects (app-strokes.js): with the Move tool a press on a stroke selects it and a
       // drag moves only it; Ctrl C / Ctrl V paste a copy; Ctrl Shift J moves it to a new layer; Delete removes it

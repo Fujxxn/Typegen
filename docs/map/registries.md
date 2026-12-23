@@ -472,15 +472,15 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `note` | app-tatreez.js:745 | `for (const k of ['region', 'meaning', 'note']) { const v = extra && typeof extra[k] === 'string' ? extra[k].t…` |
 | `Enter` `Escape` | app-tatreez.js:822 | `form.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); else if (e.key === 'Escape') form.hidden…` |
 | `Enter` `Escape` | app-tatreez.js:1019 | `bar.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) go(); else if (e.k…` |
-| `a` | app-strokes.js:177 | `if (mod && !e.shiftKey && !e.altKey && k === 'a') { // every stroke of the current drawing layer (of the isol…` |
-| `c` | app-strokes.js:186 | `if (mod && !e.shiftKey && k === 'c') strokeClip = null; // (the whole drawing copied, as before: its paste wi…` |
-| `v` | app-strokes.js:187 | `if (mod && !e.shiftKey && k === 'v' && strokeClip && clipOurs && !layerClip) { take(); strokePaste(); }` |
-| `Escape` | app-strokes.js:190 | `if (e.key === 'Escape') { take(); strokeSelClear(); }` |
-| `Delete` `Backspace` | app-strokes.js:191 | `else if (e.key === 'Delete' \|\| e.key === 'Backspace') { take(); strokeDelete(); }` |
-| `c` | app-strokes.js:192 | `else if (mod && !e.shiftKey && k === 'c') { take(); if (strokeCopy()) { clipOurs = true; layerClip = null; } }` |
-| `v` | app-strokes.js:193 | `else if (mod && !e.shiftKey && k === 'v' && strokeClip && clipOurs && !layerClip) { take(); strokePaste(); }` |
-| `j` | app-strokes.js:194 | `else if (mod && e.shiftKey && k === 'j') { take(); strokeSeparate(); }` |
-| `x` | app-strokes.js:195 | `else if (mod && !e.shiftKey && k === 'x') { take(); if (strokeCopy()) { clipOurs = true; layerClip = null; st…` |
+| `a` | app-strokes.js:178 | `if (mod && !e.shiftKey && !e.altKey && k === 'a') { // every stroke of the current drawing layer (of the isol…` |
+| `c` | app-strokes.js:187 | `if (mod && !e.shiftKey && k === 'c') strokeClip = null; // (the whole drawing copied, as before: its paste wi…` |
+| `v` | app-strokes.js:188 | `if (mod && !e.shiftKey && k === 'v' && strokeClip && clipOurs && !layerClip) { take(); strokePaste(); }` |
+| `Escape` | app-strokes.js:191 | `if (e.key === 'Escape') { take(); strokeSelClear(); }` |
+| `Delete` `Backspace` | app-strokes.js:192 | `else if (e.key === 'Delete' \|\| e.key === 'Backspace') { take(); strokeDelete(); }` |
+| `c` | app-strokes.js:193 | `else if (mod && !e.shiftKey && k === 'c') { take(); if (strokeCopy()) { clipOurs = true; layerClip = null; } }` |
+| `v` | app-strokes.js:194 | `else if (mod && !e.shiftKey && k === 'v' && strokeClip && clipOurs && !layerClip) { take(); strokePaste(); }` |
+| `j` | app-strokes.js:195 | `else if (mod && e.shiftKey && k === 'j') { take(); strokeSeparate(); }` |
+| `x` | app-strokes.js:196 | `else if (mod && !e.shiftKey && k === 'x') { take(); if (strokeCopy()) { clipOurs = true; layerClip = null; st…` |
 | `ArrowUp` `ArrowDown` | app-console.js:258 | `if (e.altKey && (e.key === 'ArrowUp' \|\| e.key === 'ArrowDown')) { e.preventDefault(); e.stopPropagation(); co…` |
 | `Delete` `Backspace` | app-console.js:259 | `else if (e.key === 'Delete' \|\| e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); conClack(tru…` |
 | `Enter` `ArrowDown` | app-console.js:360 | `q.onkeydown = e => { const t = tiles()[0]; if (e.key === 'Enter' && t) { e.preventDefault(); t.click(); } els…` |
@@ -513,10 +513,10 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `g` | app-strokegroups.js:411 | `if (mod && !al && k === 'g') return run(() => (sh ? sgUngroup() : sgGroup()));` |
 | `KeyG` | app-strokegroups.js:412 | `if (!mod && al && sh && e.code === 'KeyG') return run(() => sgUngroup(true));` |
 | `BracketRight` | app-strokegroups.js:414 | `const up = e.code ? e.code === 'BracketRight' : /[\]}]/.test(e.key);` |
-| `Enter` | app-stroketf.js:311 | `if (e.key === 'Enter') return run(() => stEnd(false));` |
-| `Escape` | app-stroketf.js:312 | `if (e.key === 'Escape' && pop.hidden) return run(() => stEnd(true));` |
-| `t` | app-stroketf.js:315 | `if (mod && k === 't' && plain) return run(() => {});` |
-| `t` | app-stroketf.js:316 | `} else if (mod && k === 't' && plain && !msIds().length && !currentGroup() && !currentLayer().adjust) {` |
+| `Enter` | app-stroketf.js:365 | `if (e.key === 'Enter') return run(() => stEnd(false));` |
+| `Escape` | app-stroketf.js:366 | `if (e.key === 'Escape' && pop.hidden) return run(() => stEnd(true));` |
+| `t` | app-stroketf.js:369 | `if (mod && k === 't' && plain) return run(() => {});` |
+| `t` | app-stroketf.js:370 | `} else if (mod && k === 't' && plain && !msIds().length && !currentGroup() && !currentLayer().adjust) {` |
 | `x` `y` `mesh` `_editing` | app-typeholo.js:476 | `const hxSigOf = t => (t === TEXT_DEF ? 'def' : t.id) + (textEd ? '+' + (textSel(textEd.l) ? 's' : '') : '') +…` |
 | `Enter` | app-typeholo.js:686 | `} else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (f.kind === 'num') hxType(el, f);…` |
 | `Escape` | app-typeholo.js:750 | `addEventListener('keydown', e => { if (hxListEl && e.key === 'Escape') { e.stopPropagation(); e.preventDefaul…` |

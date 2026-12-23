@@ -115,7 +115,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-fonts.js` | 238 | [app-fonts.md](app-fonts.md) | Typegen app: installed fonts. Every font on the computer, for text layers: the list, each face loaded from its own file when it is first wa… |
 | `app-text.js` | 2051 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
 | `app-colours.js` | 296 | [app-colours.md](app-colours.md) | Typegen app: the Colours window of design mode. A colour area (saturation across, brightness up), a hue strip, a hex field and H S B / R G … |
-| `app-status.js` | 277 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
+| `app-status.js` | 283 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
 | `app-media.js` | 566 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
 | `app-depth.js` | 136 | [app-depth.md](app-depth.md) | Typegen app: depth for pictures. Each still picture file (media id) can get one depth map (TGDepth in depth.js: how near each pixel is, 1 =… |
 | `app-vision.js` | 1156 | [app-vision.md](app-vision.md) | Typegen app: picture vision. What the picture models (vision.js) and their maths (vision-math.js) do for picture layers: - one layer mask p… |
@@ -170,7 +170,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-tatreez.js` | 1265 | [app-tatreez.md](app-tatreez.md) | Typegen app: the Tatreez (Palestinian cross-stitch) brush on a layer. The brush engine only ever draws one stroke's own cells (tatreez.js's… |
 | `app-tatreez-chart.js` | 367 | [app-tatreez-chart.md](app-tatreez-chart.md) | Typegen app: the stitch chart of a Tatreez piece (the deliverable a stitcher works from), as a PDF and a PNG. The chart is made from the sa… |
 | `app-tatreez-stitch.js` | 757 | [app-tatreez-stitch.md](app-tatreez-stitch.md) | app-tatreez-stitch.js: the Stitched look of a Tatreez layer (l.tzLook.look === 'stitched'): every stitch as floss on cloth. tzLookOf / tzLo… |
-| `app-strokes.js` | 231 | [app-strokes.md](app-strokes.md) | Typegen app: the strokes of a drawing layer as objects of their own, in design mode. With the Move tool a press on a stroke (a brush stroke… |
+| `app-strokes.js` | 242 | [app-strokes.md](app-strokes.md) | Typegen app: the strokes of a drawing layer as objects of their own, in design mode. With the Move tool a press on a stroke (a brush stroke… |
 | `app-procmods.js` | 159 | [app-procmods.md](app-procmods.md) | Typegen app: the brush's shape nodes as modifiers. Every brush node that takes a shape and gives a shape (Dot matrix, Compress, and the sha… |
 | `app-console-gl.js` | 378 | [app-console-gl.md](app-console-gl.md) | Typegen app: the pictures of the Modifier console (app-console.js), drawn in WebGL2: a modifier's card, after references/misc/modifier-card… |
 | `app-console.js` | 580 | [app-console.md](app-console.md) | Typegen app: the Modifier console (design mode; Window › Modifier console, Ctrl Alt M, the button beside Add modifier). The current layer's… |
@@ -179,7 +179,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-strokegroups.js` | 421 | [app-strokegroups.md](app-strokegroups.md) | Typegen app: groups of strokes, the box that selects strokes, and their order in the stack, as Illustrator's, in design mode with the Move … |
 | `app-raster.js` | 197 | [app-raster.md](app-raster.md) | Typegen app: Rasterize, as Photoshop's Layer › Rasterize, for everything in design mode (and a glyph, the lettering word or the 3D scene in… |
 | `app-bucket.js` | 284 | [app-bucket.md](app-bucket.md) | Typegen app: the Paint bucket (G, design mode), as Photoshop's. What a press fills: - a picture's pixels: every pixel like the one pressed,… |
-| `app-stroketf.js` | 321 | [app-stroketf.md](app-stroketf.md) | Typegen app: Free Transform (Ctrl T) of strokes, as Photoshop's, in design mode with the Move tool: the strokes or stroke groups selected i… |
+| `app-stroketf.js` | 375 | [app-stroketf.md](app-stroketf.md) | Typegen app: Free Transform (Ctrl T) of strokes, as Photoshop's, in design mode with the Move tool: the strokes or stroke groups selected i… |
 | `app-cues.js` | 434 | [app-cues.md](app-cues.md) | Typegen app: action highlights in design mode: what is about to happen, what is happening, what just happened. Nothing stays on screen: eac… |
 | `app-cues-tools.js` | 255 | [app-cues-tools.md](app-cues-tools.md) | Typegen app: action highlights, tool by tool (what they are and how they are drawn: app-cues.js). - CUE_HOVER: tool -> what a press here wo… |
 | `app-psd.js` | 364 | [app-psd.md](app-psd.md) | Typegen app: Photoshop files (.psd, .psb) opened as designs. File › Open takes one as a new design, Place and a drop put it in the design a… |
@@ -877,9 +877,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-status.js
 
-- 8–277  indicators  _(270 lines)_
+- 8–283  indicators  _(276 lines)_
   - 45–94  the status bar  _(50 lines)_
-  - 95–277  the size pill: width × height under the selection, typed in; its corner opens the size presets  _(183 lines)_
+  - 95–283  the size pill: width × height under the selection, typed in; its corner opens the size presets  _(189 lines)_
 
 ### app-media.js
 
@@ -1300,10 +1300,10 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 11–30  which strokes are selected  _(20 lines)_
 - 31–68  what is under the pointer  _(38 lines)_
-- 69–105  the Move tool on a drawing layer (mediaDown, app-design.js)  _(37 lines)_
-- 106–168  copy, paste, delete, separate  _(63 lines)_
-- 169–200  keys (before the app's own: only while the Move tool is on a drawing layer)  _(32 lines)_
-- 201–231  drawn over the design (drawDesignOverlay)  _(31 lines)_
+- 69–106  the Move tool on a drawing layer (mediaDown, app-design.js)  _(38 lines)_
+- 107–169  copy, paste, delete, separate  _(63 lines)_
+- 170–201  keys (before the app's own: only while the Move tool is on a drawing layer)  _(32 lines)_
+- 202–242  drawn over the design (drawDesignOverlay)  _(41 lines)_
 
 ### app-procmods.js
 
@@ -1384,9 +1384,10 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-stroketf.js
 
 - 14–63  the mapping  _(50 lines)_
-- 64–158  starting, ending  _(95 lines)_
-- 159–266  on the canvas  _(108 lines)_
-- 267–321  the options bar: W, H, turn, skew  _(55 lines)_
+- 64–117  place and size of a drawing's ink: the options bar's X Y W H, the pill under the selection  _(54 lines)_
+- 118–212  starting, ending  _(95 lines)_
+- 213–320  on the canvas  _(108 lines)_
+- 321–375  the options bar: W, H, turn, skew  _(55 lines)_
 
 ### app-cues.js
 

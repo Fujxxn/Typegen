@@ -61,6 +61,60 @@ function stPath(pt, m) {
     nodes: dirKept(pt, pt.nodes.map(n => { const p = two(n.x, n.y), i = two(n.ix, n.iy), o = two(n.ox, n.oy); return { ...n, x: p[0], y: p[1], ix: i[0], iy: i[1], ox: o[0], oy: o[1] }; })) };
 }
 
+/* ---------------- place and size of a drawing's ink: the options bar's X Y W H, the pill under the selection ---------------- */
+// q: { l, s, p } as strokeSelNow gives it. The strokes in hand on this drawing, or all of it
+function inkSel(l) {
+  const q = strokeSelNow(), ok = q && q.l === l ? null : sgOk(l), of = (a, kind) => a.map((_, i) => i).filter(i => !ok || ok(kind, i));
+  return q && q.l === l ? q : { l, s: of(l.strokes, 's'), p: of(l.paths, 'p') };
+}
+const inkSelWhole = q => q.s.length === q.l.strokes.length && q.p.length === q.l.paths.length;
+// [x0, y0, x1, y1] round the ink of q as it is drawn, or null. A part of a drawing: each stroke's ink alone (app-pieces.js)
+let INK_SEL_BOX = null;
+function inkSelBox(q) {
+  const d = drag && drag.k === 'strokes' && drag.id === q.l.id && drag.sb;
+  if (d) return [d[0] + drag.off[0], d[1] + drag.off[1], d[2] + drag.off[0], d[3] + drag.off[1]];
+  if (inkSelWhole(q)) return inkFrame(q.l);
+  const e = layerPath(q.l), key = q.s.join() + '|' + q.p.join();
+  if (INK_SEL_BOX && INK_SEL_BOX.e === e && INK_SEL_BOX.key === key) return INK_SEL_BOX.b;
+  let b = null;
+  for (const v of [...q.s.map(i => pcInk(q.l, q.l.strokes[i], i)), ...q.p.map(i => pcPathInk(q.l.paths[i]))]) if (v && v.bb) b = b ? [Math.min(b[0], v.bb[0]), Math.min(b[1], v.bb[1]), Math.max(b[2], v.bb[2]), Math.max(b[3], v.bb[3])] : v.bb.slice();
+  INK_SEL_BOX = { e, key, b };
+  return b;
+}
+// the ink of q moved or stretched into box to (its top-left corner and size, in units; no undo step of its own). true: done.
+// Its strokes stay strokes, their thickness grows with it, so a stretch one way is measured and put right once or twice.
+function inkSelPut(q, to) {
+  const l = q.l, was = inkSelBox(q);
+  if (!was || l.locked || l.cells.size || tzOn(l)) return false;
+  const S = q.s.map(i => l.strokes[i]), P = q.p.map(i => l.paths[i]), mask = inkSelWhole(q) && l.userMask ? l.userMask : null, m = 1e-3;
+  const w = was[2] - was[0], h = was[3] - was[1], box = [was[0] - m, was[1] - m, was[2] + m, was[3] + m], moved = to[2] === w && to[3] === h;
+  let kx = to[2] / (w || 1), ky = to[3] / (h || 1), at = [to[0], to[1]];
+  for (let n = 0; n < (moved ? 1 : 4); n++) {
+    const f = (x, y) => [at[0] + (x - was[0]) * kx, at[1] + (y - was[1]) * ky], map = moved ? { at: (x, y) => [x + to[0] - was[0], y + to[1] - was[1]], k: () => 1, flat: true } : stMap(box, stCorners(box).map(c => f(...c)));
+    if (!map) return false;
+    q.s.forEach((i, k) => { l.strokes[i] = stStroke(S[k], map); });
+    q.p.forEach((i, k) => { l.paths[i] = stPath(P[k], map); });
+    if (mask) { l.userMask = mask; lmMap(l, map.at, map.k(was[0], was[1])); }
+    delete l._tc;
+    designCache.delete(l);
+    const b = !moved && inkSelBox(q);
+    if (!b) break;
+    const ex = to[2] / (b[2] - b[0] || 1), ey = to[3] / (b[3] - b[1] || 1), off = [to[0] - b[0], to[1] - b[1]];
+    if (Math.max(Math.abs(to[2] - b[2] + b[0]), Math.abs(to[3] - b[3] + b[1]), Math.abs(off[0]), Math.abs(off[1])) * Z100 < 0.25) break;
+    kx *= clamp(ex, 0.2, 5); ky *= clamp(ey, 0.2, 5); at = [at[0] + off[0], at[1] + off[1]];
+  }
+  return true;
+}
+// the options bar's fields for the drawing in hand, before its turn and slant (syncTfBar, app-layers.js)
+function inkSelFields(l) {
+  if (l.cells.size || !inkSelBox(inkSel(l))) return [];
+  const what = strokeSelCount() && !inkSelWhole(inkSel(l)) ? 'the strokes selected' : 'the drawing';
+  const box = () => inkSelBox(inkSel(l)) || [0, 0, 0, 0], put = (i, v) => { const q = inkSel(l), b = box(), t = [b[0], b[1], b[2] - b[0], b[3] - b[1]], o = t[i]; t[i] = i > 1 ? clamp(v, 1, 30000) / Z100 : v / Z100; if (i > 1 && ui.keepAspect !== false) t[5 - i] *= t[i] / (o || 1); inkSelPut(q, t); };
+  return [tfNum('X', `X position of ${what} (px)`, () => Math.round(box()[0] * Z100), v => put(0, v)), tfNum('Y', `Y position of ${what} (px)`, () => Math.round(box()[1] * Z100), v => put(1, v)),
+    tfNum('W', `Width of ${what} (px)`, () => Math.round((box()[2] - box()[0]) * Z100), v => put(2, v)), tfNum('H', `Height of ${what} (px)`, () => Math.round((box()[3] - box()[1]) * Z100), v => put(3, v)),
+    pToggle('link', 'Keep proportions', () => ui.keepAspect !== false, v => { ui.keepAspect = v; }, false, false)];
+}
+
 /* ---------------- starting, ending ---------------- */
 let ST = null;
 // the layer and what is changed, while it is on; null: it has ended

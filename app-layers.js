@@ -932,7 +932,7 @@ function syncTfBar() {
   if (ink && ink.kind === 'ink' && !ink.locked && (ink.strokes.length || ink.paths.length)) {      // a drawing layer: turn and slant its ink
     tfBar.hidden = false;
     if (tfBar.contains(document.activeElement) && document.activeElement.matches('input')) return;
-    tfBar.replaceChildren(
+    tfBar.replaceChildren(...inkSelFields(ink),
       tfNum('∠', 'Turn the drawing (degrees, clockwise)', () => Math.round((ink._rot || 0) * 10) / 10, v => turnInk(ink, v, ink._skx || 0), 0),
       tfNum('▱', 'Slant the drawing sideways (degrees)', () => Math.round((ink._skx || 0) * 10) / 10, v => turnInk(ink, ink._rot || 0, clamp(v, -80, 80)), 0));
     return;

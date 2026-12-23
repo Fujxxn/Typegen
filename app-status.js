@@ -114,8 +114,14 @@ function szTarget() {
     return b ? { kind: 'board', b, locked: !!b.locked, size: () => boardPx(b), set: (w, h) => setBoard(b, { w: w / Z100, h: h / Z100 }) } : null;
   }
   const l = layerById(o.id);
-  if (!l || !isBox(l)) return null;
   const px = v => Math.max(1, Math.round(v * Z100));
+  if (l && l.kind === 'ink') {          // a drawing, or the strokes selected in it: the size of its ink (app-stroketf.js)
+    const at = () => inkSel(l), box = () => inkSelBox(at()) || [0, 0, 0, 0];
+    return { kind: 'ink', l, locked: !!l.locked || !!l.cells.size || tzOn(l), size: () => { const b = box(); return [px(b[2] - b[0]), px(b[3] - b[1])]; },
+      set: (w, h) => { const b = box(); checkpoint(); if (inkSelPut(at(), [b[0], b[1], w / Z100, h / Z100])) szDone(); else stepBack(); },
+      shift: (dx, dy) => { const b = box(); inkSelPut(at(), [b[0] + dx, b[1] + dy, b[2] - b[0], b[3] - b[1]]); } };
+  }
+  if (!l || !isBox(l)) return null;
   return { kind: l.kind, l, locked: !!l.locked, fixed: l.kind === 'text' && !l.bw, size: () => { const b = boxOf(l); return [px(b.w), px(b.h)]; }, set: (w, h) => szBox(l, w, h) };
 }
 function szDone() {
@@ -234,10 +240,10 @@ function szMenu() {
 function szFitBoard(t, bd) {
   const [w, h] = t.size(), [bw, bh] = boardPx(bd), k = Math.min(bw / w, bh / h);
   szApply(t, w * k, h * k);
-  const r = layerBounds(t.l);
+  const r = t.kind === 'ink' ? inkSelBox(inkSel(t.l)) : layerBounds(t.l);
   if (!r) return;
   const dx = bd.x + bd.w / 2 - (r[0] + r[2]) / 2, dy = bd.y + bd.h / 2 - (r[1] + r[3]) / 2;
-  t.l.x += dx; t.l.y += dy;
+  if (t.shift) t.shift(dx, dy); else { t.l.x += dx; t.l.y += dy; }
   szDone();
 }
 szCorner.addEventListener('pointerdown', e => {
