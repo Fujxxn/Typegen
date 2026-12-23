@@ -300,7 +300,7 @@
     const fxRowRun = async (l, name) => {
       closePop(); if (fxWin) closeFx(true);
       T.selectLayer(l.id); T.refresh(); await wait(30);
-      document.querySelector('#tfBar .pic-btn').click(); await wait(30);
+      openFx({ kind: 'layer', layer: selMedia() }, 'depth'); await wait(30);
       const find = () => [...document.querySelectorAll('#fxDlg .fxdlg-row')].find(x => x.querySelector('.fxdlg-name').textContent === name);
       for (let t = 0; t < 3000 && !find(); t += 50) { await wait(50); if (fxWin) fxRender(); }      // (some rows show once the depth is ready)
       const r = find();
@@ -10949,7 +10949,7 @@
       const wbtn = text => [...dlg.querySelectorAll('button')].find(b => b.textContent.includes(text));
       const wcheck = text => [...dlg.querySelectorAll('.fxdlg-chk')].find(c => c.textContent.includes(text))?.querySelector('input');
       const ranges = () => [...dlg.querySelectorAll('.fxdlg-pane input[type=range]')];
-      const startDepth = () => { if (fxWin) closeFx(true); dbtn().click(); };
+      const startDepth = () => { if (fxWin) closeFx(true); dbtn().click(); need(dlg.querySelector('.fxdlg-pane h4')?.textContent === 'Picture' && wbtn('Remove background'), 'the Picture button did not open Layer Style on the picture tools'); openFx({ kind: 'layer', layer: fxWin.target.layer }, 'depth'); };
       const dpart = x => x.mask && x.mask.parts.find(p => p.kind === 'depth');
       need(dbtn() && /Picture/.test(dbtn().title) && /Picture/.test(dbtn().textContent), 'no labelled Picture button on the options bar of a picture');
       window.__depthCalls = 0;
@@ -11137,7 +11137,7 @@
       need(rec.source === 'iphone' && rec.w === 768, 'the stored record lost its source');
       // the Depth row of Picture tools says where it came from and opens its menu at once
       T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
-      $('#tfBar .pic-btn').click(); await wait(50);
+      openFx({ kind: 'layer', layer: selMedia() }, 'depth'); await wait(50);
       await until(() => /iPhone Portrait/.test($('#fxDlg .fxdlg-pane').textContent), 15000, 'the Depth Map pane does not say the depth came with the photo: ' + $('#fxDlg .fxdlg-pane').textContent);
       need($$('#fxDlg button').some(b => /Cut out/.test(b.textContent)), 'the Depth Map pane did not open at once');
       closeFx(true);
@@ -11162,7 +11162,7 @@
       T.mediaFrame(l);
       await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the picture did not load');
       T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
-      $('#tfBar .pic-btn').click(); await wait(50);
+      openFx({ kind: 'layer', layer: selMedia() }, 'depth'); await wait(50);
       wbtn('Find depth').click();
       await until(() => DEPTH.get(l.media.id)?.status === 'ready' && slider('Nearest'), 15000, 'Depth Map did not show its sliders');
       const h0 = hist.length;
