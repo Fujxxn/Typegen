@@ -57,7 +57,7 @@ let funPicked = null;                                // the swatch just pressed:
 function funTape(hex) {                              // the colour in hand, on a strip of label tape in the area's dark corner
   const area = $('#colourBody .col-area');
   if (!area || !isHex(hex)) return;
-  const tape = area.querySelector('.fn-tape') || area.appendChild(skEl('i', { className: 'fn-tape' })), n = funColourName(hex);
+  const tape = area.querySelector('.fn-tape') || area.appendChild(skEl('i', { className: 'fn-tape' })), n = swatchName(hex) || funColourName(hex);
   tape.setAttribute('aria-hidden', 'true');
   if (tape.textContent !== n) tape.textContent = n;
 }
@@ -76,7 +76,7 @@ function funChips() {
       const hex = recent ? recentColours[i] : pal ? null : own[i];
       b.style.setProperty('--c', b.style.backgroundColor); b.style.background = '';
       if (recent) b.style.setProperty('--r', ((i * 47) % 17 - 8) + 'deg');
-      if (hex && !recent && few) b.append(skEl('span', { className: 'fn-name', ariaHidden: 'true' }, `<b>${skEsc(funColourName(hex))}</b><small>${hex.slice(1).toUpperCase()}</small>`));
+      if (hex && !recent && few) b.append(skEl('span', { className: 'fn-name', ariaHidden: 'true' }, `<b>${skEsc(swatchName(hex) || funColourName(hex))}</b><small>${hex.slice(1).toUpperCase()}</small>`));
       if (hex && !b.title.includes('·')) b.title = b.title.replace(/^(#\w{6})/, '$1 · ' + funColourName(hex));
       if (hex && funPicked === hex && !recent) b.classList.add('fn-click');
     });

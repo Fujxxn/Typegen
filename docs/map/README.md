@@ -199,7 +199,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-touches.js` | 110 | [app-touches.md](app-touches.md) | Typegen app: playful touches: small things that answer an ordinary action, each over in less than 400 ms of movement, none of them in the w… |
 | `app-fun.js` | 96 | [app-fun.md](app-fun.md) | Typegen app: windows with a character of their own: Colours as paint chips and stickers here, and the switches of all of them. Shares one s… |
 | `app-fun-font.js` | 99 | [app-fun-font.md](app-fun-font.md) | Typegen app: Glyphs as a sticker album and Preview's empty slots (the switch 'album', app-fun.js). A letter that is drawn is a die-cut stic… |
-| `app-fun-rack.js` | 155 | [app-fun-rack.md](app-fun-rack.md) | Typegen app: Material as chips hung on a rack (the switch 'rack', app-fun.js) and Edit › History as a tape (the switch 'tape'). A chip is t… |
+| `app-fun-rack.js` | 158 | [app-fun-rack.md](app-fun-rack.md) | Typegen app: Material as chips hung on a rack (the switch 'rack', app-fun.js) and Edit › History as a tape (the switch 'tape'). A chip is t… |
 | `app-fun-3d.js` | 111 | [app-fun-3d.md](app-fun-3d.md) | Typegen app: instruments for 3D (the switch 'dash', app-fun.js), in the Command deck's style. In 3D mode a cluster at the foot of the view:… |
 | `app-fun-packs.js` | 51 | [app-fun-packs.md](app-fun-packs.md) | Typegen app: packs and sticker sheets (the switch 'packs', app-fun.js). The Seed library's brushes are booster packs in their own foil, its… |
 | `app-fun-start.js` | 69 | [app-fun-start.md](app-fun-start.md) | Typegen app: how to begin, on an empty canvas (the switch 'start', app-fun.js): stickers lying where the work will be, each a button that d… |
@@ -1543,7 +1543,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-fun-rack.js
 
 - 9–74  Material: chips on a rack  _(66 lines)_
-- 75–155  History: a tape  _(81 lines)_
+- 75–158  History: a tape  _(84 lines)_
 
 ### app-fun-3d.js
 

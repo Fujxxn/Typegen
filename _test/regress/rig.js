@@ -10485,6 +10485,8 @@
       key('ArrowDown'); key('ArrowDown'); need(op() === 0.3 && fut.length === 2, 'two steps back give ' + op() + ' ' + fut.length + ' ' + TAPE.n + ' ' + n + ' ' + document.activeElement.outerHTML.slice(0, 90)); key('ArrowUp'); need(op() === 0.4, 'one on gives ' + op());
       click($('#ht1')); need(op() === 0.1, 'a click on the first ticket gives ' + op()); key('End'); need(T.hist.length === 0 && op() === 1, 'the oldest: ' + op()); key('Home'); need(op() === 0.5 && !fut.length, 'the newest: ' + op());
       $('.ht-deck').dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true })); need(op() === 0.4, 'the wheel on the reels'); T.undo(); need($('#histTape [aria-selected="true"]').dataset.i === String(n - 2), 'Ctrl Z does not wind it');
+      // the focus taken off it (a click with the mouse does): the arrows are still the tape's, and nothing that can be redone goes
+      key('ArrowDown'); { const left = fut.length; document.activeElement.blur(); await wait(30); need(TAPE.el.contains(document.activeElement), 'the tape lost the keys'); key('ArrowDown'); need(fut.length === left + 1, 'an arrow after a click: ' + left + ' steps ahead, now ' + fut.length); }
       setTool('move'); key('b'); need(tool !== 'brush', 'a letter reaches the tools'); key('Escape'); need(!TAPE.el, 'Escape leaves it open');
       essHistoryMenu(50, 50); checkpoint(); need(!TAPE.el, 'a new step leaves an old tape open');
       need(!$('.tp-combo'), 'the count of undos shows beside it'); skSet('play', false);
