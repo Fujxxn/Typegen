@@ -24,9 +24,9 @@ function svgDoc(x0, y0, w, h, body, defs, bg, paper) {
     (bg ? `<rect x="${svgN(x0)}" y="${svgN(y0)}" width="${svgN(w)}" height="${svgN(h)}" fill="${svgEsc(bg)}"/>\n` : '') +
     body.join('\n') + '\n</svg>\n';
 }
-function svgSave(text, name, what) {
+function svgSave(text, name, what, note = '') {
   download(text, name, 'image/svg+xml');
-  toast(`Exported ${what} to ${name}`, /\)$/.test(what) ? 6000 : undefined);
+  toast(`Exported ${what} to ${name}${note}`, note || /\)$/.test(what) ? 7000 : undefined);
 }
 
 /* ----- design mode ----- */
@@ -227,6 +227,8 @@ function copySVG(l) { return expRun(function* () {
 }); }
 
 /* ----- lettering mode: the word ----- */
+// (an SVG of the word or of the font holds the outlines only: what else is on show is named, not left out without a word)
+const svgPlain = mat => { const w = [mat && piece().material && piece().material.type !== 'none' && !piece().material.off && 'material', font.fx && font.fx.some(s => s.on !== false) && 'Layer Style', fontVolOn() && 'Volume'].filter(Boolean); return w.length ? ` as plain ink: its ${w.join(', ').replace(/, ([^,]*)$/, ' and $1')} ${w.length > 1 ? 'are' : 'is'} not in an SVG` + (mat ? ' (Export PNG has all of it)' : '') : ''; };
 function exportLetteringSVG() {
   const b = pieceBounds();
   if (!b) return toast('Draw something before exporting');
@@ -245,7 +247,7 @@ function exportLetteringSVG() {
         '<g mask="url(#growHoles)">', ...all, '</g>');
     }
   }
-  svgSave(svgDoc(b[0] - pad, b[1] - pad, b[2] - b[0] + 2 * pad, b[3] - b[1] + 2 * pad, body, [], null), fileBase() + '.svg', 'the word');
+  svgSave(svgDoc(b[0] - pad, b[1] - pad, b[2] - b[0] + 2 * pad, b[3] - b[1] + 2 * pad, body, [], null), fileBase() + '.svg', 'the word', svgPlain(true));
 }
 
 /* ----- font mode: the preview text (one line per line of text), or one glyph ----- */
@@ -268,7 +270,7 @@ function exportFontSVG() {
   }
   if (!any) return toast('Type text the font has glyphs for in the preview before exporting');
   const pad = 1, h = y - lh + m.descent;
-  svgSave(svgDoc(-pad, -pad, x1 + 2 * pad, h + 2 * pad, body, [], null), fileBase() + '.svg', 'the preview text');
+  svgSave(svgDoc(-pad, -pad, x1 + 2 * pad, h + 2 * pad, body, [], null), fileBase() + '.svg', 'the preview text', svgPlain());
 }
 function exportGlyphSVG() {
   const g = font.glyphs[curCp], m = font.metrics;
@@ -276,7 +278,7 @@ function exportGlyphSVG() {
   const d = gpath(curCp).d, w = Math.max(0, g.adv * font.style.width + font.style.tracking), pad = 1;
   const body = [`<path transform="translate(0 ${svgN(m.ascent)}) ${svgGlyphTf()}" d="${d}" fill="#111111" fill-rule="nonzero"/>`];
   const name = fileBase() + '-' + (String.fromCodePoint(curCp).match(/[\w]/) ? String.fromCodePoint(curCp) : 'U+' + curCp.toString(16).toUpperCase().padStart(4, '0')) + '.svg';
-  svgSave(svgDoc(-pad, -pad, w + 2 * pad, m.ascent + m.descent + 2 * pad, body, [], null), name, 'the glyph');
+  svgSave(svgDoc(-pad, -pad, w + 2 * pad, m.ascent + m.descent + 2 * pad, body, [], null), name, 'the glyph', svgPlain());
 }
 
 // SVG export: each mode's `svg` hook (app-modes.js): the design, the word, Font's preview text; 3D has none (PNG / .glb)

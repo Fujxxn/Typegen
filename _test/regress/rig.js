@@ -9823,6 +9823,19 @@
         // its settings are the selected layer's as it is now, also after an undo
         put('volume', 'render'); csOpen('look'); const rough = v => { const f = [...$('#csStudio').querySelectorAll('.ly-prow input')].find(i => /^Roughness/.test(i.title)); f.value = v; for (const t of ['input', 'change']) f.dispatchEvent(new Event(t, { bubbles: true })); return stkOf(W())[1].v.rough; };
         rough('0.5'); T.undo(); await wait(30); need(rough('0.7') === 0.7, 'the 3D Render panel sets nothing after an undo'); csClose(); }
+      // the lettering word keeps every material and all its settings in a file
+      { const was = font.piece.material, lost = [];
+        for (const k of MATERIALS) { if (k === 'none') continue; const m = { ...LT.newMaterial(), ...TGMaterial.PRESETS[k], type: k }; for (const q in m) if (typeof m[q] === 'number' && !/seed/i.test(q)) m[q] = +(m[q] * 0.9 + 0.01).toFixed(4); font.piece.material = m;
+          const b = deserialize(serialize()).piece.material; for (const q in m) if (m[q] !== false && JSON.stringify(m[q]) !== JSON.stringify(b[q])) lost.push(k + '.' + q); }
+        font.piece.material = was; need(!lost.length, 'a word loses ' + lost); }
+      // Edit > Undo past the start of Edit Mode leaves Edit Mode
+      { setMode('3d'); await wait(120); const o = font.scene3d.objects[0]; F3D.sel = new Set([o.id]); F3D.active = o.id; f3dMeEnter(); need(f3dMeOn(), 'Edit Mode did not start'); undo(); await wait(30); need(!f3dMeOn(), 'Edit > Undo leaves Edit Mode on over a plain cube'); setMode('design'); await wait(60); }
+      // the lettering word's Layer Style is as big in its PNG as on screen: an outline 0.5 units wide widens the file by 30 px at 1x
+      { setMode('lettering'); await wait(80); const P = piece(), was = [JSON.stringify(font.fx || null)]; LT.retext(P, 'I', () => 6); for (const L of P.letters) L.strokes.push({ w: 1.4, pts: [2, -1, 2, -6] }); pieceChanged(); font.fx = null; fxRev++;
+        const w0 = letteringPNG(1).width; font.fx = [{ ...TGLayerFx.make('stroke'), size: 0.5, position: 'outside' }]; fxRev++; const w1 = letteringPNG(1).width, w2 = letteringPNG(2).width; font.fx = JSON.parse(was[0]); fxRev++;
+        need(Math.abs(w1 - w0 - 30) < 4 && Math.abs(w2 - 2 * w1) < 5, 'a 0.5 unit outline round the word: ' + w0 + ' px without, ' + w1 + ' with, ' + w2 + ' at 2x'); setMode('design'); await wait(60); }
+      // Paste Layer Style: a Follow path on the drawing it follows is its own ("This layer"), not a blank choice
+      { addInkLayer(); const d = designInk(); d.strokes = [{ w: 0.5, pts: [-3, 0, 3, 1] }]; designCache.delete(d); const s = put('volume', 'path3d'); s[1].v.layer = String(d.id); styleCopy(W()); stylePaste([d]); need(stkOf(d).length === 2 && stkOf(d)[1].v.layer === '', 'a pasted Follow path follows ' + JSON.stringify(stkOf(d)[1] && stkOf(d)[1].v.layer)); font.design.layers.splice(font.design.layers.indexOf(d), 1); T.selectLayer('W'); }
       if (bad.length) throw new Error('effectfinds: ' + bad.join(' | '));
       res.ok = true;
     } else if (scene === 'soakfinds') {
