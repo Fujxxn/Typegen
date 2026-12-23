@@ -29,7 +29,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `locks.js` | 772 | [locks.md](locks.md) | Brush locks: snapshots, hashing and engine instances. Loaded after brushes.js and helpers.js, before app.js. Locks.hash(str) -> 16 lowercas… |
 | `cam3d.js` | 474 | [cam3d.md](cam3d.md) | TGCam3D: camera for a 3D frame. Orbit, pan, zoom, axis views, framing and smooth moves, with Blender's feel and numbers. Screen coordinates… |
 | `mods3d.js` | 171 | [mods3d.md](mods3d.md) | Typegen 3D modifiers (TGMods3D): Array, Mirror and Solidify on a triangle mesh, as Blender's modifiers do, with Blender's setting names and… |
-| `gl3d.js` | 792 | [gl3d.md](gl3d.md) | TGGL3D: the 3D frame's renderer. Shapes (Blender's default sizes, Z up), object matrices, picking by ray, and a WebGL2 drawing of a scene i… |
+| `gl3d.js` | 801 | [gl3d.md](gl3d.md) | TGGL3D: the 3D frame's renderer. Shapes (Blender's default sizes, Z up), object matrices, picking by ray, and a WebGL2 drawing of a scene i… |
 | `render3d.js` | 950 | [render3d.md](render3d.md) | TGRender: the Rendered look of 3D frames, built the way Blender's EEVEE builds a frame (spec: docs/superpowers/specs/2026-12-02-rendered-lo… |
 | `hdrimage.js` | 162 | [hdrimage.md](hdrimage.md) | TGHdr: HDRI pictures (the world of the Rendered look, as Blender's Environment Texture) read to half floats, RGB, rows from the top: Radian… |
 | `mesh3d.js` | 339 | [mesh3d.md](mesh3d.md) | Typegen solid meshes from 2D outlines (TGMesh3D): fill, extrude, offset and round bevel, as Blender's 2D curve and text objects do. No DOM.… |
@@ -133,7 +133,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-fx.js` | 840 | [app-fx.md](app-fx.md) | Typegen app: Layer Style (Photoshop's fx), the app side. Shares one scope with the other app files: classic scripts, loaded in order by ind… |
 | `app-stack.js` | 571 | [app-stack.md](app-stack.md) | Typegen app: the modifier stack (Blender's), in Properties › Effects. A layer's effects as cards, first applied at the top: Typegen's own e… |
 | `app-volume.js` | 181 | [app-volume.md](app-volume.md) | Typegen app: Volume, a modifier in the Effects stack (app-stack.js) that gives a drawing or text layer real depth, outside 3D frames: every… |
-| `app-volgizmo.js` | 201 | [app-volgizmo.md](app-volgizmo.md) | Typegen app: Blender's rotate and move for 3D layers in design mode. A layer whose Effects stack has a Volume (app-volume.js) is a solid se… |
+| `app-volgizmo.js` | 202 | [app-volgizmo.md](app-volgizmo.md) | Typegen app: Blender's rotate and move for 3D layers in design mode. A layer whose Effects stack has a Volume (app-volume.js) is a solid se… |
 | `app-grain.js` | 871 | [app-grain.md](app-grain.md) | Grain modifier: settings, controls and seeded texture over the incoming layer pixels. |
 | `app-layermods.js` | 918 | [app-layermods.md](app-layermods.md) | Typegen app: Blender's Array, Mirror and Solidify as modifiers in a layer's Effects stack (app-stack.js, Add modifier › Generate), outside … |
 | `app-layermods-blender.js` | 721 | [app-layermods-blender.md](app-layermods-blender.md) | Typegen app: more of Blender's modifiers in a layer's Effects stack (Add modifier › Generate and Deform), beside Array, Mirror and Solidify… |
@@ -142,7 +142,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-essentials.js` | 500 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
 | `app-pick.js` | 232 | [app-pick.md](app-pick.md) | Typegen app: picking layers by their pixels with the Move tool in design mode. Shares one scope with the other app files (classic scripts, … |
 | `app-frame3d.js` | 686 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
-| `app-frame3d-edit.js` | 688 | [app-frame3d-edit.md](app-frame3d-edit.md) | Typegen app: working inside a 3D frame (app-frame3d.js holds the layer and its drawing). Move / Rotate / Scale with Blender's behaviour: Sh… |
+| `app-frame3d-edit.js` | 704 | [app-frame3d-edit.md](app-frame3d-edit.md) | Typegen app: working inside a 3D frame (app-frame3d.js holds the layer and its drawing). Move / Rotate / Scale with Blender's behaviour: Sh… |
 | `app-frame3d-select.js` | 93 | [app-frame3d-select.md](app-frame3d-select.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): box select and the pivot point, as Blender's. Drag from empty space (or B, then… |
 | `app-frame3d-guides.js` | 52 | [app-frame3d-guides.md](app-frame3d-guides.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): the axis a Move / Rotate / Scale is locked to, drawn as a solid line in Blender… |
 | `app-frame3d-link.js` | 66 | [app-frame3d-link.md](app-frame3d-link.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): live link. An object made with Shift A > From layer keeps its source layer (o.s… |
@@ -152,7 +152,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-frame3d-planes.js` | 142 | [app-frame3d-planes.md](app-frame3d-planes.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Images as Planes, as Blender's. Shift A > Image as Plane puts a picture layer o… |
 | `app-depthmesh.js` | 272 | [app-depthmesh.md](app-depthmesh.md) | Typegen app: a picture's depth made into a real 3D model (TGDepthMesh, depthmesh.js). Layer Style › Depth Map › 3D Model on a photo with a … |
 | `app-depthmod.js` | 255 | [app-depthmod.md](app-depthmod.md) | Typegen app: 3D Model, a modifier in any layer's Effects stack (Add modifier › Surface), outside 3D frames: the layer made into a real 3D o… |
-| `app-frame3d-match.js` | 488 | [app-frame3d-match.md](app-frame3d-match.md) | Typegen app: Photo Floor (was Photo match; what Blender's fSpy does), a 3D frame plugin. Started from menus: File › New Photo Floor…, the f… |
+| `app-frame3d-match.js` | 496 | [app-frame3d-match.md](app-frame3d-match.md) | Typegen app: Photo Floor (was Photo match; what Blender's fSpy does), a 3D frame plugin. Started from menus: File › New Photo Floor…, the f… |
 | `app-frame3d-props.js` | 201 | [app-frame3d-props.md](app-frame3d-props.md) | Typegen app: a 3D frame's settings in Properties, like every other layer's: foldable sections of value fields (drag the name or the box, do… |
 | `app-frame3d-mesh.js` | 493 | [app-frame3d-mesh.md](app-frame3d-mesh.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Object Mode and Edit Mode, as Blender's. Tab (or the mode button at the left of… |
 | `app-frame3d-mods.js` | 124 | [app-frame3d-mods.md](app-frame3d-mods.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): modifiers on objects, as Blender's: Array, Mirror and Solidify (mods3d.js), kep… |
@@ -184,7 +184,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-cues-tools.js` | 248 | [app-cues-tools.md](app-cues-tools.md) | Typegen app: action highlights, tool by tool (what they are and how they are drawn: app-cues.js). - CUE_HOVER: tool -> what a press here wo… |
 | `app-psd.js` | 364 | [app-psd.md](app-psd.md) | Typegen app: Photoshop files (.psd, .psb) opened as designs. File › Open takes one as a new design, Place and a drop put it in the design a… |
 | `typeholo-sfx.js` | 2 | [typeholo-sfx.md](typeholo-sfx.md) | Typegen: the hologram's key sounds (app-typeholo.js), FLAC in base64. Generated by _test/tools/make-sfx.js from references/sfx/ (JuniorSoun… |
-| `app-typeholo.js` | 875 | [app-typeholo.md](app-typeholo.md) | Typegen app: the Text window (design mode), a slim upright window over the canvas that holds every setting a text layer has, all of them sc… |
+| `app-typeholo.js` | 877 | [app-typeholo.md](app-typeholo.md) | Typegen app: the Text window (design mode), a slim upright window over the canvas that holds every setting a text layer has, all of them sc… |
 | `app-typeholo-look.js` | 280 | [app-typeholo-look.md](app-typeholo-look.md) | Typegen app: how the Text window (app-typeholo.js) looks: the symbols of its rows, which move with their value, and the pictures of its sta… |
 | `app-vector.js` | 817 | [app-vector.md](app-vector.md) | Typegen app: vector shapes, fills and strokes, fill layers and the Gradient tool (design mode). A vector shape is a box layer (kind 'vec'):… |
 | `app-alphalock.js` | 178 | [app-alphalock.md](app-alphalock.md) | Typegen app: Lock transparent pixels (Photoshop's alpha lock, `l.lockAlpha`, saved) and Photoshop's Alt + click between two rows of Layers … |
@@ -336,8 +336,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 7–168  shapes  _(162 lines)_
 - 169–232  objects  _(64 lines)_
-- 233–792  WebGL2  _(560 lines)_
-  - 567–792  shadows  _(226 lines)_
+- 233–801  WebGL2  _(569 lines)_
+  - 570–801  shadows  _(232 lines)_
 
 ### render3d.js
 
@@ -1026,7 +1026,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 10–55  the 3D layer in hand  _(46 lines)_
 - 56–99  drawing (drawPickOverlay, app-pick.js, calls this)  _(44 lines)_
 - 100–149  the modals: rotate (ring drag or R) and move (G)  _(50 lines)_
-- 150–201  pointer and keys  _(52 lines)_
+- 150–202  pointer and keys  _(53 lines)_
 
 ### app-grain.js
 
@@ -1121,8 +1121,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 237–249  what the frame draws while you work in it  _(13 lines)_
 - 250–357  more keys and pointer  _(108 lines)_
 - 358–372  the sidebar (N)  _(15 lines)_
-- 373–623  from a layer, import, export  _(251 lines)_
-- 624–688  the camera shot  _(65 lines)_
+- 373–639  from a layer, import, export  _(267 lines)_
+- 640–704  the camera shot  _(65 lines)_
 
 ### app-frame3d-select.js
 
@@ -1159,12 +1159,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 11–51  data  _(41 lines)_
 - 52–138  start, stop  _(87 lines)_
-- 139–332  the pins  _(194 lines)_
-  - 209–230  the magnifier: the canvas under the pointer, four times, while a pin is dragged  _(22 lines)_
-  - 231–332  the sun from a shadow in the picture: three clicks (an upright thing's foot, its top, the tip of its shadow)  _(102 lines)_
-- 333–333  the sidebar's Photo tab  _(1 lines)_
-- 334–446  Properties: the Photo match section  _(113 lines)_
-- 447–488  the plugin  _(42 lines)_
+- 139–340  the pins  _(202 lines)_
+  - 209–238  the magnifier: the canvas under the pointer, four times, while a pin is dragged  _(30 lines)_
+  - 239–340  the sun from a shadow in the picture: three clicks (an upright thing's foot, its top, the tip of its shadow)  _(102 lines)_
+- 341–341  the sidebar's Photo tab  _(1 lines)_
+- 342–454  Properties: the Photo match section  _(113 lines)_
+- 455–496  the plugin  _(42 lines)_
 
 ### app-frame3d-props.js
 
@@ -1403,19 +1403,19 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-typeholo.js
 
-- 24–875  the Text window (hologram)  _(852 lines)_
-  - 38–54  what it edits  _(17 lines)_
-  - 55–70  colour as hue, saturation, brightness  _(16 lines)_
-  - 71–194  fields: a number, a choice, a strip of switches  _(124 lines)_
-  - 195–253  the sounds: two recordings of a key, cut into its going down, its coming up and both (typeholo-sfx.js)  _(59 lines)_
-  - 254–375  the panes: the spine (always), the side (a row's finer settings), the stage (while typing)  _(122 lines)_
-  - 376–444  rows: built when which fields there are changes, else only their values  _(69 lines)_
-  - 445–526  shown, placed, kept in step with the text (asked every paint: placeDynBar is wrapped below)  _(82 lines)_
-  - 527–757  scrubbing  _(231 lines)_
-  - 758–834  motion  _(77 lines)_
-  - 835–850  the line from the caret to the Letter pane, a spark running along it after each key  _(16 lines)_
-  - 851–864  typing is heard here  _(14 lines)_
-  - 865–875  in the app: every paint and every change of tool or selection comes through placeDynBar; Window › Text  _(11 lines)_
+- 24–877  the Text window (hologram)  _(854 lines)_
+  - 38–56  what it edits  _(19 lines)_
+  - 57–72  colour as hue, saturation, brightness  _(16 lines)_
+  - 73–196  fields: a number, a choice, a strip of switches  _(124 lines)_
+  - 197–255  the sounds: two recordings of a key, cut into its going down, its coming up and both (typeholo-sfx.js)  _(59 lines)_
+  - 256–377  the panes: the spine (always), the side (a row's finer settings), the stage (while typing)  _(122 lines)_
+  - 378–446  rows: built when which fields there are changes, else only their values  _(69 lines)_
+  - 447–528  shown, placed, kept in step with the text (asked every paint: placeDynBar is wrapped below)  _(82 lines)_
+  - 529–759  scrubbing  _(231 lines)_
+  - 760–836  motion  _(77 lines)_
+  - 837–852  the line from the caret to the Letter pane, a spark running along it after each key  _(16 lines)_
+  - 853–866  typing is heard here  _(14 lines)_
+  - 867–877  in the app: every paint and every change of tool or selection comes through placeDynBar; Window › Text  _(11 lines)_
 
 ### app-typeholo-look.js
 

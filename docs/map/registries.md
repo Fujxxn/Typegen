@@ -430,13 +430,13 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `ArrowUp` | app-stack.js:533 | `else if (e.key === 'ArrowUp') { t = vs[ci][ri - 1]; if (!t && ri === 0) { e.preventDefault(); q.focus(); retu…` |
 | `ArrowRight` | app-stack.js:534 | `else if (e.key === 'ArrowRight') t = vs[ci + 1] && vs[ci + 1][Math.min(ri, vs[ci + 1].length - 1)];` |
 | `ArrowLeft` | app-stack.js:535 | `else if (e.key === 'ArrowLeft') t = vs[ci - 1] && vs[ci - 1][Math.min(ri, vs[ci - 1].length - 1)];` |
-| `escape` | app-volgizmo.js:183 | `if (k === 'escape') return vgEnd(false);` |
-| `enter` | app-volgizmo.js:184 | `if (k === 'enter') return vgEnd(true);` |
-| `x` `y` `z` | app-volgizmo.js:185 | `if (k === 'x' \|\| k === 'y' \|\| k === 'z') {` |
-| `-` | app-volgizmo.js:191 | `if (/^[0-9.]$/.test(k) \|\| (k === '-' && !VG.typed)) { VG.typed += k; return vgApply(null, e); }` |
-| `backspace` | app-volgizmo.js:192 | `if (k === 'backspace') { VG.typed = VG.typed.slice(0, -1); return vgApply(null, e); }` |
-| `g` | app-volgizmo.js:198 | `if (k === 'g' && !(isBox(t.l) && Number.isFinite(+t.l.x) && Number.isFinite(+t.l.y))) return; // (a drawing l…` |
-| `r` | app-volgizmo.js:200 | `vgStart(k === 'r' ? 'rotate' : 'move', t, k === 'r' ? 2 : -1, vgPtr, false);` |
+| `escape` | app-volgizmo.js:184 | `if (k === 'escape') return vgEnd(false);` |
+| `enter` | app-volgizmo.js:185 | `if (k === 'enter') return vgEnd(true);` |
+| `x` `y` `z` | app-volgizmo.js:186 | `if (k === 'x' \|\| k === 'y' \|\| k === 'z') {` |
+| `-` | app-volgizmo.js:192 | `if (/^[0-9.]$/.test(k) \|\| (k === '-' && !VG.typed)) { VG.typed += k; return vgApply(null, e); }` |
+| `backspace` | app-volgizmo.js:193 | `if (k === 'backspace') { VG.typed = VG.typed.slice(0, -1); return vgApply(null, e); }` |
+| `g` | app-volgizmo.js:199 | `if (k === 'g' && !(isBox(t.l) && Number.isFinite(+t.l.x) && Number.isFinite(+t.l.y))) return; // (a drawing l…` |
+| `r` | app-volgizmo.js:201 | `vgStart(k === 'r' ? 'rotate' : 'move', t, k === 'r' ? 2 : -1, vgPtr, false);` |
 | `Delete` `Backspace` | app-grain.js:408 | `if (e.key === 'Delete' \|\| e.key === 'Backspace') {` |
 | `ArrowRight` | app-grain.js:413 | `commit('at', stop.at + (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 0.1 : 0.01));` |
 | `Enter` | app-layermods.js:156 | `input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };` |
@@ -504,10 +504,10 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Escape` | app-stroketf.js:314 | `if (e.key === 'Escape' && pop.hidden) return run(() => stEnd(true));` |
 | `t` | app-stroketf.js:317 | `if (mod && k === 't' && plain) return run(() => {});` |
 | `t` | app-stroketf.js:318 | `} else if (mod && k === 't' && plain && !msIds().length && !currentGroup() && !currentLayer().adjust) {` |
-| `x` `y` `mesh` `_editing` | app-typeholo.js:474 | `const hxSigOf = t => (t === TEXT_DEF ? 'def' : t.id) + (textEd ? '+' + (textSel(textEd.l) ? 's' : '') : '') +…` |
-| `Enter` | app-typeholo.js:684 | `} else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (f.kind === 'num') hxType(el, f);…` |
-| `Escape` | app-typeholo.js:748 | `addEventListener('keydown', e => { if (hxListEl && e.key === 'Escape') { e.stopPropagation(); e.preventDefaul…` |
-| `KeyT` | app-typeholo.js:862 | `if ((e.ctrlKey \|\| e.metaKey) && e.altKey && !e.shiftKey && e.code === 'KeyT' && designing()) { e.preventDefau…` |
+| `x` `y` `mesh` `_editing` | app-typeholo.js:476 | `const hxSigOf = t => (t === TEXT_DEF ? 'def' : t.id) + (textEd ? '+' + (textSel(textEd.l) ? 's' : '') : '') +…` |
+| `Enter` | app-typeholo.js:686 | `} else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (f.kind === 'num') hxType(el, f);…` |
+| `Escape` | app-typeholo.js:750 | `addEventListener('keydown', e => { if (hxListEl && e.key === 'Escape') { e.stopPropagation(); e.preventDefaul…` |
+| `KeyT` | app-typeholo.js:864 | `if ((e.ctrlKey \|\| e.metaKey) && e.altKey && !e.shiftKey && e.code === 'KeyT' && designing()) { e.preventDefau…` |
 | `warp` | app-vector.js:317 | `for (const k of LOOK_KEYS) if (k !== 'color' && !(k === 'warp' && !Array.isArray(l.warp))) delete bare[k];` |
 | `vecnew` `vecr` `grad` | app-vector.js:542 | `if (k === 'vecnew') vecNewMove(p, e); else if (k === 'vecr') vecDotMove(p, e); else if (k === 'grad') gradMov…` |
 | `u` | app-vector.js:815 | `if (k === 'u') { const list = ['vrect', 'vellipse', 'vline', 'shapes', 'sbuild']; e.preventDefault(); e.stopI…` |
