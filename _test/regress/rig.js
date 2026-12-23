@@ -9620,6 +9620,10 @@
       // zoomed in till only a part of the layer is worked out: the gradient still runs over the whole of it
       { put('gradientOverlay'); const cr = cv.getBoundingClientRect(), dpr = cv.width / cr.width, at = (z, q = 0.25) => { const b = layerBox(W()), x = b[0] + (b[2] - b[0]) * q, y = b[1] + (b[3] - b[1]) * 0.45; Object.assign(view, { z, x: cr.width / 2 - x * z, y: cr.height / 2 - y * z }); view.user = true; fxLive.on = false; fxView.on = false; draw(); return [...cv.getContext('2d').getImageData(Math.round(cr.width / 2 * dpr), Math.round(cr.height / 2 * dpr), 1, 1).data]; };
         const q = [0.2, 0.22, 0.24, 0.26, 0.28, 0.3].find(v => at(60, v)[0] < 245), near = at(60, q); at(900, q); await wait(400); const late = at(900, q); need(near[0] < 245 && Math.abs(near[0] - late[0]) < 12, 'a gradient zoomed in on: ' + near + ' became ' + late); }
+      // a value typed back to what it was when the card opened is taken; the card's close button is seen
+      { const s = put('adj'); stkClose(); stkShow(W(), 0); await wait(20); const f = document.querySelector('.stk-pop input[aria-label="Blur"]'), type = v => { f.value = v; for (const t of ['input', 'change']) f.dispatchEvent(new Event(t, { bubbles: true })); };
+        type('1'); type('0'); need(s[0].a.blur === 0, 'Blur typed back to 0 stays ' + s[0].a.blur); type('5000'); need(+f.value === s[0].a.blur && s[0].a.blur === 10, 'Blur past its end shows ' + f.value + ' for ' + s[0].a.blur);
+        need(getComputedStyle(document.querySelector('.stk-pop-head .stk-x')).opacity === '1', 'the close button of a modifier\'s settings is not seen'); stkClose(); }
       if (bad.length) throw new Error('effectfinds: ' + bad.join(' | '));
       res.ok = true;
     } else if (scene === 'soakfinds') {
