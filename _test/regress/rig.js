@@ -796,8 +796,11 @@
         need(f.glyphs[0x1f600], 'a glyph past U+FFFF was dropped');
         await T.openProject(txt); await wait(80); checkpoint(); T.undo(); need(font.glyphs[0x1f600] && font.design.boards.length === 205, 'undo dropped content'); }
       { const set0 = Storage.prototype.setItem; Storage.prototype.setItem = function () { throw new DOMException('full', 'QuotaExceededError'); };
-        let r; try { r = T.saveNow(); } finally { Storage.prototype.setItem = set0; }
-        need(r === false, 'a failed autosave reported as ' + r); need(T.saveNow() === true, 'a good autosave reported as false'); }
+        // (null while the bigger store is tried, then false: nothing can be marked as kept there either. The work kept before stays)
+        const old = localStorage.getItem(LS_KEY); let r, refuse = true;
+        Storage.prototype.setItem = function (k, v) { if (refuse && !(k === LS_KEY && v === old)) throw new DOMException('full', 'QuotaExceededError'); return set0.call(this, k, v); };
+        try { for (let i = 0; i < 100 && (r = T.saveNow()) === null; i++) await wait(50); await until(() => !BIG.busy, 4000, 'the bigger store is still at it'); } finally { refuse = false; Storage.prototype.setItem = set0; }
+        need(r === false, 'a failed autosave reported as ' + r); need(localStorage.getItem(LS_KEY) === old, 'a failed autosave took the work kept before with it'); need(T.saveNow() === true, 'a good autosave reported as false'); }
       { const pic = await new Promise(r2 => { const c = document.createElement('canvas'); c.width = 40; c.height = 30; c.getContext('2d').fillRect(0, 0, 40, 30); c.toBlob(b => r2(new File([b], 'late.png', { type: 'image/png' }))); });
         const other = JSON.stringify({ app: 'typegen', version: 1, name: 'other', brushes: T.font.brushes, brushVersion: 42, wildBrush: 1, mode: 'design', glyphs: {}, design: { active: 'SO', bg: '#ffffff', layers: [{ id: 'SO', kind: 'ink', name: 'L', visible: true, locked: false, opacity: 1, paths: [], strokes: [] }] } });
         const d0 = decodeMedia; decodeMedia = async (...a) => { const e = await d0(...a); await T.openProject(other); return e; };
@@ -1332,7 +1335,7 @@
       // a brush, the font's style or an engine that arrives late changes what is in it too
       { fresh(); font.design.layers[0].strokes.push({ w: 1, pts: [1, 2, 6, 2] }); designCache = new WeakMap(); selectLayer(font.design.layers[0].id); const s = smartMake(); shot(); const e = SMART.get(s.smart.v), a1 = smartSig(e); smartBegin(); need(smartSig(e) === a1, 'the same twice'); font.style.width = (font.style.width || 0) + 1; smartBegin(); need(smartSig(e) !== a1, 'a style change does not reach it'); font.style.width -= 1; const a2 = smartSig(e); smartInk(); smartBegin(); need(smartSig(e) !== a2, 'an engine that arrives does not reach it'); }
       // a record that cannot be read, and one that holds itself through another: lost, nothing breaks
-      { await mediaPut('smart:vbad', { json: JSON.stringify({ name: 'b', w: 1, h: 1, design: { layers: [{ kind: 'ink', cells: {} }] } }) }); await mediaPut('smart:vc1', { json: JSON.stringify({ name: '1', w: 1, h: 1, design: { layers: [{ kind: 'smart', smart: { id: 'a', v: 'vc2' }, x: 0, y: 0, w: 1, h: 1 }] } }) }); await mediaPut('smart:vc2', { json: JSON.stringify({ name: '2', w: 1, h: 1, design: { layers: [{ kind: 'smart', smart: { id: 'b', v: 'vc1' }, x: 0, y: 0, w: 1, h: 1 }] } }) });
+      { await mediaPut('smart:vbad', { json: '{"name":"b","w":1,"h":1,"design":{"layers":[{"kind"' }); await mediaPut('smart:vc1', { json: JSON.stringify({ name: '1', w: 1, h: 1, design: { layers: [{ kind: 'smart', smart: { id: 'a', v: 'vc2' }, x: 0, y: 0, w: 1, h: 1 }] } }) }); await mediaPut('smart:vc2', { json: JSON.stringify({ name: '2', w: 1, h: 1, design: { layers: [{ kind: 'smart', smart: { id: 'b', v: 'vc1' }, x: 0, y: 0, w: 1, h: 1 }] } }) });
         fresh(); for (const v of ['vbad', 'vc1', 'vc2']) font.design.layers.push({ id: 'O' + v, kind: 'smart', name: v, visible: true, locked: false, opacity: 1, x: 0, y: 0, w: 4, h: 4, smart: { id: 'o' + v, v, w: 1, h: 1 } }); draw(); await until(() => ['vbad', 'vc1', 'vc2'].every(v => SMART.get(v) && SMART.get(v).status !== 'loading'), 4000, 'read'); draw(); need(SMART.get('vbad').status === 'lost' && ['vc1', 'vc2'].some(v => SMART.get(v).status === 'lost'), 'bad or cyclic: ' + ['vbad', 'vc1', 'vc2'].map(v => SMART.get(v).status)); need(await projectFile(), 'a save with them failed'); }
       // looking inside is no edit: a selection, a folded group
       { fresh(); font.design.groups = [{ id: 'Gf', name: 'G', visible: true, opacity: 1, open: true }]; box('#ff0000', { group: 'Gf' }); selectGroup('Gf'); const s = smartMake(), v = s.smart.v, n = hist.length; need(await smartEdit(s), said()); (font.design.groups[0] || {}).open = false; font.design.active = font.design.layers[0].id; font.design.guides = [{ id: 'g', axis: 'x', at: 2 }]; smartDone(true); need(smarts()[0].smart.v === v && hist.length === n, 'looking counted as an edit'); }
@@ -9753,6 +9756,10 @@
       // zoomed in till only a part of the layer is worked out: the gradient still runs over the whole of it
       { put('gradientOverlay'); const cr = cv.getBoundingClientRect(), dpr = cv.width / cr.width, at = (z, q = 0.25) => { const b = layerBox(W()), x = b[0] + (b[2] - b[0]) * q, y = b[1] + (b[3] - b[1]) * 0.45; Object.assign(view, { z, x: cr.width / 2 - x * z, y: cr.height / 2 - y * z }); view.user = true; fxLive.on = false; fxView.on = false; draw(); return [...cv.getContext('2d').getImageData(Math.round(cr.width / 2 * dpr), Math.round(cr.height / 2 * dpr), 1, 1).data]; };
         const q = [0.2, 0.22, 0.24, 0.26, 0.28, 0.3].find(v => at(60, v)[0] < 245), near = at(60, q); at(900, q); await wait(400); const late = at(900, q); need(near[0] < 245 && Math.abs(near[0] - late[0]) < 12, 'a gradient zoomed in on: ' + near + ' became ' + late); }
+      // a value typed back to what it was when the card opened is taken; the card's close button is seen
+      { const s = put('adj'); stkClose(); stkShow(W(), 0); await wait(20); const f = document.querySelector('.stk-pop input[aria-label="Blur"]'), type = v => { f.value = v; for (const t of ['input', 'change']) f.dispatchEvent(new Event(t, { bubbles: true })); };
+        type('1'); type('0'); need(s[0].a.blur === 0, 'Blur typed back to 0 stays ' + s[0].a.blur); type('5000'); need(+f.value === s[0].a.blur && s[0].a.blur === 10, 'Blur past its end shows ' + f.value + ' for ' + s[0].a.blur);
+        need(getComputedStyle(document.querySelector('.stk-pop-head .stk-x')).opacity === '1', 'the close button of a modifier\'s settings is not seen'); stkClose(); }
       if (bad.length) throw new Error('effectfinds: ' + bad.join(' | '));
       res.ok = true;
     } else if (scene === 'soakfinds') {
@@ -9867,6 +9874,16 @@
       setTool('move'); selectLayer(pic.id); renderLayers(); await wait(60); { const inp = $('#p-layers .vfield > input[type=range]'); inp.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true })); const ed = $('.scrub-edit'); need(!!ed, 'a double-click on the opacity opens no field');
         if (ed) { ed.value = '50%'; press('Enter', {}, ed); await wait(40); need(L(pic.id).opacity === 0.5, '50% typed gave ' + L(pic.id).opacity); const i2 = $('#p-layers .vfield > input[type=range]'); i2.focus(); press('z', { ctrlKey: true }, i2); await wait(40); need(L(pic.id).opacity === 1, 'Ctrl Z does nothing with a slider in focus'); } }
       { const ls = font.design.layers.filter(l => l.kind === 'vec').slice(-2).map(l => l.id); msSet(ls); alignSel('left'); const n = hist.length; alignSel('left'); need(hist.length === n, 'aligned again, already aligned: a step that undoes nothing'); }
+      // a layout grid: Enter in a field is OK (it took the grid away)
+      { boardList().push({ id: 'Bpw', name: 'Poster', x: 40, y: 0, w: 20, h: 28 }); const bd = boardById('Bpw'); bd.layout = { cols: 6, colGut: 0, rows: 1, rowGut: 0, m: [0, 0, 0, 0] }; openLayoutDlg(bd); const i = $('#lgCols'); i.value = '4'; press('Enter', {}, i); await wait(40); need(bd.layout && bd.layout.cols === 4 && !layoutDlg.open, 'Enter in the layout grid gave ' + JSON.stringify(bd.layout)); if (layoutDlg.open) layoutDlg.close(''); }
+      // a straight line, and an outline's side, across a photo from beside it to beside it: over the photo
+      { const c = document.createElement('canvas'); c.width = 60; c.height = 40; c.getContext('2d').fillRect(0, 0, 60, 40); const blob = await new Promise(z => c.toBlob(z)); await addMediaFiles([new File([blob], 'dark.png', { type: 'image/png' })], null); const ph = L(designSel); Object.assign(ph, { x: 4, y: 20, w: 6, h: 4 });
+        for (const how of ['line', 'pen']) { const low = newInkLayer('Low ' + how); font.design.layers.splice(font.design.layers.indexOf(ph), 0, low); selectLayer(low.id); inkMeant = null; setTool(how);
+          if (how === 'line') await pull([1, 22], [14, 22]); else { await click(1, 21); await click(14, 21); await click(14, 26); press('Escape', {}, document.body); } await wait(40);
+          const at = font.design.layers.findIndex(l => isInk(l) && (how === 'line' ? l.strokes : l.paths).length && l.id === font.design.active); need(at > font.design.layers.indexOf(ph), 'the ' + how + ' across a photo is under it'); } }
+      // retouching: a stroke taken back and put on again, Ctrl Z with Crop open leaves the drawing's steps alone
+      { const ph = font.design.layers.find(l => l.kind === 'media'); setTool('move'); selectLayer(ph.id); rtStart(ph, 'rub'); const st = RT; need(!!st, 'the Eraser did not start'); if (st) { const g = rtGrab(st, 0, 0, 4, 4), px = () => rtCtx(st.work).getImageData(1, 1, 1, 1).data[3]; rtPush(st, [g]); rtCtx(st.work).clearRect(0, 0, 4, 4); press('z', { ctrlKey: true }, document.body); const p1 = px(); press('z', { ctrlKey: true, shiftKey: true }, document.body); need(p1 === 255 && px() === 0, 'a stroke of the Eraser taken back and put on again: ' + [p1, px()]); rtEnd(); }
+        cropStart(ph); const n = hist.length; press('z', { ctrlKey: true }, document.body); await wait(30); need(!RT && hist.length === n, 'Ctrl Z with Crop open took a step of the drawing'); }
       need(!errs.length, 'errors: ' + errs.join(' ; '));
       if (bad.length) throw new Error('posterwork: ' + bad.join(' || '));
       res.ok = true;
@@ -10461,6 +10478,10 @@
         // an imported letter whose parts overlap, turned over by Flip: still ink all through
         { const q = (x, y) => ({ closed: true, dir: true, nodes: [[x, y], [x + 6, y], [x + 6, y + 6], [x, y + 6]].map(p => mkNode(...p)) }), was = q(0, 0), m = { at: (x, y) => [-x, y], k: () => 1 }, sg = p => Math.sign(polyArea(flattenPath(p.nodes)));
           need(sg(stPath(was, m)) === sg(was), 'a flipped outline runs the other way: a hole where it crosses other ink'); }
+        // a stroke begun beside an artboard that runs onto a picture on it is on no artboard: all of it shows
+        l = set(box('P')); T.design.boards = [{ id: 'B1', name: 'B1', x: -1, y: -5, w: 30, h: 30, locked: false }]; adoptLayers(); n = hist.length; await go('brush', [-9, 5], [-6, 5], [-2, 5], [2, 5]); over(l, 'P', n, 'a stroke from beside the artboard'); need(!designInk().board, 'the stroke from beside the artboard is cut at its edge');
+        l = set(box('P')); T.design.boards = [{ id: 'B1', name: 'B1', x: -12, y: -5, w: 40, h: 30, locked: false }]; adoptLayers(); await go('brush', [-6, 5], [-2, 5], [5, 5]); need(designInk() !== l && designInk().board === 'B1', 'a stroke on the artboard left it');
+        l = set(box('P', { x: 8, w: 60 })); T.design.boards = [{ id: 'B1', name: 'B1', x: -12, y: -5, w: 30, h: 30, locked: false }]; adoptLayers(); await go('brush', [-6, 5], [4, 5], [14, 5]); adoptLayers(); need(l.board === 'B1' && !layerById('P').board && layerIndex(designInk().id) > layerIndex('P'), 'a stroke from an artboard onto a picture beside it went under: ' + ls().map(q => q.name + '@' + (q.board || '')));
         // a new layer goes over what is clipped to the layer in hand, and over its group when it is put on another artboard
         const names = () => ls().map(q => q.name + (q.clip ? '^' : '') + (q.group ? '#' : '')).join(' ');
         set(box('P'), box('C', { clip: true, w: 4 })); T.selectLayer('P'); newVecLayer('rect', { x: 20, y: 6, w: 8, h: 8 }); need(names() === 'Ink P C^ Rectangle', 'a new shape came between a layer and what is clipped to it: ' + names());
@@ -10659,6 +10680,20 @@
         }
         need(shortName('Shadow colour') === 'Shadow colour', 'a shadow colour is called only Colour');
         l.fx = b0; stkChanged(); }
+      // from the keyboard: a modifier's settings take the focus as they open, and Esc goes back to its card
+      { const key = (el, k) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })), l = currentLayer(), b0 = l.fx; l.fx = undefined; stkMake(l).push(stkNew('dropShadow', l)); stkChanged();
+        key(document.body, 'F6'); document.querySelector('.stk-card .stk-name').click(); await wait(40);
+        need(document.activeElement.closest('.stk-pop-body'), 'the settings of a modifier opened from the keyboard are not reached: ' + document.activeElement.tagName);
+        key(document.activeElement, 'Escape'); await wait(40); need(!stkOpen && document.activeElement.matches('.stk-name'), 'Esc did not come back to the card');
+        document.activeElement.blur(); l.fx = b0; stkChanged(); }
+      // Shortcuts: the search keeps the rows with every word typed; ? itself is not typed into it
+      { const e = new KeyboardEvent('keydown', { key: '?', shiftKey: true, bubbles: true, cancelable: true }); document.body.dispatchEvent(e);
+        const f = $('#helpFind'), rows = () => $$('.help-grid > div').filter(d => !d.hidden).length; need(!$('#help').hidden && document.activeElement === f && e.defaultPrevented, 'the Shortcuts search is not ready to type in');
+        const n0 = rows(); f.value = 'undo'; f.dispatchEvent(new Event('input')); need(rows() >= 2 && rows() < n0 && rows() % 2 === 0, 'the search shows ' + rows() + ' of ' + n0);
+        f.value = 'zzqx'; f.dispatchEvent(new Event('input')); need(!rows() && !$('#helpNone').hidden, 'nothing found, nothing said'); f.click(); need(!$('#help').hidden, 'a click in the search closed the card');
+        toggleHelp(false); toggleHelp(true); need(rows() === n0, 'the last search is still on'); toggleHelp(false); }
+      // the Brush window: names of nodes readable however far out it fits them
+      { T.togglePanel('brush', true); await wait(300); const g = $('.gnode .gn-title'), k = g.getBoundingClientRect().height / g.offsetHeight; need(parseFloat(getComputedStyle(g).fontSize) * k > 9.5, 'node names are ' + (parseFloat(getComputedStyle(g).fontSize) * k).toFixed(1) + ' px'); T.togglePanel('brush', false); }
       // a step's bar says in words how to end it
       $('#lyMask').click(); await wait(60);
       const done = $$('#lmBar button').find(b => /^Done/.test(b.getAttribute('aria-label') || b.title));

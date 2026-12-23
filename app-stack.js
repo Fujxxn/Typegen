@@ -371,6 +371,7 @@ function stkShow(l, i) {
   stkOpen = { l, i, s: stkOf(l)[i] };
   stkFill();
   renderProps();
+  if (kbdMode()) stkPop.querySelector('.stk-pop-body :is(input, select, button):not(:disabled)')?.focus();      // (opened from the keyboard: on to its settings; Esc comes back to the card)
 }
 // a 3D modifier in a browser without WebGL 2 draws nothing: its card, the typeface's Volume pane and the 3D Render panel say why
 const stkGlOff = type => (!['volume', 'render', 'depth3d', ...TGDeform3D.TYPES].includes(type) || TGGL3D.available() ? null
@@ -402,7 +403,7 @@ function stkFill() {
   }, () => holdTo(s, cleanStackList([JSON.parse(JSON.stringify(s))])[0]));
   const top = stkPop.querySelector('.stk-pop-body'), scroll = top ? top.scrollTop : 0;
   const active = document.activeElement;
-  const label = (grain || s.type === 'fractalGlass') && top?.contains(active) && active.getAttribute('aria-label');
+  const label = (grain || s.type === 'fractalGlass' || kbdMode()) && top?.contains(active) && active.getAttribute('aria-label');
   stkPop.replaceChildren(head, body);
   body.scrollTop = scroll;
   stkPop.hidden = false;
@@ -447,10 +448,12 @@ function stkPopDrag(head) {
 }
 function stkClose() {
   if (!stkOpen) return;
+  const from = kbdMode() && stkPop.contains(document.activeElement) ? stkOpen.i : -1;
   stkOpen = null;
   lmGrainCanvasEnd();
   stkPop.hidden = true; delete stkPop.dataset.moved;
   if (designing()) renderProps();
+  if (from >= 0) lyProps.querySelectorAll('.stk-card.stk-mod .stk-name')[from]?.focus();
 }
 // after Properties is drawn again (an undo, another layer): the window follows its modifier, or closes
 function stkSync() {

@@ -210,7 +210,11 @@ function bigSave(text, why) {
         await mediaStore('readwrite', s => { const r = s.put({ work: t, t: Date.now() }, BIG_ID); if (s.transaction.commit) s.transaction.commit(); return r; });
         if (BIG.next === false) { await mediaStore('readwrite', s => s.delete(BIG_ID)); break; }      // (it fits localStorage again meanwhile)
         const mark = String(Date.now());
-        try { localStorage.setItem(BIG_KEY, mark); } catch (e) { localStorage.removeItem(LS_KEY); localStorage.setItem(BIG_KEY, mark); }      // (no room for even that: what is there is older than what was just kept)
+        try { localStorage.setItem(BIG_KEY, mark); } catch (e) {      // (no room for even that: what is there is older than what was just kept. Still none: it is put back, never lost for a mark that is not there)
+          const old = localStorage.getItem(LS_KEY);
+          localStorage.removeItem(LS_KEY);
+          try { localStorage.setItem(BIG_KEY, mark); } catch (err) { if (old !== null) localStorage.setItem(LS_KEY, old); throw err; }
+        }
         BIG.on = true; BIG.kept = t; saveFailed = false;
       }
     } catch (e) { saveNot(BIG.why); }

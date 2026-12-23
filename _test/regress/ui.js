@@ -13,7 +13,7 @@ const SCENES = [
 // the picture-model scenes (vision.js): which stub each one runs with (never a download)
 const VISION_STUB = { mask: 'stub', bigproject: 'stub', 'pixsel-object': 'stub', cutout: 'stub', 'cutout-fail': 'fail', select: 'stub', relight: 'stub-sphere', surface: 'stub-plane-blob', 'surface-curved': 'stub-sphere', plane: 'stub-plane-blob', behind: 'stub-plane-blob', fxdepth: 'stub-plane-blob', 'fxdepth-fail': 'fail', depthmodel: 'stub-sphere', depthmod: 'stub-sphere', erase: 'stub', retouch: 'stub' };
 // scenes with real file and worker work run on a real clock (tools/live.js)
-const LIVE = new Set(['essentials', 'pvworker', 'export-later', 'export-later-pdf', 'heavyfont', 'psd', 'smart', 'tatreez-stitched', 'undokeep']);      // (tatreez-stitched: its paint is timed)
+const LIVE = new Set(['savesafety', 'essentials', 'pvworker', 'export-later', 'export-later-pdf', 'heavyfont', 'psd', 'smart', 'tatreez-stitched', 'undokeep']);      // (tatreez-stitched: its paint is timed)
 const live = (scene, shot) => cp.spawnSync(process.execPath, [path.join(__dirname, '..', 'tools', 'live.js'), 'file:///' + path.join(root, 'index.html').split(path.sep).join('/') + '?regress&ui=' + scene, '90', ...(shot ? [shot] : [])], { encoding: 'utf8', timeout: 150000 });
 const run = (scene, unlock, extra) => {
   const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'tgui-'));

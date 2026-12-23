@@ -46,6 +46,7 @@ function applyView() {
   layer.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.k})`;
   area.style.backgroundSize = `${20 * view.k}px ${20 * view.k}px`;
   area.style.backgroundPosition = `${view.x}px ${view.y}px`;
+  layer.style.setProperty?.('--nk', (1 / view.k).toFixed(3));      // (far: names keep a readable size on screen, styles.css)
   area.classList.toggle('far', view.k < 0.62);      // (zoomed out: names only, larger; the settings line comes back up close)
 }
 
@@ -64,9 +65,9 @@ function fit() {
   return true;
 }
 
-function centerOn(node) {
+function centerOn(node, least = 0.8) {
   const el = elOf(node.id), h = el ? el.offsetHeight : 54;
-  view.k = Math.max(view.k, 0.8);
+  view.k = Math.max(view.k, least);
   view.x = area.clientWidth / 2 - (node.x + NODE_W / 2) * view.k;
   view.y = area.clientHeight / 2 - (node.y + h / 2) * view.k;
   applyView();
@@ -74,9 +75,13 @@ function centerOn(node) {
 
 function reveal(node) {               // bring a node into view only if it is outside
   const x = node.x * view.k + view.x, y = node.y * view.k + view.y;
+  if (view.k < 0.62 && !pressing) return centerOn(node, 1);      // (its settings, open now, are too small to read from here)
   if (x < 0 || y < 0 || x + NODE_W * view.k > area.clientWidth || y + 40 * view.k > area.clientHeight) centerOn(node);
 }
 
+let pressing = false;                   // (a press may be the start of a drag: the view holds still under it)
+area.addEventListener('pointerdown', () => { pressing = true; }, true);
+window.addEventListener('pointerup', () => { pressing = false; }, true);
 area.addEventListener('wheel', e => {
   if (!brush) return;
   e.preventDefault();
@@ -496,7 +501,7 @@ function startMove(e, node, el) {
   const up = () => {
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', up);
-    if (!moved) return;
+    if (!moved) { if (view.k < 0.62) centerOn(node, 1); return; }      // (opened from far out: brought near, or its settings are too small to read)
     if (hotLink) {                    // dropped on a wire: splice in, same undo step as the move
       const link = hotLink;
       hotLink = null;

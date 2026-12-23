@@ -679,10 +679,29 @@ const toggleHelp = (show = $('#help').hidden) => {
   if (h.hidden === !show) return;
   if (show) helpFrom = document.activeElement !== document.body ? document.activeElement : null;
   h.hidden = !show;
-  if (show) h.querySelector('.help-card').focus({ preventScroll: true });
+  if (show) { $('#helpFind').value = ''; helpFilter(); h.querySelector('.help-card').scrollTop = 0; $('#helpFind').focus({ preventScroll: true }); }
   else { if (h.contains(document.activeElement)) document.activeElement.blur(); if (helpFrom && helpFrom.isConnected && kbdMode()) helpFrom.focus(); helpFrom = null; }
 };
-$('#help').addEventListener('keydown', e => { if (e.key === 'Tab') e.preventDefault(); });
+// the search at its top: a row stays when every word typed is in it (its keys and what they do)
+function helpFilter() {
+  const words = $('#helpFind').value.toLowerCase().split(/\s+/).filter(Boolean), cells = [...$('#help').querySelectorAll('.help-grid > div')];
+  let n = 0;
+  for (let i = 0; i + 1 < cells.length; i += 2) {
+    const text = (cells[i].textContent + ' ' + cells[i + 1].textContent).toLowerCase().replace(/\s+/g, ' '), hit = words.every(w => text.includes(w));
+    cells[i].hidden = cells[i + 1].hidden = !hit; n += hit;
+  }
+  $('#helpNone').hidden = n > 0;
+}
+$('#helpFind').addEventListener('input', helpFilter);
+$('#helpFind').addEventListener('click', e => e.stopPropagation());      // (a click anywhere else closes the card)
+// (Esc with something typed clears it, then closes; the arrows scroll the list from the field)
+$('#help').addEventListener('keydown', e => {
+  if (e.key === 'Tab') e.preventDefault();
+  const f = $('#helpFind'), card = $('#help').querySelector('.help-card');
+  if (e.key === 'Escape' && f.value) { f.value = ''; helpFilter(); e.stopPropagation(); e.preventDefault(); return; }
+  const by = { ArrowDown: 60, ArrowUp: -60, PageDown: card.clientHeight * 0.8, PageUp: -card.clientHeight * 0.8 }[e.key];
+  if (by) { card.scrollTop += by; e.preventDefault(); e.stopPropagation(); }
+});
 
 /* ----- the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title ----- */
 
@@ -1198,7 +1217,7 @@ document.addEventListener('keydown', e => {
   if (k === 'n' && e.shiftKey) return openFx({ kind: 'brush' });
   if (k === 'n') return togglePanel('brush');
   if (k === '\\') return toggleZen();
-  if (k === '?') return toggleHelp();
+  if (k === '?') { e.preventDefault(); return toggleHelp(); }      // (its search field has the focus at once: the ? itself is not typed there)
   if (k === '[' || k === ']') {         // like Photoshop: brush size while a brush is in hand; otherwise previous / next glyph
     const dir = k === ']' ? 1 : -1;
     return ['brush', 'line', 'width', 'shape'].includes(tool) ? nudgeSize(dir) : stepGlyph(dir);

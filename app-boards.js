@@ -350,6 +350,7 @@ function boardCarry(from, to) { for (const k of ['board', 'pin']) if (from[k] !=
 // (it is where the next stroke on that board goes). true: something changed
 function adoptLayers() {
   if (!designing() || drag) return false;
+  const left = new Set();                // (just taken off an artboard)
   let changed = groupsTogether(), base;      // (a group's layers are one run: app-groups.js)
   groupBoardReset();
   const held = new Set(font.design.layers.filter(pinHolds));
@@ -362,26 +363,26 @@ function adoptLayers() {
     if (gb !== undefined) id = gb || undefined;
     if (l.clip && base) id = base.board;      // (a clipped layer goes with the layer it is clipped to)
     else base = l;
-    if (l.board !== id) { if (id) l.board = id; else delete l.board; changed = true; }
+    if (l.board !== id) { if (id) l.board = id; else { delete l.board; left.add(l); } changed = true; }
   }
-  if (boardsTogether()) changed = true;
+  if (boardsTogether(left)) changed = true;
   if (changed) layersSoon();
   return changed;
 }
 // A board's layers sit together in the stack, as in Photoshop's artboard groups, so the Layers panel shows each board
 // once with all its layers under it. Layers left apart (one moved onto another board, an old project) join their
-// board's topmost layer, keeping their order; layers on no board stay where they are (over the board's, if among them). A clip group moves whole, on
+// board's topmost layer, keeping their order; layers on no board stay where they are. A clip group moves whole, on
 // its base's board. true: the stack changed
-function boardsTogether() {
+function boardsTogether(left = new Set()) {
   const ls = font.design.layers, units = [];
   let lastRoot = null;
   for (const l of ls) { const r = l.group ? rootGroup(l) : null; if (units.length && (l.clip || (r && r === lastRoot))) units[units.length - 1].push(l); else units.push([l]); lastRoot = r; }      // (a group moves whole: app-groups.js)
   const top = new Map(), kids = new Map();
   units.forEach((u, i) => { const b = u[0].board; if (b) { top.set(b, i); if (!kids.has(b)) kids.set(b, []); kids.get(b).push(...u); } });
-  // (one on no board among a board's own, just dragged off it: over them all, not under)
+  // (one just dragged off a board, from among its own: over them all, not under. A picture on no board stays under what was drawn on it)
   const low = new Map(), out = [], after = new Map();
   units.forEach((u, i) => { const b = u[0].board; if (b && !low.has(b)) low.set(b, i); });
-  units.forEach((u, i) => { if (u[0].board) return; let to = -1; for (const [b, hi] of top) if (low.get(b) < i && i < hi) to = Math.max(to, hi); if (to >= 0) { if (!after.has(to)) after.set(to, []); after.get(to).push(u); } });
+  units.forEach((u, i) => { if (u[0].board || !left.has(u[0])) return; let to = -1; for (const [b, hi] of top) if (low.get(b) < i && i < hi) to = Math.max(to, hi); if (to >= 0) { if (!after.has(to)) after.set(to, []); after.get(to).push(u); } });
   const late = new Set([...after.values()].flat());
   units.forEach((u, i) => { const b = u[0].board; if (!b) { if (!late.has(u)) out.push(...u); } else if (top.get(b) === i) out.push(...kids.get(b)); if (after.has(i)) out.push(...after.get(i).flat()); });
   if (out.every((l, i) => l === ls[i])) return false;

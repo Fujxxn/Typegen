@@ -42,27 +42,34 @@ function distanceField(alpha, w, h) {
 
 /* ---------------- thinning ---------------- */
 // Zhang–Suen on a padded copy (1 = ink), then staircase pixels removed so every line pixel has two neighbours
+// (THIN: for the eight neighbours as bits, P2 first: 1 the pixel goes in the first pass, 2 in the second)
+const THIN = Uint8Array.from({ length: 256 }, (_, c) => {
+  const p = k => (c >> (k & 7)) & 1;
+  let B = 0, A = 0;
+  for (let k = 0; k < 8; k++) { B += p(k); if (!p(k) && p(k + 1)) A++; }
+  if (B < 2 || B > 6 || A !== 1) return 0;
+  return (p(0) && p(2) && p(4) || p(2) && p(4) && p(6) ? 0 : 1) | (p(0) && p(2) && p(6) || p(0) && p(4) && p(6) ? 0 : 2);
+});
 function thin(alpha, w, h) {
   const W = w + 2, H = h + 2, b = new Uint8Array(W * H);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (alpha[y * w + x] > 127) b[(y + 1) * W + x + 1] = 1;
-  const nb = i => [b[i - W], b[i - W + 1], b[i + 1], b[i + W + 1], b[i + W], b[i + W - 1], b[i - 1], b[i - W - 1]];     // P2..P9
+  // only a pixel with an empty neighbour can go, so each pass looks at the rim left by the one before (all of a broad shape
+  // read again on every pass took seconds)
+  const code = i => b[i - W] | b[i - W + 1] << 1 | b[i + 1] << 2 | b[i + W + 1] << 3 | b[i + W] << 4 | b[i + W - 1] << 5 | b[i - 1] << 6 | b[i - W - 1] << 7;     // P2..P9
+  const near = [-W, -W + 1, 1, W + 1, W, W - 1, -1, -W - 1], on = new Uint8Array(W * H);      // (on: already in the rim)
+  let rim = [];
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; if (b[i] && code(i) !== 255) { rim.push(i); on[i] = 1; } }
   const del = [];
   for (let changed = true; changed;) {
     changed = false;
     for (let pass = 0; pass < 2; pass++) {
       del.length = 0;
-      for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
-        const i = y * W + x;
-        if (!b[i]) continue;
-        const p = nb(i);
-        let B = 0, A = 0;
-        for (let k = 0; k < 8; k++) { B += p[k]; if (!p[k] && p[(k + 1) & 7]) A++; }
-        if (B < 2 || B > 6 || A !== 1) continue;
-        if (pass === 0 ? (p[0] * p[2] * p[4] || p[2] * p[4] * p[6]) : (p[0] * p[2] * p[6] || p[0] * p[4] * p[6])) continue;
-        del.push(i);
-      }
+      for (const i of rim) if (THIN[code(i)] & (1 << pass)) del.push(i);
+      if (!del.length) continue;
+      changed = true;
       for (const i of del) b[i] = 0;
-      if (del.length) changed = true;
+      rim = rim.filter(i => b[i]);
+      for (const i of del) for (const o of near) if (b[i + o] && !on[i + o]) { on[i + o] = 1; rim.push(i + o); }
     }
   }
   // staircase: a pixel with two orthogonal neighbours at a right angle (N+E, E+S, S+W, W+N), whose neighbours stay joined without it

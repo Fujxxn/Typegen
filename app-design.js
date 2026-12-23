@@ -412,7 +412,7 @@ function fxMovePaint(c, l, forExport, scopes, paint) {
 }
 // A layer painted in several parts, one over the other (its outline and its fill, a text's echo or background),
 // fades and blends as one thing, as a group in an SVG does: painted whole first, else the outline showed through the fill
-const inParts = l => ((l.kind === 'ink' || l.kind === 'text' || l.kind === 'shape' || l.kind === 'vec') && layerOutline(l).on) || (l.kind === 'text' ? !!(l.echoN || (l.bg && l.bg.on)) : l.kind === 'ink' ? wildLookOn(l) : (l.kind === 'shape' || l.kind === 'vec') && strokeOn(l));
+const inParts = l => l.kind === 'wild' || ((l.kind === 'ink' || l.kind === 'text' || l.kind === 'shape' || l.kind === 'vec') && layerOutline(l).on) || (l.kind === 'text' ? !!(l.echoN || (l.bg && l.bg.on)) : l.kind === 'ink' ? wildLookOn(l) : (l.kind === 'shape' || l.kind === 'vec') && strokeOn(l));
 let wholeOf = null;                     // (the layer being painted whole: its opacity comes after)
 function paintLayer(c, l, forExport, plain) {
   if (l.plane && !l.depthOff && typeof planeSync === 'function') planeSync(l);      // (laid on a photo's surface: its corners follow the surface, app-depthfx.js)
@@ -1169,18 +1169,21 @@ for (const type of ['pointerdown', 'pointerup', 'pointercancel']) addEventListen
 // Wildstyle look (a line in blue thread turned red where it came to a picture)
 const INK_LOOKS = ['color', 'tzThreads', 'tzLook', 'wildLook', 'wildParts'];
 const inkLike = (to, from, more = []) => { for (const k of [...INK_LOOKS, ...more]) if (from && from[k]) to[k] = JSON.parse(JSON.stringify(from[k])); return to; };
-function inkAbove(sel, held) {
+function inkAbove(sel, held, home) {
   const ls = font.design.layers, cur = designInk(), hop = !designSel, look = l => JSON.stringify([l.color || '#111111', ...[...INK_LOOKS.slice(1), 'material'].map(k => l[k] || 0)]);
-  let i = ls.indexOf(sel) + 1;
+  // (home: the artboard a stroke in hand began on, null for none. When the picture is on another, or on none, the stroke is on none:
+  // on the picture's, what lies off that would be cut; on its own, the layers of an artboard go together, under the picture again)
+  const away = home !== undefined && (home || '') !== (sel.board || ''), board = away ? null : sel.board, group = away ? null : sel.group;
+  let i = ls.indexOf(away && sel.group ? groupLayers(rootGroup(sel).id).pop() : sel) + 1;
   while (ls[i] && ls[i].clip) i++;
   const next = ls[i];
-  let up = next && isInk(next) && next.visible && !next.locked && (next.group || '') === (sel.group || '') && (!hop || look(next) === look(cur)) ? next : null;
+  let up = next && isInk(next) && next.visible && !next.locked && (next.group || '') === (group || '') && (next.board || '') === (board || '') && (!hop || look(next) === look(cur)) ? next : null;
   if (!up) {
     if (!held) inkCheckpoint();
     const spare = hop && isEmpty(cur) && isInk(cur) && !(ls[ls.indexOf(cur) + 1] || {}).clip;
     if (spare) { up = cur; ls.splice(ls.indexOf(cur), 1); i--; toast(`“${cur.name}” is now above “${sel.name}”, so what you draw shows`); }
     else { up = inkLike(newInkLayer(layerName('ink')), cur, hop ? ['material'] : []); toast('Drawing on a new layer above ' + sel.name); }
-    for (const k of ['group', 'board']) if (sel[k]) up[k] = sel[k]; else delete up[k];
+    for (const [k, v] of [['group', group], ['board', board]]) if (v) up[k] = v; else delete up[k];
     ls.splice(i, 0, up);
   }
   font.design.active = up.id; designSel = null;
@@ -1203,7 +1206,7 @@ function inkHop(p, st) {
   if (!top) return;
   const from = designInk();
   if (st) from.strokes = from.strokes.filter(q => q !== st);
-  const up = inkAbove(top, !!st);
+  const up = inkAbove(top, !!st, from.board || null);
   if (st) up.strokes.push(st);
   penAlong(from, up);
 }
