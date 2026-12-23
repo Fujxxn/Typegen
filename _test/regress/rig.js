@@ -12462,6 +12462,9 @@
       { const say = async f => { try { await openProjectFile(f); return 'opened'; } catch (err) { return projectSays(err, f); } };
         need(/^“a\.typegen\.json” is damaged/.test(await say(new File(['{"app":"typegen","ve'], 'a.typegen.json'))), 'half a project: ' + await say(new File(['{"app":"typegen","ve'], 'a.typegen.json')));
         need(/^“p\.png” is a picture/.test(await say(new File(['x'], 'p.png', { type: 'image/png' }))) && /^“o\.json” is not/.test(await say(new File(['{"a":1}'], 'o.json'))), 'a picture, or other JSON, opened as a project'); }
+      // a wildstyle piece has its settings in Properties
+      { newWildLayer('NOVA'); renderProps(); await wait(60); const wd = $('#lyProps .f3p-name'); need(wd && wd.value === 'NOVA', 'no word in the settings of a wildstyle piece'); wd.value = 'ZED'; wd.dispatchEvent(new Event('change', { bubbles: true })); await wait(60);
+        need(currentLayer().wild.text === 'ZED' && currentLayer().name === 'Wildstyle ZED', 'the word typed in Properties: ' + currentLayer().wild.text); const h = hist.length, t = [...$$('#lyProps .ly-tog')].find(b => /^Halo/.test(b.title)); need(t, 'no parts'); t.click(); await wait(60); need(currentLayer().wild.off.includes('halo') && hist.length === h + 1, 'Halo off: ' + currentLayer().wild.off); }
       // (next)
       res.ok = true;
     } else throw new Error('unknown ui scene ' + scene);
