@@ -196,6 +196,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-drive.js` | 323 | [app-drive.md](app-drive.md) | Typegen app: Drive: exporting as a stick of drives. Shares one scope with the other app files (see app.js). - the drive itself, drawn here … |
 | `app-deck.js` | 196 | [app-deck.md](app-deck.md) | Typegen app: the Command deck (F4, Window › Command deck, the mark at the left of the menu bar): the app's places on a tilted board of tile… |
 | `app-touches.js` | 110 | [app-touches.md](app-touches.md) | Typegen app: playful touches: small things that answer an ordinary action, each over in less than 400 ms of movement, none of them in the w… |
+| `app-fun.js` | 96 | [app-fun.md](app-fun.md) | Typegen app: windows with a character of their own: Colours as paint chips and stickers here, and the switches of all of them. Shares one s… |
 | `app-boot.js` | 55 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 125 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
 | `ribwork-loop.js` | 848 | [ribwork-loop.md](ribwork-loop.md) | ribwork-loop.js: a working copy of ribwork.js (Ribwork's model) whose 3D model is being matched to OUR loop reference (references/rib/rib-r… _(not in index.html)_ |
@@ -1515,6 +1516,11 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 67–87  a layer is locked  _(21 lines)_
   - 88–104  undo, undo, undo  _(17 lines)_
   - 105–110  what a saved project weighs  _(6 lines)_
+
+### app-fun.js
+
+- 14–39  the switches  _(26 lines)_
+- 40–96  Colours: paint chips  _(57 lines)_
 
 ### app-boot.js
 

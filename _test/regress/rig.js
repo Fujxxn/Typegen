@@ -10368,6 +10368,21 @@
       } finally { document.documentElement.classList.add('no-motion'); }
       need(!skAudio, 'a sound was made');
       res.touches = 'ok';
+    } else if (scene === 'fun-colours') {
+      // Colours as paint chips and stickers (app-fun.js): same buttons in the same order, a name for each, plain when off
+      const need = (ok, msg) => { if (!ok) throw new Error('fun-colours: ' + msg); }, sw = () => $$('#colourBody .col-sw');
+      T.setMode('design'); togglePanel('colours', true); useRecent('#e2582a'); useRecent('#3aa17e'); renderColours(); await wait(100);
+      const was = sw().length, look = $('#colourBody').innerHTML; need(!$('.fn-chips') && !/fun-/.test(document.body.className), 'on under ?regress without being asked for');
+      skSet('play', true); await wait(60);
+      need(sw().length === was && $$('.fn-name').length === swatchesOf().length && $$('.fn-stickers .col-sw').length === recentColours.length, 'chips or stickers are missing');
+      need(funColourName('#ffd400') === 'Yellow' && funColourName('#101010') === 'Ink' && funColourName('#0b1230') === 'Midnight', 'a colour has a wrong name');
+      need(/^#0D99FF · Blue/.test(sw()[3].title), 'its tooltip: ' + sw()[3].title);
+      skSet('play', false); await wait(120); need($('#colourBody').innerHTML === look && !/fun-/.test(document.body.className), 'not the plain window again'); skSet('play', true);
+      click(sw()[3]); need(colourNow().hex === '#0d99ff' && sw()[3].classList.contains('on') && $('.fn-tape').textContent === 'Blue', 'a chip does not colour');
+      const n = T.hist.length; sw()[4].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); need(swatchesOf().length === 4 && T.hist.length === n + 1, 'a right-click does not remove');
+      font.design.swatches = Array.from({ length: 40 }, (_, i) => rgbToHex(i * 6, 90, 200)); renderColours(); need($('.fn-chips.small') && !$('.fn-name'), 'forty swatches are not small chips');
+      skSet('chips', false); need(!$('.fn-chips') && !$('.fn-tape'), 'its own switch leaves it on');
+      res.funColours = 'ok';
     } else if (scene === 'switchskin') {
       // the Arcade skin of the Switcher and the Variant Switcher (app-switchskin.js): the same card, keys, wheel and clicks
       const need = (ok, msg) => { if (!ok) throw new Error('switchskin: ' + msg); };
