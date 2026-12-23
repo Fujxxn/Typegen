@@ -10403,6 +10403,32 @@
       const bare = t => t.replace(/ (style|class|aria-pressed)="[^"]*"/g, '');
       need(!$('.fn-in, .fn-slot, .fn-count, #fnPv') && bare(all.innerHTML) === bare(plain), 'not the plain window again');
       res.funAlbum = 'ok';
+    } else if (scene === 'fun-rack') {
+      // Material as chips on a rack (app-fun-rack.js): each sample a chip of its own material, a press picks as before
+      const need = (ok, msg) => { if (!ok) throw new Error('fun-rack: ' + msg); }, seg = $('#matSeg'), pics = () => $$('#matSeg .mat-thumb').map(i => i.src).join();
+      T.setMode('lettering'); togglePanel('material', true); syncMaterial(); await wait(60);
+      const was = pics(), names = $$('#matSeg button').map(b => b.title).join(); need(!$('.fn-tag'), 'on under ?regress without being asked for');
+      skSet('play', true); await until(() => $$('.fn-tag').length === $$('#matSeg button').length, 20000, 'not every chip is hung');
+      need(new Set($$('.fn-tag').map(i => i.src)).size === $$('#matSeg button').length && $$('#matSeg button').map(b => b.title).join() === names, 'two chips are the same, or a name went');
+      need(rackChip('plastic', 2) !== rackChip('plastic', 9) && rackChip('plastic', 2) === rackChip('plastic', 2), 'the light changes nothing');
+      click($('#matSeg [data-mat="gold"]')); need(T.piece.material.type === 'gold' && $('#matSeg [data-mat="gold"]').classList.contains('on'), 'a chip does not pick'); T.undo();
+      skSet('play', false); syncMaterial(); need(!$('.fn-tag') && pics() === was, 'not the plain window again');
+      res.funRack = 'ok';
+    } else if (scene === 'fun-tape') {
+      // Edit > History as a tape (app-fun-rack.js): tickets, arrows, clicks and the reels go to a step; what is there is what undo gives
+      const need = (ok, msg) => { if (!ok) throw new Error('fun-tape: ' + msg); }, key = k => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+      T.setMode('design'); T.addInkLayer(); const id = currentLayer().id, op = () => layerById(id).opacity; while (T.hist.length) T.hist.pop(); fut.length = 0;
+      for (let i = 1; i < 6; i++) setLayer(id, { opacity: i / 10 });
+      const n = T.hist.length; essHistoryMenu(50, 50); need(!TAPE.el && !pop.hidden, 'the menu is not the plain one'); closePop();
+      skSet('play', true); essHistoryMenu(50, 50); await wait(30); need(TAPE.el && $$('#histTape [role="option"]').length === n + 1 && $('#histTape [aria-selected="true"]').dataset.i === String(n), 'the tape does not start at now');
+      need(/Opacity of/.test($('#ht' + n).textContent), 'a ticket does not say what was done: ' + $('#ht' + n).textContent);
+      key('ArrowDown'); key('ArrowDown'); need(op() === 0.3 && fut.length === 2, 'two steps back give ' + op() + ' ' + fut.length + ' ' + TAPE.n + ' ' + n + ' ' + document.activeElement.outerHTML.slice(0, 90)); key('ArrowUp'); need(op() === 0.4, 'one on gives ' + op());
+      click($('#ht1')); need(op() === 0.1, 'a click on the first ticket gives ' + op()); key('End'); need(T.hist.length === 0 && op() === 1, 'the oldest: ' + op()); key('Home'); need(op() === 0.5 && !fut.length, 'the newest: ' + op());
+      $('.ht-deck').dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true })); need(op() === 0.4, 'the wheel on the reels'); T.undo(); need($('#histTape [aria-selected="true"]').dataset.i === String(n - 2), 'Ctrl Z does not wind it');
+      setTool('move'); key('b'); need(tool !== 'brush', 'a letter reaches the tools'); key('Escape'); need(!TAPE.el, 'Escape leaves it open');
+      essHistoryMenu(50, 50); checkpoint(); need(!TAPE.el, 'a new step leaves an old tape open');
+      need(!$('.tp-combo'), 'the count of undos shows beside it'); skSet('play', false);
+      res.funTape = 'ok';
     } else if (scene === 'switchskin') {
       // the Arcade skin of the Switcher and the Variant Switcher (app-switchskin.js): the same card, keys, wheel and clicks
       const need = (ok, msg) => { if (!ok) throw new Error('switchskin: ' + msg); };

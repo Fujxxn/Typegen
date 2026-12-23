@@ -70,3 +70,41 @@ body.sk-drive { --fn-tape: var(--pl); --fn-tape-ink: var(--pl-ink); }
 @keyframes fn-bit { from { translate: 0 0; scale: 0.3; opacity: 0; } }
 #fnPv { display: flex; align-items: center; padding: 0 14px 8px; font-size: var(--fs-small); line-height: 15px; color: rgba(255, 255, 255, 0.66); } #fnPv i { flex: none; } #fnPv.fn-full { color: #ffd34d; }
 @media (prefers-reduced-motion: reduce) { .fn-rosette, .fn-rosette *, .fun-album .tile svg { animation: none !important; transition: none !important; } }
+
+/* ---------------- Material: chips on a rack (app-fun-rack.js) ---------------- */
+.fun-rack #matSeg { gap: 0 2px; padding: 4px 3px; border-radius: 7px; background: linear-gradient(#0c0c0e, #17171a 12px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05), 0 1px 0 rgba(255, 255, 255, 0.07); }
+.fun-rack #matSeg button { position: relative; height: 66px; padding: 0 0 3px; overflow: visible; background: none; border-color: transparent; align-content: end; row-gap: 0; }
+/* the rail each row hangs from, and its peg through the hole */
+.fun-rack #matSeg button::before { content: ''; position: absolute; left: -2px; right: -2px; top: 10px; height: 5px; background: radial-gradient(circle at 50% 50%, #f4f4f7 0 2px, #6d6f78 2.300px 3px, transparent 3.300px), linear-gradient(#d9dbe1, #8d909b 45%, #55575f); background-size: 100% 100%; box-shadow: 0 2px 3px rgba(0, 0, 0, 0.6); }
+.fun-rack #matSeg .mat-thumb { position: relative; width: 48px; height: 48px; margin: 0 auto -3px; transform-origin: 50% 26%; transition: rotate 0.22s var(--ease), translate 0.12s var(--ease); }
+.fun-rack #matSeg .mat-thumb:not(.fn-tag) { padding: 12px; }
+.fun-rack #matSeg .fn-tag { filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.55)); }
+.fun-rack #matSeg button::after { position: relative; color: rgba(255, 255, 255, 0.72); line-height: 14px; }
+.fun-rack #matSeg button:hover::after, .fun-rack #matSeg button.on::after { color: #fff; }
+.fun-rack #matSeg button:hover .mat-thumb { rotate: -4deg; }
+/* the lamp's sheen */
+.fun-rack #matSeg button { background: radial-gradient(circle 34px at var(--px, 50%) var(--py, 50%), rgba(255, 255, 255, calc(var(--lit, 0) * 0.13)), transparent); }
+/* the one in use: on a lit plate */
+.fun-rack #matSeg button.on { border-color: transparent; border-radius: 6px; box-shadow: inset 0 0 0 1.5px var(--fn-lamp, #2f97ff); background: radial-gradient(ellipse at 50% 60%, color-mix(in srgb, var(--fn-lamp, #2f97ff) 42%, transparent), color-mix(in srgb, var(--fn-lamp, #2f97ff) 12%, transparent) 75%); }
+.fun-rack #matSeg button.on .mat-thumb { translate: 0 1px; }
+.sk-deck.fun-rack #matSeg button.on { border-radius: 0; box-shadow: inset 0 -3px 0 #ffb20f, inset 0 0 0 1px #fff; }
+
+/* ---------------- History: a tape ---------------- */
+#histTape { position: fixed; z-index: 60; width: 318px; padding: 8px 8px 6px; color: #fff; border-radius: 13px; border: 1px solid #000; background: linear-gradient(#2b2830, #151318 60%); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.22); }
+.ht-deck { position: relative; border-radius: 8px; cursor: ew-resize; touch-action: none; color: var(--pl-ink); background: radial-gradient(ellipse 60% 30% at 40% 8%, rgba(255, 255, 255, 0.5), transparent), linear-gradient(var(--pl-lit) 0 1px, var(--pl) 2px 58%, var(--pl-low)); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.4), inset 0 -8px 14px rgba(0, 0, 0, 0.28); }
+.ht-deck svg { display: block; width: 100%; stroke: none; stroke-width: 1; stroke-linecap: round; stroke-linejoin: miter; }
+.ht-pack { fill: #4a2c1d; stroke: #2a170e; stroke-width: 1; } .ht-reel { rotate: var(--turn, 0deg); transition: rotate 0.2s var(--ease); } .ht-screw { fill: #c9cbd3; stroke: #55575f; }
+.ht-num { position: absolute; left: 42%; width: 16%; top: 47.3%; height: 23.2%; display: grid; place-items: center; font-size: var(--fs-body); font-weight: 600; font-variant-numeric: tabular-nums; color: #fff; white-space: nowrap; }
+.ht-list { position: relative; height: min(312px, calc(100vh - 260px)); margin: 8px 0 6px; padding: 3px 4px; overflow: auto; border-radius: 6px; background: #0c0b0e; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); scrollbar-width: thin; }
+.ht-list:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.ht-list [role="option"] { position: relative; display: flex; align-items: center; gap: 8px; height: 26px; margin: 3px 0; padding: 0 10px 0 0; color: #17161a; cursor: pointer; background: radial-gradient(circle at 0 50%, #0c0b0e 3.500px, transparent 4px), radial-gradient(circle at 100% 50%, #0c0b0e 3.500px, transparent 4px), linear-gradient(90deg, transparent 33px, rgba(0, 0, 0, 0.25) 33px 34px, transparent 34px), #f0eddf; }
+.ht-list small { flex: none; width: 33px; text-align: center; font-size: var(--fs-small); font-weight: 700; font-variant-numeric: tabular-nums; color: #57534a; }
+.ht-list span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-body); }
+/* (steps taken back are still on the reel: the same tickets, not printed yet) */
+.ht-list .ahead { color: #d7d4dd; background: radial-gradient(circle at 0 50%, #0c0b0e 3.500px, transparent 4px), radial-gradient(circle at 100% 50%, #0c0b0e 3.500px, transparent 4px), linear-gradient(90deg, transparent 33px, rgba(255, 255, 255, 0.2) 33px 34px, transparent 34px), #35323b; } .ht-list .ahead small { color: #b6b2bf; }
+.ht-list [role="option"]:hover { filter: brightness(1.12); }
+.ht-list [aria-selected="true"] { color: var(--pl-ink); font-weight: 650; background: radial-gradient(circle at 0 50%, #0c0b0e 3.500px, transparent 4px), radial-gradient(circle at 100% 50%, #0c0b0e 3.500px, transparent 4px), linear-gradient(var(--pl-lit) 0 1px, var(--pl) 1px 60%, var(--pl-low)); box-shadow: 0 0 12px color-mix(in srgb, var(--pl-mark) 60%, transparent); }
+.ht-list [aria-selected="true"] small { color: inherit; }
+#histTape p { margin: 0 4px; font-size: var(--fs-small); color: rgba(255, 255, 255, 0.72); } #histTape kbd { margin-right: 2px; } #histTape kbd:nth-of-type(3) { margin-left: 12px; }
+#histTape .ht-x { position: absolute; right: 12px; top: 11px; color: var(--pl-ink); } #histTape .ht-x:hover { background: color-mix(in srgb, var(--pl-ink) 20%, transparent); }
+@media (prefers-reduced-motion: reduce) { .fun-rack #matSeg *, #histTape * { animation: none !important; transition: none !important; } }
