@@ -128,6 +128,7 @@ const glyphActions = {
     checkpoint();
     const n = traceAll(true);
     toast(n ? `Filled ${n} empty glyphs` : 'No empty glyphs left to fill');
+    if (!n) return stepBack();
     fontChanged();
   },
   toPreview() {

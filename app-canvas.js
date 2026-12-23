@@ -303,7 +303,7 @@ function drawEditor(still) {
     ctx.beginPath();
     if (kindOn) ctx.setLineDash([3, 3]);
     ctx.arc(view.x + hover.x * z, view.y + hover.y * z, Math.max(rad, 2), 0, Math.PI * 2);
-    ctx.stroke();
+    strokeSel();                        // (seen on blue, dark and busy pictures too: app-design.js)
     ctx.setLineDash([]);
     if (threadMode) { ctx.beginPath(); ctx.arc(view.x + hover.x * z, view.y + hover.y * z, Math.max(threadW() / 2 * z, 1.5), 0, Math.PI * 2); ctx.fill(); }
     if (kindOn) { const cutting = wingBrush() && tool === 'brush' && (altDown || ui.neg); ctx.font = '11px Inter, system-ui, sans-serif'; ctx.fillStyle = cutting ? '#f24822' : '#0d99ff'; ctx.fillText((cutting ? 'Cut · ' : '') + KIND_NAMES[kindOn], view.x + hover.x * z + Math.max(rad, 2) + 8, view.y + hover.y * z - 8); }

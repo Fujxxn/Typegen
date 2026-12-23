@@ -506,8 +506,7 @@ function drawPaintGuides(g) {
     }
   } else if (hover) {
     // the brush under the pointer
-    ctx.strokeStyle = altDown || ui.shapeCut ? 'rgba(242,72,34,0.8)' : 'rgba(13,153,255,0.8)'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.arc(X(hover.x), Y(hover.y), ui.brushW * z / 2, 0, 7); ctx.stroke();
+    ctx.beginPath(); ctx.arc(X(hover.x), Y(hover.y), ui.brushW * z / 2, 0, 7); strokeSel(1, altDown || ui.shapeCut ? '#f24822' : '#0d99ff');
   }
   ctx.restore();
 }
@@ -699,6 +698,8 @@ function endDrag(ev) {
   ironNone = '';
   glyphChanged();
 }
+// (a drag leaves the pointer somewhere else than it was: what lies under it now is what shows as under it, not what did when it was pressed)
+addEventListener('pointerup', e => { if (drag && e.target === cv && drag.k !== 'size') hover = gpos(e); }, true);
 cv.addEventListener('pointerup', endDrag);
 cv.addEventListener('pointercancel', endDrag);
 cv.addEventListener('pointerleave', () => { hover = null; if (!drag) draw(); });
@@ -746,6 +747,62 @@ cv.addEventListener('wheel', e => {
     view.x -= e.deltaX; view.y -= e.deltaY;
     draw();
   }
+}, { passive: false });
+
+/* ----- the canvas scrolls while something is dragged to its edge ----- */
+// Held within EDGE_IN px of the edge of the canvas that is seen, or past it (over the windows), the view moves that way,
+// faster further out, and what is dragged goes along; back inside, it stops. Only once the drag has been away from the
+// edge, so one that starts there does not run off. A drawn line or stroke never scrolls: the hand is what it follows.
+const EDGE_DRAGS = new Set(['media', 'multi', 'move', 'strokes', 'band', 'board', 'mt', 'st', 'shpnew', 'vecnew', 'f3dnew', 'node', 'pathmove']), EDGE_PSEL = new Set(['box', 'shift', 'obj']);
+const EDGE_IN = 12, EDGE_WAIT = 180;
+const edge = { d: null, e: null, clear: false, since: 0, last: 0, raf: 0 };
+const edgeDragNow = () => (!designing() ? null : drag ? (EDGE_DRAGS.has(drag.k) && !drag.turn && !(drag.k === 'mt' && drag.mode === 'turn') && !(drag.k === 'st' && drag.h.m === 'turn') ? drag : null) : PSD && EDGE_PSEL.has(PSD.k) ? PSD : null);
+// how far past the edges' inner side the pointer is: [across, down], 0 inside
+function edgeOver(e) {
+  const r = cv.getBoundingClientRect(), s = insets(), x = e.clientX - r.left, y = e.clientY - r.top, out = (v, lo, hi) => (v < lo ? v - lo : v > hi ? v - hi : 0);
+  return [out(x, s.l - 12 + EDGE_IN, cw - s.r + 12 - EDGE_IN), out(y, s.t - 16 + EDGE_IN, chh - s.b + 16 - EDGE_IN)];
+}
+// the drag told that the canvas moved under a pointer that did not
+function dragAgain(e) {
+  cv.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, pointerId: e.pointerId, pointerType: e.pointerType, buttons: e.buttons, pressure: e.pressure, shiftKey: e.shiftKey, altKey: e.altKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey }));
+}
+function edgeStep(now) {
+  edge.raf = 0;
+  const d = edgeDragNow();
+  if (!d || d !== edge.d) { edge.d = null; return; }
+  const [ox, oy] = edgeOver(edge.e), v = o => (o ? Math.sign(o) * Math.min(1800, 240 + Math.abs(o) * 18) : 0), dt = Math.min(0.12, (now - edge.last) / 1000);
+  edge.last = now;
+  if (!ox && !oy) { edge.since = 0; return; }
+  if (now - edge.since >= EDGE_WAIT) {
+    fxViewMoved(); view.user = true;
+    view.x -= v(ox) * dt; view.y -= v(oy) * dt;
+    dragAgain(edge.e);
+    drawSoon();
+  }
+  edge.raf = requestAnimationFrame(edgeStep);
+}
+addEventListener('pointermove', e => {
+  const d = edgeDragNow();
+  if (!d || !e.isTrusted && e.target === cv && edge.raf && edge.e && e.clientX === edge.e.clientX && e.clientY === edge.e.clientY) return;      // (its own)
+  if (edge.d !== d) Object.assign(edge, { d, clear: false, since: 0 });
+  edge.e = e;
+  const [ox, oy] = edgeOver(e);
+  if (!ox && !oy) { edge.clear = true; return; }
+  if (!edge.clear || edge.raf) return;
+  edge.since = edge.last = performance.now();
+  edge.raf = requestAnimationFrame(edgeStep);
+}, true);
+// the wheel turned while something is dragged (the view moves or zooms under a pointer that stands still): the same
+cv.addEventListener('wheel', () => { const d = edgeDragNow(); if (d && d === edge.d && edge.e) dragAgain(edge.e); }, { passive: true });
+
+// Ctrl + scroll beside the canvas: over the bars that float on it or edge it, the canvas zooms and scrolls as under them;
+// over a window or a dialog nothing (the browser zoomed the whole page, its bars out of sight)
+addEventListener('wheel', e => {
+  if (e.defaultPrevented || e.target === cv) return;
+  const zoom = e.ctrlKey || e.metaKey, bar = e.target.closest && e.target.closest('#toolbar, #statusBar');
+  if (!zoom && !bar) return;
+  e.preventDefault();
+  if (bar && !in3d()) cv.dispatchEvent(new WheelEvent('wheel', e));
 }, { passive: false });
 
 /* ----- zoom: wheel, pinch, keys, levels, the zoom menu, Z + drag ----- */
@@ -819,8 +876,16 @@ function glyphInkBox() {
   }
   return x0 <= x1 ? [x0, y0, x1, y1] : null;
 }
+// Shift 2: what is selected (layers, a group, an artboard) fills the view; nothing selected: the whole drawing (Shift 1 is
+// always all of it, and in Design the two did the same)
+function zoomSelBox() {
+  if (!designing()) return null;
+  const b = selBoard();
+  return b ? [b.x, b.y, b.x + b.w, b.y + b.h] : designSel || msIds().length || currentGroup() ? boundsOf(selLayers()) : null;
+}
+const zoomInkName = () => (zoomSelBox() ? 'Zoom to selection' : 'Zoom to drawing');
 function zoomToInk() {
-  const b = inkBox();
+  const b = zoomSelBox() || inkBox();
   if (!b) { fitView(); return draw(); }
   zoomToBox(b);
 }
@@ -875,7 +940,7 @@ function zoomMenu(anchor, above = false) {         // above: opened from the bot
     { label: 'Zoom out', kbd: '−', run: () => zoomStep(-1, viewMidPx()) },
     'sep',
     { label: 'Zoom to fit', kbd: 'Shift 1', run: () => { fitView(); draw(); } },
-    { label: 'Zoom to drawing', kbd: 'Shift 2', run: zoomToInk },
+    { label: zoomInkName(), kbd: 'Shift 2', run: zoomToInk },
     { label: 'Zoom to 100%', kbd: 'Shift 0', run: () => zoomToPct(100, viewMidPx()) },
     'sep',
     ...[25, 50, 200, 400, 800].map(l => ({ label: l + '%', checked: Math.abs(zoomPct() - l) < 0.5, run: () => zoomToPct(l, viewMidPx()) })),

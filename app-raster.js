@@ -139,7 +139,7 @@ function rasterMenu(on = null) {
     { label: 'All layers', disabled: !font.design.layers.some(x => !x.locked && rasterOk(x)), why: 'Every layer is a picture already, empty or locked', run: rasterAll },
   ].filter(Boolean);
 }
-const rasterRow = () => ({ label: 'Rasterize', more: true, run: () => { const x = cmdAt[0], y = cmdAt[1]; setTimeout(() => openPop(rasterMenu(), x, y, false, 'rasterSub'), 0); } });
+const rasterRow = () => ({ label: 'Rasterize', more: true, run: Object.assign(() => { const x = cmdAt[0], y = cmdAt[1]; setTimeout(() => openPop(rasterMenu(), x, y, false, 'rasterSub'), 0); }, { items: rasterMenu() }) });
 
 /* ---------------- tools that need pixels ask first ---------------- */
 let rasterAsking = false;

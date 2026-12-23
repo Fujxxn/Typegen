@@ -320,20 +320,45 @@ const mediaReplaceRow = l => (l && l.kind === 'media' && !l.locked ? { label: 'R
 // a font file is imported (as File > Import a font).
 const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
 let dropDepth = 0;
+// where they land: under the pointer on the canvas that is seen; over a window or a bar, in the middle of the view
+function dropPoint(e) {
+  const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, s = insets();
+  return !designing() || x < s.l - 12 || x > cw - s.r + 12 || y < s.t - 16 || y > chh - s.b + 16 ? null : [(x - view.x) / view.z, (y - view.y) / view.z];
+}
+// while they are held over the window: a mark where they will land, and what letting go does (the browser tells the kinds of
+// the files before the drop, not their names or sizes)
+const dropMark = mk('div', { id: 'dropMark', hidden: true, innerHTML: '<i></i><b></b>' });
+document.body.append(dropMark);
+function dropSay(e) {
+  const its = [...(e.dataTransfer?.items || [])].filter(i => i.kind === 'file'), n = its.length, all = re => n && its.every(i => re.test(i.type)), at = dropPoint(e), b = at && boardAt({ x: at[0], y: at[1] });
+  if (F3D && !(in3d() && all(/^(image|video)\//))) return [null, all(/^image\//) ? 'Drop: the photo the 3D stands on' : 'Drop to add to the 3D scene'];
+  if (all(/json/)) return [null, 'Drop to open the project'];
+  if (all(/font|opentype|truetype/)) return [null, 'Drop to import the font'];
+  if (!all(/^(image|video)\/|pdf|photoshop/)) return [at, 'Drop to open'];
+  return [at, `Drop to place${n > 1 ? ' ' + n + ' files' : ''}${!designing() ? ' in Design' : b ? ' on ' + b.name : at ? '' : ' in the middle of the view'}`];
+}
+function dropShow(e) {
+  const [at, text] = dropSay(e), r = cv.getBoundingClientRect(), s = insets(), x = at ? e.clientX : r.left + (s.l + cw - s.r) / 2, y = at ? e.clientY : r.top + (s.t + chh - s.b) / 2;
+  dropMark.hidden = false; dropMark.classList.toggle('here', !!at);
+  dropMark.lastChild.textContent = text;
+  dropMark.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+}
+function dropOver() { dropDepth = 0; document.body.classList.remove('dropping'); dropMark.hidden = true; }
 window.addEventListener('dragenter', e => { if (hasFiles(e)) { dropDepth++; document.body.classList.add('dropping'); } });
-window.addEventListener('dragleave', e => { if (hasFiles(e) && --dropDepth <= 0) { dropDepth = 0; document.body.classList.remove('dropping'); } });
+window.addEventListener('dragleave', e => { if (hasFiles(e) && --dropDepth <= 0) dropOver(); });
+window.addEventListener('dragover', e => { if (!hasFiles(e)) return; dropShow(e); }, true);      // (these two before a 3D frame takes the files for itself: app-frame3d-match.js)
+window.addEventListener('drop', e => { if (hasFiles(e)) dropOver(); }, true);
 window.addEventListener('dragover', e => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
 window.addEventListener('drop', async e => {
   if (!hasFiles(e)) return;
   e.preventDefault();
-  dropDepth = 0; document.body.classList.remove('dropping');
-  const r = cv.getBoundingClientRect(), at = [(e.clientX - r.left - view.x) / view.z, (e.clientY - r.top - view.y) / view.z];
+  const at = dropPoint(e);
   const files = await f3dDropped(e.dataTransfer);                   // (a folder dropped: what is in it)
   if (typeof r3DropHdri === 'function' && files.some(r3IsHdri) && r3DropHdri(files, at)) return;      // (an HDRI on a 3D frame: its world, app-render3d.js)
   if (files.some(f3dIsModel)) return f3dDropModels(files, at);      // (3D models, with their .mtl and picture files: app-frame3d-edit.js)
   const proj = files.find(f => /\.(json|typegen)$/i.test(f.name)), fnt = files.find(f => /\.(otf|ttf|woff)$/i.test(f.name));
   if (proj) {
-    try { await openProjectFile(proj); toast('Opened ' + proj.name); } catch (err) { toast(projectSays(err)); }
+    try { await openProjectFile(proj); toast('Opened ' + proj.name); } catch (err) { toast(projectSays(err, proj), 6000); }
     return;
   }
   if (fnt) {
@@ -422,7 +447,14 @@ async function mediaGather() {
 const MEDIA_LOST = new Set();           // (pictures that were missing before: said once)
 let mediaIds = (design = font.design) => [...new Set([...design.layers.filter(l => l.kind === 'media').map(l => l.media.id), ...(typeof f3dPlaneIds === 'function' ? f3dPlaneIds(design) : [])])];
 // (a JSON error, or any other that is not about the file, says only that it is not a project)
-const projectSays = err => (/^(That file|The file)/.test(err && err.message || '') ? err.message : 'That file is not a Typegen project');
+// file: which it was, so that a project cut short is not told it is none, and a picture is told where pictures go
+const projectSays = (err, file) => {
+  const m = err && err.message || '', n = file && file.name ? `“${file.name}”` : '';
+  if (/^The file/.test(m)) return n ? m.replace(/^The file/, n) : m;
+  if (n && /\.typegen(\.json)?$/i.test(file.name)) return `${n} is damaged or only part of it was saved, so it can’t be opened. File › Snapshots › Restore snapshot may have an earlier copy`;
+  if (n && mediaKindOf(file)) return `${n} is a picture or video, not a project: File › Import › Place image puts it in this one`;
+  return n ? `${n} is not a Typegen project` : 'That file is not a Typegen project';
+};
 // A project file opened: either form. Throws, with a message to show, when it is neither; what is open is not touched then
 async function openProjectFile(file) {
   const h = new Uint8Array(await file.slice(0, 4).arrayBuffer());

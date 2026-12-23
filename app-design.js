@@ -773,10 +773,38 @@ function drawItems(c, items, o) {
 }
 // the selected media layer's box and corner handles, in screen pixels
 const HANDLE = 4.5;
+// Four screen corners as handles sit on them. On a side shorter than HANDLE_ROOM px the handles would cover the layer and each
+// other: they step outwards there, so the thing itself stays in sight and can still be pressed and moved.
+const HANDLE_ROOM = 30;
+function cornerSpots(k) {
+  return k.map(([x, y], i) => {
+    let ox = 0, oy = 0;
+    for (const j of [(i + 1) % 4, (i + 3) % 4]) {
+      const dx = x - k[j][0], dy = y - k[j][1], d = Math.hypot(dx, dy);
+      if (d >= 1 && d < HANDLE_ROOM) { ox += dx / d * (HANDLE_ROOM - d) / 2; oy += dy / d * (HANDLE_ROOM - d) / 2; }      // (no side at all, a straight line: nothing to step away from)
+    }
+    return [x + ox, y + oy];
+  });
+}
+const midSpots = k => k.map((q, i) => [(q[0] + k[(i + 1) % 4][0]) / 2, (q[1] + k[(i + 1) % 4][1]) / 2]);
+const boxSpots = k => { const c = cornerSpots(k); return [...c, ...midSpots(c)]; };      // 0-3 the corners, 4-7 the sides (top, right, bottom, left)
+// the handle nearest to screen point p, or -1
+function spotAt(pts, p) {
+  let i = -1, best = HANDLE + 3;
+  pts.forEach(([x, y], j) => { const d = Math.max(Math.abs(p.sx - x), Math.abs(p.sy - y)); if (d < best || (i < 0 && d <= best)) { best = d; i = j; } });
+  return i;
+}
+// the cursor for pulling something along (dx, dy), whichever way its box is turned
+const pullCursor = (dx, dy) => ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'][((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) % 4) + 4) % 4];
+// the path in hand as a selection's outline: blue on a thin pale edge, so it shows on blue, dark and busy pictures alike
+function strokeSel(w = 1.5, color = '#0d99ff') {
+  ctx.lineWidth = w + 1.5; ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)'; ctx.stroke();
+  ctx.lineWidth = w; ctx.strokeStyle = color; ctx.stroke();
+}
 const mediaCorners = l => worldQuad(l).map(q => [view.x + q[0] * view.z, view.y + q[1] * view.z]);
 // a handle in the middle of each side (top, right, bottom, left): a text box's moves that side alone
 // (every box has them: a picture's stretches one way, and with Ctrl any side skews)
-const mediaSides = l => { const k = mediaCorners(l); return k.map((q, i) => [(q[0] + k[(i + 1) % 4][0]) / 2, (q[1] + k[(i + 1) % 4][1]) / 2]); };
+const mediaSpots = l => boxSpots(mediaCorners(l));
 // the round handle above the top edge: drag it to turn the layer (Shift: steps of 15 degrees)
 const ROT_REACH = 22;
 const rotHandle = l => { const b = boxOf(l), q = tfPoint(l, b.x + b.w / 2, b.y - ROT_REACH / view.z), t = tfPoint(l, b.x + b.w / 2, b.y); return { at: [view.x + q[0] * view.z, view.y + q[1] * view.z], from: [view.x + t[0] * view.z, view.y + t[1] * view.z] }; };
@@ -815,9 +843,8 @@ function drawSelection() {
   if (!l || !l.visible) return;
   if (typeof F3D !== 'undefined' && F3D && F3D.fit && F3D.id === l.id) return;      // (a 3D frame at full screen: no outline or size over its viewport)
   const k = mediaCorners(l);
-  ctx.strokeStyle = '#0d99ff'; ctx.lineWidth = 1.5;
   const ol = worldOutline(l).map(q => [view.x + q[0] * view.z, view.y + q[1] * view.z]);
-  ctx.beginPath(); ol.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.stroke();      // (a turned or warped box: its real outline)
+  ctx.beginPath(); ol.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); strokeSel();      // (a turned or warped box: its real outline)
   if (l.locked) return;
   const mode = tfModeOf(l), on = tfActive(l);
   if (mode === 'warp') { drawMeshGrid(l); return drawSelLabel(l, k, mode); }
@@ -827,11 +854,11 @@ function drawSelection() {
     ctx.beginPath(); ctx.moveTo(rh.from[0], rh.from[1]); ctx.lineTo(rh.at[0], rh.at[1]); ctx.stroke();
     ctx.beginPath(); ctx.arc(rh.at[0], rh.at[1], HANDLE + 0.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
-  if (boxHandles(l)) for (const [x, y] of [...k, ...mediaSides(l)]) { ctx.fillRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); ctx.strokeRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); }
+  if (boxHandles(l)) for (const [x, y] of mediaSpots(l)) { ctx.fillRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); ctx.strokeRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); }
   if (on) drawRotBadges(l);             // a turn icon out from a corner (app-transform.js)
   ctx.lineWidth = 1; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#0d99ff';
   if (l.kind === 'text' && textLayout(l).over) {      // text that does not fit its box: a red mark on the bottom-right corner
-    const [ox, oy] = k[2];
+    const [ox, oy] = mediaSpots(l)[2];
     ctx.save(); ctx.fillStyle = '#f24822'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
     ctx.fillRect(ox - HANDLE - 1, oy - HANDLE - 1, HANDLE * 2 + 2, HANDLE * 2 + 2);
     ctx.beginPath(); ctx.moveTo(ox - 3, oy); ctx.lineTo(ox + 3, oy); ctx.moveTo(ox, oy - 3); ctx.lineTo(ox, oy + 3); ctx.stroke();
@@ -855,9 +882,10 @@ function drawSelLabel(l, k, mode) {
   const w = Math.ceil(ctx.measureText(text).width) + 12, h = 18, ptr = drag && drag.k === 'media' && drag.id === l.id && drag.ptr;
   let x, y;
   if (ptr) { x = ptr[0] + 16; y = ptr[1] + 18; }      // (beside the pointer, below-right, clear of the cursor)
-  else { const ol = worldOutline(l).map(q => [view.x + q[0] * view.z, view.y + q[1] * view.z]), xs = ol.map(q => q[0]); x = (Math.min(...xs) + Math.max(...xs)) / 2 - w / 2; y = Math.max(...ol.map(q => q[1])) + 10; }
+  else { const ol = worldOutline(l).map(q => [view.x + q[0] * view.z, view.y + q[1] * view.z]), xs = ol.map(q => q[0]); x = (Math.min(...xs) + Math.max(...xs)) / 2 - w / 2; y = Math.max(...ol.map(q => q[1]), ...(boxHandles(l) ? mediaSpots(l).map(q => q[1]) : [])) + 10; if (l === shpTarget() && Math.max(...xs) - Math.min(...xs) < 120) y += 18; }      // (under the handles that stepped off a small one, and a small shape's Tail)
   const lo = ui.rulers ? RULER + 4 : 4;
   x = Math.round(clamp(x, lo, Math.max(lo, cw - w - 4))); y = Math.round(clamp(y, lo, Math.max(lo, chh - h - 4)));
+  if (ptr && drag.corner < 0 && !drag.turn && !drag.mesh && cueOn()) return ctx.restore();      // (only moved: how far is what counts, the chip at the pointer says it: app-cues.js)
   drawSelLabel.at = [x, y, w, text];      // (where it went: the tflabel UI scene reads it)
   // at rest: the size field takes its place (type the size, presets in its corner), the turn / slant / mode after it
   if (!ptr && sizePillPlace(l, x + w / 2, y, parts.slice(1).filter(Boolean).join('  ·  '))) { ctx.restore(); return; }
@@ -999,11 +1027,7 @@ function mediaAt(p) {                   // the top visible picture or text box w
 }
 function cornerAt(p, l) {
   if (!l || l.locked || !l.visible || !boxHandles(l)) return -1;      // (handles only in a transform, Ctrl T, or on a text box's frame while typed in / Text tool)
-  const on = ([x, y]) => Math.abs(p.sx - x) <= HANDLE + 3 && Math.abs(p.sy - y) <= HANDLE + 3;
-  const c = mediaCorners(l).findIndex(on);
-  if (c >= 0) return c;
-  const s = mediaSides(l).findIndex(on);      // 4 top, 5 right, 6 bottom, 7 left: a text box's sides
-  return s >= 0 ? s + 4 : -1;
+  return spotAt(mediaSpots(l), p);      // 0-3 the corners; 4 top, 5 right, 6 bottom, 7 left: the sides
 }
 function designCursor(p) {
   const s = selMedia(), mode = tfModeOf(s);
@@ -1011,8 +1035,7 @@ function designCursor(p) {
   if (rotAt(p, s) || cornerRotAt(p, s) || (mode === 'rotate' && s && !s.locked && (cornerAt(p, s) >= 0 || inOutline(s, p.x, p.y)))) return cur('rotate');
   const c = cornerAt(p, s);
   if (c >= 0 && (mode === 'skew' || mode === 'distort' || mode === 'persp')) return 'crosshair';
-  if (c >= 4) return c % 2 ? 'ew-resize' : 'ns-resize';
-  if (c >= 0) return c % 2 ? 'nesw-resize' : 'nwse-resize';
+  if (c >= 0) { const k = mediaSpots(s), o = c < 4 ? (c + 2) % 4 : 4 + (c - 2) % 4; return pullCursor(k[c][0] - k[o][0], k[c][1] - k[o][1]); }      // (the way it is pulled, however the box is turned)
   const l = moveStack(p)[0] || (s && s.visible && !s.locked && inOutline(s, p.x, p.y) ? s : null);      // (by its pixels: app-pick.js)
   return l ? 'move' : 'default';
 }
@@ -1043,6 +1066,10 @@ function mediaDown(p, e) {
   const skew = c >= 0 && (m === 'skew' || (m === 'free' && ctrl && c >= 4));
   drag = { k: 'media', id: l.id, corner: c, typing, at: [p.x, p.y], r0: { ...boxOf(l), size: l.size, bw: l.bw, bh: l.bh, units: textUnits(l), rot: l.rot || 0, skx: l.skx || 0, sky: l.sky || 0, c: tfCentre(l), warp: warpOf(l) ? l.warp.slice() : null, mesh: meshOf(l) ? l.mesh.slice() : null, bb: quadBounds(l) }, snap: snapTargets(l.id), guides: [],
     distort, skew, w0: (warpOf(l) || [0, 0, 0, 0, 0, 0, 0, 0]).slice() };
+  if (c >= 0) {                         // (where on the handle it was pressed: the edge does not hop to the pointer at the first move)
+    const b = boxOf(l), q = tfBack(l, p.x, p.y);
+    drag.grab = [(c === 0 || c === 3 || c === 7 ? b.x : b.x + b.w) - q[0], (c < 2 || c === 4 ? b.y : b.y + b.h) - q[1]];
+  }
   draw();
   return true;
 }
@@ -1083,7 +1110,7 @@ function mediaDragMove(p, e) {
       if (sy) { l.y += sy.d; drag.guides.push({ y: sy.t, why: ownY[sy.edge] + ' → ' + sy.why }); }
     }
   } else {                              // the opposite corner stays put; the dragged one snaps
-    let [px, py] = tfBack(l, p.x, p.y, r.c);      // (a turned box is resized in its own upright frame)
+    let [px, py] = tfBack(l, p.x, p.y, r.c).map((v, i) => v + drag.grab[i]);      // (a turned box is resized in its own upright frame)
     // ...and afterwards slid so the corner that stays put is still where it was on the canvas (its centre moved)
     const keepAnchor = (ax, ay) => { if (!tfOn(l)) return; const was = tfPoint(l, ax, ay, r.c), now = tfPoint(l, ax, ay); l.x += was[0] - now[0]; l.y += was[1] - now[1]; };
     const side = drag.corner >= 4 ? drag.corner : 0;      // (a side handle: 4 top, 5 right, 6 bottom, 7 left)
@@ -1128,6 +1155,8 @@ function mediaDragMove(p, e) {
     if (l.kind === 'text') scaleText(l, r, w / r.w); else { l.w = w; l.h = h; }      // (point text: its size, and the spacing measured in units with it)
     if (r.warp) l.warp = r.warp.map((v, i) => Math.round(v * (i % 2 ? h / r.h : w / r.w) * 1000) / 1000);      // (a distorted shape keeps its shape as it is resized)
     anchorAt();
+    // (in proportion only one way can be met: a line for the other said it was on an edge it had not reached)
+    if (drag.guides.length) { const b = boxOf(l), on = (v, a, c) => Math.min(Math.abs(v - a), Math.abs(v - c)) * view.z < 0.5; drag.guides = drag.guides.filter(g => (g.x !== undefined ? on(g.x, b.x, b.x + b.w) : on(g.y, b.y, b.y + b.h))); }
   }
   drawSoon();
 }
@@ -1398,7 +1427,7 @@ function designMenu(e) {
     { icons: [
       { svg: cmSvg('copy'), label: `Copy ${many}`, kbd: 'Ctrl C', run: copyAny },
       { svg: cmSvg('paste'), label: 'Paste', kbd: 'Ctrl V', run: pasteMenu },
-      { svg: cmSvg('fit'), label: 'Zoom to drawing', kbd: 'Shift 2', run: zoomToInk },
+      { svg: cmSvg('fit'), label: zoomInkName(), kbd: 'Shift 2', run: zoomToInk },
     ] },
     ...layerMenuItems(true).filter(it => it.label !== 'Copy'),
     'sep',
@@ -1416,7 +1445,7 @@ function designMenu(e) {
       { svg: cmSvg('paste'), label: 'Paste', kbd: 'Ctrl V', run: pasteMenu },
       boxOk && { svg: cmSvg('flipH'), label: 'Flip horizontally', run: flip('flipX') },
       boxOk && { svg: cmSvg('flipV'), label: 'Flip vertically', run: flip('flipY') },
-      { svg: cmSvg('fit'), label: 'Zoom to drawing', kbd: 'Shift 2', disabled: empty, run: zoomToInk },
+      { svg: cmSvg('fit'), label: zoomInkName(), kbd: 'Shift 2', disabled: empty, run: zoomToInk },
       l ? { svg: cmSvg('trash'), label: `Delete “${l.name}”`, danger: true, run: () => deleteLayer(l.id) }
         : bd ? { svg: cmSvg('trash'), label: `Delete “${bd.name}”`, danger: true, run: () => deleteBoard(bd.id) }
         : { svg: cmSvg('trash'), label: `Delete “${ink.name}”`, kbd: 'Del', danger: true, run: () => deleteLayer(ink.id) },

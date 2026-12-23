@@ -273,6 +273,7 @@ function openPrefs(page = 'locks') {
   closePop();
   $$('#prefsDlg .pf-nav button').forEach(b => b.classList.toggle('on', b.dataset.page === page));
   $$('#prefsDlg .pf-page').forEach(p => { p.hidden = p.dataset.page !== page; });
+  $('#pfCount').style.visibility = page === 'locks' ? '' : 'hidden';      // (how many brushes are locked: said on that page, not under Skins or Colour)
   if (!d.open) d.showModal();
   $('#prefsDlg .pf-nav button.on')?.focus();      // (the page asked for, not the first in the list)
   if (page === 'skins') skinsSync();

@@ -260,8 +260,9 @@ function openLayoutDlg(b) {
     return L;
   };
   layoutDlg.querySelector('#lgTitle').textContent = `Layout grid: ${b.name}`;
-  $l('lgPreset').value = '';
-  show(b.layout);
+  // (none yet: 12 columns to start from; one column with nothing round it was a grid nobody could see)
+  $l('lgPreset').value = was ? '' : 'cols12';
+  show(was || TGLayout.PRESETS.cols12(b.w, b.h, px));
   $l('lgRemove').disabled = !was;
   const live = () => { b.layout = read(); if (ui.showGuides === false) ui.showGuides = true; draw(); };
   layoutDlg.oninput = e => { if (e.target.id === 'lgPreset') { if (!e.target.value) return; show(TGLayout.PRESETS[e.target.value](b.w, b.h, px)); } else $l('lgPreset').value = ''; live(); };
@@ -430,7 +431,7 @@ function drawSnapLabels(list) {
   ctx.save();
   ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.textBaseline = 'middle';
   const w = Math.max(...rows.map(t => ctx.measureText(t).width)) + 10, h = rows.length * 15 + 4;
-  let x = mouseAt[0] + 14, y = mouseAt[1] + 16;
+  let x = mouseAt[0] + 14, y = mouseAt[1] + 48;      // (under the chip and the size pill, which ride there: it lay behind them)
   if (x + w > cw - 4) x = mouseAt[0] - 14 - w;
   if (y + h > chh - 4) y = mouseAt[1] - 16 - h;
   ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect(x, y, w, h);
@@ -449,7 +450,7 @@ function guideMenuItems() {
     ...SNAP_KINDS.map(([k, name]) => ({ label: 'Snap to ' + name.toLowerCase(), fold: 'Snap', checked: ui.snap !== false && ui.snapTo[k], disabled: ui.snap === false, run: () => setDesignUI({ snapTo: { ...ui.snapTo, [k]: !ui.snapTo[k] } }) })),
     { label: 'Snap labels', fold: 'Snap', checked: ui.snapTo.labels !== false, disabled: ui.snap === false, run: () => setDesignUI({ snapTo: { ...ui.snapTo, labels: !ui.snapTo.labels } }) },
     { label: 'New guide…', fold: 'Guides', run: () => promptGuide(null) },
-    { label: 'Layout grid…', fold: 'Guides', disabled: !(font.design.boards || []).length, run: () => openLayoutDlg() },
+    { label: 'Layout grid…', fold: 'Guides', disabled: !(font.design.boards || []).length, why: 'An artboard has one: make one first (Shift V)', run: () => openLayoutDlg() },
     { label: 'Clear guides', fold: 'Guides', disabled: !guideList().length, run: clearGuides },
   ];
 }

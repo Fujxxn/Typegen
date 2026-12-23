@@ -47,7 +47,7 @@ const r3IsHdri = f => /\.(hdr|exr)$/i.test(f.name);
 function r3DropHdri(files, at) {
   const f = files.find(r3IsHdri);
   let l = F3D ? f3dLayer() : null;
-  if (!l && at && designing()) l = font.design.layers.slice().reverse().find(x => x.kind === 'frame3d' && x.visible !== false && at.x >= x.x && at.x <= x.x + x.w && at.y >= x.y && at.y <= x.y + x.h);
+  if (!l && at && designing()) l = font.design.layers.slice().reverse().find(x => x.kind === 'frame3d' && x.visible !== false && at[0] >= x.x && at[0] <= x.x + x.w && at[1] >= x.y && at[1] <= x.y + x.h);
   if (!l) return false;
   if (!l.scene.world) l.scene.world = TGRender.cleanWorld(null);
   r3SetHdri(l.scene.world, f, () => { if (l.scene.look !== 'rendered') l.scene.look = 'rendered'; f3dCache.clear(); f3dChanged(); renderProps(); });

@@ -74,7 +74,7 @@ const CMD_WORDS = [
   [/^Select: Select and mask/, 'refine edge, hair'], [/^Select: Colour range/, 'color range, by colour, similar colour'],
   [/^View: Show grid/, 'gridlines, hide grid, squares, lines on the background'], [/^View: Show rulers/, 'measure, units'],
   [/^View: Snap/, 'smart guides, magnet, stick'], [/^View: New guide/, 'margin, line'], [/^View: Layout grid/, 'columns, margins, baseline'],
-  [/^View: Zoom to (fit|drawing)/, 'fit to screen, see everything, centre view, find my drawing, lost, show all'], [/^View: Zoom to 100/, 'actual size, real size'],
+  [/^View: Zoom to (fit|drawing|selection)/, 'zoom to selection, fit to screen, see everything, centre view, find my drawing, lost, show all'], [/^View: Zoom to 100/, 'actual size, real size'],
   [/^View: Hide interface/, 'hide panels, distraction free, zen, preview, presentation'], [/^View: Full screen/, 'presentation, bigger window'],
   [/^File: Place in design/, 'use in a poster, put 3d in my design, send to design, insert, copy to design'],
   [/^View: Proof/, 'proof colors, cmyk preview, soft proof'],

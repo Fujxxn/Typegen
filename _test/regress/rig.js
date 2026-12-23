@@ -1924,6 +1924,49 @@
         const vb = $('#visBar').getBoundingClientRect(), oc = $('#p-layers').getBoundingClientRect(); need(vb.top >= TOP_H && vb.right <= oc.left + 1, 'the crop bar covers the menus or the windows: ' + [vb.top, TOP_H, vb.right, oc.left]);
         rtEnd(); }
       res.ok = true; done();
+    } else if (scene === 'layersui') {
+      // the Layers window with artboards and groups: artboards fold, take a name and what is dropped on them; eyes and locks in one stroke; undo leaves folds and the list's place
+      T.setMode('design'); await wait(200); font.design = newDesign(); designSel = null; hist.length = 0; if (!layout.layers.open) T.togglePanel('layers', true);
+      const D = font.design, S = (id, x, y, group) => D.layers.push({ id, kind: 'shape', name: id, visible: true, locked: false, opacity: 1, x, y, w: 2, h: 2, color: '#336699', shape: TGLiveShape.clean({ n: 4 }), ...(group ? { group } : {}) });
+      D.boards = [{ id: 'B1', name: 'One', x: 0, y: 0, w: 10, h: 10 }, { id: 'B2', name: 'Two', x: 20, y: 0, w: 10, h: 10 }]; D.groups = [{ id: 'G1', name: 'Grp', visible: true, opacity: 1, open: true }];
+      S('a', 1, 1); S('b', 4, 1); S('g1', 1, 5, 'G1'); S('g2', 4, 5, 'G1'); S('c', 22, 2); T.selectLayer('a'); renderLayers(); await wait(40);
+      const L = id => T.design.layers.find(l => l.id === id), row = id => lyList.querySelector(`[data-id="${id}"], [data-group="${id}"], [data-board="${id}"]`), mid = (e, k = 0.5) => { const r = e.getBoundingClientRect(); return { clientX: r.left + r.width / 2, clientY: r.top + r.height * k }; };
+      const drop = (what, el, k) => { const dt = new DataTransfer(); dt.setData('text/x-typegen-layer', what); for (const t of ['dragover', 'drop']) el.dispatchEvent(new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: dt, ...mid(el, k) })); };
+      const order = () => T.design.layers.filter(l => l.kind === 'shape').map(l => l.id).join(), undo = async () => { T.undo(); await wait(200); };
+      // narrow: no opacity box under the pointer in the middle of a row, which took the drag
+      docks.right.w = 200; applyPanels(); await wait(30); need(getComputedStyle(row('a').querySelector('.ly-op')).display === 'none', 'a narrow row shows its opacity box');
+      need(!/undefined/.test(row('a').querySelector('.ly-qclip').innerHTML), 'the clip button of a row has no picture');
+      // an artboard folds; undo leaves it folded; the selected layer's place is still told
+      row('B1').querySelector('.ly-fold').click(); need(!row('a') && !row('G1') && row('c') && row('B1').classList.contains('holds'), 'folding an artboard');
+      L('c').x = 23; T.checkpoint(); L('c').x = 24; await undo(); need(L('c').x === 23 && !row('a') && T.design.boards[0].folded, 'undo unfolded the artboard'); need(deserialize(serialize()).design.boards[0].folded, 'the fold is not saved');
+      // dropped on another artboard: at the same place on it, one undo step
+      drop('c', row('B1')); need(L('c').board === 'B1' && L('c').x === 3 && L('c').y === 2 && order() === 'a,b,g1,g2,c', 'dropped on an artboard: ' + JSON.stringify([L('c').board, L('c').x, order()]));
+      await undo(); need(L('c').board === 'B2' && L('c').x === 23, 'undo of a drop on an artboard'); boardFold(T.design.boards[0], false);
+      drop('group:G1', row('c'), 0.2); need(L('g1').board === 'B2' && L('g1').x === 21 && L('g2').x === 24 && order() === 'a,b,c,g1,g2', 'a group dropped among another artboard\'s layers: ' + order()); await undo();
+      drop('g1', lyList); need(!L('g1').group && order() === 'g1,a,b,g2,c', 'dropped under the last row: ' + order()); await undo();
+      // eyes and locks in one stroke, over layers and groups
+      const sweep = async (cls, ids) => { const at = id => mid(row(id)); row(ids[0]).querySelector(cls).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, ...at(ids[0]) })); for (const id of ids.slice(1)) window.dispatchEvent(new PointerEvent('pointermove', at(id))); window.dispatchEvent(new PointerEvent('pointerup', {})); await wait(20); };
+      T.togglePanel('props', false); T.togglePanel('colours', false); await wait(60);      // (room for all rows)
+      // a long list gets a field to find a layer: in folded groups and artboards too, a text by its words
+      need($('.ly-find').hidden, 'Find a layer shows over a short list'); { const n0 = D.layers.length, was = T.design.layers.slice(), f = $('.ly-find'), type = q => { f.value = q; f.dispatchEvent(new Event('input')); }, ids = () => [...lyList.querySelectorAll('.ly-row')].map(r => r.dataset.id).join();
+        for (let i = 0; i < 14; i++) T.design.layers.push({ ...JSON.parse(JSON.stringify(L('a'))), id: 'x' + i, name: 'Extra ' + i }); T.design.groups[0].open = false; renderLayers(); need(!f.hidden && !row('g1'), 'no field over a long list');
+        type('G1'); need(ids() === 'g1' && row('B1'), 'found: ' + ids()); type('grp'); need(!ids() && row('G1'), 'a group is not found by its name'); type('zzz'); need(lyList.querySelector('.ly-none'), 'nothing found, nothing said'); type(''); need(ids().includes('x13') && !row('g1'), 'the list did not come back');
+        T.design.layers.splice(0, 99, ...was); T.design.groups[0].open = true; T.selectLayer('a'); renderLayers(); need(f.hidden, 'the field stays'); }
+      const h0 = hist.length; await sweep('.ly-lock', ['G1', 'b', 'a']); need(['a', 'b', 'g1', 'g2'].every(id => L(id).locked) && !L('c').locked && hist.length === h0 + 1, 'locks in one stroke'); await sweep('.ly-lock', ['a']); need(!L('a').locked && L('b').locked, 'one lock');
+      await sweep('.ly-eye', ['a', 'b', 'G1']); need(['a', 'b', 'g1', 'g2'].every(id => !L(id).visible) && !T.design.groups[0].visible, 'eyes in one stroke'); T.togglePanel('props', true); await wait(100);
+      // a light layer stands on a dark plate in its thumbnail, a dark one on the white
+      { const corner = id => [...row(id).querySelector('.ly-thumb').getContext('2d').getImageData(0, 0, 1, 1).data]; L('a').color = '#fbf3df'; L('b').color = '#223344'; renderLayers(); for (const id of ['a', 'b']) { const c = row(id).querySelector('.ly-thumb'); if (c._paint) c._paint(); } need(corner('a')[3] === 255 && corner('a')[0] < 120 && corner('b')[3] === 0, 'a light layer has a blank thumbnail: ' + [corner('a'), corner('b')]); }
+      // an artboard selected: Properties does not fold away under the pointer; F2 names it
+      const y0 = $('#p-layers').getBoundingClientRect().top; row('B2').click(); await wait(200); need(Math.abs($('#p-layers').getBoundingClientRect().top - y0) < 2, 'Layers jumped as an artboard was selected');
+      renameSel(); const f = lyList.querySelector('.ly-frame .ly-rename'); need(f && f.value === 'Two', 'F2 does not name the artboard'); f.value = 'Story'; f.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); need(T.design.boards[1].name === 'Story', 'the artboard name');
+      // a setting's name pressed twice: back to what it starts as; its value pressed twice: typed
+      T.selectLayer('c'); { const l = L('c'), dbl = (el, k) => { const r = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: r.left + r.width * k, clientY: r.top + 5 })); };
+        stkMake(l).push(stkNew('dropShadow', l)); const s = stkOf(l)[0], d0 = s.distance; s.distance = 3; s.blend = 'screen'; stkChanged(); stkShow(l, 0); await wait(40);
+        const r = $$('.stk-pop-body .ly-prow').find(e => e.querySelector('.ly-ico')?.dataset.label === 'Distance'); dbl(r.querySelector('.ly-ico'), 0.2); need(s.distance === d0 && s.blend === 'screen' && !$('.scrub-edit'), 'a modifier\'s setting did not go back: ' + s.distance);
+        stkClose(); l.opacity = 0.4; renderLayers(); const op = $('.ly-top .vfield'); dbl(op.querySelector('input'), 0.98); need($('.scrub-edit'), 'a value pressed twice is not typed'); $('.scrub-edit').blur(); }
+      selectBoard('B2'); renderLayers();
+      { const i = $('#lyProps .vfield[data-name="X position"] input'); i.value = 660; fire(i, 'input'); fire(i, 'change'); need(T.design.boards[1].x === 22 && L('c').x === 25, 'an artboard\'s X takes what is on it along'); }
+      res.ok = true;
     } else if (scene === 'multisel') {
       // several layers selected (app-multisel.js): Ctrl / Shift + click and a dragged box in the Layers window and on the
       // canvas, then moved together, duplicated and deleted, each one undo step
@@ -2456,9 +2499,9 @@
       need(got.some(x => x.type === 'image/webp' && x.size > 0), 'essentials: no WebP download: ' + $('#toast').textContent);
       const before = T.hist.length;
       essHistoryMenu(100, 100); await wait(50);
-      const items = $$('#pop button .ml').map(e => e.textContent);
-      need(items.includes('Undo 2 steps'), 'essentials: history list is ' + JSON.stringify(items.slice(0, 5)));
-      click([...$$('#pop button')].find(b => b.textContent.includes('Undo 2 steps'))); await wait(100);
+      const items = $$('#pop button kbd').map(e => e.textContent);
+      need(items.includes('undo 2'), 'essentials: history list is ' + JSON.stringify(items.slice(0, 5)));
+      click([...$$('#pop button')].find(b => b.textContent.endsWith('undo 2'))); await wait(100);
       need(T.hist.length === before - 2, 'essentials: history jump went from ' + before + ' to ' + T.hist.length);
       window.download = dl; window.prompt = P;
       res.ok = true;
@@ -4382,6 +4425,53 @@
       const B3 = rotBadges(l3)[1];
       hover(cr.left + B3[0], cr.top + B3[1]); await wait(400);      // (the screenshot: the icon lit, its card up)
       res.backdrop = getComputedStyle(card()).backdropFilter; res.ok = true;
+      done();
+    } else if (scene === 'canvasfeel') {
+      // how the canvas answers: handles on small layers, edges that do not hop to the pointer, thin bars, cursors of turned boxes
+      const need = (ok, msg) => { if (!ok) throw new Error('canvasfeel: ' + msg); };
+      T.view.user = true; await wait(200);
+      const cv = $('#cv'), cr = cv.getBoundingClientRect(), O = [T.view.x, T.view.y], P = (x, y) => [cr.left + O[0] + x, cr.top + O[1] + y];      // (px from the origin, at 100 %)
+      const pe = (t, [x, y], o = {}) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 4, pointerType: 'mouse', ...o }));
+      const pull = async (a, b) => { pe('pointerdown', a); pe('pointermove', [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); pe('pointermove', b); pe('pointerup', b); await wait(60); };
+      const size = l => [l.w, l.h].map(v => Math.round(v * 30));
+      T.setTool('shapes'); await pull(P(-150, 0), P(50, 4));
+      const bar = selMedia(); need(bar && size(bar).join() === '200,4', 'a thin bar did not stay one: ' + (bar && size(bar)));
+      T.setTool('vrect'); await pull(P(-150, 40), P(50, 42)); need(size(selMedia()).join() === '200,2', 'a thin rectangle: ' + size(selMedia()));
+      T.setTool('shapes'); await pull(P(0, 100), P(12, 112));
+      const dot = selMedia(); T.setTool('move'); need(size(dot).join() === '12,12', 'the small one: ' + size(dot));
+      need(shpShown(dot).join() === 'tail,sides', 'handles cover a small shape: ' + shpShown(dot));
+      await pull(P(6, 106), P(36, 106)); need(Math.round(dot.x * 30) === 30 && !dot.shape.hole, 'a small shape cannot be moved by its middle');
+      await ctrlT();
+      const S = mediaSpots(dot); need(S.every((a, i) => S.every((b, j) => i === j || Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) > 9)), 'handles lie over each other: ' + JSON.stringify(S));
+      need(cornerAt(gpos({ clientX: P(36, 106)[0], clientY: P(36, 106)[1] }), dot) < 0, 'the middle of a small layer is a handle');
+      T.view.z = 60; T.view.x = O[0]; T.view.y = O[1]; T.refresh();
+      { const q = mediaSpots(dot)[2], at = [cr.left + q[0] + 3, cr.top + q[1] + 3], w0 = size(dot); pe('pointerdown', at); pe('pointermove', [at[0] + 1, at[1] + 1]); await wait(40); const w1 = size(dot); pe('pointerup', [at[0] + 1, at[1] + 1]); need(Math.abs(w1[0] - w0[0]) <= 1, 'the corner hops to the pointer: ' + w0 + ' -> ' + w1); }
+      dot.rot = 45; dot.w = dot.h = 4; T.refresh();
+      { const q = mediaSpots(dot)[4]; need(designCursor(gpos({ clientX: cr.left + q[0], clientY: cr.top + q[1] })) === 'nesw-resize', 'the top side of a box turned 45 degrees is pulled up and right'); }
+      // the canvas scrolls while a layer is held at its edge, stops when it comes back, and one undo step takes it all back
+      { delete dot.rot; dot.x = dot.y = 0; dot.w = dot.h = 2; T.view.z = 30; T.view.x = O[0]; T.view.y = O[1]; T.setTool('move'); T.selectLayer(dot.id); tfEnd(false); T.refresh(); const h0 = T.hist.length, s = insets(), right = cr.left + cr.width - s.r + 10, on = P(8, 50);
+        pe('pointerdown', on); pe('pointermove', [on[0] + 60, on[1]]); pe('pointermove', [right, on[1]]); for (let i = 0; i < 160 && T.view.x > O[0] - 40; i++) await wait(25); need(T.view.x <= O[0] - 40, 'the canvas does not scroll at its edge: ' + JSON.stringify([T.view.x, O[0], drag && drag.k, edge, right, performance.now()])); const x = T.view.x; await wait(60);
+        need(Math.abs(dot.x * T.view.z + T.view.x - (right - cr.left - 8)) < 8, 'the layer does not stay in hand: ' + (dot.x * T.view.z + T.view.x)); pe('pointermove', [on[0] + 60, on[1]]); await wait(80); const x2 = T.view.x; await wait(200); need(T.view.x === x2 && x2 <= x, 'it scrolls on away from the edge');
+        const l0 = dot.x; cv.dispatchEvent(new WheelEvent('wheel', { deltaY: 0, deltaX: 60, bubbles: true, cancelable: true })); await wait(40); need(Math.abs(dot.x - l0 - 2) < 0.4, 'the wheel leaves the layer in hand behind: ' + (dot.x - l0)); pe('pointerup', [on[0] + 60, on[1]]); await wait(40); need(T.hist.length === h0 + 1, 'steps: ' + (T.hist.length - h0)); }
+      // carried over a line: what it met is written clear of the chip, its handles are away and its row is lit from the press on;
+      // resized in proportion: only the line it really met is drawn
+      { const o = newVecLayer('rect', { x: 10, y: -5, w: 4, h: 3 }), on = P(8, 50); o.name = 'Other'; Object.assign(dot, { x: 0, y: 0, w: 2, h: 2 }); T.view.x = O[0]; T.view.y = O[1]; T.selectLayer(o.id); T.refresh(); await wait(200); pe('pointerdown', on); pe('pointermove', [on[0] + 30, on[1] + 30]); res.row = [layout.layers.open, drag && drag.k, currentLayer().name, dot.id];
+        await until(() => { const row = $('#p-layers .ly-row.on'); return row && row.dataset.id === dot.id; }, 3000, 'the row of the layer in hand is not lit during the drag: ' + JSON.stringify(res.row)); pe('pointerup', on); await wait(60);
+        Object.assign(dot, { x: 0, y: 0, w: 2, h: 1 }); T.selectLayer(dot.id); T.view.x = O[0]; T.view.y = O[1]; T.refresh(); await ctrlT(); T.design.guides = [{ id: 'gA', axis: 'x', at: 4 }, { id: 'gB', axis: 'y', at: 1.6 }];
+        const c = mediaSpots(dot)[2], at = [cr.left + c[0], cr.top + c[1]]; pe('pointerdown', at); pe('pointermove', [at[0] + 40, at[1] + 10]); pe('pointermove', [at[0] + 59, at[1] + 17]); need(Math.abs(dot.w - 4) < 1e-6 && drag.guides.length === 1 && drag.guides[0].x === 4, 'a line it does not touch is drawn: ' + JSON.stringify([dot.w, dot.h, drag.guides])); pe('pointerup', at); T.design.guides = []; tfEnd(false); }
+      // Shift 2: what is selected fills the view, else the whole drawing; Ctrl + scroll beside the canvas never zooms the page
+      { const wide = () => { const s = insets(); return Math.min((cr.width - s.l - s.r - 120) / dot.w, (cr.height - s.t - s.b - 120) / dot.h); }; T.selectLayer(dot.id); zoomToInk(); need(Math.abs(T.view.z / wide() - 1) < 0.02 && zoomInkName() === 'Zoom to selection', 'Shift 2 with a layer selected: ' + [T.view.z, wide()]);
+        designSel = null; zoomToInk(); need(T.view.z < wide() * 0.9 && zoomInkName() === 'Zoom to drawing', 'Shift 2 with nothing selected'); const wh = el => { const e = new WheelEvent('wheel', { deltaY: -100, ctrlKey: true, bubbles: true, cancelable: true }); el.dispatchEvent(e); return e.defaultPrevented; };
+        const z = T.view.z; need(wh($('#p-layers')) && T.view.z === z, 'Ctrl + scroll over a window'); need(wh($('#toolbar')) && T.view.z > z, 'Ctrl + scroll over the tools does not zoom the canvas'); T.view.z = 30; T.view.x = O[0]; T.view.y = O[1]; T.refresh(); }
+      // a message: over the middle of the canvas, up long enough to be read, out of the way of the pointer
+      { toast('x'.repeat(100), 100); const t = $('#toast'), b = t.getBoundingClientRect(), s = insets(), mid = cr.left + (s.l + cr.width - s.r) / 2; need(Math.abs((b.left + b.right) / 2 - mid) < 8, 'the message is not over the middle of the canvas');
+        const go = (x, y) => dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y })); go(b.left + 9, b.top + 9); need(t.classList.contains('away'), 'the message stays under the pointer'); go(b.left, b.bottom + 90); need(!t.classList.contains('away'), 'the message does not come back'); await wait(400); need(!t.hidden, 'a long message went before it could be read'); }
+      // files held over the window: where they land, and nothing left behind by a drop something else took
+      { const dt = new DataTransfer(); dt.items.add(new File(['x'], 'a.png', { type: 'image/png' })); const at = P(50, 50), ev = (type, [x, y], el = cv) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, dataTransfer: dt }));
+        ev('dragenter', at); ev('dragover', at); need(!dropMark.hidden && dropMark.classList.contains('here') && /Drop to place/.test(dropMark.textContent), 'no mark where the file lands: ' + dropMark.textContent);
+        ev('dragover', [innerWidth - 40, 300], document.body); need(!dropMark.classList.contains('here') && /middle/.test(dropMark.textContent), 'over a window: ' + dropMark.textContent);
+        const eat = e => { e.preventDefault(); e.stopPropagation(); }; cv.addEventListener('drop', eat); ev('drop', at); cv.removeEventListener('drop', eat); need(dropMark.hidden && !document.body.classList.contains('dropping'), 'the drop mark stays after the drop'); }
+      res.ok = true;
       done();
     } else if (scene === 'tflabel') {
       // the size / angle pill (drawSelLabel): under the outline at rest; while turning it rides beside the pointer (same offset at
@@ -6471,12 +6561,12 @@
       res.size = m.size; res.cells = m.cells.size; res.threads = m.threads.map(t => ({ label: [t.code, t.name].filter(Boolean).join(' · ') || t.color, stitches: t.stitches }));
       // the menus offer it
       const labels = rows => rows.filter(Boolean).map(r => r.label || '');
-      need(labels(tzChartRows(L(), 'Export ')).join() === 'Export Stitch chart PDF…,Export Stitch chart PNG', 'layer rows: ' + labels(tzChartRows(L(), 'Export ')));
+      need(labels(tzChartRows(L(), 'Export ')).join() === 'Export stitch chart PDF…,Export stitch chart PNG', 'layer rows: ' + labels(tzChartRows(L(), 'Export ')));
       layerMenu(300, 300); await wait(20);
-      need([...$('#pop').querySelectorAll('button')].some(b => /Stitch chart PDF/.test(b.textContent)), 'no Stitch chart row in the layer menu'); closePop && closePop();
-      need(labels(modeHook('exportItems')).some(l => /^Stitch chart PDF/.test(l)) && labels(modeHook('fileExports')).some(l => /^Export Stitch chart PNG/.test(l)), 'the Export menus have no Stitch chart rows');
+      need([...$('#pop').querySelectorAll('button')].some(b => /stitch chart PDF/i.test(b.textContent)), 'no Stitch chart row in the layer menu'); closePop && closePop();
+      need(labels(modeHook('exportItems')).some(l => /^Stitch chart PDF/.test(l)) && labels(modeHook('fileExports')).some(l => /^Export stitch chart PNG/.test(l)), 'the Export menus have no Stitch chart rows');
       designMenu({ clientX: 300, clientY: 300, preventDefault() {} }); await wait(20);
-      need([...$('#pop').querySelectorAll('button')].some(b => /Stitch chart PDF/.test(b.textContent)), 'no Stitch chart row in the canvas menu'); closePop && closePop();
+      need([...$('#pop').querySelectorAll('button')].some(b => /stitch chart PDF/i.test(b.textContent)), 'no Stitch chart row in the canvas menu'); closePop && closePop();
       // the PDF and the PNG
       const got = [], dl = window.download;
       window.download = (d, n, ty) => { got.push([d, n, ty]); return Promise.resolve('completed'); };
@@ -6850,7 +6940,7 @@
       need(tzLookOf(L()).look === 'chart' && !L().tzLook, 'a new layer is not on Chart');
       selectLayer('Lt'); T.refresh();
       const h0 = T.hist.length;
-      await row('Stitched');
+      await row('Look: stitched');
       need(L().tzLook && L().tzLook.look === 'stitched' && T.hist.length === h0 + 1, 'Stitched: ' + JSON.stringify(L().tzLook) + ' steps ' + (T.hist.length - h0));
       T.undo(); await wait(20); need(!L().tzLook, 'undo did not put Chart back');
       redo(); await wait(20); need(L().tzLook && L().tzLook.look === 'stitched', 'redo');
@@ -6875,7 +6965,7 @@
       const dup = T.font.design.layers.find(l => l.id !== 'Lt' && tzOn(l));
       need(dup && dup.tzLook && dup.tzLook.look === 'stitched' && dup.tzLook !== L().tzLook, 'duplicate lost it');
       // Chart puts it back
-      selectLayer('Lt'); await row('Chart');
+      selectLayer('Lt'); await row('Look: chart');
       need(!L().tzLook || L().tzLook.look !== 'stitched', 'Chart did not put it back');
       // ---- the stitched paint (tzStitchPaint): a small piece Ls (single stitches in a checker, a half stitch, another
       // brush's stroke beside it) and a 200 x 200 fill Lb in two threads; runs on a real clock (ui.js LIVE)
@@ -7587,7 +7677,7 @@
       // an HDRI dropped on the frame: kept, saved with the project
       const bytes = n => new Promise((ok, no) => { const x = new XMLHttpRequest(); x.open('GET', '_test/regress/fixtures/hdr/' + n); x.responseType = 'arraybuffer'; x.onload = () => ok(new Uint8Array(x.response)); x.onerror = no; x.send(); });
       const exr = await bytes('zip.exr');
-      need(r3DropHdri([new File([exr], 'zip.exr')], { x: 20, y: 20 }), 'the drop was not taken');
+      need(r3DropHdri([new File([exr], 'zip.exr')], [20, 20]), 'the drop was not taken');
       for (let i = 0; i < 40 && !l().scene.world.hdri; i++) await wait(25);
       const hd = l().scene.world.hdri;
       need(hd && hd.id && hd.name === 'zip.exr', 'no HDRI set: ' + JSON.stringify(hd));
@@ -7736,7 +7826,7 @@
       // right-click the shape layer: Save as brush shape
       T.selectLayer('S'); await wait(20);
       layerMenu(100, 100); await wait(20);
-      [...document.querySelectorAll('#pop button')].find(b => /^Brush shape/.test(b.textContent)).click(); await wait(20);
+      [...document.querySelectorAll('#pop button')].find(b => b.textContent.trim().startsWith('Brush shape')).click(); await wait(40);      // (its two rows in a submenu)
       const row = [...document.querySelectorAll('.menu button')].find(b => b.textContent.trim().startsWith('Save as brush shape'));
       need(row, 'the layer menu has no Save as brush shape');
       let h = T.hist.length; row.click(); await wait(40);
@@ -9925,6 +10015,12 @@
       G().strokes = [{ w: 1, pts: [1, -1, 5, -5] }]; font.glyphs[67] = newGlyph(67); font.glyphs[67].cells.add('1,-2'); fontChanged(); { const a = gpath(66), c = gpath(67), el = $('[data-style="radius"]'); el.value = 0.3; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); need(gpath(66) === a && gpath(67).d !== c.d, 'Radius: the brushed letter was worked out again, or the one in squares was not'); }
       // the Seed library over the 3D view: Esc and Delete are not the scene's
       setMode('3d'); await wait(120); SeedLib.open(); { const n = font.scene3d.objects.length; press('Delete'); press('Escape'); await wait(30); need(!document.querySelector('.seedlib') && font.scene3d.objects.length === n, 'in 3D the Seed library does not close with Esc, or Delete reaches the scene'); } SeedLib.close(); setMode('design');
+      // a menu opened with the mouse: the arrows walk it, the layer under it stays where it is
+      setTool('move'); { const tx = newTextLayer('menu', 0, 0); insertLayer(tx); selectLayer(tx.id); document.activeElement.blur(); const x0 = tx.x, y0 = tx.y, n = hist.length; openMenu('edit'); press('ArrowDown');
+        need(tx.x === x0 && tx.y === y0 && hist.length === n && inPop(document.activeElement), 'an arrow key with a menu open moved the layer'); closePop(); }
+      // picking what is picked already takes no undo step: a shape's preset, a picture's actual size, a material, a letter's style, a fill outside the frame
+      { const n = hist.length; $('#shapeSeg .on').click(); need(hist.length === n, 'the style a letter has already took an undo step'); setMode('lettering'); await wait(60); $('#matSeg [data-mat="none"]').click(); const n1 = hist.length; $('#matSeg [data-mat="none"]').click(); need(hist.length === n1, 'the material it has already took an undo step');
+        setMode('font'); await wait(60); setTool('rect'); const n2 = hist.length; drag = { k: 'rect', c0: -40, r0: 90, c1: -38, r1: 92 }; endDrag(new PointerEvent('pointerup')); need(hist.length === n2, 'a box of squares outside the frame took an undo step'); setMode('design'); await wait(60); }
       need(!errs.length, 'errors: ' + errs.join(' ; '));
       if (bad.length) throw new Error('soakfinds: ' + bad.join(' || '));
       res.ok = true;
@@ -10173,6 +10269,143 @@
         (res.moves = res.moves || {})[name] = [+(d1 / p0[2]).toFixed(2), +(d2 / p0[2]).toFixed(2)];
       }
       res.ok = true;
+    } else if (scene === 'skins') {
+      // the skins of the windows and Preferences › Skins (app-skins.js, skins.css): one click, readable, no control moved
+      const need = (ok, msg) => { if (!ok) throw new Error('skins: ' + msg); };
+      T.setMode('design'); await wait(200); addInkLayer(); addInkLayer(); renderLayers();
+      need(SK.panels === 'plain' && !SK.drive && !SK.play && !/sk-/.test(document.body.className) && !DECK.menu, 'something is on under ?regress without being asked for');
+      const parts = () => [...document.querySelectorAll('#toolbar button, .panel:not([hidden]) .panel-head, .panel:not([hidden]) button, #layerList .ly-row, #layerList .ly-name, #layerList .ly-thumb')].filter(e => e.offsetWidth);
+      const boxes = () => parts().map(e => { const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(v => Math.round(v * 10) / 10).join(); }), looks = () => parts().map(e => { const s = getComputedStyle(e); return s.backgroundColor + s.backgroundImage + s.color; }).join('|');
+      const was = boxes(), look = looks();
+      openPrefs('skins'); need($$('.sk-page [data-skin]').length === 3 && $$('.sk-page .sk-pic svg').length >= 6, 'a skin has no picture');
+      const lum = c => { const q = c.map(v => (v /= 255) <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)); return 0.2126 * q[0] + 0.7152 * q[1] + 0.0722 * q[2]; }, ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      const rgb = s => { const c = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d'); c.fillStyle = s; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+      const least = {};
+      for (const [skin, plastics] of [['drive', Object.keys(SK_PLASTICS)], ['deck', ['']]]) {
+        click($(`.sk-page [data-skin="${skin}"]`)); need(SK.panels === skin && document.body.classList.contains('sk-' + skin), skin + ' was not put on by a click');
+        for (const p of plastics) {
+          if (p) click($(`.sk-page [data-plastic-set="${p}"]`));
+          const now = boxes(); need(now.length === was.length && now.every((b, i) => b === was[i]), skin + ' ' + p + ' moved ' + (parts()[now.findIndex((b, i) => b !== was[i])] || {}).outerHTML?.slice(0, 120));
+          need(looks() !== look, skin + ' changes nothing');
+          // words on every colour of their stripe (its first and last pixels are the edges of the plastic)
+          const head = $('#p-layers .panel-head'), ink = rgb(getComputedStyle(head.querySelector('.p-title') || head).color), cs = getComputedStyle(document.body), backs = skin === 'drive' ? ['--pl', '--pl-low'].map(v => rgb(cs.getPropertyValue(v).trim())) : [rgb('#2a2d34')];
+          const k = Math.min(...backs.slice(0, 1).map(b => ratio(ink, b)), ...backs.slice(1).map(b => ratio(ink, b))); least[skin + (p && '-' + p)] = +k.toFixed(1);
+          need(k >= 4.5, `${skin} ${p}: the window's name has ${k.toFixed(2)}:1`);
+        }
+      }
+      need($('.sk-plastics').hidden, 'the plastics are offered for the deck');
+      click($('.sk-page [data-skin="plain"]')); need(looks() === look && boxes().join() === was.join() && !document.body.dataset.plastic, 'Plain is not what it was');
+      // the picture of a row is its switch
+      click($('.sk-pic[data-for="pfDrive"]')); need(SK.drive && $('#pfDrive').getAttribute('aria-checked') === 'true', 'the picture does not switch Drive on'); click($('#pfDrive'));
+      need($('#pfT_peel').disabled, 'a touch can be set while all of them are off'); click($('#pfPlay')); need(SK.play && !$('#pfT_peel').disabled && skOn('peel'), 'Playful touches does not turn them on'); click($('#pfT_peel')); need(!skOn('peel') && skOn('slot'), 'one touch is not off by itself');
+      need($('#pfSound').getAttribute('aria-checked') === 'false', 'sounds are on'); $('#prefsDlg').close();
+      res.skins = { least, looked: was.length };
+    } else if (scene === 'drive') {
+      // exporting as drives (app-drive.js): the rack is the mode's own export rows, the card of a file being written counts what is
+      // done, the finished drive carries the file's size, and the file is the same to the last byte
+      const need = (ok, msg) => { if (!ok) throw new Error('drive: ' + msg); };
+      const same = async (a, b) => { const [x, y] = await Promise.all([a, b].map(async d => new Uint8Array(await new Blob([d]).arrayBuffer()))); return x.length === y.length && x.every((v, i) => v === y[i]); };
+      T.setMode('design'); await wait(150);
+      const S = o => ({ id: layerId('S'), kind: 'vec', name: 'v', visible: true, locked: false, opacity: 1, x: 0, y: 0, w: 10, h: 8, color: '#e3132a', vec: TGVec.clean({ t: 'ellipse' }), ...o });
+      font.design.layers.push(S()); font.name = 'Racked'; T.refresh();
+      // (the browser's own saving is stood in for, under every wrapper)
+      const got = [], A = HTMLAnchorElement.prototype.click; let kept = null; const made = URL.createObjectURL; URL.createObjectURL = b => { kept = b; return made.call(URL, b); }; HTMLAnchorElement.prototype.click = function () { if (this.download) got.push({ n: this.download, d: kept }); else A.call(this); };
+      const file = async run => { const n = got.length; run(); await until(() => got.length > n, 15000, 'no file came'); await wait(60); return got[got.length - 1]; };
+      try {
+        exportMenu($('#exportBtn')); need(!pop.hidden && !dvRack, 'the plain menu did not open with the skin off'); closePop();
+        const plain = await file(() => exportPNG(1)); need(!dvEl, 'a drive shows with the skin off');
+        skSet('drive', true);
+        click($('#exportBtn')); need(dvRack && dvRack.open && pop.hidden, 'the Export button did not open the rack');
+        await wait(80);
+        const kinds = $$('#driveRack .dv').map(e => e.querySelector('.dv-go').getAttribute('aria-label')); need(['PNG', 'SVG', 'PDF', 'JPEG', 'WEBP'].every((k, i) => kinds[i].startsWith(k)), 'the sticks are ' + kinds);
+        need($$('#driveRack .dv-sticker').length === 5 && /300 × 240 px/.test($$('#driveRack .dv-key')[0].getAttribute('aria-label')), 'the stick does not say how large the file is: ' + $$('#driveRack .dv-key')[0].getAttribute('aria-label'));
+        const have = [...$$('#driveRack .dv-key')].map(b => b.textContent).join(); need(have === '1×,2×,4×', 'the sizes are ' + have); { const foot = [...$$('#driveRack footer button')].map(b => b.textContent); need(new Set(foot).size === foot.length, 'a row twice at its foot: ' + foot); }
+        // every row of the plain menu is in it
+        const rows = popFlat(modeHook('exportItems')).filter(i => i.run).length, there = $$('#driveRack .dv-key').length + $$('#driveRack .dv').filter(e => !e.querySelector('.dv-key')).length + $$('#driveRack [data-rest]').length; need(there >= rows, `${rows} rows, ${there} in the rack`);
+        const r = dvRack.getBoundingClientRect(); need(r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, 'the rack is off the window');
+        const at = document.activeElement; at.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })); need(document.activeElement !== at && dvRack.contains(document.activeElement), 'an arrow does not move in the rack');
+        const f = await file(() => click($$('#driveRack .dv-key')[0]));
+        need(!dvRack.open && await same(plain.d, f.d), 'the file is not the same as without the skin');
+        need(dvEl && !dvEl.hidden && dvEl.querySelector('.dv-tag') && getComputedStyle(dvEl).pointerEvents === 'none' && expEl.hidden, 'the finished drive does not show, or takes the pointer');
+        need(Math.abs(dvPx(1)[0] - 300) < 2 && skSize(new Blob([f.d]).size) === skSize(f.d.size), 'its size is wrong');
+        // the card: the share that is done, stopped by a press
+        const job = EXP = { need: [], px: new Map(), of: 8, done: 2, t0: performance.now(), halt() { this.stop = true; } };
+        expCard(job); need(!expEl.hidden && expEl.classList.contains('dv-on') && DV.card.querySelector('.dv-head')._t === '25%' && /3 of 8/.test(expEl.textContent), 'the card does not count: ' + DV.card.querySelector('.dv-head')._t);
+        job.done = 6; expCard(job); need(DV.card.querySelector('.dv-head')._t === '75%', 'the card stands still'); need(dvEl.hidden, 'the last drive is still there');
+        click(expEl); need(job.stop, 'a press does not stop it'); expCard(null); EXP = null; need(expEl.hidden && !DV.card && !DV.tick && expEl.children.length === 2, 'the card was not put back');
+        // an artboard: its own size, in the unit it has
+        font.design.boards = [{ id: 'B1', name: 'Card', x: 0, y: 0, w: 10, h: 10, locked: false, print: { unit: 'mm', dpi: 300, bleed: 0, safe: 0 } }]; T.refresh();
+        dvRackOpen(); await wait(60); const pdf = $$('#driveRack .dv').find(e => /^PDF/.test(e.querySelector('.dv-go').getAttribute('aria-label'))); need(/mm$/.test(pdf.querySelector('.dv-sub').textContent), 'the PDF is not in mm: ' + pdf.querySelector('.dv-sub').textContent);
+        need(/300 × 300 px$/.test($$('#driveRack .dv-sub')[0].textContent) && !/≈/.test($$('#driveRack .dv-sub')[0].textContent), 'an artboard is not its own size'); dvRack.close(); font.design.boards = [];
+        for (const m of ['font', 'lettering', '3d']) { if (m === '3d' && !TGGL3D.available()) continue; T.setMode(m); await wait(120); dvRackOpen(); await wait(60); need($$('#driveRack .dv').length > 0, m + ' has no stick'); dvRack.close(); }
+        T.setMode('design'); await wait(100); skSet('drive', false); await wait(500); click($('#exportBtn')); need(!dvRack.open && !pop.hidden, 'off, the plain menu did not come back'); closePop(); dvGone();
+        res.drive = { kinds, bytes: f.d.size };
+      } finally { HTMLAnchorElement.prototype.click = A; URL.createObjectURL = made; }
+    } else if (scene === 'deck') {
+      // the Command deck (app-deck.js): F4, every place reached by a click and from the keyboard, live figures, what wants attention
+      const need = (ok, msg) => { if (!ok) throw new Error('deck: ' + msg); };
+      const k = (key, el) => (el || document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })), open = () => !!(DECK.el && DECK.el.open), tile = id => $(`#deck [data-tile="${id}"]`);
+      T.setMode('design'); await wait(150);
+      k('F4', document.body); need(!open() && !popFlat(menuItems('window')).some(i => i.label === 'Command deck'), 'it is there under ?regress without being asked for');
+      DECK.menu = true; need(popFlat(menuItems('window')).some(i => i.label === 'Command deck' && i.kbd === 'F4'), 'Window has no row for it');
+      addInkLayer(); font.design.layers.push({ id: layerId('T'), kind: 'text', name: 'lost', text: 'lost', visible: true, locked: false, opacity: 1, x: 0, y: 0, size: 2, family: 'sys:No Such Face', color: '#111111' });
+      const seen = [sysFonts.seen, sysFonts.fams]; sysFonts.seen = true; sysFonts.fams = new Map(); T.checkpoint();
+      const n = font.design.layers.length, st0 = JSON.stringify(font.design), t0 = performance.now(); k('F4', document.body); const ms = performance.now() - t0; need(open(), 'F4 does not open it');
+      need(tile('layers').querySelector('.dk-num').textContent === String(n) && tile('design').classList.contains('here'), 'the figures are wrong: ' + tile('layers').querySelector('.dk-num').textContent);
+      need(!tile('text').querySelector('.dk-alert').hidden && /not installed/.test(tile('text').getAttribute('aria-label')) && !tile('project').querySelector('.dk-alert').hidden, 'no diamond for a missing font or unsaved work');
+      need(tile('export').querySelector('.dk-alert').hidden, 'a diamond with nothing behind it');
+      await wait(150);
+      // every tile inside the window and pressed where it is seen; arrows reach each of them
+      const all = $$('#deck .dk'), W = innerWidth, H = innerHeight;
+      for (const b of all) { const r = b.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width * 0.45, r.top + r.height * 0.5); need(r.left > -4 && r.right < W + 4 && r.top > 0 && r.bottom < H, b.dataset.tile + ' is off the window'); need(hit && hit.closest('.dk') === b, b.dataset.tile + ' cannot be pressed'); }
+      const got = new Set([document.activeElement]), todo = [document.activeElement]; while (todo.length) { const from = todo.pop(); for (const a of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) { from.focus(); k(a, from); const to = document.activeElement; if (!got.has(to)) { got.add(to); todo.push(to); } } }
+      need(all.every(b => got.has(b)), 'arrows never reach ' + all.filter(b => !got.has(b)).map(b => b.dataset.tile));
+      const tool0 = tool; k('b', all[1]); need(tool === tool0 && open(), 'a tool key works behind it');
+      k('Escape'); need(!open() && JSON.stringify(font.design) === st0, 'Esc does not leave it, or it changed the design');
+      const go = async id => { if (!open()) deckShow(); click(tile(id)); await wait(80); need(!open(), id + ': it stays'); };
+      await go('layers'); need(layout.layers.open, 'Layers did not open'); await go('font'); need(font.mode === 'font', 'Font: not gone there'); await go('lettering'); need(font.mode === 'lettering', 'Lettering: not gone there');
+      await go('design'); await go('boards'); need(tool === 'board', 'no artboard: its tool is not taken'); await go('text'); need(currentLayer().name === 'lost', 'Text does not go to the one with the missing font');
+      await go('prefs'); need($('#prefsDlg').open, 'Preferences did not open'); k('F4', document.body); need(!open(), 'it opens over a dialog'); $('#prefsDlg').close();
+      await go('export'); need(!pop.hidden, 'Export did not open its menu'); closePop();
+      await go('brushes'); need(tool === 'brush' && brushHud, 'Brushes did not open the picker'); k('Escape', document.body);
+      if (TGGL3D.available()) { await go('3d'); need(in3d(), '3D: not gone there'); k('F4', document.body); need(open(), 'F4 does not open it from the 3D view'); await go('design'); }
+      T.setMode('design'); [sysFonts.seen, sysFonts.fams] = seen; DECK.menu = false;
+      res.deck = { ms: Math.round(ms), tiles: all.length };
+    } else if (scene === 'touches') {
+      // the small touches (app-touches.js): each comes once, takes no pointer, goes by itself, and none is there when off
+      const need = (ok, msg) => { if (!ok) throw new Error('touches: ' + msg); }, tp = c => $$('.tp' + (c || ''));
+      T.setMode('design'); await wait(150);
+      const png = async () => { const c = Object.assign(document.createElement('canvas'), { width: 90, height: 60 }); const g = c.getContext('2d'); g.fillStyle = '#19a'; g.fillRect(0, 0, 90, 60); return new File([await new Promise(r => c.toBlob(r))], 'dot.png', { type: 'image/png' }); };
+      const all = async () => { await addMediaFiles([await png()]); const l = font.design.layers.find(x => x.kind === 'media'); setLayer(l.id, { locked: true }); setLayer(l.id, { locked: false }); for (let i = 1; i < 5; i++) setLayer(l.id, { opacity: i / 10 }); await essSnapshot('manual'); touchTag(1234567, 'x.typegen.json'); await wait(250); for (let i = 0; i < 3; i++) undo(); };
+      await all(); need(!tp().length, 'something shows under ?regress without being asked for');
+      skSet('play', true); need(skStill(), 'the page is not still here');
+      await all(); need(!tp('.tp-peel').length && !tp('.tp-stamp').length && tp('.tp-slot').length === 1 && tp('.tp-combo').length === 1 && tp('.tp-tag').length === 1, 'with motion off: ' + tp().map(e => e.className));
+      need(tp().every(e => getComputedStyle(e).pointerEvents === 'none' && e.getAttribute('aria-hidden') === 'true'), 'one of them takes the pointer');
+      const ids = () => font.design.layers.map(l => l.id).join(), was = ids();
+      document.documentElement.classList.remove('no-motion');
+      try {
+        await until(() => !tp().length, 5000, 'they stay'); const moving = !skStill();
+        const p = addMediaFiles([await png()]); await p; if (moving) { need(tp('.tp-peel').length === 1, 'no sticker'); const l = font.design.layers.find(x => x.kind === 'media'), a = tp('.tp-peel')[0].getBoundingClientRect(), b = layerBox(l), v = cv.getBoundingClientRect(); need(a.width > (b[2] - b[0]) * view.z, 'the sticker is not over its picture'); togglePanel('layers', true); renderLayers(); await wait(60); setLayer(l.id, { locked: true }); need(tp('.tp-stamp').length === 1, 'no stamp'); setLayer(l.id, { locked: false }); }
+        await until(() => !tp().length, 5000, 'they stay'); need(ids() !== was, 'the picture was not placed');
+        for (const [k] of SK_TOUCHES) skSet(k, false); await all(); need(!tp().length, 'one shows with its switch off: ' + tp().map(e => e.className));
+      } finally { document.documentElement.classList.add('no-motion'); }
+      need(!skAudio, 'a sound was made');
+      res.touches = 'ok';
+    } else if (scene === 'fun-colours') {
+      // Colours as paint chips and stickers (app-fun.js): same buttons in the same order, a name for each, plain when off
+      const need = (ok, msg) => { if (!ok) throw new Error('fun-colours: ' + msg); }, sw = () => $$('#colourBody .col-sw');
+      T.setMode('design'); togglePanel('colours', true); useRecent('#e2582a'); useRecent('#3aa17e'); renderColours(); await wait(100);
+      const was = sw().length, look = $('#colourBody').innerHTML; need(!$('.fn-chips') && !/fun-/.test(document.body.className), 'on under ?regress without being asked for');
+      skSet('play', true); await wait(60);
+      need(sw().length === was && $$('.fn-name').length === swatchesOf().length && $$('.fn-stickers .col-sw').length === recentColours.length, 'chips or stickers are missing');
+      need(funColourName('#ffd400') === 'Yellow' && funColourName('#101010') === 'Ink' && funColourName('#0b1230') === 'Midnight', 'a colour has a wrong name');
+      need(/^#0D99FF · Blue/.test(sw()[3].title), 'its tooltip: ' + sw()[3].title);
+      skSet('play', false); await wait(120); need($('#colourBody').innerHTML === look && !/fun-/.test(document.body.className), 'not the plain window again'); skSet('play', true);
+      click(sw()[3]); need(colourNow().hex === '#0d99ff' && sw()[3].classList.contains('on') && $('.fn-tape').textContent === 'Blue', 'a chip does not colour');
+      const n = T.hist.length; sw()[4].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); need(swatchesOf().length === 4 && T.hist.length === n + 1, 'a right-click does not remove');
+      font.design.swatches = Array.from({ length: 40 }, (_, i) => rgbToHex(i * 6, 90, 200)); renderColours(); need($('.fn-chips.small') && !$('.fn-name'), 'forty swatches are not small chips');
+      skSet('chips', false); need(!$('.fn-chips') && !$('.fn-tape'), 'its own switch leaves it on');
+      res.funColours = 'ok';
     } else if (scene === 'switchskin') {
       // the Arcade skin of the Switcher and the Variant Switcher (app-switchskin.js): the same card, keys, wheel and clicks
       const need = (ok, msg) => { if (!ok) throw new Error('switchskin: ' + msg); };
@@ -10772,6 +11005,13 @@
       // a 3D frame's light: its colours are named rows
       newFrame3d(); await wait(300); if (F3D) f3dLeave(); T.renderProps();
       need($$('#lyProps [data-key="f3d-light"] .ly-prow .ly-ico').some(e => e.dataset.label === 'Sky colour'), 'the light colour has no name');
+      // one hand: every row's name starts at the panel's left edge and its tick ends at the right one
+      {
+        const box = $('#lyProps .ly-pbody').getBoundingClientRect(), off = [];
+        for (const e of $$('#lyProps .ly-prow:not(.solo) > .ly-ico[data-label]')) if (e.offsetWidth > 1 && Math.abs(e.getBoundingClientRect().left - box.left) > 2) off.push(e.dataset.label);
+        for (const e of $$('#lyProps .ly-tog[aria-pressed]')) if (tick(e).width === '13px' && (getComputedStyle(e).paddingLeft !== '0px' || Math.abs(e.getBoundingClientRect().right - box.right) > 2)) off.push(e.dataset.label);
+        need(!off.length, 'rows off the two edges of the panel: ' + off);
+      }
       // an open modifier's window can be closed by its own cross
       T.insertLayer({ id: 'Sp', kind: 'shape', name: 'Shape', visible: true, locked: false, opacity: 1, x: -2, y: -2, w: 4, h: 4, color: '#e86a4a', shape: TGLiveShape.clean({ n: 4 }) });
       T.selectLayer('Sp');
@@ -12422,8 +12662,8 @@
         need(r.length > 6 && !r.some((p, i) => r.some((q, j) => j > i && p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1)), 'names on the tool pie lie over one another: ' + r.map(q => [q.left, q.top, q.width, q.height].map(Math.round)).join(' | ')); document.body.dispatchEvent(new KeyboardEvent('keyup', { key: '`', code: 'Backquote', bubbles: true })); T.setTool('move'); }
       toggleHelp(true); $('#helpFind').value = 'marquee'; helpFilter(); need([...$('#help').querySelectorAll('h4')].filter(h => !h.hidden).map(h => h.textContent).join() === 'Design: tools', 'the Shortcuts search leaves empty headings'); toggleHelp(false);
       // a layer's own menu fits a small screen whole, and nothing in it was lost
-      selectLayer(l.id); layerMenu(300, 300); need(pop.scrollHeight <= pop.clientHeight + 1 && pop.offsetHeight < 640, 'the layer menu is too long: ' + pop.offsetHeight);
-      { const has = popStack[0].el.innerText; for (const t of ['Rename', 'Duplicate', 'Hide', 'Lock', 'Up', 'Down', 'Layer Style…', 'Copy', 'Paste', 'Rasterize', 'Brush shape', 'New', 'Delete']) need(has.includes(t), 'the layer menu has no ' + t); } closePop();
+      selectLayer(l.id); layerMenu(300, 300); need(pop.scrollHeight <= 768 - BAR_H - 12, 'the layer menu is too long: ' + pop.scrollHeight);
+      { const has = popStack[0].el.innerText; for (const t of ['Rename', 'Duplicate', 'Hide', 'Lock', 'Arrange', 'Style', 'Copy', 'Paste', 'Rasterize', 'Brush shape', 'New', 'Delete']) need(has.includes(t), 'the layer menu has no ' + t); } closePop();
       need(['JPEG', 'WebP', 'Copy picture'].every(n => modeHook('exportItems').some(i => i.label === n)), 'the Export menu has no JPEG, WebP or Copy picture');
       T.setTool('move');
     } else if (scene === 'firstuse') {
@@ -12488,6 +12728,35 @@
       { T.setMode('font'); await wait(80); const g0 = T.G(), keep = g0.strokes, c2 = $('#cv').getContext('2d'), sum = () => { draw(); const d = c2.getImageData(0, 0, c2.canvas.width, c2.canvas.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i] * 3 + d[i + 1] + d[i + 2]; return n; };
         g0.strokes = [{ w: 1, pts: [2, 0, 4, -8] }]; T.refresh(); await wait(40); const plain = sum(); font.style.slant = 14; const leans = sum(); font.style.slant = 0; const back = sum();
         need(leans !== plain && back === plain, 'Slant does not show on the letter, or stays when taken off'); g0.strokes = keep; T.refresh(); T.setMode('design'); await wait(80); }
+      res.ok = true;
+    } else if (scene === 'freshjobs') {
+      // everyday jobs with colours, photo edits, smart objects, guides, history, Tatreez, wildstyle, preferences and files that fail
+      const need = (ok, msg) => { if (!ok) throw new Error('freshjobs: ' + msg); };
+      const said = () => ($('#toast').hidden ? '' : $('#toast').textContent);
+      T.setMode('design'); await wait(100);
+      // a colour picked for a gradient goes to its stop in hand, for a shape with a stroke to that stroke; the eyedropper on I
+      { newShapeLayer({ x: 1, y: 1, w: 4, h: 4 }); const l = currentLayer(); l.paint = TGPaint.make('linear', '#112233', '#ffffff'); l.stroke = strokeClean({ ...STROKE_DEF, color: '#ff0000' }); gradStop = 0;
+        colourTarget = 'fill'; need(colourNow().hex === '#112233' && colourNow().note, 'Colours does not show the stop in hand'); applyColour('#00aa66'); need(l.paint && l.paint.stops[0][1] === '#00aa66' && l.paint.stops[1][1] === '#ffffff', 'a colour picked took the gradient away: ' + JSON.stringify(l.paint));
+        colourTarget = 'outline'; need(colourNow().hex === '#ff0000', 'Outline is not the shape’s stroke'); applyColour('#0000ff'); need(l.stroke.color === '#0000ff' && !layerFx(l).layer.length, 'Outline put a second line round a shape with a stroke');
+        colourTarget = 'fill'; const E = window.EyeDropper; window.EyeDropper = class { open() { return Promise.resolve({ sRGBHex: '#abcdef' }); } }; document.dispatchEvent(new KeyboardEvent('keydown', { key: 'i', code: 'KeyI', bubbles: true })); await wait(30); window.EyeDropper = E; need(l.paint.stops[0][1] === '#abcdef', 'I is not the eyedropper: ' + l.paint.stops[0][1]); }
+      // an adjustment's mask is one button away in Properties
+      { newAdjust('levels'); await wait(60); const b = [...$$('#lyProps .ly-pbtn')].find(x => x.textContent === 'Paint its mask'); need(b, 'no way to the mask in an adjustment’s settings'); b.click(); await wait(30); need(LM && LM.id === currentLayer().id, 'Paint its mask did not start the mask'); lmEnd(); }
+      // back from a smart object's contents: the zoom shown is the outer design's again
+      { newShapeLayer({ x: 1, y: 1, w: 4, h: 4 }); const l = currentLayer(); view.z = 30; view.user = true; syncZoom(); draw(); smartMake(); await wait(60); const o = currentLayer(); await smartEdit(o); await wait(60); view.z = 60; syncZoom(); smartCancel(); await wait(60); need(view.z === 30 && $('#zoomBtn').textContent === '100%', 'the zoom shown after a smart object: ' + $('#zoomBtn').textContent + ' of ' + view.z); }
+      // Edit › History names each step by what it did
+      { newShapeLayer({ x: 1, y: 1, w: 4, h: 4 }); const l = currentLayer(); setLayer(l.id, { x: 9 }); setLayer(l.id, { name: 'Logo' }); setLayer(l.id, { visible: false }); deleteLayer(l.id); undo();
+        essHistoryMenu(200, 100); const t = [...$('#pop').querySelectorAll('button')].map(b => b.querySelector('.ml').textContent); closePop();
+        need(t[0] === 'Deleted “Logo”' && t[2] === 'Hid “Logo”' && t[3] === 'Renamed “Logo”' && t[4] === 'Moved “Square”' && t[5] === 'New “Square”', 'the history: ' + t.slice(0, 7).join(' | ')); }
+      // a file that is no project, or half of one, is named and told apart
+      { const say = async f => { try { await openProjectFile(f); return 'opened'; } catch (err) { return projectSays(err, f); } };
+        need(/^“a\.typegen\.json” is damaged/.test(await say(new File(['{"app":"typegen","ve'], 'a.typegen.json'))), 'half a project: ' + await say(new File(['{"app":"typegen","ve'], 'a.typegen.json')));
+        need(/^“p\.png” is a picture/.test(await say(new File(['x'], 'p.png', { type: 'image/png' }))) && /^“o\.json” is not/.test(await say(new File(['{"a":1}'], 'o.json'))), 'a picture, or other JSON, opened as a project'); }
+      // a wildstyle piece has its settings in Properties
+      { newWildLayer('NOVA'); renderProps(); await wait(60); const wd = $('#lyProps .f3p-name'); need(wd && wd.value === 'NOVA', 'no word in the settings of a wildstyle piece'); wd.value = 'ZED'; wd.dispatchEvent(new Event('change', { bubbles: true })); await wait(60);
+        need(currentLayer().wild.text === 'ZED' && currentLayer().name === 'Wildstyle ZED', 'the word typed in Properties: ' + currentLayer().wild.text); const h = hist.length, t = [...$$('#lyProps .ly-tog')].find(b => /^Halo/.test(b.title)); need(t, 'no parts'); t.click(); await wait(60); need(currentLayer().wild.off.includes('halo') && hist.length === h + 1, 'Halo off: ' + currentLayer().wild.off); }
+      // a layout grid starts as one that shows
+      { boardList().push({ id: 'Bfj', name: 'Card', x: 60, y: 0, w: 20, h: 28 }); const bd = boardById('Bfj'); openLayoutDlg(bd); need(bd.layout && bd.layout.cols === 12 && $('#lgPreset').value === 'cols12', 'the layout grid starts as ' + JSON.stringify(bd.layout)); $('#layoutDlg').close('cancel'); await wait(30); need(!bd.layout, 'Cancel left a grid'); }
+      // (next)
       res.ok = true;
     } else throw new Error('unknown ui scene ' + scene);
     done();

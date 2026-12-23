@@ -14,10 +14,21 @@ function toast(msg, ms = 2600, tip = false) {
   const t = $('#toast');
   t.classList.toggle('tip', tip);
   t.textContent = msg; t.hidden = false;
+  toastAway();
   announce(msg);                        // (read out by screen readers: a11y.js)
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, ms);
+  toastTimer = setTimeout(() => { t.hidden = true; }, Math.max(ms, 1000 + 50 * msg.length));      // (long enough to be read)
 }
+// the pointer comes to where the message is (work goes on under it): it fades out of the way, and is back when the pointer leaves
+let toastAt = [-1e4, -1e4];
+function toastAway(e) {
+  if (e) toastAt = [e.clientX, e.clientY];
+  const t = $('#toast');
+  if (t.hidden) return;
+  const r = t.getBoundingClientRect(), near = 14;
+  t.classList.toggle('away', toastAt[0] > r.left - near && toastAt[0] < r.right + near && toastAt[1] > r.top - near && toastAt[1] < r.bottom + near);
+}
+for (const type of ['pointermove', 'pointerdown']) addEventListener(type, toastAway, { capture: true, passive: true });
 
 /* ----- tools ----- */
 
@@ -503,7 +514,7 @@ addEventListener('keydown', e => {
   if (inPop(e.target)) { if ((e.ctrlKey || e.metaKey) && !e.target.matches('input') && !/^(Control|Shift|Alt|Meta)$/.test(e.key)) closePop(); return; }
   const k = e.key, own = () => { e.preventDefault(); e.stopImmediatePropagation(); };
   if (k === 'Escape') { own(); if (popStack.length > 1) popCloseFrom(popStack.length - 1); else closePop(); return; }
-  if (/^(Control|Shift|Alt|Meta|AltGraph|CapsLock|F\d+)$/.test(k) || e.target.matches?.('input, textarea, select, button')) return;
+  if (/^(Control|Shift|Alt|Meta|AltGraph|CapsLock|F\d+)$/.test(k) || e.target.matches?.('input, textarea, select, button, [contenteditable="true"]') && !(menuName && e.target.dataset.menu === menuName)) return;      // (a control that has focus keeps its keys; the open menu's own title gives them to the menu)
   if (e.ctrlKey || e.metaKey || e.altKey || popToolList() && !/^(Arrow|Home|End|Enter|Tab)/.test(k)) return closePop();
   own();
   const over = popStack.map(p => p.el.querySelector('button:hover:not(:disabled)')).filter(Boolean).pop() || popStack[popStack.length - 1].row;
@@ -892,7 +903,7 @@ function menuItems(name) {
       { label: 'Zoom out', inline: 'Zoom', short: '−', keep: true, kbd: '−', run: () => zoomStep(-1, viewMidPx()) },
       { label: 'Zoom in', inline: 'Zoom', short: '+', keep: true, kbd: '+', run: () => zoomStep(1, viewMidPx()) },
       { label: 'Zoom to fit', inline: 'Zoom', short: 'Fit', kbd: 'Shift 1', run: () => { fitView(); draw(); } },
-      { label: 'Zoom to drawing', inline: 'Zoom', short: 'Drawing', kbd: 'Shift 2', run: zoomToInk },
+      { label: zoomInkName(), inline: 'Zoom', short: zoomSelBox() ? 'Selection' : 'Drawing', kbd: 'Shift 2', run: zoomToInk },
       { label: 'Zoom to 100%', inline: 'Zoom', short: '100%', kbd: 'Shift 0', run: () => zoomToPct(100) },
       'sep',
       { label: 'Hide interface', inline: 'Screen', short: 'Hide interface', kbd: '\\', run: toggleZen },
@@ -1003,9 +1014,11 @@ $('#fontName').addEventListener('keydown', e => { if (e.key === 'Enter') e.targe
 $('#shapeSeg').addEventListener('click', e => {
   const b = e.target.closest('[data-shape]');
   if (!b) return;
-  checkpoint();
-  font.style.shape = b.dataset.shape;
-  syncInputs(); styleChanged();
+  if (font.style.shape !== b.dataset.shape) {      // (the one it has already: no step)
+    checkpoint();
+    font.style.shape = b.dataset.shape;
+    syncInputs(); styleChanged();
+  }
   // (it is how the squares of the grid are drawn: with none drawn a press seemed to do nothing)
   if (!Object.values(font.glyphs).some(g => g.cells && g.cells.size)) toast(`“${b.dataset.label}” shows on letters drawn in squares, with the ${TOOL_INFO.pencil[0].split(' — ')[0]} tool. Pen and brush letters keep their own shape`, 5000);
 });
@@ -1068,7 +1081,7 @@ $('#fileIn').addEventListener('change', async e => {
     await openProjectFile(file);
     toast('Opened ' + file.name);
   } catch (err) {
-    toast(projectSays(err));
+    toast(projectSays(err, file), 6000);
   }
 });
 
@@ -1308,6 +1321,7 @@ document.addEventListener('keydown', e => {
   if (TOOL_KEYS[k]) return setTool(TOOL_KEYS[k]);
   if (k === 's') return togglePanel('style');
   if (designing() && k === 't' && !e.shiftKey) return setTool('text');
+  if (designing() && k === 'i' && !mod && !e.shiftKey && !e.altKey) return colourPick();      // (Photoshop's eyedropper: app-colours.js)
   if (k === 't') return togglePanel('preview');
   if (k === 'n' && e.shiftKey) return openFx({ kind: 'brush' });
   if (k === 'n') return togglePanel('brush');

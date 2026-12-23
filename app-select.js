@@ -5,7 +5,7 @@
      object    Object selection (hover lights a thing, click takes it; or a box or lasso round it), Quick selection,
                Magic wand, Selection brush (Shift W)
    Each: new, add (Shift), take away (Alt), keep the overlap (Shift Alt). Select menu: All, Deselect, Reselect, Inverse,
-   Subject, Color range, Modify, Grow, Similar, Transform selection, Select and mask, Save / Load selection, hide the edges.
+   Subject, Colour range, Modify, Grow, Similar, Transform selection, Select and mask, Save / Load selection, hide the edges.
    What it is for: a layer mask (the mask button), an adjustment layer's mask, Layer via copy / cut (Ctrl J, Ctrl Shift J),
    copy / cut / paste of pixels, Delete (hides them on any kind of layer: a mask, never destroyed), Fill, Stroke,
    Content-aware fill, and mask painting kept inside it.
@@ -885,7 +885,7 @@ async function pselAware() {
   await rtFillRun(RT);
 }
 
-/* ---------------- Color range ---------------- */
+/* ---------------- Colour range ---------------- */
 // PCR: { src, plus, minus, fuzz, was: the selection before }
 let PCR = null;
 function pcrStart() {

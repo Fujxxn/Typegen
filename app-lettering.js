@@ -284,7 +284,7 @@ function drawLettering() {
     const L = drag ? active : pickLetter(hover.px, hover.py, true);
     const rad = Math.max((tool === 'eraser' ? 0.5 : ui.brushW / 2) * z * meanScale(L), 2);
     ctx.strokeStyle = '#0d99ff'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(hover.sx, hover.sy, rad, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(hover.sx, hover.sy, rad, 0, Math.PI * 2); strokeSel();
     if (drag && drag.k === 'size') { ctx.font = '11px Inter, system-ui, sans-serif'; ctx.fillStyle = '#0d99ff'; ctx.fillText(fmtSize(ui.brushW), hover.sx + rad + 8, hover.sy + 4); }
   }
   syncBar();
@@ -556,6 +556,7 @@ $$('#matSeg button').forEach(b => b.onclick = () => {
   const m = matTarget(true);
   m.type = b.dataset.mat; delete m.off;
   if (TGMaterial.PRESETS[m.type]) Object.assign(m, TGMaterial.PRESETS[m.type]);      // a material button is a starting point
+  stepIdle();                           // (the one it has already: no step)
   syncMaterial(); matChanged();
   if (lettering() && m.type !== 'none' && piece().letters.every(L => !L.strokes.length && !L.paths.length)) toast('The material shows on what you draw: draw over the letters with the brush (B) or the pen (P)');      // (picked before anything was drawn, nothing happened at all)
 });
@@ -566,6 +567,7 @@ $('#matReset').onclick = () => {                                                
   const keep = { type: m.type, off: m.off };
   for (const k of Object.keys(m)) delete m[k];
   Object.assign(m, LT.newMaterial(), TGMaterial.PRESETS[keep.type] || {}, keep);
+  stepIdle();
   syncMaterial(); matChanged();
 };
 $$('[data-mat-k]').forEach(el => {

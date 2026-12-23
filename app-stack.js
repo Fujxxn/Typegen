@@ -398,7 +398,7 @@ function stkFill() {
   head.append(eye, x);
   stkPopDrag(head);
   const body = mk('div', { className: 'stk-pop-body' + (STACK_LOOKS[s.type] ? ' stk-look' : '') });
-  withModifierFields(() => {
+  withModifierFields(() => withStart(s, () => stkNew(s.type, l), () => {
     const off = stkGlOff(s.type);
     if (off) body.append(off);
     if (STACK_LOOKS[s.type]) body.append(...stkLookRows(l, s));
@@ -408,7 +408,7 @@ function stkFill() {
       body.append(pToggle('fx', sub === 'contour' ? 'Contour' : 'Texture', () => !!s[sub], v => { s[sub] = v ? make() : null; fxRev++; }));
       if (s[sub]) body.append(...fxRows(s[sub], FX_FIELDS[sub], s));
     }
-  }, () => holdTo(s, cleanStackList([JSON.parse(JSON.stringify(s))])[0]));
+  }), () => holdTo(s, cleanStackList([JSON.parse(JSON.stringify(s))])[0]));
   const top = stkPop.querySelector('.stk-pop-body'), scroll = top ? top.scrollTop : 0;
   const active = document.activeElement;
   const label = (grain || s.type === 'fractalGlass' || kbdMode()) && top?.contains(active) && active.getAttribute('aria-label');
