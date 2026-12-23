@@ -53,10 +53,19 @@ function m3PathKey(l, v) {
 }
 const M3_STEP = new Map();
 // the pieces through the run's 3D modifiers; w, h: the crop; fr: pcFrame. Returns { pieces, pathBox }
-function m3Apply(l, placed, mods, fr, w, h, baseKey) {
+// (px: device px per px of the design. The cards' distances are in px at 100 %; taken as pixels of the zoom at hand, copies
+// 100 px apart at 100 % stood half as far apart at 200 %, and in a file at twice the size)
+const M3_PX = { array3d: ['offset'], path3d: ['z0', 'z1'], displace3d: ['strength', 'size'], random3d: ['z'] };
+function m3Scaled(type, v, px) {
+  if (px === 1 || !M3_PX[type]) return v;
+  const o = { ...v };
+  for (const k of M3_PX[type]) o[k] = Array.isArray(v[k]) ? v[k].map(x => x * px) : v[k] * px;
+  return o;
+}
+function m3Apply(l, placed, mods, fr, w, h, baseKey, px = 1) {
   let pieces = placed, key = baseKey, pathBox = null;
   mods.forEach((s, i) => {
-    const v = TGDeform3D.clean(s.type, s.v), path = s.type === 'path3d' ? m3Path(l, v, fr.toCrop) : null;
+    const v = m3Scaled(s.type, TGDeform3D.clean(s.type, s.v), px), path = s.type === 'path3d' ? m3Path(l, v, fr.toCrop) : null;
     if (path) { pathBox = [Infinity, Infinity, -Infinity, -Infinity]; for (const [x, y] of path) { pathBox[0] = Math.min(pathBox[0], x); pathBox[1] = Math.min(pathBox[1], y); pathBox[2] = Math.max(pathBox[2], x); pathBox[3] = Math.max(pathBox[3], y); } }
     const [A, B, C, D, E, F] = fr.toCrop, pv = Array.isArray(v.pivot) ? [A * v.pivot[0] + C * v.pivot[1] + E, -(B * v.pivot[0] + D * v.pivot[1] + F), 0] : [w / 2, -h / 2, 0];
     key = key + '|' + JSON.stringify(v) + (path ? JSON.stringify(path) : '') + pv.map(x => x.toFixed(2)).join(',');

@@ -208,7 +208,7 @@ function pcBuild(l, s, data, w, h, k, v, size) {
   let out = placed;
   if (mods.length && typeof m3Apply === 'function') {
     const base = [String(l.id), mode, stkSig(data), w, h, fr.toCrop.map(x => x.toFixed(3)), v.depth, v.bevel, v.round, pieces.map(p => p.id + ':' + Array.from(p.m, x => x.toFixed(4)).join(','))].join('|');
-    const r = m3Apply(l, placed, mods, fr, w, h, base);
+    const r = m3Apply(l, placed, mods, fr, w, h, base, k / Z100);
     out = r.pieces; last.pathBox = r.pathBox;
   }
   last.out = out.map(p => ({ id: p.id }));

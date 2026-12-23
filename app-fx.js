@@ -150,9 +150,9 @@ const FX_CHAIN = new Map();
 // where a layer's own pixels are inside a work box past the budget (fxPaint): painted plain at scale q, the box of what
 // shows, grown by two small-paint pixels (a faint edge may vanish at that scale), relative to the view's origin t.e / t.f;
 // { box: null } when nothing shows; keep: false while the content moves (a GIF, a video)
-const FX_TIGHT = new Map();
+const FX_TIGHT = new Map(), FX_WHOLE = new Map();      // (FX_WHOLE: the same for the whole of a layer cut to the view, close: exact)
 let fxTightCv = document.createElement('canvas');
-function fxTight(t, R, q, paintPlain) {
+function fxTight(t, R, q, paintPlain, exact) {
   const W = R[2] - R[0], H = R[3] - R[1], sw = Math.max(1, Math.ceil(W * q)), sh = Math.max(1, Math.ceil(H * q));
   if (fxTightCv.width !== sw || fxTightCv.height !== sh) { fxTightCv.width = sw; fxTightCv.height = sh; }
   const g = fxTightCv.getContext('2d', { willReadFrequently: true });
@@ -165,7 +165,7 @@ function fxTight(t, R, q, paintPlain) {
   for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) if (d[(y * sw + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   if (sw * sh > 1e6) { fxTightCv.width = 1; fxTightCv.height = 1; }
   if (x1 < 0) return { box: null, keep: !moving };
-  const m = 2 / q + 2;
+  const m = exact ? 0 : 2 / q + 2;
   return { box: [R[0] + x0 / q - m - t.e, R[1] + y0 / q - m - t.f, R[0] + (x1 + 1) / q + m - t.e, R[1] + (y1 + 1) / q + m - t.f], keep: !moving };
 }
 function fxChainPut(id, v) { FX_CHAIN.delete(id); FX_CHAIN.set(id, v); while (FX_CHAIN.size > 3) FX_CHAIN.delete(FX_CHAIN.keys().next().value); }
@@ -179,8 +179,8 @@ function fxCachePut(key, v) {
   for (const [k2, e] of FX_CACHE) { if (fxCachePx <= FX_CACHE_PX || k2 === key) break; if (e.at >= pinFrom && fxCachePx <= 2 * FX_CACHE_PX) continue; FX_CACHE.delete(k2); fxCachePx -= e.px; }
 }
 // one renderer pass over an RGBA crop: the graphics card first (screen only), else the CPU. -> canvas + its offset, or null
-function fxRun(data, w, h, styles, k, fill, forExport) {
-  const job = { data, w, h, k, styles, light: fxLight(), fill, patterns: styles.some(s => /^media:/.test(s.pattern || (s.texture && s.texture.pattern) || '')) ? fxPatterns() : {}, maxPx: 4 * (forExport ? FX_BUDGET.export : FX_BUDGET.screen) };
+function fxRun(data, w, h, styles, k, fill, forExport, box) {
+  const job = { data, w, h, k, px: k / Z100, box, styles, light: fxLight(), fill, patterns: styles.some(s => /^media:/.test(s.pattern || (s.texture && s.texture.pattern) || '')) ? fxPatterns() : {}, maxPx: 4 * (forExport ? FX_BUDGET.export : FX_BUDGET.screen) };
   if (!forExport && typeof TGLayerFxGpu !== 'undefined') {
     const g = TGLayerFxGpu.render(job);
     if (g) return g;
@@ -237,21 +237,33 @@ function fxPaint(c, l, forExport, scopes, paintPlain, opacity = 1, fill = fxFill
   // 512 px grid (counted from the layer's origin, t.e / t.f), so its key changes once per 512 px of panning
   const G = 512, vx0 = Math.floor((-pad - t.e) / G) * G + t.e, vy0 = Math.floor((-pad - t.f) / G) * G + t.f;
   let R = whole && bounds ? [-1e9, -1e9, 1e9, 1e9] : [vx0, vy0, Math.ceil((c.canvas.width + pad - t.e) / G) * G + t.e, Math.ceil((c.canvas.height + pad - t.f) / G) * G + t.f];
+  let B0 = null;
   if (bounds) {
     const xs = [], ys = [];
     for (const [ux, uy] of [[bounds[0], bounds[1]], [bounds[2], bounds[1]], [bounds[0], bounds[3]], [bounds[2], bounds[3]]]) { xs.push(t.a * ux + t.c * uy + t.e); ys.push(t.b * ux + t.d * uy + t.f); }
     const B = [Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) + pad, Math.max(...ys) + pad];
+    B0 = B;
     R = (B[2] - B[0]) * (B[3] - B[1]) <= (forExport ? FX_BUDGET.export : FX_BUDGET.screen) ? B
       : [Math.max(R[0], B[0]), Math.max(R[1], B[1]), Math.min(R[2], B[2]), Math.min(R[3], B[3])];
   }
   R = [Math.floor(R[0]), Math.floor(R[1]), Math.ceil(R[2]), Math.ceil(R[3])];
   let W = R[2] - R[0], H = R[3] - R[1];
   if (W <= 0 || H <= 0) return false;
+  // (cut to the view: a gradient still runs over the whole of the layer and a pattern starts at its corner, so what is seen
+  // does not change with the zoom or a pan)
+  const part = B0 && (B0[0] < R[0] - 1 || B0[1] < R[1] - 1 || B0[2] > R[2] + 1 || B0[3] > R[3] + 1) && lists.some(a => a.some(x => x.type === 'gradientOverlay' || x.type === 'patternOverlay' || (x.type === 'bevel' && x.texture)));
   const most = forExport ? FX_BUDGET.export : FX_BUDGET.screen;
   // Past the budget the box is mostly room the layer might use (a text's pad for echoes and overhangs, the passes' reach),
   // and zoomed in it would be worked out smaller and stretched, blurred. Where its pixels really are is found on a small
   // paint (kept per content, zoom and box) and the box cut to that, so a word worked out whole is at full size.
   const parts = fxKeyParts(l);      // (the layer serialised once for every key of this paint)
+  let cut = null;
+  if (part) {
+    const id = l.id + '|' + scopes.join('+'), tk = parts.content + '|' + k + '|' + fill + extraKey;
+    let e = FX_WHOLE.get(id);
+    if (!e || e.tk !== tk) { const tb = fxTight(t, B0, Math.sqrt(1e6 / Math.max(1e6, (B0[2] - B0[0]) * (B0[3] - B0[1]))), paintPlain, true); e = { tk, box: tb.box }; if (tb.keep) { FX_WHOLE.set(id, e); while (FX_WHOLE.size > 64) FX_WHOLE.delete(FX_WHOLE.keys().next().value); } }
+    cut = e.box;
+  }
   if (W * H > most) {
     const tk = fxCacheKey(l, scopes.join('+'), k, t, [Math.round(R[0] - t.e), Math.round(R[1] - t.f), W, H].join(','), false, parts) + '|' + fill + extraKey;
     let tb = FX_TIGHT.get(tk);
@@ -332,7 +344,7 @@ function fxPaint(c, l, forExport, scopes, paintPlain, opacity = 1, fill = fxFill
       let data = cur.data, geo = look ? cur.geo || null : null;      // (geo: the pass before gave its surface's normals, a Volume: for a Material right after it)
       if (look && fillLeft < 1) data = fade();      // (fill fades the content once, before the first pass)
       fxPassAt = { t, R, s, x0, y0, ox, oy, plain: steps.length ? null : paintPlain };      // (where this pass's pixels are on the design: a Mirror on a line of the design reads it)
-      const r = look ? stkLookPass(data, cur.w, cur.h, styles[0], k * s, l, forExport, t, geo) : fxRun(data, cur.w, cur.h, styles, k * s, fillLeft, forExport);
+      const r = look ? stkLookPass(data, cur.w, cur.h, styles[0], k * s, l, forExport, t, geo) : fxRun(data, cur.w, cur.h, styles, k * s, fillLeft, forExport, cut && [(cut[0] + t.e - R[0]) * s - x0 + ox, (cut[1] + t.f - R[1]) * s - y0 + oy, (cut[2] + t.e - R[0]) * s - x0 + ox, (cut[3] + t.f - R[1]) * s - y0 + oy]);
       if (r) { fillLeft = 1; ox += r.ox; oy += r.oy; cur = { canvas: r.canvas, data: null, geo: r.geo || null }; }
       if (r && r.later) later = true;      // (Material is being worked out in the background: a quick one is shown, kept no further)
       steps.push(later ? { sig: null } : { sig, cur, ox, oy, fillLeft });
