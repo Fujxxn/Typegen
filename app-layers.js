@@ -917,7 +917,7 @@ function procSettings(key, l) {
       b.dropX || b.dropY ? pRow('colour', 'Shadow colour', pColor(() => b.dropColor, v => { b.dropColor = v; }, 'Background shadow colour')) : null].filter(Boolean);
   }
   if (key === 'adj') {
-    const a = layerAdj(l), adj = (k, title, min, max, step, fmt) => pSlider(k, title, min, max, step, () => a[k], v => { l.adj[k] = v; }, fmt);
+    const adj = (k, title, min, max, step, fmt) => pSlider(k, title, min, max, step, () => layerAdj(l)[k], v => { l.adj[k] = v; }, fmt);      // (read each time: a value typed back to what it was when the rows were made was taken for no change)
     return [adj('brightness', 'Brightness', 0, 200, 1, pct), adj('contrast', 'Contrast', 0, 200, 1, pct), adj('saturate', 'Saturation', 0, 200, 1, pct),
       adj('hue', 'Hue', -180, 180, 1, v => v + '°'), adj('blur', 'Blur', 0, 2, 0.02, pxOf), adj('grayscale', 'Greyscale', 0, 100, 1, pct), adj('invert', 'Invert', 0, 100, 1, pct)];
   }
