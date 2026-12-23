@@ -268,7 +268,7 @@ function drawLettering() {
     }
     ctx.strokeStyle = '#0d99ff';
     const over = hover && !drag && hover.px !== undefined && !kernAt({ x: hover.px, y: hover.py }) ? pickLetter(hover.px, hover.py, false) : null;
-    if (over && over !== selL && cueOn()) { ctx.beginPath(); boxCorners(over).map(toScreen).forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath(); strokeSel(1.5); ctx.lineWidth = 1; }      // the letter a press would take
+    if (over && over !== selL && CUE.on) { ctx.beginPath(); boxCorners(over).map(toScreen).forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath(); strokeSel(1.5); ctx.lineWidth = 1; }      // the letter a press would take
     if (selL && p.letters.includes(selL)) {
       const h = selHandles(selL);
       ctx.beginPath(); h.c.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath(); ctx.stroke();
