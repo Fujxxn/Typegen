@@ -94,50 +94,50 @@ app.js and the other files reach the engine only through these (as `BR.name`).
 
 | menu | item | shortcut | line |
 |---|---|---|---|
-| file | New design canvas | Ctrl Alt N | 747 |
-| file | Place image, GIF or video… |  | 748 |
-| file | New 3D frame |  | 749 |
-| file | New Photo Floor… |  | 750 |
-| file | New wildstyle piece… |  | 751 |
-| file | New blank font |  | 752 |
-| file | New pixel-style font |  | 753 |
-| file | Import a font to edit… |  | 754 |
-| file | Remove tracing image |  | 755 |
-| file | Trace over an image… |  | 756 |
-| file | Magnetic tracing (strokes snap to the image) |  | 757 |
-| file |    …also take thickness and tips from it |  | 758 |
-| file | Open project… | Ctrl O | 760 |
-| file | Open Photoshop file… |  | 761 |
-| file | Save project | Ctrl S | 762 |
-| edit | Undo | Ctrl Z | 769 |
-| edit | Redo | Ctrl Shift Z | 770 |
-| edit | Cut | Ctrl X | 774 |
-| edit | Copy | Ctrl C | 775 |
-| edit | Paste | Ctrl V | 776 |
-| edit | Flip horizontally |  | 777 |
-| edit | Flip vertically |  | 777 |
-| edit | Apply transform | Enter | 779 |
-| edit | Cancel transform | Esc | 780 |
-| edit | Preferences… | Ctrl K | 783 |
-| view | Show grid |  | 788 |
-| view | Show effects while editing |  | 789 |
-| view | Show rulers | Shift R | 790 |
-| view | Show reference letter |  | 791 |
-| view | Dynamic text bar |  | 792 |
-| view | Action highlights |  | 793 |
-| view | Focus artboards |  | 794 |
-| view | Grid inside artboards |  | 795 |
-| view | Zoom out | − | 798 |
-| view | Zoom in | + | 799 |
-| view | Zoom to fit | Shift 1 | 800 |
-| view | Zoom to drawing | Shift 2 | 801 |
-| view | Zoom to 100% | Shift 0 | 802 |
-| view | Hide interface | \\ | 804 |
-| window | Maximize the window in use | Shift \\ | 810 |
-| window | Seed library… |  | 811 |
-| help | Search commands… | Ctrl P | 814 |
-| help | Shortcuts and gestures | ? | 815 |
-| help | Typegen  |  | 818 |
+| file | New design canvas | Ctrl Alt N | 758 |
+| file | Place image, GIF or video… |  | 759 |
+| file | New 3D frame |  | 760 |
+| file | New Photo Floor… |  | 761 |
+| file | New wildstyle piece… |  | 762 |
+| file | New blank font |  | 763 |
+| file | New pixel-style font |  | 764 |
+| file | Import a font to edit… |  | 765 |
+| file | Remove tracing image |  | 766 |
+| file | Trace over an image… |  | 767 |
+| file | Magnetic tracing (strokes snap to the image) |  | 768 |
+| file |    …also take thickness and tips from it |  | 769 |
+| file | Open project… | Ctrl O | 771 |
+| file | Open Photoshop file… |  | 772 |
+| file | Save project | Ctrl S | 773 |
+| edit | Undo | Ctrl Z | 780 |
+| edit | Redo | Ctrl Shift Z | 781 |
+| edit | Cut | Ctrl X | 785 |
+| edit | Copy | Ctrl C | 786 |
+| edit | Paste | Ctrl V | 787 |
+| edit | Flip horizontally |  | 788 |
+| edit | Flip vertically |  | 788 |
+| edit | Apply transform | Enter | 790 |
+| edit | Cancel transform | Esc | 791 |
+| edit | Preferences… | Ctrl K | 794 |
+| view | Show grid |  | 799 |
+| view | Show effects while editing |  | 800 |
+| view | Show rulers | Shift R | 801 |
+| view | Show reference letter |  | 802 |
+| view | Dynamic text bar |  | 803 |
+| view | Action highlights |  | 804 |
+| view | Focus artboards |  | 805 |
+| view | Grid inside artboards |  | 806 |
+| view | Zoom out | − | 809 |
+| view | Zoom in | + | 810 |
+| view | Zoom to fit | Shift 1 | 811 |
+| view | Zoom to drawing | Shift 2 | 812 |
+| view | Zoom to 100% | Shift 0 | 813 |
+| view | Hide interface | \\ | 815 |
+| window | Maximize the window in use | Shift \\ | 821 |
+| window | Seed library… |  | 822 |
+| help | Search commands… | Ctrl P | 825 |
+| help | Shortcuts and gestures | ? | 826 |
+| help | Typegen  |  | 829 |
 
 ## Kinds — `KIND_HOOKS` / `defineKind` in app-kinds.js
 
@@ -218,9 +218,9 @@ What each mode (`font.mode`) shows and handles. `modeHook(name, …)` calls the 
 
 | mode | hooks (where each is given) |
 |---|---|
-| `design` | `ink` `changed` app.js:1279 · `fit` app-canvas.js:120 · `draw` app-canvas.js:235 · `zoomRange` app-finish.js:762 · `inkBox` app-finish.js:809 · `toolOk` app-ui.js:84 · `canvasMenu` app-ui.js:636 · `windows` `preset` app-dock.js:163 · `exportButton` `exportItems` `fileExports` app-lettering.js:645 · `status` app-status.js:66 · `svg` app-svg.js:286 · `pieTools` `paletteTools` app-commands.js:272 · `picture` `quickExport` app-essentials.js:62 · `ink` app-vector.js:713 |
-| `lettering` | `ink` `changed` app.js:1280 · `fit` app-canvas.js:121 · `draw` app-canvas.js:236 · `inkBox` app-finish.js:810 · `toolOk` app-ui.js:85 · `canvasMenu` app-ui.js:635 · `windows` `preset` app-dock.js:165 · `keys` app-lettering.js:383 · `exportButton` `exportItems` `fileExports` app-lettering.js:646 · `status` app-status.js:77 · `svg` app-svg.js:287 · `pieTools` `paletteTools` app-commands.js:273 · `picture` `quickExport` app-essentials.js:63 |
-| `font` | `ink` `changed` app.js:1281 · `fit` app-canvas.js:119 · `draw` app-canvas.js:234 · `inkBox` app-finish.js:811 · `toolOk` app-ui.js:86 · `canvasMenu` app-ui.js:634 · `windows` `preset` app-dock.js:164 · `exportButton` `exportItems` `fileExports` app-lettering.js:647 · `status` app-status.js:81 · `svg` app-svg.js:288 · `pieTools` `paletteTools` app-commands.js:274 · `picture` `quickExport` app-essentials.js:61 |
+| `design` | `ink` `changed` app.js:1279 · `fit` app-canvas.js:120 · `draw` app-canvas.js:235 · `zoomRange` app-finish.js:762 · `inkBox` app-finish.js:809 · `toolOk` app-ui.js:95 · `canvasMenu` app-ui.js:647 · `windows` `preset` app-dock.js:163 · `exportButton` `exportItems` `fileExports` app-lettering.js:645 · `status` app-status.js:66 · `svg` app-svg.js:286 · `pieTools` `paletteTools` app-commands.js:272 · `picture` `quickExport` app-essentials.js:62 · `ink` app-vector.js:713 |
+| `lettering` | `ink` `changed` app.js:1280 · `fit` app-canvas.js:121 · `draw` app-canvas.js:236 · `inkBox` app-finish.js:810 · `toolOk` app-ui.js:96 · `canvasMenu` app-ui.js:646 · `windows` `preset` app-dock.js:165 · `keys` app-lettering.js:383 · `exportButton` `exportItems` `fileExports` app-lettering.js:646 · `status` app-status.js:77 · `svg` app-svg.js:287 · `pieTools` `paletteTools` app-commands.js:273 · `picture` `quickExport` app-essentials.js:63 |
+| `font` | `ink` `changed` app.js:1281 · `fit` app-canvas.js:119 · `draw` app-canvas.js:234 · `inkBox` app-finish.js:811 · `toolOk` app-ui.js:97 · `canvasMenu` app-ui.js:645 · `windows` `preset` app-dock.js:164 · `exportButton` `exportItems` `fileExports` app-lettering.js:647 · `status` app-status.js:81 · `svg` app-svg.js:288 · `pieTools` `paletteTools` app-commands.js:274 · `picture` `quickExport` app-essentials.js:61 |
 | `3d` | `windows` `preset` `status` `picture` `quickExport` `exportButton` `exportItems` `fileExports` `svg` `menus` `canvasMenu` `ink` `changed` `draw` `fit` `inkBox` `toolOk` `pieTools` `paletteTools` `ownsPlainKeys` app-mode3d.js:25 |
 
 ## Keyboard — every key test in the app files (289 lines)
@@ -235,74 +235,74 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Alt` | app-finish.js:308 | `addEventListener('keydown', e => { if (e.key === 'Alt' && !altDown) { altDown = true; if (wingBrush() && tool…` |
 | `Alt` | app-finish.js:309 | `addEventListener('keyup', e => { if (e.key === 'Alt') { altDown = false; if (wingBrush() && tool === 'brush')…` |
 | `Escape` | app-finish.js:595 | `addEventListener('keydown', e => { if (e.key === 'Escape' && dragCancel()) { e.preventDefault(); e.stopImmedi…` |
-| `ArrowDown` `ArrowUp` | app-ui.js:424 | `if (k === 'ArrowDown' \|\| k === 'ArrowUp') { own(); list[(i + (k === 'ArrowDown' ? 1 : -1) + list.length) % li…` |
-| `Home` `End` | app-ui.js:425 | `else if ((k === 'Home' \|\| k === 'End') && !e.target.matches('input')) { own(); list[k === 'Home' ? 0 : list.l…` |
-| `ArrowRight` `Enter` | app-ui.js:426 | `else if ((k === 'ArrowRight' \|\| k === 'Enter') && at && at._sub && !e.target.matches('input')) { own(); popOp…` |
-| ` ` | app-ui.js:427 | `else if (k === ' ' && at && at.dataset.head && !e.target.matches('input')) { own(); at.querySelector('.msw')?…` |
-| `ArrowLeft` `Escape` | app-ui.js:428 | `else if ((k === 'ArrowLeft' \|\| k === 'Escape') && level > 0 && !e.target.matches('input')) { own(); const row…` |
-| `ArrowLeft` `ArrowRight` | app-ui.js:429 | `else if ((k === 'ArrowLeft' \|\| k === 'ArrowRight') && menuName && !e.target.matches('input')) { // along the …` |
-| `ArrowRight` | app-ui.js:432 | `openMenu(names[(names.indexOf(menuName) + (k === 'ArrowRight' ? 1 : -1) + names.length) % names.length]);` |
-| `Tab` `Escape` | app-ui.js:433 | `} else if (k === 'Tab' \|\| k === 'Escape') { own(); closePop(); }` |
-| `Enter` ` ` | app-ui.js:434 | `else if ((k === 'Enter' \|\| k === ' ') && e.target.matches('button')) e.stopPropagation(); // (the item's own …` |
-| `Tab` | app-ui.js:699 | `if (e.key === 'Tab') e.preventDefault();` |
-| `Escape` | app-ui.js:701 | `if (e.key === 'Escape' && f.value) { f.value = ''; helpFilter(); e.stopPropagation(); e.preventDefault(); ret…` |
-| `v` | app-ui.js:723 | `if (q && (q.b > q.a \|\| k === 'v') && (q.l ? layerById(q.l.id) === q.l : q.el.isConnected)) {` |
-| `x` | app-ui.js:729 | `if (k !== 'v') document.execCommand(k === 'x' ? 'cut' : 'copy');` |
-| `ArrowDown` | app-ui.js:840 | `b.addEventListener('keydown', e => { if (e.key === 'ArrowDown' && !e.altKey && menuName !== name) { e.prevent…` |
-| `cellScale` | app-ui.js:898 | `if (k === 'cellScale') row.hidden = s.shape === 'block';` |
-| `roundInner` | app-ui.js:899 | `if (k === 'roundInner') row.hidden = s.shape !== 'block';` |
-| `radius` | app-ui.js:900 | `if (k === 'radius') row.hidden = s.shape === 'circle' \|\| s.shape === 'diamond';` |
-| `Enter` | app-ui.js:907 | `$('#fontName').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });` |
-| `Enter` | app-ui.js:931 | `$('#pvText').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) e.target.blur(); });…` |
-| `Enter` | app-ui.js:1097 | `$('#addLabel').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault…` |
-| `s` | app-ui.js:1161 | `if (mod && k === 's') { e.preventDefault(); return saveProject(); }` |
-| `escape` | app-ui.js:1162 | `if (modeHook('ownsPlainKeys') && !mod && e.key !== 'F11') { if (k === 'escape') { closePop(); toggleHelp(fals…` |
-| `k` | app-ui.js:1163 | `if (mod && k === 'k') { e.preventDefault(); return openPrefs(); }` |
-| `escape` | app-ui.js:1164 | `if (k === 'escape') { const popOpen = !pop.hidden; closePop(); setPeek(false); toggleHelp(false); finishPen()…` |
-| `tab` | app-ui.js:1170 | `if (k === 'tab') { // hold to peek at the glyphs, tap to keep the picker open` |
-| `z` | app-ui.js:1178 | `if (mod && k === 'z') { e.preventDefault(); return e.shiftKey ? redo() : undo(); }` |
-| `y` | app-ui.js:1179 | `if (mod && k === 'y') { e.preventDefault(); return redo(); }` |
-| `Semicolon` | app-ui.js:1180 | `if (mod && e.code === 'Semicolon' && guideKey(e)) return; // Ctrl ; guides, Ctrl Alt ; lock them, Ctrl Shift …` |
-| `c` | app-ui.js:1181 | `if (mod && k === 'c') { e.preventDefault(); return copyAny(); }` |
-| `x` | app-ui.js:1182 | `if (mod && k === 'x' && !e.shiftKey && !e.altKey) { // cut: what is selected goes to the clipboard and away (…` |
-| `t` | app-ui.js:1190 | `if (mod && k === 't' && designing() && !e.altKey && stepTfMode(e.shiftKey ? -1 : 1)) { e.preventDefault(); re…` |
-| `v` | app-ui.js:1191 | `if (mod && k === 'v') return pasteKey(); // (not prevented: the paste event that follows carries the clipboar…` |
-| `=` `+` `-` `_` `0` | app-ui.js:1192 | `if (mod && (k === '=' \|\| k === '+' \|\| k === '-' \|\| k === '_' \|\| k === '0')) { // Ctrl + / - / 0: the canvas z…` |
-| `0` `-` `_` | app-ui.js:1194 | `return k === '0' ? zoomToPct(100) : zoomStep(k === '-' \|\| k === '_' ? -1 : 1);` |
-| `z` | app-ui.js:1196 | `if (k === 'z' && !mod && !e.altKey) { if (!zoomKey) { zoomKey = true; if (!drag) cv.style.cursor = 'zoom-in';…` |
-| `enter` | app-ui.js:1198 | `if (k === 'enter' && designing() && tfEnd(false)) return; // Enter: the transform is applied (app-transform.j…` |
-| `enter` | app-ui.js:1199 | `if (k === 'enter') return finishPen();` |
-| `Space` | app-ui.js:1200 | `if (e.code === 'Space') { e.preventDefault(); spaceDown = true; cv.style.cursor = 'grab'; return; }` |
-| `b` | app-ui.js:1201 | `if (k === 'b' && (ui.latch \|\| ui.kind)) { ui.latch = ''; ui.kind = ''; draw(); } // B: back to the plain blade` |
-| `y` `f7` | app-ui.js:1202 | `if (designing() && (k === 'y' \|\| k === 'f7')) { e.preventDefault(); return togglePanel('layers'); }` |
-| `r` | app-ui.js:1203 | `if (designing() && k === 'r' && e.shiftKey) { setDesignUI({ rulers: !ui.rulers }); return renderLayers(); } /…` |
-| `v` | app-ui.js:1204 | `if (k === 'v' && e.shiftKey) return setTool('board'); // Artboard: Shift V (Photoshop's place, with Move)` |
-| `f` | app-ui.js:1207 | `if (k === 'f' && e.shiftKey) { const t = fxTargetAt(cmdAt[0], cmdAt[1], true); if (t) openFx(t); return; }` |
-| `f` | app-ui.js:1208 | `if (k === 'f' && tool !== 'brush') { if (!e.repeat) fxTapAt = performance.now(); return; }` |
-| `c` | app-ui.js:1209 | `if (k === 'c' && designing()) return setTool('crop'); // (design mode: C crops a picture, as in Photoshop; th…` |
-| `g` | app-ui.js:1210 | `if (k === 'g' && designing()) return setTool('bucket'); // (design mode: G is the Paint bucket, as in Photosh…` |
-| `s` | app-ui.js:1211 | `if (k === 's' && designing() && !e.shiftKey) return setTool('stamp'); // (design mode: S and J as in Photosho…` |
-| `j` | app-ui.js:1212 | `if (k === 'j' && designing()) return setTool(tool === 'spot' ? 'heal' : 'spot');` |
-| `u` | app-ui.js:1213 | `if (k === 'u' && designing()) return setTool('shapes'); // (design mode: U makes shape layers, as in Photosho…` |
-| `s` | app-ui.js:1215 | `if (k === 's') return togglePanel('style');` |
-| `t` | app-ui.js:1216 | `if (designing() && k === 't' && !e.shiftKey) return setTool('text');` |
-| `t` | app-ui.js:1217 | `if (k === 't') return togglePanel('preview');` |
-| `n` | app-ui.js:1218 | `if (k === 'n' && e.shiftKey) return openFx({ kind: 'brush' });` |
-| `n` | app-ui.js:1219 | `if (k === 'n') return togglePanel('brush');` |
-| `\\` | app-ui.js:1220 | `if (k === '\\') return toggleZen();` |
-| `?` | app-ui.js:1221 | `if (k === '?') { e.preventDefault(); return toggleHelp(); } // (its search field has the focus at once: the ?…` |
-| `[` `]` | app-ui.js:1222 | `if (k === '[' \|\| k === ']') { // like Photoshop: brush size while a brush is in hand; otherwise previous / ne…` |
-| `]` | app-ui.js:1223 | `const dir = k === ']' ? 1 : -1;` |
-| `{` `}` | app-ui.js:1226 | `if (k === '{' \|\| k === '}') return resizeHovered(k === '}' ? 1 : -1); // Shift + [ ]: the stroke under the po…` |
-| `,` `.` | app-ui.js:1227 | `if (k === ',' \|\| k === '.') return stepGlyph(k === '.' ? 1 : -1);` |
-| `!` `Digit1` | app-ui.js:1234 | `if (k === '!' \|\| (e.shiftKey && e.code === 'Digit1')) { fitView(); return draw(); }` |
-| `Digit2` | app-ui.js:1235 | `if (e.shiftKey && e.code === 'Digit2') return zoomToInk();` |
-| `Digit0` | app-ui.js:1236 | `if (e.shiftKey && e.code === 'Digit0') return zoomToPct(100);` |
-| `+` `=` | app-ui.js:1237 | `if (k === '+' \|\| k === '=') return zoomStep(1);` |
-| `-` `_` | app-ui.js:1238 | `if (k === '-' \|\| k === '_') return zoomStep(-1);` |
-| `delete` `backspace` | app-ui.js:1239 | `if (k === 'delete' \|\| k === 'backspace') {` |
-| `Space` | app-ui.js:1274 | `if (e.code === 'Space' && spaceDown) { spaceDown = false; setTool(tool); }` |
-| `Tab` | app-ui.js:1276 | `if (e.key === 'Tab' && !layout.glyphs.open && tabDownAt) {` |
+| `ArrowDown` `ArrowUp` | app-ui.js:435 | `if (k === 'ArrowDown' \|\| k === 'ArrowUp') { own(); list[(i + (k === 'ArrowDown' ? 1 : -1) + list.length) % li…` |
+| `Home` `End` | app-ui.js:436 | `else if ((k === 'Home' \|\| k === 'End') && !e.target.matches('input')) { own(); list[k === 'Home' ? 0 : list.l…` |
+| `ArrowRight` `Enter` | app-ui.js:437 | `else if ((k === 'ArrowRight' \|\| k === 'Enter') && at && at._sub && !e.target.matches('input')) { own(); popOp…` |
+| ` ` | app-ui.js:438 | `else if (k === ' ' && at && at.dataset.head && !e.target.matches('input')) { own(); at.querySelector('.msw')?…` |
+| `ArrowLeft` `Escape` | app-ui.js:439 | `else if ((k === 'ArrowLeft' \|\| k === 'Escape') && level > 0 && !e.target.matches('input')) { own(); const row…` |
+| `ArrowLeft` `ArrowRight` | app-ui.js:440 | `else if ((k === 'ArrowLeft' \|\| k === 'ArrowRight') && menuName && !e.target.matches('input')) { // along the …` |
+| `ArrowRight` | app-ui.js:443 | `openMenu(names[(names.indexOf(menuName) + (k === 'ArrowRight' ? 1 : -1) + names.length) % names.length]);` |
+| `Tab` `Escape` | app-ui.js:444 | `} else if (k === 'Tab' \|\| k === 'Escape') { own(); closePop(); }` |
+| `Enter` ` ` | app-ui.js:445 | `else if ((k === 'Enter' \|\| k === ' ') && e.target.matches('button')) e.stopPropagation(); // (the item's own …` |
+| `Tab` | app-ui.js:710 | `if (e.key === 'Tab') e.preventDefault();` |
+| `Escape` | app-ui.js:712 | `if (e.key === 'Escape' && f.value) { f.value = ''; helpFilter(); e.stopPropagation(); e.preventDefault(); ret…` |
+| `v` | app-ui.js:734 | `if (q && (q.b > q.a \|\| k === 'v') && (q.l ? layerById(q.l.id) === q.l : q.el.isConnected)) {` |
+| `x` | app-ui.js:740 | `if (k !== 'v') document.execCommand(k === 'x' ? 'cut' : 'copy');` |
+| `ArrowDown` | app-ui.js:851 | `b.addEventListener('keydown', e => { if (e.key === 'ArrowDown' && !e.altKey && menuName !== name) { e.prevent…` |
+| `cellScale` | app-ui.js:909 | `if (k === 'cellScale') row.hidden = s.shape === 'block';` |
+| `roundInner` | app-ui.js:910 | `if (k === 'roundInner') row.hidden = s.shape !== 'block';` |
+| `radius` | app-ui.js:911 | `if (k === 'radius') row.hidden = s.shape === 'circle' \|\| s.shape === 'diamond';` |
+| `Enter` | app-ui.js:918 | `$('#fontName').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });` |
+| `Enter` | app-ui.js:942 | `$('#pvText').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) e.target.blur(); });…` |
+| `Enter` | app-ui.js:1108 | `$('#addLabel').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault…` |
+| `s` | app-ui.js:1172 | `if (mod && k === 's') { e.preventDefault(); return saveProject(); }` |
+| `escape` | app-ui.js:1173 | `if (modeHook('ownsPlainKeys') && !mod && e.key !== 'F11') { if (k === 'escape') { closePop(); toggleHelp(fals…` |
+| `k` | app-ui.js:1174 | `if (mod && k === 'k') { e.preventDefault(); return openPrefs(); }` |
+| `escape` | app-ui.js:1175 | `if (k === 'escape') { const popOpen = !pop.hidden; closePop(); setPeek(false); toggleHelp(false); finishPen()…` |
+| `tab` | app-ui.js:1181 | `if (k === 'tab') { // hold to peek at the glyphs, tap to keep the picker open` |
+| `z` | app-ui.js:1189 | `if (mod && k === 'z') { e.preventDefault(); return e.shiftKey ? redo() : undo(); }` |
+| `y` | app-ui.js:1190 | `if (mod && k === 'y') { e.preventDefault(); return redo(); }` |
+| `Semicolon` | app-ui.js:1191 | `if (mod && e.code === 'Semicolon' && guideKey(e)) return; // Ctrl ; guides, Ctrl Alt ; lock them, Ctrl Shift …` |
+| `c` | app-ui.js:1192 | `if (mod && k === 'c') { e.preventDefault(); return copyAny(); }` |
+| `x` | app-ui.js:1193 | `if (mod && k === 'x' && !e.shiftKey && !e.altKey) { // cut: what is selected goes to the clipboard and away (…` |
+| `t` | app-ui.js:1201 | `if (mod && k === 't' && designing() && !e.altKey && stepTfMode(e.shiftKey ? -1 : 1)) { e.preventDefault(); re…` |
+| `v` | app-ui.js:1202 | `if (mod && k === 'v') return pasteKey(); // (not prevented: the paste event that follows carries the clipboar…` |
+| `=` `+` `-` `_` `0` | app-ui.js:1203 | `if (mod && (k === '=' \|\| k === '+' \|\| k === '-' \|\| k === '_' \|\| k === '0')) { // Ctrl + / - / 0: the canvas z…` |
+| `0` `-` `_` | app-ui.js:1205 | `return k === '0' ? zoomToPct(100) : zoomStep(k === '-' \|\| k === '_' ? -1 : 1);` |
+| `z` | app-ui.js:1207 | `if (k === 'z' && !mod && !e.altKey) { if (!zoomKey) { zoomKey = true; if (!drag) cv.style.cursor = 'zoom-in';…` |
+| `enter` | app-ui.js:1209 | `if (k === 'enter' && designing() && tfEnd(false)) return; // Enter: the transform is applied (app-transform.j…` |
+| `enter` | app-ui.js:1210 | `if (k === 'enter') return finishPen();` |
+| `Space` | app-ui.js:1211 | `if (e.code === 'Space') { e.preventDefault(); spaceDown = true; cv.style.cursor = 'grab'; return; }` |
+| `b` | app-ui.js:1212 | `if (k === 'b' && (ui.latch \|\| ui.kind)) { ui.latch = ''; ui.kind = ''; draw(); } // B: back to the plain blade` |
+| `y` `f7` | app-ui.js:1213 | `if (designing() && (k === 'y' \|\| k === 'f7')) { e.preventDefault(); return togglePanel('layers'); }` |
+| `r` | app-ui.js:1214 | `if (designing() && k === 'r' && e.shiftKey) { setDesignUI({ rulers: !ui.rulers }); return renderLayers(); } /…` |
+| `v` | app-ui.js:1215 | `if (k === 'v' && e.shiftKey) return setTool('board'); // Artboard: Shift V (Photoshop's place, with Move)` |
+| `f` | app-ui.js:1218 | `if (k === 'f' && e.shiftKey) { const t = fxTargetAt(cmdAt[0], cmdAt[1], true); if (t) openFx(t); return; }` |
+| `f` | app-ui.js:1219 | `if (k === 'f' && tool !== 'brush') { if (!e.repeat) fxTapAt = performance.now(); return; }` |
+| `c` | app-ui.js:1220 | `if (k === 'c' && designing()) return setTool('crop'); // (design mode: C crops a picture, as in Photoshop; th…` |
+| `g` | app-ui.js:1221 | `if (k === 'g' && designing()) return setTool('bucket'); // (design mode: G is the Paint bucket, as in Photosh…` |
+| `s` | app-ui.js:1222 | `if (k === 's' && designing() && !e.shiftKey) return setTool('stamp'); // (design mode: S and J as in Photosho…` |
+| `j` | app-ui.js:1223 | `if (k === 'j' && designing()) return setTool(tool === 'spot' ? 'heal' : 'spot');` |
+| `u` | app-ui.js:1224 | `if (k === 'u' && designing()) return setTool('shapes'); // (design mode: U makes shape layers, as in Photosho…` |
+| `s` | app-ui.js:1226 | `if (k === 's') return togglePanel('style');` |
+| `t` | app-ui.js:1227 | `if (designing() && k === 't' && !e.shiftKey) return setTool('text');` |
+| `t` | app-ui.js:1228 | `if (k === 't') return togglePanel('preview');` |
+| `n` | app-ui.js:1229 | `if (k === 'n' && e.shiftKey) return openFx({ kind: 'brush' });` |
+| `n` | app-ui.js:1230 | `if (k === 'n') return togglePanel('brush');` |
+| `\\` | app-ui.js:1231 | `if (k === '\\') return toggleZen();` |
+| `?` | app-ui.js:1232 | `if (k === '?') { e.preventDefault(); return toggleHelp(); } // (its search field has the focus at once: the ?…` |
+| `[` `]` | app-ui.js:1233 | `if (k === '[' \|\| k === ']') { // like Photoshop: brush size while a brush is in hand; otherwise previous / ne…` |
+| `]` | app-ui.js:1234 | `const dir = k === ']' ? 1 : -1;` |
+| `{` `}` | app-ui.js:1237 | `if (k === '{' \|\| k === '}') return resizeHovered(k === '}' ? 1 : -1); // Shift + [ ]: the stroke under the po…` |
+| `,` `.` | app-ui.js:1238 | `if (k === ',' \|\| k === '.') return stepGlyph(k === '.' ? 1 : -1);` |
+| `!` `Digit1` | app-ui.js:1245 | `if (k === '!' \|\| (e.shiftKey && e.code === 'Digit1')) { fitView(); return draw(); }` |
+| `Digit2` | app-ui.js:1246 | `if (e.shiftKey && e.code === 'Digit2') return zoomToInk();` |
+| `Digit0` | app-ui.js:1247 | `if (e.shiftKey && e.code === 'Digit0') return zoomToPct(100);` |
+| `+` `=` | app-ui.js:1248 | `if (k === '+' \|\| k === '=') return zoomStep(1);` |
+| `-` `_` | app-ui.js:1249 | `if (k === '-' \|\| k === '_') return zoomStep(-1);` |
+| `delete` `backspace` | app-ui.js:1250 | `if (k === 'delete' \|\| k === 'backspace') {` |
+| `Space` | app-ui.js:1285 | `if (e.code === 'Space' && spaceDown) { spaceDown = false; setTool(tool); }` |
+| `Tab` | app-ui.js:1287 | `if (e.key === 'Tab' && !layout.glyphs.open && tabDownAt) {` |
 | `quills` `spread` | app-panels.js:273 | `const rows = WING_ROWS.filter(([k, , , , , when]) => when === piece && !(k === 'quills' && ['crest', 'pair'].…` |
 | `sweep` `falloff` | app-panels.js:274 | `&& !(k === 'sweep' && p.wing !== 'comb') && !(k === 'falloff' && !['fan', 'tier', 'stack'].includes(p.wing)));` |
 | `Escape` | app-panels.js:434 | `document.addEventListener('keydown', e => { if (e.key === 'Escape') closeBarPop(); });` |
@@ -383,7 +383,7 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Enter` | app-colours.js:135 | `hex.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') hex.blur(); });` |
 | `Enter` | app-colours.js:141 | `inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); });` |
 | `v` | app-colours.js:151 | `lab.append(mk3('span', { textContent: k === 'v' ? 'B' : k.toUpperCase() }), inp); nums.append(lab);` |
-| `_depthView` | app-media.js:475 | `layerClip = { layer: JSON.stringify(l, (k, v) => k === '_depthView' ? undefined : v), n: 0 }; // (Show depth …` |
+| `_depthView` | app-media.js:500 | `layerClip = { layer: JSON.stringify(l, (k, v) => k === '_depthView' ? undefined : v), n: 0 }; // (Show depth …` |
 | `Enter` | app-vision.js:491 | `if (k === 'Enter') selEnd('mask');` |
 | `Escape` | app-vision.js:492 | `else if (k === 'Escape') selEnd(null);` |
 | `Backspace` `Delete` | app-vision.js:494 | `else if (k === 'Backspace' \|\| k === 'Delete' \|\| ((e.ctrlKey \|\| e.metaKey) && k.toLowerCase() === 'z')) selUnd…` |

@@ -94,7 +94,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-finish.js` | 883 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-export.js` | 218 | [app-export.md](app-export.md) | Typegen app: a file being written (PNG, JPEG, WebP, SVG, PDF, Copy picture / Copy as SVG, Print). A file's materials are shaded at its own … |
 | `app-glyph.js` | 319 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
-| `app-ui.js` | 1297 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
+| `app-ui.js` | 1308 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
 | `app-dock.js` | 705 | [app-dock.md](app-dock.md) | Typegen app: windows (the panels): float anywhere, dock in a column on the left or right edge, stack several in a column and group them as … |
 | `app-scrub.js` | 192 | [app-scrub.md](app-scrub.md) | Typegen app: scrubbable values. Drag a setting's name (or icon) or its value left / right to change it, in every panel: Shift moves 10x fas… |
 | `app-panels.js` | 650 | [app-panels.md](app-panels.md) | Typegen app: brush element lists (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the othe… |
@@ -116,7 +116,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-text.js` | 2051 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
 | `app-colours.js` | 263 | [app-colours.md](app-colours.md) | Typegen app: the Colours window of design mode. A colour area (saturation across, brightness up), a hue strip, a hex field and H S B / R G … |
 | `app-status.js` | 277 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
-| `app-media.js` | 534 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
+| `app-media.js` | 559 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
 | `app-depth.js` | 136 | [app-depth.md](app-depth.md) | Typegen app: depth for pictures. Each still picture file (media id) can get one depth map (TGDepth in depth.js: how near each pixel is, 1 =… |
 | `app-vision.js` | 1156 | [app-vision.md](app-vision.md) | Typegen app: picture vision. What the picture models (vision.js) and their maths (vision-math.js) do for picture layers: - one layer mask p… |
 | `app-depthfx.js` | 350 | [app-depthfx.md](app-depthfx.md) | Typegen app: what the Layer Style window's Depth Map does to layers (spec docs/superpowers/specs/2026-11-23-layer-style-depth-design.md). S… |
@@ -680,21 +680,21 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-ui.js
 
-- 6–1297  UI wiring  _(1292 lines)_
-  - 22–122  tools  _(101 lines)_
-  - 123–454  one shared popup: main menu, right-click menu, tool flyouts  _(332 lines)_
-  - 455–535  toolbar: tap to select, hold or right-click for the rest  _(81 lines)_
-  - 536–622  toolbar place: floating over the left edge of the canvas, or a row along its bottom (drag the corner grip)  _(87 lines)_
-  - 623–656  right-click on the canvas: everything you can do to this glyph  _(34 lines)_
-  - 657–705  main menu  _(49 lines)_
-  - 706–862  the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title  _(157 lines)_
-  - 863–878  panels: the window system (floating, dock columns, tabs, layouts) is app-dock.js  _(16 lines)_
-  - 879–933  style panel  _(55 lines)_
-  - 934–980  project files  _(47 lines)_
-  - 981–1000  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(20 lines)_
-  - 1001–1092  import an existing font as editable outlines  _(92 lines)_
-  - 1093–1122  add character dialog  _(30 lines)_
-  - 1123–1297  keyboard  _(175 lines)_
+- 6–1308  UI wiring  _(1303 lines)_
+  - 33–133  tools  _(101 lines)_
+  - 134–465  one shared popup: main menu, right-click menu, tool flyouts  _(332 lines)_
+  - 466–546  toolbar: tap to select, hold or right-click for the rest  _(81 lines)_
+  - 547–633  toolbar place: floating over the left edge of the canvas, or a row along its bottom (drag the corner grip)  _(87 lines)_
+  - 634–667  right-click on the canvas: everything you can do to this glyph  _(34 lines)_
+  - 668–716  main menu  _(49 lines)_
+  - 717–873  the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title  _(157 lines)_
+  - 874–889  panels: the window system (floating, dock columns, tabs, layouts) is app-dock.js  _(16 lines)_
+  - 890–944  style panel  _(55 lines)_
+  - 945–991  project files  _(47 lines)_
+  - 992–1011  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(20 lines)_
+  - 1012–1103  import an existing font as editable outlines  _(92 lines)_
+  - 1104–1133  add character dialog  _(30 lines)_
+  - 1134–1308  keyboard  _(175 lines)_
 
 ### app-dock.js
 
@@ -869,14 +869,14 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-media.js
 
-- 7–534  media  _(528 lines)_
+- 7–559  media  _(553 lines)_
   - 65–120  decoding  _(56 lines)_
   - 121–160  IndexedDB: one record per file { blob, name, kind }  _(40 lines)_
   - 161–225  what the canvas draws  _(65 lines)_
   - 226–287  placing files  _(62 lines)_
-  - 288–348  another picture in a layer's place (Photoshop's Replace contents, Illustrator's Relink)  _(61 lines)_
-  - 349–459  project files  _(111 lines)_
-  - 460–534  copy and paste  _(75 lines)_
+  - 288–373  another picture in a layer's place (Photoshop's Replace contents, Illustrator's Relink)  _(86 lines)_
+  - 374–484  project files  _(111 lines)_
+  - 485–559  copy and paste  _(75 lines)_
 
 ### app-depth.js
 

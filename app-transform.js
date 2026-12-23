@@ -16,7 +16,7 @@
 /* ---------------- transform modes ---------------- */
 const TF_MODES = [['free', 'Free transform'], ['rotate', 'Rotate'], ['skew', 'Skew'], ['distort', 'Distort'], ['persp', 'Perspective'], ['warp', 'Warp']];
 const TF_TIPS = {
-  free: 'Corner: resize (Shift free, Alt from centre) · Ctrl: distort · Ctrl Alt: perspective · Ctrl + side: skew · Enter to apply, Esc to cancel',
+  free: 'drag a corner or a side, or just outside a corner to turn · Enter applies, Esc puts it back',      // (the keys are on the card beside a handle)
   rotate: 'Drag anywhere on it to turn (Shift: 15° steps) · Enter to apply',
   skew: 'Drag a side or corner to slant (Alt: about the centre) · Enter to apply',
   distort: 'Drag a corner anywhere · Enter to apply',

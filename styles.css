@@ -897,7 +897,10 @@ body.tools-dragging #toolbar { opacity: 0.85; z-index: 26; }
 .panel.dock-left > .panel-head, .panel.dock-right > .panel-head { min-height: 32px; padding: 0 6px 0 12px; border-bottom: 0; }
 .panel.dock-left .p-title, .panel.dock-right .p-title { font-size: var(--fs-body); }
 .p-tab { font-size: var(--fs-body); padding: 3px 8px; }
-#toast { top: calc(var(--top-h) + 12px); }
+#toast { top: calc(var(--top-h) + 12px); transition: opacity 0.12s var(--ease); }
+/* (over the middle of the canvas, not of the window: the docks are not the same width) */
+#toast { left: calc((100vw + var(--dock-l, 0px) - var(--dock-r, 0px)) / 2); width: max-content; max-width: min(640px, calc(100vw - var(--dock-l, 0px) - var(--dock-r, 0px) - 24px)); }
+#toast.away { opacity: 0.12; }      /* (the pointer is there: toastAway, app-ui.js) */
 /* (the first-run tip: at the foot of the canvas, between the docks) */
 #toast.tip { top: auto; bottom: 36px; left: calc((100vw + var(--dock-l, 56px) - var(--dock-r, 12px)) / 2); width: max-content; max-width: calc(100vw - var(--dock-l, 56px) - var(--dock-r, 12px) - 12px); }
 /* typing text on the canvas */
