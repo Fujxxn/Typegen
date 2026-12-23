@@ -20,6 +20,8 @@ const RECENT_MAX = 8;      // one row; a colour close to the newest one takes it
 let colourTarget = 'fill';
 const recentColours = [];
 const swatchesOf = () => font.design.swatches || DEFAULT_SWATCHES;
+// a swatch's own name, given by right-click (design.swatchNames: hex → name, saved); '': none
+const swatchName = hex => (font.design.swatchNames || {})[hex] || '';
 
 /* ----- colour maths, and what the area is showing ----- */
 let colHSV = { h: 0, s: 0, v: 0 };      // kept apart from the hex, so the hue survives grey and black
@@ -241,10 +243,23 @@ function renderColours() {
   const sw = (list, removable) => {
     const grid = mk3('div', { className: 'col-grid' });
     list.forEach((c, i) => {
-      const b = mk3('button', { type: 'button', className: 'col-sw' + (c === now.hex ? ' on' : ''), title: c.toUpperCase() + (removable ? ' (right-click to remove)' : list === recentNow ? ' (used lately)' : '') });
+      const b = mk3('button', { type: 'button', className: 'col-sw' + (c === now.hex ? ' on' : ''), title: c.toUpperCase() + (removable && swatchName(c) ? ' · ' + swatchName(c) : '') + (removable ? ' (right-click: name or remove it)' : list === recentNow ? ' (used lately)' : '') });
       b.style.background = c;
       b.onclick = () => { applyColour(c); renderColours(); };
-      if (removable) b.oncontextmenu = e => { e.preventDefault(); checkpoint(); const s = swatchesOf().slice(); s.splice(i, 1); font.design.swatches = s; scheduleSave(); renderColours(); };
+      // (it was gone at the right-click, with nothing said; and a brand's colours want names)
+      if (removable) b.oncontextmenu = e => {
+        e.preventDefault(); e.stopPropagation();
+        openPop([
+          { label: swatchName(c) ? 'Rename…' : 'Name this colour…', run: () => {
+            const v = prompt('A name for ' + c.toUpperCase(), swatchName(c)); if (v === null || v.trim() === swatchName(c)) return;
+            checkpoint(); const n = { ...font.design.swatchNames }; if (v.trim()) n[c] = v.trim().slice(0, 30); else delete n[c];
+            if (!font.design.swatches) font.design.swatches = swatchesOf().slice();
+            if (Object.keys(n).length) font.design.swatchNames = n; else delete font.design.swatchNames;
+            scheduleSave(); renderColours(); } },
+          { label: 'Copy ' + c.toUpperCase(), run: () => { navigator.clipboard?.writeText(c.toUpperCase()).then(() => toast('Copied ' + c.toUpperCase()), () => {}); } },
+          { label: 'Remove from swatches', run: () => { checkpoint(); const s = swatchesOf().slice(); s.splice(i, 1); font.design.swatches = s; scheduleSave(); renderColours(); toast(`Removed ${swatchName(c) || c.toUpperCase()} (Ctrl Z brings it back)`); } },
+        ], e.clientX, e.clientY);
+      };
       grid.append(b);
     });
     if (removable) {
@@ -266,6 +281,8 @@ function renderColours() {
   if (recent) recent.classList.add('col-recent');
   const l = currentLayer();
   box.classList.toggle('col-off', !now.ok);
+  // (built anew at every pick: it stays where it was scrolled to; again once whoever dresses it is done, before it is painted)
+  const at = box.scrollTop; queueMicrotask(() => { if (at && box.scrollTop !== at) box.scrollTop = at; });
   box.replaceChildren(seg, ...(now.ok && !now.note ? [] : [mk3('div', { className: 'col-why', textContent: now.why || now.note })]), area, hue, mk3('div', { className: 'col-now' }), nums, ...(imgBox ? [imgBox] : []), ...(pal ? [pal] : []), sw(swatchesOf(), true), ...(recent ? [recent] : []));
   box.querySelector('.col-now').append(cur, hex, ...tools);
   if (colourTarget === 'bg') {            // the canvas can also have no background at all (a checkerboard on screen, empty in the PNG)

@@ -98,6 +98,12 @@ function stepGlyph(dir) {
   const i = order.indexOf(curCp);
   selectGlyph(order[(i + dir + order.length) % order.length]);
 }
+// the next one with nothing drawn, in the Glyphs window's order, round to the start (the space is meant to be empty)
+function nextEmptyGlyph() {
+  const order = [...tiles.keys()], i = order.indexOf(curCp), cp = order.map((_, k) => order[(i + 1 + k) % order.length]).find(c => c !== 32 && isEmpty(font.glyphs[c]));
+  if (cp === undefined || cp === curCp) return toast(cp === undefined ? 'Every glyph is drawn' : 'This is the only empty glyph left');
+  selectGlyph(cp);
+}
 
 /* ---------------- editor canvas ---------------- */
 

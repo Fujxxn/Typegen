@@ -195,7 +195,7 @@ function dvRackOpen() {
   (dvRack.querySelector('.dv-go') || dvRack.querySelector('footer button'))?.focus();
   // the stickers come a moment later: the rack is up at once
   const put = () => { if (!dvRack.open) return; DV.pic = dvPicture(); DV.key = dvWhat(); try { DV.box = dvSeen(); } catch (e) { /* a picture that cannot be read: no size */ }
-    for (const el of dvRack.querySelectorAll('.dv')) { const s = sticks[+el.dataset.i]; el.querySelector('.dv-sub').textContent = s.main.now; el.querySelector('.dv-go').setAttribute('aria-label', dvSaid(s.kind, s.main)); el.querySelectorAll('.dv-key').forEach((b, j) => { b.setAttribute('aria-label', dvSaid(s.kind, s.runs[j])); b.title = s.runs[j].label + (s.runs[j].now ? ', ' + s.runs[j].now : ''); }); }
+    for (const el of dvRack.querySelectorAll('.dv')) { const s = sticks[+el.dataset.i]; el.querySelector('.dv-sub').textContent = s.main.now; el.querySelector('.dv-go').setAttribute('aria-label', dvSaid(s.kind, s.main)); el.querySelectorAll('.dv-key').forEach((b, j) => { b.setAttribute('aria-label', dvSaid(s.kind, s.runs[j])); b.title = s.runs[j].label + (s.runs[j].now && !s.runs[j].label.includes(s.runs[j].now) ? ', ' + s.runs[j].now : ''); }); }
     for (const el of dvRack.querySelectorAll('.dv')) dvStuck(el, DV.pic, sticks[+el.dataset.i].kind + name); };
   if (skStill()) put(); else requestAnimationFrame(() => setTimeout(put, 0));
 }
