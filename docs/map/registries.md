@@ -391,9 +391,9 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `[` | app-vision.js:1056 | `else if (k === '[') { st.size = Math.max(3, st.size / 1.25); draw(); }` |
 | `grow` | app-depthfx.js:281 | `const sl = (title, k) => pSlider('', title, k === 'grow' ? -50 : 0, 50, 1, () => l.mask[k], v => { l.mask[k] …` |
 | `Enter` | app-guides.js:222 | `const enterIsOk = dlg => dlg.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('in…` |
-| `d` `j` | app-boards.js:619 | `if ((k === 'd' \|\| k === 'j') && b) { e.preventDefault(); e.stopImmediatePropagation(); duplicateBoard(b); }` |
-| `c` | app-boards.js:620 | `else if (k === 'c' && b) { e.preventDefault(); e.stopImmediatePropagation(); copyBoard(b); }` |
-| `v` | app-boards.js:621 | `else if (k === 'v' && boardClip && clipOurs) { e.preventDefault(); e.stopImmediatePropagation(); pasteBoard()…` |
+| `d` `j` | app-boards.js:620 | `if ((k === 'd' \|\| k === 'j') && b) { e.preventDefault(); e.stopImmediatePropagation(); duplicateBoard(b); }` |
+| `c` | app-boards.js:621 | `else if (k === 'c' && b) { e.preventDefault(); e.stopImmediatePropagation(); copyBoard(b); }` |
+| `v` | app-boards.js:622 | `else if (k === 'v' && boardClip && clipOurs) { e.preventDefault(); e.stopImmediatePropagation(); pasteBoard()…` |
 | `k` | app-color.js:232 | `if (k === 'k' && e.shiftKey && !e.altKey) { e.preventDefault(); e.stopImmediatePropagation(); openPrefs('colo…` |
 | `y` | app-color.js:233 | `else if (k === 'y' && e.altKey && !e.shiftKey && designing()) { e.preventDefault(); e.stopImmediatePropagatio…` |
 | `y` | app-color.js:234 | `else if (k === 'y' && e.shiftKey && !e.altKey && designing()) { e.preventDefault(); e.stopImmediatePropagatio…` |
