@@ -5789,6 +5789,17 @@
       // two smallest are the same stroke, far above the two largest; nothing breaks, nothing takes a second
       const need = (ok, msg) => { if (!ok) throw new Error('brushsizes: ' + msg); };
       setMode('design'); await wait(30);
+      // long strokes and drawings far apart (engine-fast.js, ribwork.js): a Ribcage a hundred widths long has all its bones, an
+      // Outline sketch is the same with another one far away, a stroke no brush would finish is a plain line at once
+      { const ink = ss => { font.design = newDesign(); const g = G(); g.strokes.push(...cleanStrokes(ss)); return buildContours(g, { quick: false }); };
+        const area = cs => { const c = Object.assign(document.createElement('canvas'), { width: 400, height: 300 }), g = c.getContext('2d', { willReadFrequently: true }); g.setTransform(30, 0, 0, 30, 40, 100); g.fill(new Path2D(toD(cs)), 'nonzero'); const d = g.getImageData(0, 0, 400, 300).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 127) n++; return n; };
+        const wave = (brush, w, L, x, y, seed) => ({ brush, w, seed, pts: Array.from({ length: 82 }, (_, i) => { const u = (i >> 1) / 40; return i % 2 ? y + u * L * 0.7 + Math.sin(u * 9) * 2 : x + u * L * 0.7; }) });
+        const rib = ink([wave('ribcage', 1, 100, 0, 0, 3)]).length, rib0 = ink([wave('ribcage', 1, 12, 0, 0, 3)]).length;
+        if (rib < rib0 * 2) throw new Error(`brushsizes: a Ribcage 100 widths long has ${rib} outlines, one of 12 has ${rib0}`);
+        const one = wave('outlinesketch', 0.8, 12, 0, 0, 3), a = area(ink([one])), b = area(ink([one, wave('outlinesketch', 0.8, 12, 300, 300, 4)]));
+        if (!(a > 200 && Math.abs(a - b) < a * 0.05)) throw new Error(`brushsizes: an Outline sketch of ${a} pixels is ${b} with another far away`);
+        const t0 = performance.now(), n = ink([wave('liquid', 1, 1e5, 0, 0, 3), wave('outlinesketch', 0.8, 1e4, 0, 9, 3)]).length;
+        if (n < 2 || n > 200 || performance.now() - t0 > 4000) throw new Error(`brushsizes: strokes far too long: ${n} outlines in ${Math.round(performance.now() - t0)} ms`); }
       const Wp = 600, Hp = 360, rnd = Math.random, out = {};
       const ev = (t, x, y) => { const r = cv.getBoundingClientRect(); cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', button: t === 'pointermove' ? -1 : 0, buttons: t === 'pointerup' ? 0 : 1, clientX: r.left + x, clientY: r.top + y })); };
       const pic = () => {

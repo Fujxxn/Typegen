@@ -645,6 +645,7 @@ function endDrag(ev) {
       snapShow = [];
     }
     finishStroke(d.st, d.raw, performance.now());
+    if (TGEngineFast.tooLong(d.st, font.brushes)) toast('Too long for its size: this stroke is a plain line. Make the brush bigger to draw it with ' + ((font.brushes.find(b => b.id === d.st.brush) || {}).name || 'the brush'), 6000);
     veilGrainFor(d.st);
     brushScaled(d.st, () => circuitFinish(d.st));
     brushScaled(d.st, far => { for (const made of ironFinish(d.st, far ? null : d.ironKeep)) ironMirror(made); });
