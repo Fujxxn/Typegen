@@ -2286,6 +2286,7 @@ body:not(.design) #menuBar [data-menu="layer"], body:not(.design) #menuBar [data
 .cue-chip { position: fixed; left: 0; top: 0; z-index: 70; pointer-events: none; display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px 0 7px; border-radius: 8px; white-space: nowrap; color: #fff; font-size: var(--fs-body); font-weight: 600; font-variant-numeric: tabular-nums;
   background: linear-gradient(145deg, rgba(40, 44, 52, 0.72), rgba(20, 22, 28, 0.58)); border: 1px solid rgba(255, 255, 255, 0.22); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.28); -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
 .cue-chip[hidden] { display: none; }
+body:has(#wingHud:not([hidden]), #brushHud:not([hidden])) .cue-chip { display: none; }      /* (it lay on the Switcher and on the brush picker) */
 .cue-chip svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .cue-chip.no { background: linear-gradient(145deg, rgba(214, 62, 50, 0.85), rgba(160, 40, 32, 0.78)); }
 .cue-chip.ok { background: linear-gradient(145deg, rgba(34, 150, 84, 0.85), rgba(22, 110, 62, 0.78)); }
