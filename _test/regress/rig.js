@@ -10451,6 +10451,16 @@
         l = set(box('P', { blend: 'multiply' })); await go('brush', [3, 3], [5, 5]); need(l.strokes.length === 2, 'a picture that hides nothing sent the stroke away');
         l = set(box('P')); T.selectLayer(l.id); await go('brush', [3, 3], [5, 5]); need(l.strokes.length === 2 && /Drawing under/.test($('#toast').textContent), 'a layer picked under the picture: drawn on, and said');
         l = set(box('P')); T.selectLayer(l.id); newVecLayer('rect', { x: 6, y: 6, w: 8, h: 8 }); newShapeLayer({ x: 2, y: 2, w: 4, h: 4 }); need(ls().findIndex(q => q.kind === 'shape') > layerIndex('P'), 'a shape landed under the picture');
+        // the new layer shows the stroke as the one it began on: threads, the Wildstyle look, the material
+        l = set(box('P')); Object.assign(l, { tzThreads: [{ color: '#aa0000' }, { color: '#0000ff' }], wildLook: 'acid', material: { type: 'chrome' } }); await go('brush', [-6, 5], [-3, 5], [1, 5], [6, 5]);
+        { const on = designInk(); need(on !== l && JSON.stringify([on.tzThreads, on.wildLook, on.material]) === JSON.stringify([l.tzThreads, l.wildLook, l.material]) && on.tzThreads !== l.tzThreads, 'the look was lost where the stroke came to a picture'); }
+        // a press that made the layer and drew nothing: the next drag has a step of its own, so Esc puts it back
+        l = set(box('P')); T.selectLayer('P'); T.setTool('shape'); { const alt = (t, x, y) => { const r = cv.getBoundingClientRect(); cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, altKey: true, pointerId: 1, isPrimary: true, button: 0, buttons: t === 'pointerup' ? 0 : 1, clientX: r.left + view.x + x * view.z, clientY: r.top + view.y + y * view.z })); };
+          alt('pointerdown', 4, 4); alt('pointermove', 6, 6); alt('pointerup', 6, 6); await wait(40); T.setTool('move'); T.selectLayer('P'); at('pointerdown', 2, 8); at('pointermove', 5, 8); at('pointermove', 7, 8); need(layerById('P').x > 1, 'the drag did not move the picture');
+          document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); at('pointerup', 7, 8); need(Math.abs(layerById('P').x) < 1e-9, 'Esc in a drag after a press that drew nothing left it moved'); }
+        // an imported letter whose parts overlap, turned over by Flip: still ink all through
+        { const q = (x, y) => ({ closed: true, dir: true, nodes: [[x, y], [x + 6, y], [x + 6, y + 6], [x, y + 6]].map(p => mkNode(...p)) }), was = q(0, 0), m = { at: (x, y) => [-x, y], k: () => 1 }, sg = p => Math.sign(polyArea(flattenPath(p.nodes)));
+          need(sg(stPath(was, m)) === sg(was), 'a flipped outline runs the other way: a hole where it crosses other ink'); }
         // a new layer goes over what is clipped to the layer in hand, and over its group when it is put on another artboard
         const names = () => ls().map(q => q.name + (q.clip ? '^' : '') + (q.group ? '#' : '')).join(' ');
         set(box('P'), box('C', { clip: true, w: 4 })); T.selectLayer('P'); newVecLayer('rect', { x: 20, y: 6, w: 8, h: 8 }); need(names() === 'Ink P C^ Rectangle', 'a new shape came between a layer and what is clipped to it: ' + names());

@@ -402,7 +402,7 @@ function inkForBoard(p) {
   if (!to) {
     inkCheckpoint();
     to = newInkLayer(layerName('ink'));
-    if (cur.color) to.color = cur.color;      // (the colour in hand)
+    inkLike(to, cur);      // (the colour in hand)
     if (id) to.board = id;
     let at = ls.length;
     if (id) for (let i = ls.length - 1; i >= 0; i--) if (ls[i].board === id) { at = i + 1; break; }
