@@ -429,14 +429,15 @@ async function smartExport(l) {
 const smartCan = l => !!l && (l.kind === 'smart' || (psdLive(l) && l.psd.type === 'smart'));
 function smartMenuItems(l = currentLayer()) {
   const s = smartCan(l), one = l && l.kind === 'smart', lock = !l || l.locked;
+  const why = lock ? (l ? `“${l.name}” is locked` : 'Select a layer first') : 'Select a smart object first, or make one of this layer';      // (why a row is grey)
   return [
-    { label: 'Convert to smart object', disabled: lock, run: () => smartMake() },
-    { label: 'New smart object via copy', disabled: !s || lock, run: () => smartVia(l) }, 'sep',
-    { label: 'Edit contents', kbd: 'Enter', disabled: !s || lock, run: () => smartEdit(l) },
-    { label: 'Replace contents…', disabled: !s || lock, run: () => smartPick(l) },
-    { label: 'Replace contents with what was copied', disabled: !s || lock || !(layersClip || layerClip), run: () => smartReplaceClip(l) },
-    { label: 'Export contents…', disabled: !s, run: () => smartExport(l) }, 'sep',
-    { label: 'Convert to layers', disabled: !one || lock, run: () => smartOpenUp(l) },
+    { label: 'Convert to smart object', disabled: lock, why, run: () => smartMake() },
+    { label: 'New smart object via copy', disabled: !s || lock, why, run: () => smartVia(l) }, 'sep',
+    { label: 'Edit contents', kbd: 'Enter', disabled: !s || lock, why, run: () => smartEdit(l) },
+    { label: 'Replace contents…', disabled: !s || lock, why, run: () => smartPick(l) },
+    { label: 'Replace contents with what was copied', disabled: !s || lock || !(layersClip || layerClip), why: s && !lock ? 'Copy the layers to put in it first (Ctrl C)' : why, run: () => smartReplaceClip(l) },
+    { label: 'Export contents…', disabled: !s, why, run: () => smartExport(l) }, 'sep',
+    { label: 'Convert to layers', disabled: !one || lock, why, run: () => smartOpenUp(l) },
   ];
 }
 {

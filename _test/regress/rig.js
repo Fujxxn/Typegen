@@ -2099,7 +2099,7 @@
       for (const m of Object.keys(WIN)) { const st = modeHookIn(m, 'status'); need(st && typeof st.sel === 'string' && st.sel, `status in ${m}: ` + JSON.stringify(st)); }
       for (const m of Object.keys(WIN)) {
         const b = modeHookIn(m, 'exportButton'), fx = modeHookIn(m, 'fileExports'), ex = modeHookIn(m, 'exportItems');
-        need(b && b.title && b.label && fx.length && fx.every(i => i.label && i.run) && ex.length && ex.every(i => i.label && i.run), `exports in ${m}: ` + JSON.stringify([b, fx.map(i => i.label)]));
+        need(b && b.title && b.label && fx.length && fx.every(i => i.label && i.run) && ex.length && ex.every(i => i === 'sep' || i.label && i.run), `exports in ${m}: ` + JSON.stringify([b, fx.map(i => i.label)]));
       }
       need(modeHookIn('font', 'exportButton').run === exportFont && !modeHookIn('design', 'exportButton').run, 'the Export button runs a menu in font mode or none in design');
       T.setMode('lettering'); need($('#exportBtn').title === 'Export: PNG, SVG', 'the lettering Export button: ' + $('#exportBtn').title);
@@ -10879,7 +10879,7 @@
       for (const id of ['fontName', 'modeSeg', 'buildTag', 'zoomBtn', 'exportBtn']) need($('#menuBar #' + id), 'menubar: #' + id + ' is not in the bar');
       const WANT = {
         file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…', 'New 3D frame', 'New Photo Floor…', 'New wildstyle piece…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Open Photoshop file…', 'Save project', 'Save project as…', 'Take snapshot', 'Restore snapshot…', ...(T.font.mode === 'font' ? ['Export font (.otf)', 'Export preview text as SVG', 'Export this glyph as SVG', 'Export glyph sheet (PNG)'] : ['Export PNG', 'Export SVG', ...(T.font.mode === 'design' ? ['Export PDF'] : []), 'Export JPEG', 'Export WebP']), 'Copy picture', 'Print…'],
-        edit: ['Undo', 'Redo', 'History…', 'Cut', 'Copy', 'Paste', ...(T.font.mode === 'lettering' ? [] : ['Flip horizontally', 'Flip vertically']), ...(T.font.mode === 'design' ? ['Free transform'] : []), ...(T.font.mode === 'font' ? ['Go to character…', 'Duplicate glyph to…', 'Centre glyph in its width'] : []), ...(T.font.mode === 'design' ? ['Scale design…'] : []), 'Colour Settings…', 'Preferences…'],      // (Colour Settings: app-color.js)      // (History and the glyph tools: app-essentials.js)      // (Transform mode: design mode only, app-transform.js)
+        edit: ['Undo', 'Redo', 'History…', 'Cut', 'Copy', 'Paste', ...(T.font.mode === 'lettering' ? [] : ['Flip horizontally', 'Flip vertically']), ...(T.font.mode === 'design' ? ['Free transform'] : []), ...(T.font.mode === 'font' ? ['Go to character…', 'Duplicate glyph to…', 'Centre glyph in its width'] : []), ...(T.font.mode === 'design' ? ['Scale design…'] : []), 'Colour settings…', 'Preferences…'],      // (Colour Settings: app-color.js)      // (History and the glyph tools: app-essentials.js)      // (Transform mode: design mode only, app-transform.js)
         view: T.menuItems('view').filter(x => x !== 'sep').map(x => x.label),
         window: [...$$('#pop button .ml').length ? [] : [], ...(() => { const w = T.menuItems('window').filter(x => x !== 'sep').map(x => x.label); return w; })()],
         help: T.menuItems('help').filter(x => x !== 'sep').map(x => x.label),
@@ -12421,6 +12421,44 @@
       await until(() => RT && RT.mode === 'crop', 5000, 'no crop frame for the screenshot');
       RT.c = { u0: 0.1, v0: 0.15, u1: 0.85, v1: 0.9 }; rtBar(); draw();      // (left on for the screenshot)
       res.ok = true;
+    } else if (scene === 'menus') {
+      // menus: the way to a submenu, keys in a menu opened with the pointer, greyed rows that say why
+      const need = (ok, msg) => { if (!ok) throw new Error('menus: ' + msg); };
+      const key = (k, o = {}) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
+      const row = t => popStack.flatMap(p => [...p.el.querySelectorAll('button')]).find(b => (b.querySelector('.ml') || b).textContent === t), word = () => document.activeElement.querySelector?.('.ml')?.textContent;
+      const move = (x, y) => document.body.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, bubbles: true })), enter = b => b.dispatchEvent(new MouseEvent('mouseenter'));
+      T.setMode('design'); await wait(100); const l = newTextLayer('Menu', 2, 2); insertLayer(l); T.setTool('move'); selectLayer(l.id); await wait(60);
+      // a slanted path from New to the last row of its submenu crosses Import: New stays open. Resting on Import opens Import
+      openMenu('file'); enter(row('New')); await wait(200); const last = row('New pixel-style font'); need(last, 'New does not open under the pointer');
+      { const a = row('New').getBoundingClientRect(), c = last.getBoundingClientRect(), ax = a.left + 40, ay = a.top + 10, n = 20;
+        for (let i = 0; i <= n; i++) { move(ax + (c.left + 10 - ax) * i / n, ay + (c.top + 10 - ay) * i / n); if (i === 5) enter(row('Import')); await wait(14); }
+        need(row('New pixel-style font'), 'the way to a submenu closed it'); await wait(400); need(row('Place image, GIF or video…'), 'resting on another row does not open its submenu'); }
+      closePop(); openMenu('layer'); enter(row('Rasterize')); await wait(250); need(row('Type'), 'Rasterize does not open under the pointer'); closePop();
+      // the keys are the menu's: nothing behind it moves, is deleted or taken
+      const was = () => [l.x, l.y, font.design.layers.length, tool].join(), w0 = was();
+      openMenu('edit'); key('ArrowDown'); key('Delete'); need(was() === w0 && !pop.hidden, 'a key with a menu open went to the drawing: ' + w0 + ' → ' + was());
+      closePop(); openMenu('edit'); key('p'); need(/^Paste|^Preferences/.test(word() || document.activeElement.textContent), 'a letter does not find its row: ' + word()); key('r'); closePop();
+      openMenu('edit'); for (const k of 'pre') key(k); need(word() === 'Preferences…', 'typed letters do not find Preferences: ' + word()); key('d', { ctrlKey: true }); need(pop.hidden, 'a shortcut leaves the menu open'); closePop(); undo();
+      openFlyout($('#toolbar [data-slot="vector"]')); key('a'); need(pop.hidden && tool === 'node', 'the key shown in a tool list does not take the tool'); T.setTool('move');
+      // every greyed row says why
+      for (const m of ['design', 'font', 'lettering']) { T.setMode(m); await wait(60); for (const n of ['file', 'edit', 'layer', 'select', 'view', 'window']) for (const it of popFlat(menuItems(n))) need(!it.disabled || menuWhy(it), m + ' ' + n + ': “' + it.label + '” is grey and does not say why'); }
+      T.setMode('design'); for (const it of [...smartMenuItems(designInk()), ...rasterMenu(designInk())]) need(it === 'sep' || !it.disabled || menuWhy(it), '“' + it.label + '” is grey and does not say why');
+      // the search: everyday words, one alone, find the row they mean; the commands used last stand first
+      { selectLayer(l.id); await wait(30); localStorage.removeItem(CMD_RECENT_KEY); cmdRecent = []; cmdItems = cmdGather(); const top = q => { const r = cmdFilter(q)[0]; return r ? cmdId(r) : 'nothing'; };
+        for (const [q, want] of Object.entries({ save: 'File: Save project', open: 'File: Open project…', new: 'File: New design canvas', export: 'File: Export PNG', print: 'File: Print…', undo: 'Edit: Undo', copy: 'Edit: Copy', delete: 'Layer: Delete layer', duplicate: 'Layer: Duplicate layer', group: 'Layer: Group layers', lock: 'Layer: Lock', rotate: 'Transform: Rotate',
+          mirror: 'Edit: Flip horizontally', resize: 'Edit: Free transform', size: 'Edit: Free transform', crop: 'Tool: Crop', color: 'Colour: Fill colour…', white: 'Colour: Fill colour…', background: 'Colour: Background colour…', photo: 'File: Place image, GIF or video…', import: 'File: Place image, GIF or video…', circle: 'Tool: Ellipse', square: 'Tool: Rectangle', arrow: 'Tool: Line shape', frame: 'Tool: Artboard',
+          select: 'Tool: Move', grid: 'View: Show grid', guides: 'View: Show guides', layer: 'Layer: New layer', layers: 'Window: Layers', text: 'Tool: Text', font: 'Text: Font…', bold: 'Text: Bold', underline: 'Text: Underline', uppercase: 'Text: Capitals', outline: 'Layer Style: Stroke…', jpg: 'File: Export JPEG', pdf: 'Export: PDF', 'save as pdf': 'File: Export PDF', settings: 'Edit: Preferences…', hue: 'Adjustment layer: Hue/Saturation…', help: 'Help: Shortcuts and gestures', 'bring to front': 'Layer: Arrange › Bring to front', opacity: 'Layer: Opacity 75%' }))
+          need(top(q) === want, 'the search for “' + q + '” finds ' + top(q) + ' first, not ' + want);
+        cmdRun(cmdItems.find(it => cmdId(it) === 'Text: Capitals')); need(layerById(l.id).caps === 'all', 'Capitals does nothing'); cmdOpen(); need(cmdId(cmdShown[0]) === 'Text: Capitals', 'the command used last is not first: ' + cmdId(cmdShown[0])); cmdClose(); }
+      // Layer Style and the Gradient Editor: Enter is OK from the start, Tab stays inside, Enter on Cancel cancels
+      const on = (el, k, o = {}) => { const e = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }); el.dispatchEvent(e); return e; };
+      openFx({ kind: 'layer', layer: layerById(l.id) }); need(document.activeElement === fxDlg, 'a button of Layer Style has the keys at first: ' + document.activeElement.textContent.slice(0, 20));
+      { const all = [...fxDlg.querySelectorAll('button, input, select, textarea')].filter(b => !b.disabled && b.tabIndex >= 0 && b.getClientRects().length); all[all.length - 1].focus(); on(document.activeElement, 'Tab'); need(document.activeElement === all[0], 'Tab leaves Layer Style'); on(all[0], 'Tab', { shiftKey: true }); need(document.activeElement === all[all.length - 1], 'Shift Tab leaves Layer Style'); fxDlg.focus(); on(fxDlg, 'Enter'); need(!fxDlg.open, 'Enter is not OK'); }
+      T.setTool('gradient'); await wait(30); { const g0 = JSON.stringify(GRAD.c); gradEditor(); $$('.gt-presets button')[4].click(); need(JSON.stringify(GRAD.c) !== g0, 'no preset taken'); const b = $('.gt-cancel'); b.focus(); on(b, 'Enter'); need(!gtDlg.open && JSON.stringify(GRAD.c) === g0, 'Enter on Cancel keeps the gradient'); }
+      // the tools say their key and what they do; the Export menu has what File has
+      for (const b of $$('#toolbar [data-slot], #toolbar [data-tool]').filter(b => b.offsetParent)) need(b.title.split('\n').length >= 2, 'a tool does not say what it does: ' + b.title);
+      need(['JPEG', 'WebP', 'Copy picture'].every(n => modeHook('exportItems').some(i => i.label === n)), 'the Export menu has no JPEG, WebP or Copy picture');
+      T.setTool('move');
     } else if (scene === 'firstuse') {
       // what a first-time user ran into: tools and columns that moved under the pointer, values one click did not type, Esc
       // that kept half a number, a brush size typed as the slider's place, menus without the words looked for, a lost view
