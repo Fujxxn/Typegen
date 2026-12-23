@@ -105,6 +105,11 @@ function growthMaterial(l, look) {
   const pm = JSON.parse(JSON.stringify(TGGrowth.PRESET_MATERIAL[look] || {}));
   l.material = { ...LT.newMaterial(), ...(TGMaterial.PRESETS[pm.type] || {}), ...pm };
 }
+// Growth put on: a material picked before stays (chrome letters grow chrome thorns), only a bare shape gets the look's own
+function growthStart(l) {
+  l.growth = TGGrowth.newGrowth('bone');
+  if (!l.material || l.material.type === 'none' || l.material.off) growthMaterial(l, 'bone');
+}
 // [key, title (says what it does), min, max, step, format] per part; the part's own switch carries its name
 const gPct = v => Math.round(v * 100) + '%', gX2 = v => v.toFixed(2), gDeg = v => Math.round(v * 180 / Math.PI) + '°';
 const GROW_PARTS = [
@@ -297,7 +302,7 @@ function syncMatGrowth() {
   const done = () => { pieceChanged(); syncMatGrowth(); syncMaterial(); };
   box.replaceChildren(...(font.piece.growth
     ? growthSettings(font.piece, done)
-    : [tools(pAction('grow', 'Growth: grow blades, thorns, bones and more from the word\'s strokes', () => { checkpoint(); font.piece.growth = TGGrowth.newGrowth('bone'); growthMaterial(font.piece, 'bone'); done(); }))]));
+    : [tools(pAction('grow', 'Growth: grow blades, thorns, bones and more from the word\'s strokes', () => { checkpoint(); growthStart(font.piece); done(); }))]));
 }
 
 /* ----- Bake: the grown parts become ordinary paths ----- */

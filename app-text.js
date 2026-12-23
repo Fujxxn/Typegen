@@ -123,7 +123,7 @@ defineKind('text', { noun: 'Text layer', base: 'Text', letter: 'T', box: true,
   },
   count: 'text', fill: true,
   status: l => `“${String(l.text).split('\n')[0].slice(0, 24)}” · ${Math.round(l.size * Z100)} px`,
-  menu: l => [{ icon: 'text', label: 'Edit text', run: () => { setTool('text'); editText(l, false); } }],
+  menu: l => [{ icon: 'text', label: 'Edit text', kbd: 'Enter', run: () => { setTool('text'); editText(l, false); } }],
   rasterName: () => 'Type',
   grow(l, k, s) { if (s.units) scaleText(l, s, k); else l.size = s.size * k; if (s.bw != null) l.bw = s.bw * k; if (s.bh != null) l.bh = s.bh * k; },
   thumb(l, g) { textPaint(g, l, (t, x, y) => { g.fillStyle = textInk(l); g.fillText(t, x, y); }); return 'ok'; },
@@ -1516,6 +1516,14 @@ function textDown(p) {
 // (it keeps the clipboard, undo of typing, input methods and Home / End), placed at the caret so an input method's window
 // opens beside it; where the caret and the selection are drawn is worked out from the letters as drawn (textCaretMap).
 // at: a point on the canvas to put the caret at; without it the whole text is selected.
+// Enter with a text selected types in it, as Enter opens a 3D frame or a smart object
+window.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.ctrlKey || e.altKey || e.shiftKey || e.metaKey || !designing() || F3D || LM || textEd || (e.target !== document.body && e.target !== cv)) return;
+  const l = selMedia();
+  if (!l || l.kind !== 'text' || l.locked || !['move', 'text'].includes(tool) || tfActive(l) || msIds().length || !pop.hidden || document.querySelector('dialog[open]')) return;
+  e.preventDefault();
+  setTool('text'); editText(l, false);
+});
 function editText(l, isNew, at) {
   if (textEd && textEd.l === l) { if (at) textCaretTo(textHitIndex(l, at)); return; }
   commitText();
@@ -1807,7 +1815,9 @@ function syncTextBar() {
   if (!on) return;
   if (fontPop && textBar.contains(fontPop.owner)) return;      // (its font menu is open: the bar is left as it is)
   const t = l ? textPart(l) : TEXT_DEF, mk2 = (tag, props) => Object.assign(document.createElement(tag), props);
-  const fam = fontPicker(() => (textTarget() ? textPart(textTarget()) : TEXT_DEF).family, v => setText({ family: v, style: undefined }));
+  // (this font has the one weight it was drawn in: set in it at the default Semibold, the browser would fatten every letter)
+  const now = () => (textTarget() ? textPart(textTarget()) : TEXT_DEF);
+  const fam = fontPicker(() => now().family, v => setText({ family: v, style: undefined, ...(v === 'own' && now().family !== 'own' && now().weight === 600 ? { weight: 400 } : {}) }));
   const wt = mk2('select', { title: 'Style' });
   for (const [v, n] of textStyleOpts(t)) wt.append(mk2('option', { value: v, textContent: n }));
   wt.value = textStyleValue(t); wt.onchange = () => setText(textStyleProps(textTarget() ? textPart(textTarget()) : TEXT_DEF, wt.value));

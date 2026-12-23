@@ -137,7 +137,11 @@ async function mediaStore(mode, fn) {
     t.onabort = () => rej(t.error || new Error('storage stopped'));      // (no room: told at the end, with no request’s error)
   });
 }
-let mediaPut = (id, rec) => mediaStore('readwrite', s => s.put(rec, id));
+const mediaComes = new Map();           // the files on their way into the store: id → how many times (a page closed now loses them: saveRisk, app.js)
+let mediaPut = async (id, rec) => {
+  mediaComes.set(id, (mediaComes.get(id) || 0) + 1);
+  try { return await mediaStore('readwrite', s => s.put(rec, id)); } finally { const n = mediaComes.get(id) - 1; if (n) mediaComes.set(id, n); else mediaComes.delete(id); }
+};
 const mediaGet = id => mediaStore('readonly', s => s.get(id));
 
 async function mediaLoad(id) {

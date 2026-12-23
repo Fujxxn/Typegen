@@ -103,7 +103,7 @@ function svgLayers(area, only, defs, o) {
   const inOnly = l => !only || only(l);
   // an adjustment layer changes the colours under it, which vector shapes cannot say: all of it as one picture
   if (ls.some(l => l.adjust && l.visible && l.opacity > 0 && inOnly(l))) {
-    const keep = new Set(ls.filter(inOnly).map(l => l.id)), img = svgRaster(area, g => { const bg = o.board ? '#ffffff' : only ? '' : font.design.bg; if (bg && bg !== 'transparent') { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = bg; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); } if (!only) boardSheets(g); drawItems(g, layerTree(), { forExport: true, keep, opaque: !!o.board }); }, ppu);
+    const keep = new Set(ls.filter(inOnly).map(l => l.id)), img = svgRaster(area, g => { const bg = o.board ? (o.flat ? '#ffffff' : boardSheet(o.board)) : only ? '' : font.design.bg; if (bg && bg !== 'transparent') { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = bg; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); } if (!only) boardSheets(g); drawItems(g, layerTree(), { forExport: true, keep, opaque: !!o.board && !!(o.flat || boardSheet(o.board)) }); }, ppu);
     if (img === null) lost++;
     return { body: img ? [img] : [], lost };
   }
@@ -168,7 +168,7 @@ function exportBoardSVG(bd, trim = false) {
   const defs = [], r = boardCut(bd, trim), area = [r[0], r[1], r[0] + r[2], r[1] + r[3]], pr = boardPrint(bd);
   const { body, lost } = svgDesignBody(area, svgOnBoard(bd), defs, { board: bd });
   const u = pr && (pr.unit === 'px' ? 'pt' : pr.unit), paper = pr && [r[2], r[3]].map(v => TGPrintMeta.fmt(TGPrintMeta.fromPx(v * Z100, u, pr.dpi), 4) + u);
-  svgSave(svgDoc(r[0], r[1], r[2], r[3], body, defs, '#ffffff', paper), boardFileName(bd, trim) + '.svg', `“${bd.name}”` + svgLostNote(lost));
+  svgSave(svgDoc(r[0], r[1], r[2], r[3], body, defs, boardSheet(bd), paper), boardFileName(bd, trim) + '.svg', `“${bd.name}”` + svgLostNote(lost));
 }
 
 /* ----- Copy as SVG: one layer (with the layers clipped to it), or the whole drawing, onto the clipboard ----- */

@@ -733,7 +733,7 @@ function mtEnd(cancel) {
   if (!MT) return;
   const n = hist.length - MT.from;
   MT = null;
-  if (cancel) for (let i = 0; i < n; i++) undo();
+  if (cancel) undoNow(n);
   draw(); layersSoon();
 }
 function mtBox() {
@@ -909,6 +909,7 @@ function layerMenuItems(short) {
     !short && { label: 'Merge visible', inline: 'Merge', short: 'Visible', kbd: 'Ctrl Shift E', preview: () => visibleHere().map(x => x.id), run: () => mergeVisible() },
     !short && { label: 'Stamp visible (a merged copy on top)', inline: 'Merge', short: 'Stamp', kbd: 'Ctrl Alt Shift E', preview: () => visibleHere().map(x => x.id), run: () => stampVisible() },
     ...styleRows(ls),                   // (Copy / Paste Layer Style: app-fx.js)
+    ...(!short ? inkVecRow(currentLayer()) : []),      // (Convert to vector shape: app-vector.js)
     rasterRow(),                        // (Photoshop's Rasterize submenu: app-raster.js)
     many && short && { label: 'Copy', kbd: 'Ctrl C', run: copyAny },
   ].filter(Boolean).filter((it, i, a) => !(it === 'sep' && (!i || a[i - 1] === 'sep' || i === a.length - 1)));

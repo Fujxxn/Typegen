@@ -1673,7 +1673,7 @@ body #lyProps .ly-prow.ly-mix .ly-btn { flex: none; }
 #boardBar .tb-num input { width: 70px; padding: 0 6px 0 20px; text-align: right; font-variant-numeric: tabular-nums; }
 #boardBar .tb-num.bb-wide input { width: 84px; padding-left: 40px; }      /* (print: dpi, Bleed, Safe: longer labels inside the field) */
 #boardBar .bb-name { width: 96px; padding: 0 6px; }
-#boardBar select { padding: 0 4px; max-width: 150px; }
+#boardBar select { padding: 0 20px 0 6px; max-width: 150px; }      /* (room for the chevron) */
 #boardBar input:hover, #boardBar select:hover { border-color: var(--line-2); }
 #boardBar input:focus, #boardBar select:focus { border-color: var(--accent); outline: none; }
 #boardBar input:disabled, #boardBar select:disabled { opacity: 0.45; }
@@ -1840,7 +1840,7 @@ body:not(.lbl-icons) .fxdlg-pane > .ly-prow > .ly-ico[data-label] { width: auto;
 .fxdlg-pane > .ly-prow > .vfield { width: 100%; justify-content: flex-start; gap: 10px; height: 24px; cursor: default; }
 .fxdlg-pane > .ly-prow > .vfield[data-name]::before { content: none; }
 .fxdlg-pane > .ly-prow > .vfield > input[type="range"] { position: static; flex: 1 1 0; min-width: 0; height: 16px; opacity: 1; accent-color: var(--accent); cursor: pointer; }
-.fxdlg-pane > .ly-prow > .vfield > output { flex: none; width: 58px; max-width: none; }
+.fxdlg-pane > .ly-prow > .vfield > output { flex: none; width: 58px; max-width: none; pointer-events: auto; cursor: text; }      /* (a click types into it, a drag scrubs: app-scrub.js) */
 .fxdlg-pane > .ly-prow > select { height: 24px; }
 .fxdlg-pane > .ly-prow > input[type=color] { width: 56px; height: 22px; }
 .fxdlg-pane > .ly-tog { margin: 4px 0 4px 144px; }

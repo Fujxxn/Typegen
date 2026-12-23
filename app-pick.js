@@ -87,7 +87,9 @@ function placeInSight(made, g) {
   if (out) over = groupLayers(out.id).pop();
   for (const o of g ? [g] : made) { const k = g ? 'parent' : 'group'; if (into) o[k] = into; else delete o[k]; }
   for (const l of made) ls.splice(ls.indexOf(l), 1);
-  ls.splice(ls.indexOf(over) + 1, 0, ...made);
+  let to = ls.indexOf(over) + 1;
+  while (ls[to] && ls[to].clip && (ls[to].group || '') === (into || '')) to++;      // (not between it and what is clipped to it: that would be clipped to these)
+  ls.splice(to, 0, ...made);
 }
 // the layer counted as selected: the selected picture or text box, else the current drawing layer
 const pickCurrent = () => selMedia() || (designSel ? null : designInk());

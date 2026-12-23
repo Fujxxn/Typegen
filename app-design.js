@@ -265,6 +265,12 @@ function designGrid(c, dark) {
   lines(8, dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.11)');
 }
 // Painted into bgCvs (app-canvas.js) when the view changes, like the font frame's background.
+// a checkerboard: what the PNG export leaves empty (under the clip that is set)
+function designChecker(c) {
+  c.fillStyle = '#ffffff'; c.fillRect(0, 0, cw, chh);
+  c.fillStyle = '#e9e9e9';
+  for (let y = 0, r = 0; y < chh; y += 10, r++) for (let x = r % 2 * 10; x < cw; x += 20) c.fillRect(x, y, 10, 10);
+}
 function paintDesignBackground() {
   const z = view.z, bg = font.design.bg || '#ffffff', boards = font.design.boards || [], key = ['design', cv.width, cv.height, dpr, cw, chh, view.x, view.y, z, ui.showGrid, ui.frameGrid, !!ui.boardFocus, bg, JSON.stringify(boards)].join('|');
   if (key !== bgKey) {
@@ -274,11 +280,7 @@ function paintDesignBackground() {
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, bgCvs.width, bgCvs.height);
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (bg === 'transparent') {         // a checkerboard: what the PNG export leaves empty
-      c.fillStyle = '#ffffff'; c.fillRect(0, 0, cw, chh);
-      c.fillStyle = '#e9e9e9';
-      for (let y = 0, r = 0; y < chh; y += 10, r++) for (let x = r % 2 * 10; x < cw; x += 20) c.fillRect(x, y, 10, 10);
-    } else { c.fillStyle = bg; c.fillRect(0, 0, cw, chh); }
+    if (bg === 'transparent') designChecker(c); else { c.fillStyle = bg; c.fillRect(0, 0, cw, chh); }
     const dark = bg !== 'transparent' && (parseInt(bg.slice(1, 3), 16) * 0.3 + parseInt(bg.slice(3, 5), 16) * 0.59 + parseInt(bg.slice(5, 7), 16) * 0.11) < 128;
     if (boards.length && typeof boardsBackground === 'function') boardsBackground(c, dark);      // artboards (app-boards.js): white sheets on the canvas
     else if (ui.showGrid) designGrid(c, dark);
@@ -632,7 +634,7 @@ function drawDesignLayers(c, forExport, only) {
   if (typeof visionLightSync === 'function') visionLightSync();      // text and drawings lit like the picture below them (app-vision.js)
   // (off-screen layers skipped; not for an export, nor while an artboard drags its drawing layers along un-moved)
   const vr = !forExport && !(drag && drag.k === 'board') ? visibleRect(c) : null;
-  const opaque = forExport ? !!only || (!!font.design.bg && font.design.bg !== 'transparent') : c.canvas === cv;      // (what is under the layers has no holes: app-groups.js groupLerp)
+  const opaque = forExport ? font.design.bg !== 'transparent' && (!!only || !!font.design.bg) : c.canvas === cv;      // (what is under the layers has no holes: app-groups.js groupLerp)
   if (drawItems(c, layerTree(), { forExport, ...(only instanceof Set ? { keep: only } : { only }), vr, opaque }) && !forExport) mediaAnimate();     // a GIF or a video on show: paint again next frame
 }
 // The layers of one level of the tree (layerTree, app-groups.js): layers, and groups as { g, items }. o: { forExport, only,
@@ -1057,7 +1059,7 @@ function selectLayer(id) {
   const l = layerById(id);
   if (!l) return;
   clearBoardSel();                      // (one thing in hand: arrows and Del are the layer's now, not the artboard's)
-  if (l.kind === 'ink') { font.design.active = l.id; designSel = null; } else designSel = l.id;
+  if (l.kind === 'ink') { font.design.active = inkMeant = l.id; designSel = null; } else designSel = l.id;
   // the rows stay (only their highlight moves): rebuilding them under a click would swallow a double-click (rename)
   if (!syncLayerSelection()) renderLayers();
   draw();
@@ -1076,8 +1078,17 @@ function insertLayer(l) {
 }
 // Ink goes where it can be seen. With a picture or text layer selected, a new stroke lands on the drawing layer just
 // above it (a new one when there is none): never on an older drawing layer underneath, where the picture would hide it.
-function inkForDrawing() {
-  const sel = designSel && layerById(designSel);
+// The same with nothing selected, when the current drawing layer is an empty one nobody picked (a new design's Layer 1)
+// and a picture or shape covers it where the stroke starts.
+let inkMeant = null;                    // (the drawing layer last picked or made: drawing under a picture on purpose)
+function inkHider(p) {
+  const l = designInk();
+  if (!p || designSel || !l || l.id === inkMeant || !isEmpty(l)) return null;
+  const top = pickStack(p)[0];
+  return top && isBox(top) && top.kind !== 'text' && layerIndex(top.id) > layerIndex(l.id) ? top : null;
+}
+function inkForDrawing(p) {
+  const sel = designSel ? layerById(designSel) : inkHider(p);
   if (!sel || sel.kind === 'ink') return;
   const ls = font.design.layers, i = ls.indexOf(sel), next = ls[i + 1];
   let up = next && next.kind === 'ink' && next.visible && !next.locked ? next : null;
@@ -1089,7 +1100,7 @@ function addInkLayer() {
   checkpoint();
   const l = newInkLayer(layerName('ink'));
   insertLayer(l);
-  font.design.active = l.id; designSel = null;
+  font.design.active = inkMeant = l.id; designSel = null;
   renderLayers(); draw(); scheduleSave();
 }
 function deleteLayer(id) {
@@ -1226,6 +1237,7 @@ function designMenu(e) {
     pmPicItem(l),      // (app-frame3d-match.js)
     tf.length && { svg: cmSvg('tf'), label: 'Transform', kbd: 'Ctrl T', more: true, run: sub(tf) },
     ...(typeof clipAlphaItems === 'function' ? clipAlphaItems(l || ink) : []),      // (clip to the layer below, Lock transparent pixels: app-alphalock.js)
+    ...(!l ? inkVecRow(ink) : []),      // (app-vector.js)
     { svg: cmSvg('raster'), label: 'Rasterize', more: true, disabled: empty, run: () => { if (l && !msIds().length) { if (tool === 'move') pick(); else selectLayer(l.id); } setTimeout(() => openPop(rasterMenu(), x, y, false, 'rasterSub'), 0); } },      // (app-raster.js)
     l && styleHas(l) && !msIds().length && styleRows([l])[0], l && styleClip && !msIds().length && styleRows([l])[1],      // (Copy / Paste Layer Style: app-fx.js)
     ...(l && !msIds().length ? bsRows(l) : []),      // (Save as brush shape: app-brushshape.js)

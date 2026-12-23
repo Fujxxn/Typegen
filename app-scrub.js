@@ -8,11 +8,11 @@
 
 /* ---------------- scrubbing values ---------------- */
 // what can be grabbed: a row's name / icon / value, the X Y W H letters, the brush size icon
-const SCRUB_GRIP = '#tfBar .tb-num > span, .row > span:not(.spacer), .row > .row-ico, .row > output, .ly-prow > .ly-ico, .ly-prow > output, .vfield > input[type="range"], .vfield > input[data-scrub-number], .ly-num > span, .pc-body .gn-row > span, #bbSize > .bb-ico, #bbSize > output, #wordChip label > .row-ico, #wordChip label > .sr';
+const SCRUB_GRIP = '#tfBar .tb-num > span, .row > span:not(.spacer), .row > .row-ico, .row > output, .ly-prow > .ly-ico, .ly-prow > output, .vfield > input[type="range"], .vfield > input[data-scrub-number], .fxdlg-pane .vfield > output, .ly-num > span, .pc-body .gn-row > span, #bbSize > .bb-ico, #bbSize > output, #wordChip label > .row-ico, #wordChip label > .sr';
 const SCRUB_BOX = '#tfBar .tb-num, .row, .ly-prow, .ly-num, .pc-body .gn-row, #bbSize, #wordChip label';
 const scrubInput = grip => { const box = grip.closest(SCRUB_BOX); const i = box && box.querySelector('input[type="range"], input[type="number"]'); return i && !i.disabled ? i : null; };
 const fire = (el, type) => el.dispatchEvent(new Event(type, { bubbles: true }));
-let scrub = null;
+let scrub = null, scrubClick = null;
 
 document.addEventListener('pointerdown', e => {
   if (e.button !== 0) return;
@@ -51,20 +51,37 @@ function endScrub() {
   document.body.classList.remove('scrubbing');
   if (document.pointerLockElement) document.exitPointerLock();
   if (s.moved && +s.input.value !== s.v0) fire(s.input, 'change');
+  scrubClick = !s.moved && s.grip.matches('.fxdlg-pane output') ? s : null;
 }
 document.addEventListener('pointerup', endScrub, true);
 document.addEventListener('pointercancel', endScrub, true);
-document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && scrub && !scrub.moved) { /* released before moving: a click */ } });
+document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement && !scrub) document.exitPointerLock(); });      // (granted only after a quick click was over: the pointer would stay caught)
 
+// the Layer Style window's values are boxes beside a slider, Photoshop's: one click types (at the click, its default stopped:
+// the row is a label, which would take the focus to the slider)
+document.addEventListener('click', e => {
+  const s = scrubClick;
+  scrubClick = null;
+  if (!s || !s.grip.contains(e.target)) return;
+  e.preventDefault();
+  scrubEdit(s.input, s.grip);
+}, true);
+// how many times the setting's own value the box beside it shows: 100 for a share written as a percentage (0.4 as 40%), so
+// that what is typed means what is shown. Told by the two together; a value at 0 by its small steps
+function scrubShown(input, out) {
+  const t = out.tagName === 'OUTPUT' ? out.textContent.trim() : '', v = +input.value;
+  if (!/^-?[\d.]+\s*%$/.test(t)) return 1;
+  return (v ? Math.abs(parseFloat(t) - v * 100) <= 0.51 && Math.abs(v) !== parseFloat(t) : +input.step < 1 && +input.max <= 10) ? 100 : 1;
+}
 function scrubEdit(input, grip, firstKey) {
   const out = input.closest(SCRUB_BOX).querySelector('output') || grip;
   const r = out.getBoundingClientRect(), ed = document.createElement('input');
-  const scale = +input.dataset.scrubScale || 1;
-  ed.className = 'scrub-edit'; ed.value = String(+input.value * scale); ed.inputMode = 'decimal';
+  const scale = +input.dataset.scrubScale || scrubShown(input, out);
+  ed.className = 'scrub-edit'; ed.value = String(scale === 1 ? +input.value : +(input.value * scale).toFixed(2)); ed.inputMode = 'decimal';
   ed.setAttribute('aria-label', input.getAttribute('aria-label') || input.title || 'Value');
   const width = Math.max(72, r.width + 16);
   Object.assign(ed.style, { left: clamp(r.right - width, 0, Math.max(0, innerWidth - width)) + 'px', top: (r.top + r.height / 2 - 12) + 'px', width: width + 'px', boxSizing: 'border-box' });
-  document.body.append(ed);
+  (input.closest('dialog[open]') || document.body).append(ed);      // (over a dialog, which the page's own things lie under)
   ed.focus(); ed.select();
   if (firstKey !== undefined) ed.value = firstKey;
   let done = false;
@@ -74,11 +91,13 @@ function scrubEdit(input, grip, firstKey) {
     const v = ed.value.trim() === '' ? NaN : Number(ed.value) / scale;
     ed.remove();
     if (!keep || !Number.isFinite(v)) return;
+    if (input.dataset.scrubMost && input.max !== '' && v > +input.max) input.max = input.dataset.scrubMost;      // (typed past the slider's end: the slider grows)
     input.value = String(clamp(v, input.min === '' ? -Infinity : +input.min, input.max === '' ? Infinity : +input.max));
     fire(input, 'input'); fire(input, 'change');
   };
   ed.addEventListener('keydown', ev => {
     ev.stopPropagation();
+    if (ev.key === 'Tab') { finish(true); input.focus({ preventScroll: true }); return; }      // (on to the next control from the setting itself)
     if (ev.key !== 'Enter' && ev.key !== 'Escape') return;
     ev.preventDefault();
     finish(ev.key === 'Enter');

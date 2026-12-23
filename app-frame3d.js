@@ -558,6 +558,7 @@ function f3dKey(e) {
   return false;
 }
 function f3dHistory(fn) {
+  if (stepsLate) { stepQueue.push(() => (F3D ? f3dHistory(fn) : fn())); return; }      // (a photo still coming in: its step first, stepLate)
   const l = f3dLayer(), camNow = l && JSON.parse(JSON.stringify(l.scene.camera));
   fn();
   const nl = f3dLayer();

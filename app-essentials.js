@@ -167,15 +167,27 @@ async function essSnapMenu(x, y) {
     { label: 'Delete all snapshots', run: async () => { if (!confirm('Delete every snapshot? This cannot be undone.')) return; await essSnapTx('readwrite', s => s.clear()); toast('Snapshots deleted'); } },
   ], x, y);
 }
-// the work another window kept, before this one's takes its place: at most one every 5 minutes (they are automatic ones, of which 5 stay)
-let essOtherAt = -Infinity;
+// the work another window kept, before this one's takes its place: one snapshot for each 5 minutes of it, always the last it
+// had (they are automatic ones, of which 5 stay)
+let essOther = null;                    // { t, id: a promise of the snapshot's }
 async function essKeepOther(data) {
-  if (performance.now() - essOtherAt < 5 * 60e3) return;
-  essOtherAt = performance.now();
-  try {
-    const f = deserialize(data);
-    await essSnapTx('readwrite', s => s.add({ t: Date.now(), kind: 'auto', mode: f.mode, name: ((f.name || '').trim() || 'Untitled') + ' (other window)', data }));
-  } catch (err) { /* no snapshots here */ }
+  if (!essOther || performance.now() - essOther.t > 5 * 60e3) essOther = { t: performance.now(), id: Promise.resolve() };
+  const o = essOther;
+  o.id = o.id.then(async id => {
+    try {
+      const f = deserialize(data);
+      return await essSnapTx('readwrite', s => s.put({ ...(id ? { id } : {}), t: Date.now(), kind: 'auto', mode: f.mode, name: ((f.name || '').trim() || 'Untitled') + ' (other window)', data }));
+    } catch (err) { return id; /* no snapshots here */ }
+  });
+}
+// the work kept from last time cannot be read: a new project would be written over it at once, so it goes to the snapshots
+// first, as it is; where that fails nothing is kept over it
+function essKeepUnread(data) {
+  saveHold = true;
+  essSnapTx('readwrite', s => s.add({ t: Date.now(), kind: 'manual', mode: 'as it was', name: 'Work that could not be opened', data })).then(() => {
+    saveHold = false; if (savePending) scheduleSave();
+    toast('Your last work could not be opened. It is kept as it was in File › Restore snapshot', 9000);
+  }, () => toast('Your last work could not be opened. It is left as it is, so new work is not kept here: use File › Save project', 9000));
 }
 let essBackedAt = 0;
 setInterval(() => { if (essChanges !== essBackedAt && !/[?&]regress/.test(location.search)) { essBackedAt = essChanges; essSnapshot('auto', true); } }, 5 * 60e3);
@@ -187,7 +199,7 @@ function essHistoryMenu(x, y) {
   for (let i = Math.min(fut.length, 15); i >= 1; i--) items.push({ label: `Redo ${i} step${i > 1 ? 's' : ''}`, run: () => { for (let k = 0; k < i; k++) redo(); } });
   items.push({ label: 'Now', checked: true, disabled: true, run: () => {} });
   for (let i = 1; i <= Math.min(hist.length, 30); i++) items.push({ label: `Undo ${i} step${i > 1 ? 's' : ''}`, run: () => { for (let k = 0; k < i; k++) undo(); } });
-  if (hist.length > 30) items.push({ label: `Back to the oldest step (${hist.length})`, run: () => { while (hist.length) undo(); } });
+  if (hist.length > 30) items.push({ label: `Back to the oldest step (${hist.length})`, run: () => { for (let k = hist.length; k > 0; k--) undo(); } });
   openPop(items, x, y);
 }
 

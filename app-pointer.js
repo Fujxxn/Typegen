@@ -482,7 +482,7 @@ cv.addEventListener('pointerdown', e => {
     return textDown(p);
   }
   if (designing() && !['move', 'eraser', 'node'].includes(tool)) {      // with a picture selected: the drawing layer above it; on an artboard: one of its layers
-    inkForDrawing();
+    inkForDrawing(tool === 'width' ? null : p);
     if (tool !== 'width' && typeof inkForBoard === 'function' && !vecInk()) inkForBoard(p);
     g = G();
   }

@@ -722,6 +722,8 @@ const stepLate = f => function () {
   stepsLate++;
   return r.then(v => { end(); return v; }, e => { end(); throw e; });
 };
+// f's own undo, of steps it knows are there (a transform cancelled): not one that waits
+function undoNow(n = 1) { const late = stepsLate; stepsLate = 0; try { while (n-- > 0) undo(); } finally { stepsLate = late; } }
 function undo() {
   if (stepsLate) { stepQueue.push(() => undo()); return; }
   if (!hist.length) return;
@@ -759,15 +761,20 @@ function histLoad(f, keep, done) {
 
 let saveTimer = 0;
 let savePending = false;
+// what the other window kept is about to go: put by at the first change here, so it is safe even if this one closes at once
+function keepOther() { if (otherWork) { const w = otherWork; otherWork = null; if (typeof essKeepOther === 'function') essKeepOther(w); } }
+let saveHold = false;                   // (the work kept could not be read: not written over before a copy of it is safe, app-boot.js)
 function scheduleSave() {
   fxRev++;
   savePending = true;
+  keepOther();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveWork, 400);
 }
 function saveWork() {
-  clearTimeout(saveTimer); savePending = false;
-  if (otherWork) { const w = otherWork; otherWork = null; if (typeof essKeepOther === 'function') essKeepOther(w); }      // (what the other window kept is about to go)
+  clearTimeout(saveTimer);
+  if (saveHold) return;
+  savePending = false; keepOther();
   try { localStorage.setItem(LS_KEY, projectText(false, true)); saveFailed = false; }
   catch (e) {      // (the browser's storage is full or off: said once, not swallowed, or the work is silently gone at the next start)
     if (!saveFailed && typeof toast === 'function') toast(saveWhy(e), 9000);
@@ -785,7 +792,20 @@ function saveWhy(e) {
   return say + (other > 1.5e6 ? 'the browser’s storage for this page is full of other data, so it is not kept between sessions' : 'the project is too big to be kept between sessions here');
 }
 // Closed or reloaded within those 400 ms, the last change was lost.
-addEventListener('pagehide', () => { if (savePending && !drag) saveWork(); });
+addEventListener('pagehide', () => { if (savePending && !drag && !saveRisk()) saveWork(); });
+// A file still on its way into the store dies with the page. Work that names one is not kept over what was there before when
+// the file stands in for something that was: a smart object's contents, a picture changed, layers made one.
+function saveRisk() {
+  let text = '';
+  try { text = projectText(false, true); } catch (e) { return true; }      // (it stores what is new in an open smart object)
+  const comes = [...mediaComes.keys()].filter(id => text.includes('"' + id.replace(/^smart:/, '') + '"'));
+  if (!comes.length) return false;
+  if (comes.some(id => /^smart:/.test(id))) return true;
+  try {
+    const was = JSON.parse(localStorage.getItem(LS_KEY)).design.layers, now = new Map(JSON.parse(text).design.layers.map(l => [l.id, l]));
+    return was.some(l => !now.has(l.id) || (l.media && now.get(l.id).media.id !== l.media.id));
+  } catch (e) { return false; }
+}
 // Two windows of the app keep their work in one place: the last one changed is what the next start opens. Said once, and what
 // this window writes over is kept as a snapshot first (essKeepOther, app-essentials.js).
 let otherWork = null, otherSaid = false;

@@ -44,7 +44,13 @@ function impShapes(r, name, at, perInch) {
   if (s.fit) k *= Math.min(1, 0.7 * cw / view.z / (W * k || 1), 0.7 * chh / view.z / (H * k || 1));
   const x0 = at[0] - W * k / 2, y0 = at[1] - H * k / 2, P = ([ix, iy, x, y, ox, oy]) => [x0 + ix * k, y0 + iy * k, x0 + x * k, y0 + y * k, x0 + ox * k, y0 + oy * k];
   const made = [];
-  for (const sh of r.shapes) {
+  // (vector layers fill even-odd: a nonzero path whose pieces overlap is joined into one outline first, its stroke, if it has
+  // one, a shape of its own over it, as every piece's edge was stroked)
+  const shapes = r.shapes.flatMap(sh => {
+    const subs = sh.fill && sh.rule === 'nonzero' ? TGShapeBuild.nonzero(sh.subs) : sh.subs;
+    return subs === sh.subs ? [sh] : sh.stroke ? [{ ...sh, subs, stroke: null }, { ...sh, fill: null }] : [{ ...sh, subs }];
+  });
+  for (const sh of shapes) {
     // (one shape's sub-paths are one part, `same`: counters such as an O's hole cut through, as in the file)
     const u = TGVec.fromUnits(sh.subs.map((sub, i) => ({ op: 'add', closed: sub.closed, ...(i && !sub.part ? { same: true } : {}), pts: sub.pts.map(P) })));      // (part: a glyph of a text, a part of its own)
     if (!u) continue;

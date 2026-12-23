@@ -63,3 +63,11 @@ test('text as runs: classes from Illustrator, tspans with their places, letter s
   assert.deepStrictEqual(t.runs.map(q => [q.t, q.x, q.y, q.families.join('|'), q.size, q.weight, q.ls, q.fill]), [['s', 0, 0, 'Brand-Bold|Brand', 50, 700, -2, '#010101'], ['as', 32, 0, 'Brand-Bold|Brand', 50, 700, 0, '#010101']]);
   assert.deepStrictEqual(S.read('<svg viewBox="0 0 9 9"><text><textPath href="#p">x</textPath></text></svg>').unsupported, ['text on a path']);
 });
+test('a clip that cuts nothing is none, as Figma and artboard exports have; one that cuts is told', () => {
+  const doc = (clip, x) => S.read(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="10 20 20 10"><defs><clipPath id="c">${clip}</clipPath></defs><g clip-path="url(#c)"><rect x="${x}" y="22" width="4" height="4"/></g></svg>`);
+  const full = '<rect x="10" y="20" width="20" height="10"/>';
+  assert.deepStrictEqual(doc(full, 12).unsupported, []);
+  assert.deepStrictEqual(doc('<rect x="11" y="21" width="8" height="8"/>', 12).unsupported, []);
+  assert.deepStrictEqual(doc('<rect x="11" y="21" width="8" height="8"/>', 17).unsupported, ['clip paths']);
+  assert.deepStrictEqual(doc('<circle cx="14" cy="24" r="9"/>', 12).unsupported, ['clip paths']);
+});

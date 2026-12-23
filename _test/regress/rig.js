@@ -786,6 +786,46 @@
         await until(() => MEDIA.get(l.media.id).stored, 4000, 'not stored'); MEDIA.delete(l.media.id);
         { const r = await mediaAllReady(); need(r === 0 && MEDIA.get(l.media.id).status === 'ready', 'export did not wait for its picture: ' + r + ' ' + MEDIA.get(l.media.id).status + ' ' + JSON.stringify(mediaIds())); } }
       res.ok = true;
+    } else if (scene === 'lastwork') {
+      // the work kept between sessions and the undo that waits: closed while a file is being stored, work that cannot be read, a
+      // second window, an undo while a step is being made; Cut from the menu while typing; a picture placed over a clipped one
+      const bad = [], ck = (ok, msg) => { if (!ok) bad.push(msg); }, said = () => $('#toast').textContent, say = f => { $('#toast').textContent = ''; return f(); };
+      T.setMode('design'); await wait(150); font.design = newDesign(); designSel = null; hist.length = 0; fut.length = 0;
+      const text = (t, x) => { const l = newTextLayer(t, x, 0); insertLayer(l); selectLayer(l.id); return l; };
+      const pic = (n, w, h, c0) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = c0; g.fillRect(0, 0, w, h); c.toBlob(b => r2(new File([b], n, { type: 'image/png' }))); });
+      const key = (k, o) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
+      { text('Inside', 0); setTool('move'); await smartMake(); await wait(700);
+        await smartEdit(font.design.layers.find(l => l.kind === 'smart')); await wait(700);
+        const keys = await mediaStore('readonly', s => s.getAllKeys()), l = font.design.layers.find(q => q.kind === 'text'); l.x += 3; scheduleSave(); dispatchEvent(new PageTransitionEvent('pagehide'));
+        const o = JSON.parse(localStorage.getItem(LS_KEY)).design.layers.find(q => q.kind === 'smart');
+        ck(o && keys.includes('smart:' + o.smart.v), 'closed in a smart object: the project names contents that are not stored');
+        await wait(700); const o2 = JSON.parse(localStorage.getItem(LS_KEY)).design.layers.find(q => q.kind === 'smart'); ck(o2 && o && o2.smart.v !== o.smart.v, 'the edit in a smart object was not kept later'); smartDone(false); await wait(500); }
+      { font.name = 'Mine'; scheduleSave(); await wait(500);
+        for (const n of ['One', 'Two']) { const o = JSON.parse(localStorage.getItem(LS_KEY)); o.name = n; const v = JSON.stringify(o); localStorage.setItem(LS_KEY, v); dispatchEvent(new StorageEvent('storage', { key: LS_KEY, newValue: v })); scheduleSave(); await wait(700); }
+        let s = []; for (let i = 0; i < 8 && !/^Two/.test(s[0] || ''); i++) { await wait(50); s = (await essSnapList()).map(q => q.name).filter(n => /other window/.test(n)); }
+        ck(s.length === 1 && /^Two/.test(s[0]), 'the other window’s last work: ' + s); }
+      { const was = localStorage.getItem(LS_KEY), broken = '{"app":"typegen","name":"Broken' ; localStorage.setItem(LS_KEY, broken);
+        const f = document.createElement('iframe'); f.src = 'index.html'; document.body.append(f); await until(() => localStorage.getItem(LS_KEY) !== broken, 15000, 'the second start did not run'); await wait(300); f.remove();
+        ck((await essSnapList()).some(q => q.data === broken), 'work that could not be read was written over'); localStorage.setItem(LS_KEY, was); otherWork = null; }
+      { hist.length = 0; fut.length = 0; for (let i = 0; i < 35; i++) { checkpoint(); font.name = 'n' + i; }
+        const late = stepLate(() => wait(400))(), un = undo; let n = 0; undo = function () { if (++n > 200) throw new Error('endless'); return un.apply(this, arguments); };
+        essHistoryMenu(200, 200); const row = [...document.querySelectorAll('#pop button')].find(q => /oldest/.test(q.textContent)); let err = ''; const oops = e2 => { err = e2.message; e2.preventDefault(); }; addEventListener('error', oops); row.click(); removeEventListener('error', oops);
+        undo = un; ck(!err && n <= 35, 'back to the oldest step while one is being made: ' + (err || n)); closePop(); await late; await wait(100); if (err) stepQueue = []; ck(!hist.length, 'the undos that waited: ' + hist.length); }
+      { font.design = newDesign(); designSel = null; hist.length = 0; fut.length = 0; await T.addMediaFiles([await pic('a.png', 60, 40, '#ff0000')], [0, 0]); const l = currentLayer(), id = l.media.id;
+        checkpoint(); l.opacity = 0.5; const p = mediaReplace(l, await pic('b.png', 60, 40, '#0000ff')); undo(); await p; await wait(150);
+        const q = font.design.layers.find(x => x.kind === 'media'); ck(q && q.opacity === 0.5 && q.media.id === id, 'undo while a picture is being replaced: ' + JSON.stringify(q && [q.opacity, q.media.id === id]));
+        checkpoint(); const t = text('Q', 0), r = layersToPath([t]); ck(stepsLate > 0, 'undo does not wait for Convert to path'); await wait(50); for (let i = 0; i < 100 && !document.querySelector('dialog[open]') && stepsLate; i++) await wait(100); document.querySelectorAll('dialog[open]').forEach(d => d.close()); await Promise.race([r, wait(500)]); }
+      { font.design = newDesign(); designSel = null; const l = text('Hello world', 0); editText(l); await wait(60); textCaretTo(6, 11);
+        const b = $('#menuBar [data-menu="edit"]'); b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 })); b.focus(); await wait(30); openMenu('edit');
+        const ex = document.execCommand; let did = ''; document.execCommand = function (c) { did = c + ' ' + [textEd && textEd.ta.selectionStart, textEd && textEd.ta.selectionEnd]; return true; };      // (a headless page has no clipboard)
+        popFlat(popStack[0].src).find(r => r.label === 'Cut').run(); closePop(); await wait(120); document.execCommand = ex;
+        ck(font.design.layers.includes(l) && did === 'cut 6,11', 'Cut from the menu while typing: ' + (font.design.layers.includes(l) ? did : 'the layer went')); commitText(); }
+      { font.design = newDesign(); designSel = null; const a = text('A', 0), b = text('B', 5); a.locked = true; setTool('move'); msSet([a.id, b.id], b.id); say(() => key('x', { ctrlKey: true }));
+        ck(font.design.layers.includes(a) && font.design.layers.includes(b) && /locked/.test(said()), 'Ctrl X took a locked layer: ' + said()); msClear(); }
+      { font.design = newDesign(); designSel = null; await T.addMediaFiles([await pic('big.png', 900, 700, '#336699')], [0, 0]); newAdjust('invert'); currentLayer().clip = true; T.refresh(); selectLayer(font.design.layers[0].id); await T.addMediaFiles([await pic('small.png', 100, 100, '#ff0000')], [0, 0]);
+        const n = font.design.layers.map(q => (q.adjust ? 'adj' : q.kind)).join(), top = font.design.layers[font.design.layers.length - 1]; ck(top.name === 'small' && font.design.layers[1].name === 'big', 'a picture put between another and what is clipped to it: ' + n + ' ' + font.design.layers.map(q => q.name)); }
+      if (bad.length) { window.__first = 'lastwork: ' + bad.join(' | '); throw new Error(window.__first); }
+      res.ok = true;
     } else if (scene === 'pixsel-object') {
       // Object selection and Select subject (app-select.js) with the stub models: a click, a hover, a box, a lasso, adding; on a
       // flipped picture, and on all layers
@@ -1672,6 +1712,65 @@
       selectLayer(r); key(',', { ctrlKey: true }); need(!L(r).visible, 'Ctrl ,'); key(',', { ctrlKey: true }); key('/', { ctrlKey: true }); need(L(r).locked && L(r).visible, 'Ctrl /'); key('/', { ctrlKey: true }); selectLayer(g); key('g', { ctrlKey: true, altKey: true }); need(L(g).clip, 'Ctrl Alt G'); key('g', { ctrlKey: true, altKey: true });
       const n2 = font.design.layers.length; key('j', { ctrlKey: true }); need(font.design.layers.length === n2 + 1, 'Ctrl J'); key('a', { ctrlKey: true, altKey: true }); need(msIds().length >= 4, 'Ctrl Alt A'); key('n', { ctrlKey: true, shiftKey: true }); need(currentLayer().kind === 'ink', 'Ctrl Shift N');
       need(cmdGather().some(c => c.group === 'Layer' && c.label === 'Group layers'), 'the palette has no Layer commands');
+      res.ok = true;
+    } else if (scene === 'wholejobs') {
+      // what complete jobs ran into, a poster, a logo, a font, a collage: each a step that lost work, hid it or did another thing
+      const need = (ok, msg) => { if (!ok) throw new Error('wholejobs: ' + msg); };
+      const key = (k, o, el) => (el || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
+      const r = () => cv.getBoundingClientRect(), at = (t, x, y, o) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, button: 0, buttons: t === 'pointerup' ? 0 : 1, clientX: r().left + view.x + x * view.z, clientY: r().top + view.y + y * view.z, ...o }));
+      const stroke = async pts => { at('pointerdown', ...pts[0]); for (const p of pts.slice(1)) { at('pointermove', ...p); await wait(16); } at('pointerup', ...pts[pts.length - 1]); await wait(60); };
+      const box = (x, y, w, h) => ({ id: layerId('V'), kind: 'vec', name: 'Ground', visible: true, locked: false, opacity: 1, color: '#88aacc', x, y, w, h, vec: TGVec.clean({ t: 'rect', r: [0, 0, 0, 0] }) });
+      const D = () => font.design, L = id => D().layers.find(l => l.id === id), board = (id, w, h, o) => { const b = { id, name: id, x: 0, y: 0, w, h, locked: false, ...o }; boardList().push(b); return b; };
+      T.setMode('design'); await wait(200);
+      if (!layout.layers.open) T.togglePanel('layers', true);
+      view.x = 200; view.y = 150; view.z = 12;
+      // a stroke over a picture with nothing selected: not on the empty first layer underneath, where nothing would show
+      { const first = D().layers[0], g = box(0, 0, 30, 30); inkMeant = null; D().layers.push(g); D().active = first.id; designSel = null; T.refresh(); renderLayers(); T.setTool('brush'); await wait(60);
+        await stroke([[5, 5], [8, 9], [12, 14]]);
+        const on = designInk(); need(on.id !== first.id && !isEmpty(on) && layerIndex(on.id) > layerIndex(g.id), 'the stroke went under the picture: ' + D().layers.map(l => l.name));
+        undo(); undo(); T.selectLayer(first.id); await wait(40); await stroke([[5, 5], [8, 9], [12, 14]]);
+        need(!isEmpty(L(first.id)), 'a layer picked in Layers did not take the stroke under a picture'); undo(); await wait(40);
+        // Shift + arrow: ten at a time for a drawing too
+        T.setTool('move'); const l = L(first.id); l.strokes = [{ w: 1, pts: [2, 2, 6, 6] }]; T.selectLayer(l.id); key('ArrowRight', { shiftKey: true }); need(Math.abs((designInk().strokes[0].pts[0] - 2) * Z100 - 10) < 0.01, 'Shift + arrow moved a drawing by ' + (designInk().strokes[0].pts[0] - 2)); undo(); }
+      // a poster made an Instagram post: what is on the board stays on it
+      { const b = board('Bjob', 60, 80), g = D().layers.find(l => l.name === 'Ground'); Object.assign(g, { x: 0, y: 0, w: 60, h: 80 }); adoptLayers(); need(g.board === b.id, 'the ground is not on the board');
+        setBoard(b, { w: 20, h: 25 }); need(D().layers.find(l => l.name === 'Ground').board === b.id, 'a board made smaller let its picture fall off'); undo();
+        // its size in Layers picked, the pointer over the row: Delete takes the board
+        selectBoard('Bjob'); await wait(60); const q = $('#p-layers').getBoundingClientRect(), n = D().layers.length;
+        window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: q.left + 20, clientY: q.top + 40 })); $('#p-layers').dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: q.left + 20, clientY: q.top + 40 }));
+        key('Delete'); await wait(40); need(!boardById('Bjob') && D().layers.length === n, 'Delete with an artboard selected took a layer: ' + [!!boardById('Bjob'), D().layers.length, n]); undo(); await wait(40);
+        // 4K is 3840 × 2160 on an upright board as well; a card stays upright
+        selectBoard('Bjob'); await wait(40); const sel = boardBar.querySelector('select'), pick = re => { const s2 = boardBar.querySelector('select'); s2.value = [...s2.options].find(o => re.test(o.textContent)).value; s2.dispatchEvent(new Event('change', { bubbles: true })); };
+        need(!!sel, 'no size menu'); pick(/^4K/); await wait(40); { const x = boardById('Bjob'); need(x.w > x.h, '4K 3840×2160 came out upright: ' + [x.w, x.h]); } undo(); await wait(40); selectBoard('Bjob'); await wait(40); pick(/85/); await wait(40); { const x = boardById('Bjob'); need(x.h > x.w, 'a card did not stay upright'); } undo(); await wait(40);
+        // no ground: an artboard on a transparent canvas is transparent, a print one paper
+        D().bg = 'transparent'; need(boardSheet(boardById('Bjob')) === null && boardSheet({ print: { unit: 'mm', dpi: 300, bleed: 3, safe: 3 } }) === '#ffffff', 'the sheet of a transparent canvas'); D().bg = '#ffffff'; boardList().length = 0; clearBoardSel(); }
+      // Layer Style: a click on a value types it, in the units shown, past the slider's end too; the row's fx opens where the style is
+      { const l = D().layers.find(x => isInk(x)); l.strokes = [{ w: 2, pts: [2, 2, 9, 9] }]; l.fx = { element: [TGLayerFx.make('dropShadow')], layer: [], stack: [] }; T.selectLayer(l.id); T.refresh(); renderLayers(); await wait(60);
+        lyList.querySelector('.ly-row[data-id="' + l.id + '"] .ly-fx').click(); await wait(80);
+        need(fxWin && fxWin.scope === 'element' && fxWin.shown.kind === 'style', 'the fx of a row opened the page its style is not on: ' + JSON.stringify([fxWin && fxWin.scope, fxWin && fxWin.shown && fxWin.shown.kind]));
+        const type = async (name, v) => { const o = fxDlg.querySelector('.vfield[data-name="' + name + '"] output'); need(getComputedStyle(o).pointerEvents !== 'none', 'the value box takes no press'); o.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 })); o.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 })); o.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+          const ed = $('.scrub-edit'); need(!!ed && document.activeElement === ed, 'a click on ' + name + ' does not type'); const was = ed.value; ed.value = v; key('Enter', {}, ed); await wait(40); return was; };
+        const was = await type('Distance', '45'); need(was === '5.1', 'the field opened with ' + was); await type('Size', '220');
+        const s = L(l.id).fx.element[0]; need(Math.abs(s.distance * Z100 - 45) < 0.6 && Math.abs(s.size * Z100 - 220) < 0.6 && fxWin, 'typed 45 and 220 px: ' + [s.distance * Z100, s.size * Z100]); closeFx(false); }
+      // drawn letters made a clean vector: overlapping pieces one outline, the same picture
+      { const l = D().layers.find(x => isInk(x)); delete l.fx; l.strokes = [{ w: 2, pts: [2, 2, 14, 2, 14, 14, 2, 14, 2, 3] }, { w: 2, pts: [0, 8, 16, 8] }]; T.selectLayer(l.id); T.refresh(); await wait(60);
+        const ink = x => { const c = document.createElement('canvas'); c.width = c.height = 200; const g = c.getContext('2d', { willReadFrequently: true }); g.setTransform(10, 0, 0, 10, 20, 20); paintLayer(g, x, true); return g.getImageData(0, 0, 200, 200).data; };
+        const A = ink(l), v = inkToVec(l); need(v && v.kind === 'vec' && D().layers.some(isInk), 'no vector shape'); const B = ink(v); let off = 0, on = 0; for (let i = 3; i < A.length; i += 4) { if (A[i] > 128) on++; if (Math.abs(A[i] - B[i]) > 128) off++; }
+        need(on > 1500 && off < on * 0.01, `the shape is not the drawing: ${off} of ${on} pixels`); undo(); await wait(40); need(D().layers.some(x => isInk(x) && x.strokes.length === 2), 'undo did not bring the drawing back');
+        need(popFlat(layerMenuItems()).some(x => x.label === 'Convert to vector shape'), 'not in the Layer menu'); }
+      // Enter types in the selected text; Esc closes the command palette, not the card behind it
+      { const t = T.newTextLayer('AB', 0, 10); D().layers.push(t); T.setTool('move'); T.selectLayer(t.id); await wait(60); key('Enter'); await wait(40); need(textEd && textEd.l === t, 'Enter did not type in the text'); commitText(); await wait(40);
+        T.setTool('move'); T.selectLayer(t.id); togglePanel('props', true); await wait(80); L(t.id).fx = { element: [], layer: [], stack: [stkNew('grain')] }; renderProps(); await wait(60); stkShow(L(t.id), 0); await wait(60); need(stkOpen, 'the card did not open');
+        cmdOpen(); key('Escape', {}, cmdIn); await wait(40); need(cmdBox.hidden && stkOpen, 'Esc in the palette: ' + [cmdBox.hidden, !!stkOpen]); stkClose();
+        // this font: at the weight it was drawn in
+        T.setTool('text'); await wait(60); T.selectLayer(t.id); await wait(60); $('#textBar .font-pick').click(); await wait(80); [...document.querySelectorAll('.menu button, .font-list button, [role=option]')].find(b => /\(yours\)/.test(b.textContent)).click(); await wait(60);
+        need(L(t.id).family === 'own' && L(t.id).weight === 400, 'this font is fattened: ' + [L(t.id).family, L(t.id).weight]); }
+      // Growth on chrome letters: chrome stays
+      { const o = { material: { ...T.newMaterial?.() || {}, type: 'chrome' } }, p = {}; growthStart(o); growthStart(p); need(o.material.type === 'chrome' && o.growth && p.material.type === 'bone', 'Growth took the material: ' + o.material.type); }
+      // the typeface's values as shown: 95 is 95 %
+      { T.setMode('font'); await wait(200); togglePanel('style', true); await wait(80);
+        for (const [k, v, want] of [['width', '95', 0.95], ['radius', '40', 0.2]]) { const i = $('input[data-style="' + k + '"]'); i.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true })); const ed = $('.scrub-edit'); need(!!ed, 'no field for ' + k); ed.value = v; key('Enter', {}, ed); await wait(30); need(Math.abs(font.style[k] - want) < 0.011, k + ' typed as ' + v + ': ' + font.style[k]); }
+        T.setMode('lettering'); await wait(200); cmdOpen(); cmdIn.value = 'place in design'; cmdIn.dispatchEvent(new Event('input')); need(cmdShown.some(c => /into the design/.test(JSON.stringify(c))), 'the word cannot be found a way into the design'); cmdClose(); }
       res.ok = true;
     } else if (scene === 'designways') {
       // everyday ways in design mode: what is selected after undo, Esc in the middle of a drag, a click on a row's opacity,

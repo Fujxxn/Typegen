@@ -106,7 +106,7 @@ function stEnd(cancel) {
   if (!t) return;
   ST = null;
   if (cancel) {
-    for (let n = hist.length - t.from; n > 0; n--) undo();
+    undoNow(hist.length - t.from);
     const l = layerById(t.id);
     if (l && l.strokes.length === t.n[0] && l.paths.length === t.n[1]) strokeSelect(l, t.s, t.p);
   }

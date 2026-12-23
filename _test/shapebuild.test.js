@@ -66,3 +66,15 @@ test('box picks faces', () => {
   assert.strictEqual(SB.facesIn(A, [2.5, 2.5, 2.6, 2.6]).length, 1);
   assert.strictEqual(SB.facesIn(A, [-1, -1, 4, 4]).length, 3);
 });
+test('nonzero: overlapping pieces are one outline, counters stay', () => {
+  const sq = (x, y, w, h, back) => { const p = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]; return { closed: true, pts: (back ? p.reverse() : p).map(([a, b]) => [a, b, a, b, a, b]) }; };
+  const two = SB.nonzero([sq(0, 0, 2, 2), sq(1, 1, 2, 2)]);      // (even-odd: a hole where they overlap)
+  assert.strictEqual(two.length, 1);
+  assert.ok(Math.abs(area(two, [0, 0, 3, 3]) - 7) < 0.05);
+  const ring = [sq(0, 0, 4, 4), sq(1, 1, 2, 2, true)];
+  assert.strictEqual(SB.nonzero(ring), ring, 'a counter needs nothing: the same points');
+  const over = SB.nonzero([...ring, sq(-1, 1.5, 6, 1)]);        // (a bar across the ring fills its part of the hole)
+  assert.ok(Math.abs(area(over, [-1, 0, 5, 4], 300) - (12 + 2 + 2 * 1)) < 0.1);
+  const loop = { closed: true, pts: [[0, 0], [4, 0], [4, 3], [1, 3], [1, -1], [3, -1], [3, 4], [0, 4]].map(([a, b]) => [a, b, a, b, a, b]) };
+  assert.ok(SB.nonzero([loop]).length >= 1);
+});

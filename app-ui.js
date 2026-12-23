@@ -685,8 +685,35 @@ $('#help').addEventListener('keydown', e => { if (e.key === 'Tab') e.preventDefa
 /* ----- the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title ----- */
 
 // a menu row that is a key: pressed for it, so the row does exactly what the key does here
-const menuKey = k => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: 'Key' + k.toUpperCase(), ctrlKey: true, bubbles: true, cancelable: true }));
-const clipHas = () => !in3d() && (designing() ? !!(selMedia() || msIds().length || currentGroup() || !isEmpty(designInk())) : !isEmpty(G()));
+// The menu pressed while typing (a text on the canvas, a field): the press ends the typing, and Cut would take the whole layer
+// for the one word selected. So where the typing was is kept, and Cut, Copy and Paste go back to it.
+let menuTyped = null;                   // { l: the text layer, or el: the field, a, b: what was selected }
+addEventListener('pointerdown', e => {
+  if (inPop(e.target)) return;
+  menuTyped = null;
+  const el = document.activeElement;
+  if (!e.target.closest?.('#menuBar [data-menu]') || !el || !(textEd && textEd.ta === el || el.matches('textarea, input[type="text"], input[type="search"], input:not([type])'))) return;
+  menuTyped = { ...(textEd && textEd.ta === el ? { l: textEd.l } : { el }), a: el.selectionStart, b: el.selectionEnd };
+}, true);
+addEventListener('keydown', e => { if (e.isTrusted && !inPop(e.target)) menuTyped = null; }, true);
+function menuKey(k) {
+  const q = menuTyped;
+  menuTyped = null;
+  if (q && (q.b > q.a || k === 'v') && (q.l ? layerById(q.l.id) === q.l : q.el.isConnected)) {
+    if (q.l) editText(q.l);
+    setTimeout(() => {                  // (after editText has taken the focus)
+      const el = q.l ? textEd && textEd.ta : q.el, no = () => toast('Press Ctrl V to paste: the browser does not let the menu read the clipboard');
+      if (!el) return;
+      el.focus(); el.setSelectionRange(q.a, q.b);
+      if (k !== 'v') document.execCommand(k === 'x' ? 'cut' : 'copy');
+      else if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(t => { if (t && document.activeElement === el) document.execCommand('insertText', false, t); }, no);
+      else no();
+    });
+    return;
+  }
+  document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: 'Key' + k.toUpperCase(), ctrlKey: true, bubbles: true, cancelable: true }));
+}
+const clipHas = () => !!(menuTyped && menuTyped.b > menuTyped.a) || !in3d() && (designing() ? !!(selMedia() || msIds().length || currentGroup() || !isEmpty(designInk())) : !isEmpty(G()));
 // Flip for the layer in hand: a box layer turned over in its place, a drawing (or the strokes selected) mirrored as strokes
 function flipRows() {
   const l = currentLayer(), rows = l.locked || msIds().length ? [] : isBox(l) ? tfMenuItems(l) : isInk(l) && !isEmpty(l) ? stRows() : [];
@@ -725,7 +752,7 @@ function menuItems(name) {
       // (the same as their keys: pixels, strokes, layers or the drawing, whichever the key would take)
       { label: 'Cut', inline: 'Clipboard', kbd: 'Ctrl X', disabled: !clipHas(), run: () => menuKey('x') },
       { label: 'Copy', inline: 'Clipboard', kbd: 'Ctrl C', disabled: !clipHas(), run: () => menuKey('c') },
-      { label: 'Paste', inline: 'Clipboard', kbd: 'Ctrl V', disabled: inFont() && !clipboard, why: 'Copy a glyph first', run: () => menuKey('v') },
+      { label: 'Paste', inline: 'Clipboard', kbd: 'Ctrl V', disabled: inFont() && !clipboard && !menuTyped, why: 'Copy a glyph first', run: () => menuKey('v') },
       ...(designing() ? flipRows() : inFont() ? [{ label: 'Flip horizontally', inline: 'Flip', short: 'Horizontal', disabled: isEmpty(G()), run: () => runAct('flipH') }, { label: 'Flip vertically', inline: 'Flip', short: 'Vertical', disabled: isEmpty(G()), run: () => runAct('flipV') }] : []),
       designing() && { label: tfActive(selMedia()) ? `Transform: ${tfModeName(tfModeOf(selMedia()))} › next` : 'Free transform', kbd: 'Ctrl T', disabled: selMedia() ? selMedia().locked : isEmpty(designInk()) && msIds().length < 2, run: () => (msIds().length > 1 || currentGroup() ? mtStart() : selMedia() ? stepTfMode(1) : stStart()) },
       designing() && tfActive(selMedia()) && { label: 'Apply transform', kbd: 'Enter', run: () => tfEnd(false) },
@@ -889,6 +916,7 @@ function openProject(text, opt) {
   const stored = Locks.importEmbedded(JSON.parse(text), opt);
   smartDoneAll();                       // (a smart object's contents open: kept, and left; app-smart.js)
   checkpoint();
+  stepQueue = [];                      // (an undo that waits was the other project's: stepLate)
   projectOpens++;                      // (a save in hand of the one that was open stops: projectFileNow)
   if (typeof m3dOn === 'function' && m3dOn()) f3dLeave();      // (the 3D mode's view: it opens again on the new project's scene and camera)
   font = next;
@@ -1109,8 +1137,11 @@ document.addEventListener('keydown', e => {
   if (mod && e.code === 'Semicolon' && guideKey(e)) return;      // Ctrl ; guides, Ctrl Alt ; lock them, Ctrl Shift ; snap (app-guides.js)
   if (mod && k === 'c') { e.preventDefault(); return copyAny(); }
   if (mod && k === 'x' && !e.shiftKey && !e.altKey) {      // cut: what is selected goes to the clipboard and away (pixels and strokes: app-select.js, app-strokes.js)
-    if (!clipHas() || (designing() && currentLayer().locked)) return;
-    e.preventDefault(); copyAny();
+    if (!clipHas()) return;
+    e.preventDefault();
+    const shut = designing() && selLayers().find(l => l.locked);
+    if (shut) return toast(`“${shut.name}” is locked: unlock it first`);
+    copyAny();
     return designing() && (selMedia() || msIds().length || currentGroup()) ? deleteLayer(currentLayer().id) : runAct('clear');
   }
   if (mod && k === 't' && designing() && !e.altKey && stepTfMode(e.shiftKey ? -1 : 1)) { e.preventDefault(); return; }      // Ctrl T: Free transform, then the next mode (app-transform.js)

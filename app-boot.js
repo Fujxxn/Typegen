@@ -9,15 +9,16 @@ if (/[?&]regress\b/.test(location.search)) document.documentElement.classList.ad
 // (an undo pressed while one of these is still making its picture waits for it: stepLate, app.js)
 picKeep = stepLate(picKeep); mergeLayers = stepLate(mergeLayers); stampVisible = stepLate(stampVisible); rasterizeLayers = stepLate(rasterizeLayers); rasterizeText = stepLate(rasterizeText); rasterToDesign = stepLate(rasterToDesign);
 pselVia = stepLate(pselVia); pselPaste = stepLate(pselPaste); pselFill = stepLate(pselFill); pmUpload = stepLate(pmUpload); tzStitchText = stepLate(tzStitchText); smartOpenUp = stepLate(smartOpenUp);
+layersToPath = stepLate(layersToPath); mediaReplace = stepLate(mediaReplace);
 (function boot() {
   modesCheck();                        // every mode has every required hook (app-modes.js): a half-made mode stops here, loudly
   kindsCheck();                        // and every kind of layer (app-kinds.js)
   booted = true;                       // (every file is in: draw and fitView may run)
-  let restored = false;
+  let restored = false, saved = null;
   try {
-    const saved = localStorage.getItem(LS_KEY);
+    saved = localStorage.getItem(LS_KEY);
     if (saved) { font = deserialize(saved); restored = true; }
-  } catch (e) { /* start fresh */ }
+  } catch (e) { if (saved) essKeepUnread(saved); /* start fresh */ }
   applyPanels();
   resizeCanvas();
   // (design mode starts with Move; Font and Lettering with the Pen, as they always have, so the first drag draws and an
@@ -33,8 +34,9 @@ pselVia = stepLate(pselVia); pselPaste = stepLate(pselPaste); pselFill = stepLat
   } catch (e) { /* ignore */ }
 })();
 
-// small hook for automated checks (saveNow: false when storage is full or unavailable; autoupdate.js then does not reload)
-window.typegen = { get drag() { return drag; }, get curCp() { return curCp; }, saveNow: () => { clearTimeout(saveTimer); try { localStorage.setItem(LS_KEY, projectText(false, true)); return true; } catch (e) { return false; } }, setMode, exportPNG, renderPiece, layoutPiece, pieceChanged, get piece() { return font.piece; }, get active() { return active; }, get selL() { return selL; }, refresh: () => { cache.clear(); designCache = new WeakMap(); draw(); }, gpath, get font() { return font; }, get tool() { return tool; }, view, layout, ui, BR, nodeUI, buildOpenType, serialize, selectGlyph, importFont, snapFinish, SNAP_FIN, snapBrain, G, buildContours, openProject, projectJSON, lockToggle, lockKeysOf, askDialog, lockRepaint, openProjectChecked, setTool, togglePanel, menuItems, openMenu, closeMenu, openPrefs, checkpoint, get hist() { return hist; },
+// small hook for automated checks (saveNow: false when storage is full or unavailable, null while a file is still being stored;
+// autoupdate.js then does not reload)
+window.typegen = { get drag() { return drag; }, get curCp() { return curCp; }, saveNow: () => { if (saveHold) return false; try { const t = projectText(false, true); if (mediaComes.size) return null; clearTimeout(saveTimer); localStorage.setItem(LS_KEY, t); return true; } catch (e) { return false; } }, setMode, exportPNG, renderPiece, layoutPiece, pieceChanged, get piece() { return font.piece; }, get active() { return active; }, get selL() { return selL; }, refresh: () => { cache.clear(); designCache = new WeakMap(); draw(); }, gpath, get font() { return font; }, get tool() { return tool; }, view, layout, ui, BR, nodeUI, buildOpenType, serialize, selectGlyph, importFont, snapFinish, SNAP_FIN, snapBrain, G, buildContours, openProject, projectJSON, lockToggle, lockKeysOf, askDialog, lockRepaint, openProjectChecked, setTool, togglePanel, menuItems, openMenu, closeMenu, openPrefs, checkpoint, get hist() { return hist; },
   get design() { return font.design; }, get docks() { return docks; }, applyPreset, applyPanels, get designSel() { return designSel; }, addMediaFiles, mediaPrepareEmbed, textLayout, setLabels, get labelsMode() { return labelsMode; }, selectLayer, addInkLayer, deleteLayer, moveLayer, setLayer, duplicateLayer, mediaFrame, MEDIA,
   layerBox, layerShadow, layerFx, paintLayer, drawDesignLayers, fxCacheKey, openFx, closeFx, get fxWin() { return fxWin; }, undo, renderProps, cmdGather, svgDesignBody, fxStats: () => fxStats, fxScratchPx: () => fxScratch.width * fxScratch.height, fxBudget: v => fxBudgetSet(v), designPNG: s => designPNG(s), letteringPNG: s => letteringPNG(s), fxTargetAt: (x, y) => fxTargetAt(x, y), matImage, insertLayer, newTextLayer, growthShown: l => (growCache.get(l) || {}).key, growthWant: l => growKeyOf(l), growthPaths: l => (growCache.get(l) || {}).paths || [], growBake,
   pieceGrowthShown: () => pieceGr && pieceGr.key, pieceGrowthWant: () => pieceGrowOn() ? pieceGrowKey() : null, pieceGrowthPaths: () => (pieceGr && pieceGr.paths) || [], growBakePiece, exportSVG, mapPath, turnInk, growShiftPath, growthQuickMode: () => growQuick };

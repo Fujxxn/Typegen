@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Typegen</title>
-<link rel="stylesheet" href="styles.css?v=20261222-zb2itc">
+<link rel="stylesheet" href="styles.css?v=20261222-zc82a4">
 </head>
 <body>
 
@@ -112,7 +112,7 @@
       <button data-shape="circle" title="Dots: Dots" aria-label="Dots" data-label="Dots"><svg viewBox="0 0 16 16"><circle cx="5" cy="5" r="2" fill="currentColor"/><circle cx="11" cy="5" r="2" fill="currentColor"/><circle cx="5" cy="11" r="2" fill="currentColor"/><circle cx="11" cy="11" r="2" fill="currentColor"/></svg></button>
       <button data-shape="diamond" title="Diamond: Diamonds" aria-label="Diamond" data-label="Diamond"><svg viewBox="0 0 16 16"><path d="M5 2.5L7.5 5 5 7.5 2.5 5zM11 2.5L13.5 5 11 7.5 8.5 5zM5 8.5L7.5 11 5 13.5 2.5 11zM11 8.5l2.5 2.5-2.5 2.5L8.5 11z" fill="currentColor"/></svg></button>
     </div>
-    <label class="row" title="Corner radius"><span class="row-ico" title="Corner radius" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 13V8a5 5 0 015-5h5"/></svg></span><span class="sr">Corner radius</span><input data-style="radius" type="range" min="0" max="0.5" step="0.01"><output></output></label>
+    <label class="row" title="Corner radius"><span class="row-ico" title="Corner radius" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 13V8a5 5 0 015-5h5"/></svg></span><span class="sr">Corner radius</span><input data-style="radius" data-scrub-scale="200" type="range" min="0" max="0.5" step="0.01"><output></output></label>
     <label class="row check" title="Round inner corners"><input data-style="roundInner" type="checkbox"><span class="row-ico" title="Round inner corners" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M13 3H9.5A1.5 1.5 0 008 4.5v2A1.5 1.5 0 016.5 8h-2A1.5 1.5 0 003 9.5V13h10z"/></svg></span><span class="sr">Round inner corners</span></label>
     <label class="row" title="Cell size"><span class="row-ico" title="Cell size" aria-hidden="true"><svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="1" stroke-dasharray="2 1.5"/><rect x="5.2" y="5.2" width="5.6" height="5.6" rx="1" fill="currentColor"/></svg></span><span class="sr">Cell size</span><input data-style="cellScale" type="range" min="0.3" max="1" step="0.01"><output></output></label>
     <label class="row" title="Stretch"><span class="row-ico" title="Stretch" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 8h12M4.5 5.5L2 8l2.5 2.5M11.5 5.5L14 8l-2.5 2.5"/></svg></span><span class="sr">Stretch</span><input data-style="width" type="range" min="0.6" max="1.6" step="0.01"><output></output></label>
@@ -472,7 +472,7 @@
 <script src="adjust-gpu.js?v=20261124-v0zvcn"></script>
 <script src="app-modes.js?v=20261124-ua20ty"></script>
 <script src="vecshape.js?v=20261125-vztk9g"></script>
-<script src="shapebuild.js?v=20261201-sb1"></script>
+<script src="shapebuild.js?v=20261222-zc82a4"></script>
 <script src="paint.js?v=20261125-vztk9g"></script>
 <script src="psd.js?v=20261125-vyazbf"></script>
 <script src="psd-map.js?v=20261125-vyazbf"></script>
@@ -482,19 +482,19 @@
 <script src="pdfwrite.js?v=20261214-n1gjor"></script>
 <script src="icc.js?v=20261130-icc1"></script>
 <script src="vectext.js?v=20261130-2w2fa2"></script>
-<script src="svgimport.js?v=20261130-2w2fa2"></script>
+<script src="svgimport.js?v=20261222-zc82a4"></script>
 <script src="smart.js?v=20261125-s1"></script>
 <script src="app-kinds.js?v=20261125-vmoa9d"></script>
-<script src="app.js?v=20261222-zb2itc"></script>
+<script src="app.js?v=20261222-zcww0a"></script>
 <script src="app-canvas.js?v=20261222-z7o01u"></script>
 <script src="app-cursors.js?v=20261222-z9qaq9"></script>
-<script src="app-pointer.js?v=20261222-z7o01x"></script>
+<script src="app-pointer.js?v=20261222-zc82a2"></script>
 <script src="app-finish.js?v=20261222-zb2it5"></script>
 
-<script src="app-glyph.js?v=20261222-z7o01u"></script>
-<script src="app-ui.js?v=20261222-zasswz"></script>
+<script src="app-glyph.js?v=20261222-zc82a0"></script>
+<script src="app-ui.js?v=20261222-zcww09"></script>
 <script src="app-dock.js?v=20261222-z8nkep"></script>
-<script src="app-scrub.js?v=20261222-zb2ita"></script>
+<script src="app-scrub.js?v=20261222-zc82a2"></script>
 
 <script src="app-panels.js?v=20261222-z9qaqb"></script>
 <script src="app-prefs.js?v=20261222-z8nker"></script>
@@ -502,9 +502,9 @@
 <script src="app-hud.js?v=20261222-z9qaqb"></script>
 <script src="app-switchskin.js?v=20261125-arc4"></script>
 <script src="app-pvwork.js?v=20261214-my5naw"></script>
-<script src="app-design.js?v=20261222-zb2it5"></script>
-<script src="app-transform.js?v=20261222-zasswz"></script>
-<script src="app-layers.js?v=20261222-zb2it8"></script>
+<script src="app-design.js?v=20261222-zc82a0"></script>
+<script src="app-transform.js?v=20261222-zcww09"></script>
+<script src="app-layers.js?v=20261222-zc82a2"></script>
 
 <script src="app-layermask.js?v=20261222-zb2it8"></script>
 <script src="app-blend.js?v=20261125-b1"></script>
@@ -513,26 +513,26 @@
 <script src="heavyfont.js?v=20261125-vrm3a6"></script>
 <script src="fontfeat.js?v=20261125-holo1"></script>
 <script src="app-fonts.js?v=20261125-vribdt"></script>
-<script src="app-text.js?v=20261222-zasswz"></script>
+<script src="app-text.js?v=20261222-zc82a4"></script>
 <script src="app-colours.js?v=20261125-vyazbe"></script>
 
 <script src="app-status.js?v=20261222-zb2itb"></script>
-<script src="app-media.js?v=20261222-zb2it9"></script>
+<script src="app-media.js?v=20261222-zcww07"></script>
 <script src="app-depth.js?v=20261124-uc7kod"></script>
 <script src="app-vision.js?v=20261222-z7zdtn"></script>
 <script src="app-depthfx.js?v=20261222-z865ht"></script>
 <script src="app-guides.js?v=20261222-z93r97"></script>
-<script src="app-boards.js?v=20261222-zb2it3"></script>
-<script src="app-svg.js?v=20261222-z76pc8"></script>
+<script src="app-boards.js?v=20261222-zc829z"></script>
+<script src="app-svg.js?v=20261222-zc82a4"></script>
 <script src="app-pdf.js?v=20261222-zassww"></script>
 <script src="app-color.js?v=20261222-zasswu"></script>
-<script src="app-import.js?v=20261222-z9qaqb"></script>
+<script src="app-import.js?v=20261222-zc82a2"></script>
 <script src="app-retouch.js?v=20261222-z7zdtl"></script>
 <script src="app-seethru.js?v=20261123-seh33m"></script>
-<script src="app-commands.js?v=20261222-zasswu"></script>
-<script src="app-growth.js?v=20261222-z7o01w"></script>
-<script src="app-fx.js?v=20261222-zasswv"></script>
-<script src="app-stack.js?v=20261222-zb2ita"></script>
+<script src="app-commands.js?v=20261222-zc829z"></script>
+<script src="app-growth.js?v=20261222-zc82a1"></script>
+<script src="app-fx.js?v=20261222-zc82a0"></script>
+<script src="app-stack.js?v=20261222-zc82a3"></script>
 <script src="app-volume.js?v=20261222-zb2itb"></script>
 <script src="app-volgizmo.js?v=20261222-z865hy"></script>
 <script src="app-grain.js?v=20261222-zb2it8"></script>
@@ -540,10 +540,10 @@
 <script src="app-layermods-blender.js?v=20261127-yze89d"></script>
 <script src="app-asciimarks.js?v=20261130-3j3xje"></script>
 <script src="app-stack-thumbs.js?v=20261202-69x3sx"></script>
-<script src="app-essentials.js?v=20261222-z9qaqa"></script>
-<script src="app-pick.js?v=20261222-z9qaqf"></script>
-<script src="app-frame3d.js?v=20261222-zb2it7"></script>
-<script src="app-frame3d-edit.js?v=20261222-zb2it5"></script>
+<script src="app-essentials.js?v=20261222-zcww07"></script>
+<script src="app-pick.js?v=20261222-zcww09"></script>
+<script src="app-frame3d.js?v=20261222-zcww07"></script>
+<script src="app-frame3d-edit.js?v=20261222-zcww07"></script>
 <script src="app-frame3d-select.js?v=20261123-f3ds1"></script>
 <script src="app-frame3d-guides.js?v=20261123-t7s9qq"></script>
 <script src="app-frame3d-link.js?v=20261124-u7lb3s"></script>
@@ -576,26 +576,26 @@
 <script src="app-console-gl.js?v=20261125-con1"></script>
 <script src="app-console.js?v=20261222-zb2it5"></script>
 <script src="app-multisel.js?v=20261222-zassww"></script>
-<script src="app-groups.js?v=20261222-zb2it8"></script>
+<script src="app-groups.js?v=20261222-zc82a1"></script>
 <script src="app-strokegroups.js?v=20261222-zasswz"></script>
 <script src="app-raster.js?v=20261222-z7zdtl"></script>
 <script src="app-bucket.js?v=20261204-9d3mqf"></script>
-<script src="app-stroketf.js?v=20261124-v3xda3"></script>
+<script src="app-stroketf.js?v=20261222-zcww09"></script>
 <script src="app-cues.js?v=20261216-pypqdk"></script>
 <script src="app-cues-tools.js?v=20261222-zasswu"></script>
 <script src="app-psd.js?v=20261222-z9qaqf"></script>
 <script src="typeholo-sfx.js?v=20261125-sfx1"></script>
 <script src="app-typeholo.js?v=20261222-zb2itb"></script>
 <script src="app-typeholo-look.js?v=20261125-vs20k9"></script>
-<script src="app-vector.js?v=20261222-zassx0"></script>
+<script src="app-vector.js?v=20261222-zc82a4"></script>
 <script src="app-alphalock.js?v=20261201-4hc4dx"></script>
 <script src="app-gradtool.js?v=20261126-gt1"></script>
 <script src="app-shapebuild.js?v=20261222-zb2ita"></script>
 <script src="app-smart.js?v=20261222-z76pc8"></script>
 <script src="app-modeldl.js?v=20261125-mdl001"></script>
-<script src="app-boot.js?v=20261222-zb2it3"></script>
+<script src="app-boot.js?v=20261222-zcww07"></script>
 
-<script src="autoupdate.js?v=20261126-xaoe33"></script>
+<script src="autoupdate.js?v=20261222-zcww0a"></script>
 <script>if (/regress/.test(location.search)) { const t = Date.now(); document.write('<script src="_test/regress/cases.js?t=' + t + '"><'+'/script><script src="_test/regress/rig.js?t=' + t + '"><'+'/script>'); }      // (test mode only: always the scripts on disk, never a cached copy)</script>
 </body>
 </html>

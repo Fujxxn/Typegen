@@ -596,7 +596,7 @@ async function f3dDropModels(files, at) {
   if (!F3D) return;
   const L = f3dLayer(), start = L.scene.objects.map(o => o.id);
   if (!await f3dImportFiles(files)) {      // (nothing came of it: the frame made for it goes again, the reason stays up)
-    if (F3D && f3dLayer() === L && L.scene.objects.length === start.length) { f3dLeave(); undo(); }
+    if (F3D && f3dLayer() === L && L.scene.objects.length === start.length) { f3dLeave(); undoNow(); }
     return;
   }
   if (!F3D || f3dLayer() !== L) return;

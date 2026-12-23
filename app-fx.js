@@ -462,7 +462,7 @@ function closeFx(keep) {
     if (typeof fxBrushRestore === 'function' && fxWin.snap.brush !== undefined) fxBrushRestore(fxWin.snap.brush);
     fxWin = null;
     if (fxDlg.open) fxDlg.close();
-    undo(); fut.pop(); syncUndo();
+    undoNow(); fut.pop(); syncUndo();
     return;
   }
   if (!keep || !changed) { hist.pop(); syncUndo(); }             // (nothing kept: the undo step taken at open goes again)
@@ -637,7 +637,11 @@ function fxRows(s, fields, owner) {
     else if (kind === 'bool') out.push(pToggle('fx', label, () => !!s[k], v => { s[k] = v; }));
     else if (kind === 'pct') out.push(pSlider('opacity', label, 0, 100, 1, () => Math.round(s[k] * 100), v => { s[k] = v / 100; live(); }, v => v + '%'));
     else if (kind === 'pct10' || kind === 'pct10s') out.push(pSlider('opacity', label, kind === 'pct10s' ? -1000 : 1, 1000, 1, () => Math.round(s[k] * 100), v => { s[k] = v / 100; live(); }, v => v + '%'));
-    else if (kind === 'len') out.push(pSlider('width', label, 0, 5, 0.01, () => s[k], v => { s[k] = v; live(); }, pxOf));
+    else if (kind === 'len') {      // (the slider to 150 px, a typed value to 270: what TGLayerFx keeps)
+      const row = pSlider('width', label, 0, s[k] > 5 ? 9 : 5, 0.01, () => s[k], v => { s[k] = v; live(); }, pxOf);
+      row.querySelector('input').dataset.scrubMost = 9;
+      out.push(row);
+    }
     else if (kind === 'deg') out.push(pSlider('turns', label, -180, 180, 1, () => Math.round(s[k]), v => { s[k] = v; live(); }, v => v + '°'));
     else if (kind === 'scale') out.push(pSlider('size', label, 10, 1000, 1, () => Math.round(s[k] * 100), v => { s[k] = v / 100; live(); }, v => v + '%'));
     else if (kind === 'pattern') out.push(pSelect('repeat', label, fxPatternChoices(), () => s[k], v => { s[k] = v; }));

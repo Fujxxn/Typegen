@@ -250,7 +250,11 @@ function layerRow(l) {
   // on the row itself: fx when the layer has effects (a click shows them), and its opacity (drag it sideways)
   if (lyHasFx(l)) {
     const fx = mk('button', { className: 'ly-fx', type: 'button', textContent: 'fx', title: 'This layer has effects: click to open its Layer Style (F)' });
-    fx.onclick = ev => { ev.stopPropagation(); selectLayer(l.id); openFx({ kind: 'layer', layer: l }); };
+    fx.onclick = ev => {                 // (where its styles are: a first one set by F on the drawing itself is an element's, not the layer's)
+      ev.stopPropagation(); selectLayer(l.id);
+      const f = layerFx(l), kind = f.element.length && !f.layer.length ? 'element' : 'layer';
+      openFx({ kind, layer: l }, f[kind].length ? f[kind][0].type : undefined);
+    };
     row.append(fx);
   }
   const op = mk('span', { className: 'ly-op' + (l.opacity < 0.995 ? ' set' : ''), textContent: Math.round(l.opacity * 100) + '%', title: 'Opacity: drag left or right' });
@@ -410,6 +414,7 @@ function layerMenu(x, y) {
     { label: 'Layer Style…', kbd: 'Shift F', run: () => openFx({ kind: 'layer', layer: l }) },
     ...styleRows([l]),                  // (Copy / Paste Layer Style: app-fx.js)
     { label: 'Copy as SVG', run: () => copySVG(l) },
+    ...inkVecRow(l),                    // (Convert to vector shape: app-vector.js)
     mediaReplaceRow(l),                 // (another picture in its place: app-media.js)
     pathRow([l]),                       // (Convert to path: app-vector.js)
     rasterRow(),                        // (app-raster.js)
@@ -518,12 +523,12 @@ function pSlider(icon, title, min, max, step, get, set, fmt = v => String(v)) {
   const field = mk('div', { className: 'vfield' }, input, out);
   if (numeric) {
     input.dataset.scrubNumber = '';
-    // Convert the few settings stored in different units to the units shown on the field.
-    if (fmt === pxOf) input.dataset.scrubScale = Z100;
-    else if (fmt(1) === '100%') input.dataset.scrubScale = '100';
-    else if (fmt(1) === '360\u00b0') input.dataset.scrubScale = '360';
     input.setAttribute('aria-description', 'Drag to adjust. Alt-drag for finer steps. Double-click or press Enter to type.');
   }
+  // typed values are in the units shown on the field, the few settings kept in other units too
+  if (fmt === pxOf) input.dataset.scrubScale = Z100;
+  else if (fmt(1) === '100%') input.dataset.scrubScale = '100';
+  else if (fmt(1) === '360\u00b0') input.dataset.scrubScale = '360';
   field.dataset.name = tinyName(shortName(title));      // (the name beside the box; the full one is the tooltip)
   field.toggleAttribute('data-long', field.dataset.name.length > 8);      // (a long name: the field takes a whole row, styles.css)
   field.title = title;
@@ -784,7 +789,7 @@ const PROC_ITEMS = [
   { key: 'bg', name: 'Background', icon: 'bg', only: l => l.kind === 'text', has: l => !!l.bg, add: l => { l.bg = { ...TEXT_BG_DEF, on: true }; }, on: l => l.bg.on, set: (l, v) => { l.bg.on = v; } },
   { key: 'adj', name: 'Colour & blur', icon: 'adj', has: l => !!l.adj, add: l => { l.adj = { ...ADJ_DEF, saturate: 120 }; }, on: l => !l.adj.off, set: (l, v) => { l.adj.off = !v; } },
   { key: 'growth', name: 'Growth', icon: 'grow', only: l => kindHas(l, 'shapeKey'), has: l => !!l.growth,      // (parts grown from the layer's skeleton: app-growth.js)
-    add: l => { l.growth = TGGrowth.newGrowth('bone'); growthMaterial(l, 'bone'); }, on: l => !l.growth.off, set: (l, v) => { l.growth.off = !v; } },
+    add: l => growthStart(l), on: l => !l.growth.off, set: (l, v) => { l.growth.off = !v; } },
   { key: 'material', name: 'Material', icon: 'material', only: l => kindHas(l, 'shapeKey'), has: l => !!l.material && l.material.type !== 'none',
     add: l => { l.material = { ...LT.newMaterial(), ...TGMaterial.PRESETS.chrome, type: 'chrome' }; }, on: l => !l.material.off, set: (l, v) => { l.material.off = !v; } },
 ];

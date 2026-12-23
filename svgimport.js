@@ -128,7 +128,30 @@
       Object.assign(out, props_(el.attrs.style));
       return out;
     };
-    const walk = (el, m, inh, op, depth) => {
+    // A clip that cuts nothing is none: Figma, Illustrator and this app put a whole frame's drawing inside one the size of
+    // the frame. An upright rectangle is one when everything in it lies inside (text: when it holds the whole picture)
+    const clips = new Map();
+    const clipBox = (ref, m) => {
+      const el = ids.get((/^url\(\s*["']?#([^"')]+)/.exec(ref) || [])[1]), kids = el && el.tag === 'clipPath' ? (el.kids || []).filter(k => k.tag && k.tag[0] !== '#') : [];
+      if (kids.length !== 1 || el.attrs.clipPathUnits === 'objectBoundingBox') return null;
+      const d = shapeD(kids[0]), st = styleOf(kids[0]);
+      if (!d || st['clip-path']) return null;
+      for (const t of [el.attrs.transform, kids[0].attrs.transform || st.transform]) if (t) m = mul(m, transform(t));
+      const subs = subsOf(P.pathOps(d), m), b = subs.length === 1 && bounds(subs[0].pts);
+      return b && subs[0].pts.every(q => [[0, 1], [2, 3], [4, 5]].every(([i, j]) => (near(q[i], b[0]) || near(q[i], b[2])) && (near(q[j], b[1]) || near(q[j], b[3])))) ? b : null;
+    };
+    const slack = Math.max(W, H) * 1e-3, near = (a, b) => Math.abs(a - b) <= slack;
+    const bounds = pts => pts.reduce((b, q) => [Math.min(b[0], q[0], q[2], q[4]), Math.min(b[1], q[1], q[3], q[5]), Math.max(b[2], q[0], q[2], q[4]), Math.max(b[3], q[1], q[3], q[5])], [Infinity, Infinity, -Infinity, -Infinity]);
+    const holds = (a, b, r = 0) => b[0] - r >= a[0] - slack && b[1] - r >= a[1] - slack && b[2] + r <= a[2] + slack && b[3] + r <= a[3] + slack;
+    const walk = (el, ...a) => {
+      const n0 = shapes.length;
+      walkIn(el, ...a);
+      if (!clips.has(el)) return;
+      const box = clips.get(el);
+      clips.delete(el);
+      if (!box || !(holds(box, [0, 0, W, H]) || shapes.slice(n0).every(s => s.subs && !s.text && holds(box, bounds(s.subs.flatMap(u => u.pts)), s.stroke ? s.stroke.w / 2 : 0)))) unsupported.add('clip paths');
+    };
+    const walkIn = (el, m, inh, op, depth) => {
       if (depth > 40 || !el.tag || el.tag[0] === '#') return;
       const t = el.tag;
       if (/^(defs|title|desc|metadata|style|script|symbol|clipPath|mask|marker|pattern|linearGradient|radialGradient|filter|foreignObject|sodipodi:namedview|namedview)$/.test(t)) return;
@@ -136,7 +159,8 @@
       if (st.display === 'none') return;
       const c = { ...inh };
       for (const k of INHERIT) if (st[k] != null && st[k] !== 'inherit') c[k] = st[k];
-      for (const k of ['clip-path', 'mask', 'filter']) if (st[k] && st[k] !== 'none') unsupported.add(k === 'filter' ? 'filters' : k === 'mask' ? 'masks' : 'clip paths');
+      for (const k of ['mask', 'filter']) if (st[k] && st[k] !== 'none') unsupported.add(k === 'filter' ? 'filters' : 'masks');
+      if (st['clip-path'] && st['clip-path'] !== 'none') clips.set(el, clipBox(st['clip-path'], el.attrs.transform || st.transform ? mul(m, transform(el.attrs.transform || st.transform)) : m));
       const o = op * (st.opacity != null ? num(st.opacity, 1) : 1);
       let mm = el.attrs.transform || st.transform ? mul(m, transform(el.attrs.transform || st.transform)) : m;
       if (t === 'svg' && depth > 0) {      // (an svg inside: its own viewport)

@@ -163,6 +163,7 @@ function drawPreview() {
     for (const cp of cps) {
       const { has, adv } = advOf(cp);
       if (x + adv > W - pad && x > pad) { x = pad; line++; }
+      if (cp === 32 && x === pad && line) continue;      // (the space a line breaks at does not indent the next one)
       if (cp !== 32) items.push({ cp, x, line, has });
       x += adv;
     }

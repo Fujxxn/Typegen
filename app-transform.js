@@ -45,7 +45,7 @@ function tfEnd(cancel) {
   if (tfModeId == null) return false;
   const n = Math.max(0, hist.length - tfStart);
   tfModeId = null; tfMode = 'free';
-  if (cancel) for (let i = 0; i < n; i++) undo();
+  if (cancel) undoNow(n);
   tfHintHide();
   draw();
   return true;

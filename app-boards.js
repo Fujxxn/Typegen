@@ -101,6 +101,9 @@ function boardScreenOut(b, by) {
 }
 
 /* ----- background: the canvas and its grid as always; each board a white sheet with a soft shadow on top ----- */
+// a board's sheet: white, or nothing on a canvas with a transparent background (a logo's PNG or SVG with no ground; a board
+// with a print size is paper all the same)
+const boardSheet = b => (font.design.bg === 'transparent' && !boardPrint(b) ? null : '#ffffff');
 function boardsBackground(c, dark) {
   if (boardFocusOn()) { c.fillStyle = pasteboardGrey(); c.fillRect(0, 0, cw, chh); }      // focus: a flat pasteboard, no grid
   else if (ui.showGrid) designGrid(c, dark);
@@ -112,6 +115,7 @@ function boardsBackground(c, dark) {
     c.fillStyle = '#ffffff';
     c.fillRect(ox, oy, ow, oh);      // (the bleed is paper too: what runs into it is printed and cut off)
     c.restore();
+    if (!boardSheet(b)) { c.save(); c.beginPath(); c.rect(ox, oy, ow, oh); c.clip(); designChecker(c); c.restore(); }
     if (e) { c.fillStyle = 'rgba(0,0,0,0.045)'; c.beginPath(); c.rect(ox, oy, ow, oh); c.rect(x, y, w, h); c.fill('evenodd'); }      // the bleed band, a shade darker
     if (ui.showGrid && ui.frameGrid) { c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); designGrid(c, false); c.restore(); }
     c.strokeStyle = 'rgba(0,0,0,0.08)'; c.lineWidth = 1;      // a hairline: a white sheet still shows on a white canvas
@@ -230,8 +234,10 @@ function toggleTrimPreview() { setDesignUI({ trimPreview: !ui.trimPreview }); to
 
 /* ----- overlay: names above the boards, the selected one's outline, handles and size ----- */
 const BOARD_FONT = '11px Inter, "Segoe UI", system-ui, sans-serif';
+const boardMarked = b => ui.showGuides !== false && boardPrint(b) && !ui.trimPreview;      // (its print marks are drawn: hidden with the guides, and in Trim preview)
+const boardLabelUp = b => (boardMarked(b) ? 13 : 0);      // (over the corner's crop mark, which ran through the name)
 function boardLabelRect(b) {
-  const [x, y] = boardScreenOut(b, boardBleed(b));      // (above the bleed)
+  const x = boardScreenOut(b, boardBleed(b))[0], y = boardScreenOut(b, boardBleed(b))[1] - boardLabelUp(b);      // (above the bleed)
   ctx.font = BOARD_FONT;
   return [x, y - 18, Math.max(ctx.measureText(b.name).width + (b.locked ? 14 : 0), 24) + 2, 16];
 }
@@ -252,19 +258,20 @@ function drawBoardsOverlay() {
     const [bx, by, w, h] = boardScreen(b), on = s === b, e = boardBleed(b), sf = boardSafe(b), [x, y] = boardScreenOut(b, e);
     if (x > cw || y - 20 > chh || x + w + 2 * (bx - x) < 0 || y + h + 2 * (by - y) < 0) continue;
     if (hv === b && !on) { ctx.strokeStyle = '#0d99ff'; ctx.lineWidth = 1; ctx.strokeRect(bx - 0.5, by - 0.5, w + 1, h + 1); }
-    if (ui.showGuides !== false && boardPrint(b) && !ui.trimPreview) boardPrintMarks(b, dark);      // (hidden with the guides, and in Trim preview)
+    if (boardMarked(b)) boardPrintMarks(b, dark);
+    const ny = y - 6 - boardLabelUp(b);
     ctx.fillStyle = on || hv === b ? '#0d99ff' : dark ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.6)';
-    ctx.fillText(b.name, x, y - 6);
+    ctx.fillText(b.name, x, ny);
     let lx = x + ctx.measureText(b.name).width + 5;
     if (b.locked) {                     // a small padlock after the name
-      const ly = y - 14;
+      const ly = ny - 8;
       ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 1;
       ctx.fillRect(lx, ly + 3.5, 7, 5);
       ctx.beginPath(); ctx.arc(lx + 3.5, ly + 3.5, 2.2, Math.PI, 0); ctx.stroke();
       lx += 12;
     }
     const [pw, ph] = boardPx(b), size = boardPhys(b).split(' · ')[0] || `${pw} × ${ph}`;      // its size after the name, quieter (when there is room; as printed when it has a print size)
-    if (ctx.measureText(size).width + lx - x <= Math.max(w, 60)) { ctx.fillStyle = dark ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0.35)'; ctx.fillText(size, lx + 1, y - 6); }
+    if (ctx.measureText(size).width + lx - x <= Math.max(w, 60)) { ctx.fillStyle = dark ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0.35)'; ctx.fillText(size, lx + 1, ny); }
   }
   if (s) {
     const [x, y, w, h] = boardScreen(s);
@@ -498,6 +505,7 @@ function boardDragEnd(d) {
     selectBoard(null);
   } else if (!b || (b.x === r.x && b.y === r.y && b.w === r.w && b.h === r.h)) { hist.pop(); syncUndo(); }      // a click only: no history step
   else if (d.cargo) cargoShift(d.cargo, b.x - r.x, b.y - r.y, true);
+  else if (d.handle >= 0 && !d.create) boardHold(b, r);
   adoptLayers();
   syncBoardBar(); draw(); layersSoon(); scheduleSave();
 }
@@ -623,7 +631,18 @@ document.addEventListener('DOMContentLoaded', () => {
   essentialsMenu = function (name) { const out = em.apply(this, arguments); return name === 'view' && designing() && boardList().some(b => boardPrint(b)) ? [...out, { label: 'Trim preview', checked: !!ui.trimPreview, run: toggleTrimPreview }] : out; };
 });
 
-function setBoard(b, props) { checkpoint(); Object.assign(b, props); if (props.clip === true) delete b.clip; if ('color' in props && !props.color) delete b.color; if ('print' in props && !props.print) delete b.print; adoptLayers(); syncBoardBar(); draw(); layersSoon(); scheduleSave(); }
+// A board made another size keeps the layers on it, as Figma's frames do: one whose middle the new edge leaves out is
+// pinned (l.pin above), else a poster made an Instagram post let everything on it fall off. was: its box before
+function boardHold(b, was) {
+  const on = (r, x, y) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+  for (const l of boardKids(b.id)) {
+    const bb = !isBox(l) && isEmpty(l) ? null : layerBounds(l);
+    if (!bb) continue;
+    const x = (bb[0] + bb[2]) / 2, y = (bb[1] + bb[3]) / 2;
+    if (on(was, x, y) && !on(b, x, y)) l.pin = true;
+  }
+}
+function setBoard(b, props) { checkpoint(); const was = { ...b }; Object.assign(b, props); if ('w' in props || 'h' in props) boardHold(b, was); if (props.clip === true) delete b.clip; if ('color' in props && !props.color) delete b.color; if ('print' in props && !props.print) delete b.print; adoptLayers(); syncBoardBar(); draw(); layersSoon(); scheduleSave(); }
 
 /* ----- export: one board at its own pixel size, white, with its own visible layers ----- */
 // the board PNG / SVG exports take when the design has any: the selected one, else the one worked on or looked at (layoutBoard, app-guides.js)
@@ -670,7 +689,7 @@ async function exportBoardPNG(b, scale = 1, trim = false) {
   if (pw * ph * scale * scale > 64e6) scale = Math.sqrt(64e6 / (pw * ph));      // (a canvas this browser can still make)
   [out.width, out.height] = boardOutPx(b, trim, scale);
   const g = out.getContext('2d'), ppu = Z100 * scale, pr = boardPrint(b), dpi = pr ? pr.dpi * scale : 0;
-  g.fillStyle = '#ffffff'; g.fillRect(0, 0, out.width, out.height);
+  if (boardSheet(b)) { g.fillStyle = boardSheet(b); g.fillRect(0, 0, out.width, out.height); }
   g.setTransform(ppu, 0, 0, ppu, -r[0] * ppu, -r[1] * ppu);
   adoptLayers();
   matAt(ppu, () => drawDesignLayers(g, true, boardShown(b)));
@@ -724,7 +743,7 @@ function bbPreset(w, h, set, disabled, pr) {
   sel.addEventListener('change', () => {
     const p = BOARD_PRESETS[+sel.value]; if (!p) return;
     const q = p[3], pr = q ? { unit: q.unit, dpi: q.dpi, bleed: q.bleed, safe: q.safe } : null;
-    const [pw, ph] = q ? q.size.map(v => TGPrintMeta.toPx(v, q.unit, q.dpi)) : p, port = h > w && pw > ph;
+    const [pw, ph] = q ? q.size.map(v => TGPrintMeta.toPx(v, q.unit, q.dpi)) : p, port = !!q && h > w && pw > ph;      // (a card stays upright; a screen size is what its name says: 4K 3840×2160)
     set(port ? ph : pw, port ? pw : ph, pr);
   });
   return sel;

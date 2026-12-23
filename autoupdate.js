@@ -45,7 +45,7 @@
   function reloadNow() {
     const t = window.typegen;
     let saved = !t || !t.saveNow;
-    try { if (t && t.saveNow) saved = t.saveNow() !== false; } catch (e) { saved = false; }
+    try { if (t && t.saveNow) { const r = t.saveNow(); if (r === null) return; saved = r !== false; } } catch (e) { saved = false; }      // (null: a picture is still being stored, the next look tries again)
     if (!saved) {
       if (!saveFailedSaid) { saveFailedSaid = true; toast('Update waiting: your work could not be saved to browser storage (full or turned off). Save the project to a file, then reload.', 8000); }
       return;

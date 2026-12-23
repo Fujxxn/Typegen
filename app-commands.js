@@ -69,7 +69,7 @@ const CMD_WORDS = [
   [/^Layer: (Align|Distribute)/, 'centre, middle, line up, even spacing, space evenly, justify'],
   [/^Layer: Merge/, 'flatten, combine, join'], [/^Layer: Stamp/, 'flatten copy'], [/^Layer: Rasterize/, 'convert to picture, flatten, pixels, bitmap'],
   [/^Layer: Copy Layer Style/, 'copy effects, copy style, copy appearance, same style, format painter'], [/^Layer: Paste Layer Style/, 'paste effects, paste style, paste appearance, same style, format painter'],
-  [/^Layer: Convert to path/, 'outline, vector, create outlines, outline text, text to outlines, text to shape, convert to shape, expand, expand appearance, vectorize text, curves, convert to curves'], [/^Layer: Smart object/, 'component, symbol, convert to smart object'],
+  [/^Layer: Convert to path/, 'outline, vector, create outlines, outline text, text to outlines, text to shape, convert to shape, expand, expand appearance, vectorize text, curves, convert to curves'], [/^Layer: Convert to vector shape/, 'outline, path, expand, trace, create outlines, vectorise'], [/^Layer: Smart object/, 'component, symbol, convert to smart object'],
   [/^Select: All$/, 'select everything'], [/^Select: Inverse/, 'invert selection'], [/^Select: Subject/, 'cut out, person, remove background, ai'],
   [/^Select: Select and mask/, 'refine edge, hair'], [/^Select: Color range/, 'by colour, similar colour'],
   [/^View: Show grid/, 'gridlines, hide grid, squares, lines on the background'], [/^View: Show rulers/, 'measure, units'],
@@ -109,7 +109,10 @@ const CMD_WORDS = [
 function cmdMore(add) {
   add('Brush', 'Bigger brush', () => nudgeSize(1), ']', false, null, 'brush size, thicker, larger, stroke width'); add('Brush', 'Smaller brush', () => nudgeSize(-1), '[', false, null, 'brush size, thinner, stroke width');
   add('Brush', 'All brushes…', () => { setTool('brush'); openFlyout($('#toolbar [data-slot="draw"]')); }, '', false, null, 'change brush, brush library, choose a brush, brush size, thickness, steady, stabilizer, smooth my stroke, smoothing');
-  if (!designing()) return;
+  if (!designing()) {                   // (else only in the canvas's right-click menu)
+    add('Design', lettering() ? 'Rasterize the word into the design' : inFont() ? 'Rasterize the glyph into the design' : 'Rasterize the scene into the design', rasterToDesign, '', false, null, 'place in design, use in design, send to design, picture, poster');
+    return;
+  }
   const l = currentLayer(), box = isBox(l) && !l.locked, pic = depthIsPic(l), txt = l.kind === 'text', ink = isInk(l) && !isEmpty(l);
   const colours = k => () => { colourTarget = k; togglePanel('colours', true); renderColours(); };
   add('Colour', 'Background colour…', colours('bg'), '', false, null, 'canvas colour, page colour, make the background black, white background');
@@ -338,7 +341,7 @@ addEventListener('keydown', e => {
   // where the pointer is decides what a key means
   if (mod && !e.altKey && !e.shiftKey && k === 'd' && designing() && !cmdOverIs('#p-brush') && !e.target.closest?.('#p-brush')) {      // (a pixel selection, a selection tool or a step takes Ctrl D first: pselDeselectKey, app-select.js)
     e.preventDefault(); e.stopImmediatePropagation(); return duplicateLayer(currentLayer().id); }
-  if ((k === 'delete' || k === 'backspace') && !mod && designing() && cmdOverIs('#p-layers')) { e.preventDefault(); e.stopImmediatePropagation(); return deleteLayer(currentLayer().id); }
+  if ((k === 'delete' || k === 'backspace') && !mod && designing() && cmdOverIs('#p-layers')) { e.preventDefault(); e.stopImmediatePropagation(); return selBoard() && !selMedia() ? deleteBoard(selBoard().id) : deleteLayer(currentLayer().id); }      // (an artboard picked by its row: it goes, not the drawing layer used last)
 }, true);
 addEventListener('keyup', e => { if (e.code === 'Backquote' && pie) { pieMark(); pieEnd(true); } }, true);
 

@@ -8,6 +8,7 @@
      facesIn(A, box)      the faces a box [x0, y0, x1, y1] touches
      covered(A, s)        the faces shape s covers
      outline(A, ids)      the faces put together: [{ closed: true, pts }] in units (holes are subpaths of their own: even-odd)
+     nonzero(subs)        a path filled by the nonzero rule as one even-odd outline (its overlapping pieces joined)
    How: every curve is cut into short straight pieces (each remembers its curve and where along it), the pieces cut one another
    (ends closer than eps are one point, so shared edges and earlier results line up), loose ends are trimmed, and the faces are
    the cycles of the half-edges round each point. An outline is traced along the edges with a chosen face on one side only,
@@ -243,7 +244,33 @@ function TGShapeBuildFactory() {
       return { closed: true, pts: pts.map((q, k) => { const p = pts[(k - 1 + pts.length) % pts.length]; return [p.h2[0], p.h2[1], q.a[0], q.a[1], q.h1[0], q.h1[1]]; }) };
     }
   }
-  return { build, faceAt, facesIn, covered, outline, piece, inRings };
+  // The subpaths of one filled path under SVG's nonzero rule as one clean even-odd outline, their overlaps joined: a brush's
+  // letters are dozens of pieces lying over one another, and even-odd cuts a hole where two of them meet. The same list
+  // back when even-odd shows the same already (counters, separate parts): its points stay as they are
+  function nonzero(subs) {
+    const S = subs.filter(s => s.pts.length > 1).map(s => ({ ...s, closed: true })), A = S.length ? build([{ parts: [{ op: 'add', subs: S }], fill: true }]) : null;
+    if (!A || !A.faces.length) return subs;
+    const polys = S.map(s => s.pts.flatMap((a, i) => {
+      const b = s.pts[(i + 1) % s.pts.length], out = [];
+      if (isLine(a, b)) return [[a[2], a[3]]];
+      for (let k = 0; k < 24; k++) out.push([cub(a[2], a[4], b[0], b[2], k / 24), cub(a[3], a[5], b[1], b[3], k / 24)]);
+      return out;
+    }));
+    const boxes = polys.map(r => r.reduce((b, p) => [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])], [Infinity, Infinity, -Infinity, -Infinity]));
+    const winding = (x, y) => polys.reduce((w, r, i) => {
+      if (!inBox(boxes[i], x, y)) return w;
+      for (let k = 0, j = r.length - 1; k < r.length; j = k++) {
+        const a = r[j], b = r[k];
+        if ((a[1] <= y) !== (b[1] <= y) && a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0]) > x) w += b[1] > a[1] ? 1 : -1;
+      }
+      return w;
+    }, 0);
+    const W = A.faces.map(f => winding(f.at[0], f.at[1]));
+    if (W.every(w => !w || w % 2)) return subs;
+    const got = outline(A, W.map((w, i) => (w ? i : -1)).filter(i => i >= 0));
+    return got.length ? got : subs;
+  }
+  return { build, faceAt, facesIn, covered, outline, piece, inRings, nonzero };
 }
 const TGShapeBuild = TGShapeBuildFactory();
 if (typeof module !== 'undefined' && module.exports) module.exports = TGShapeBuild;

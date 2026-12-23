@@ -506,7 +506,7 @@ function stkLibClose() { if (stkLibEl) { stkLibEl.remove(); stkLibEl = null; } }
 // closing: Esc, or a press anywhere else (not on a card, which opens or closes its own window, and not in a menu)
 addEventListener('keydown', e => {
   if (e.key !== 'Escape' || !(stkOpen || stkLibEl)) return;
-  if (e.target.matches?.('.scrub-edit')) return;
+  if (e.target.matches?.('.scrub-edit') || e.target === cmdIn) return;      // (its own Esc: a value being typed, the command palette open over a card)
   if (e.target.closest && e.target.closest('.stk-pop') && e.target.matches('input[type=search]') && e.target.value) return;      // (Esc clears the search first)
   e.preventDefault(); e.stopPropagation();
   if (stkLibEl) stkLibClose();

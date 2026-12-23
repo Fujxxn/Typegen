@@ -171,6 +171,28 @@ function vecSvgLook(l, defs, id) {
   if (strokeOn(l)) { const s = l.stroke; out += ` stroke="${s.paint ? grad(s.paint, 'ps' + id) || 'none' : svgEsc(s.color)}" stroke-width="${svgN(s.w)}" stroke-linecap="${s.cap}" stroke-linejoin="${s.join}" stroke-miterlimit="${svgN(s.miter)}"${s.opacity < 1 ? ` stroke-opacity="${svgN(s.opacity)}"` : ''}${s.dash.length ? ` stroke-dasharray="${s.dash.map(d => svgN(d * s.w)).join(' ')}" stroke-dashoffset="${svgN(s.off * s.w)}"` : ''}`; }
   return out;
 }
+// a drawing made a vector shape in its place: the outline its brush draws, joined into one (Illustrator's Expand + Unite),
+// its points the Pen's; the look (colour, styles, opacity, mask) stays. A piece in several colours (Tatreez, Wildstyle look) can't
+const inkVecOk = l => isInk(l) && !l.locked && !isEmpty(l) && !(typeof tzOn === 'function' && tzOn(l)) && !(typeof wildLookOn === 'function' && wildLookOn(l));
+function inkToVec(l) {
+  if (!inkVecOk(l)) return null;
+  const r = TGSvgIn.read(`<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1" viewBox="0 0 1 1"><path d="${svgD(l)}"/></svg>`), sh = r.shapes[0];
+  const u = sh && TGVec.fromUnits(TGShapeBuild.nonzero(sh.subs).map((s, i) => ({ op: 'add', closed: true, ...(i ? { same: true } : {}), pts: s.pts })));
+  if (!u) { toast('Could not make a shape of it'); return null; }
+  checkpoint();
+  const n = { ...l, id: layerId('V'), kind: 'vec', color: l.color || '#111111', ...u.box, vec: u.v }, ls = font.design.layers;
+  for (const k of ['adv', 'cells', 'strokes', 'paths', 'userMask', 'tzThreads', 'tzLook', 'wildLook', 'wildParts']) delete n[k];
+  lookCopy(l, n);
+  if (l.userMask) lmCarry(l, n);
+  ls[ls.indexOf(l)] = n;
+  for (const x of ls) for (const k of ['plane', 'behind']) if (x[k] && x[k].layer === l.id) x[k].layer = n.id;
+  if (!ls.some(isInk)) ls.splice(ls.indexOf(n), 0, { ...newInkLayer(layerName('ink')), ...(n.board ? { board: n.board } : {}) });      // (a canvas keeps a drawing layer)
+  if (!layerById(font.design.active)) font.design.active = ls.filter(isInk).pop().id;
+  moveToolFor(); selectLayer(n.id); renderLayers(); draw(); scheduleSave();
+  toast(`“${n.name}” is a vector shape now: Edit points (A) shapes it`);
+  return n;
+}
+const inkVecRow = l => (inkVecOk(l) && !msIds().length ? [{ label: 'Convert to vector shape', run: () => inkToVec(l) }] : []);      // (beside Rasterize in the canvas, Layers and Layer menus)
 const VEC_NAMES = { rect: 'Rectangle', ellipse: 'Ellipse', line: 'Line', path: 'Path' };
 const vecName = l => (l.vec.t === 'rect' && l.vec.r.some(v => v > 0) ? 'Rounded rectangle' : VEC_NAMES[l.vec.t]);
 defineKind('vec', { noun: 'Vector shape', base: 'Shape', letter: 'V', box: true,
