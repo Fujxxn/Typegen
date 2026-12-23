@@ -289,7 +289,7 @@ cmdIn.addEventListener('keydown', e => {
 addEventListener('pointerdown', e => { if (!cmdBox.hidden && !cmdBox.contains(e.target)) cmdClose(); }, true);
 
 /* ----- the tool pie: hold ` ----- */
-const PIE_WAIT = 170, PIE_R = 74, PIE_DEAD = 22;      // ms before the ring shows; its radius; how far the pointer must go to pick
+const PIE_WAIT = 170, PIE_R = 92, PIE_W = 1.3, PIE_DEAD = 22;      // ms before the ring shows; its radius, and how much wider than high it is (the names lay over one another on a circle); how far the pointer must go to pick
 const pieEl = document.createElement('div');
 pieEl.id = 'toolPie'; pieEl.className = 'ui'; pieEl.hidden = true; pieEl.setAttribute('aria-hidden', 'true');
 document.body.append(pieEl);
@@ -312,7 +312,7 @@ function pieShow() {
   pieEl.replaceChildren(...pie.tools.map((t, i) => {
     const a = -Math.PI / 2 + i * Math.PI * 2 / n, b = document.createElement('div');
     b.className = 'pie-item' + (t === tool ? ' cur' : '');
-    b.style.left = (Math.cos(a) * PIE_R) + 'px'; b.style.top = (Math.sin(a) * PIE_R) + 'px';
+    b.style.left = (Math.cos(a) * PIE_R * PIE_W) + 'px'; b.style.top = (Math.sin(a) * PIE_R) + 'px';
     b.innerHTML = icon(t) + '<span></span><kbd></kbd>';
     b.querySelector('span').textContent = TOOL_INFO[t][0].split(' — ')[0];
     b.querySelector('kbd').textContent = TOOL_INFO[t][1];

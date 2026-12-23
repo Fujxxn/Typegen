@@ -826,6 +826,15 @@ function flipRows() {
   return ['Horizontal', 'Vertical'].map(d => { const it = rows.find(r => r !== 'sep' && r.label === `Flip ${d.toLowerCase()}ly`); return { label: `Flip ${d.toLowerCase()}ly`, inline: 'Flip', short: d, disabled: !it, why: msIds().length ? 'One layer at a time: group or merge them first' : l.locked ? `“${l.name}” is locked` : '', run: it ? it.run : () => {} }; });
 }
 
+// the Window menu's windows: in Design those a design is made with first, the font's after them
+const WIN_DESIGN = ['Layers', 'Properties', 'Colours', 'Text', 'Brush nodes', 'Modifier console', '3D Render'];
+function windowRows() {
+  const all = windowMenuItems(), i = all.indexOf('sep');
+  if (!designing() || i < 0) return all;
+  const wins = all.slice(0, i), at = w => WIN_DESIGN.indexOf(w.label);
+  return [...wins.filter(w => at(w) >= 0).sort((a, b) => at(a) - at(b)), 'sep', ...wins.filter(w => at(w) < 0), ...all.slice(i)];
+}
+
 function menuItems(name) {
   const items = {
     file: () => [
@@ -890,7 +899,7 @@ function menuItems(name) {
       ...essentialsMenu('view'),
     ],
     window: () => [
-      ...windowMenuItems(),
+      ...windowRows(),
       'sep',
       { label: 'Maximize the window in use', kbd: 'Shift \\', checked: !!document.querySelector('.panel.maxed'), run: () => cmdMaximize() },
       { label: 'Seed library…', run: () => window.SeedLib && SeedLib.open() },

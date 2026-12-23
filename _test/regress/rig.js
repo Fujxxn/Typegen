@@ -12414,6 +12414,13 @@
       T.setTool('gradient'); await wait(30); { const g0 = JSON.stringify(GRAD.c); gradEditor(); $$('.gt-presets button')[4].click(); need(JSON.stringify(GRAD.c) !== g0, 'no preset taken'); const b = $('.gt-cancel'); b.focus(); on(b, 'Enter'); need(!gtDlg.open && JSON.stringify(GRAD.c) === g0, 'Enter on Cancel keeps the gradient'); }
       // the tools say their key and what they do; the Export menu has what File has
       for (const b of $$('#toolbar [data-slot], #toolbar [data-tool]').filter(b => b.offsetParent)) need(b.title.split('\n').length >= 2, 'a tool does not say what it does: ' + b.title);
+      // the options bar is the tool's: a text's settings with Move or Text only, a line on what the tool does where it has none
+      selectLayer(l.id); for (const [t, text, hint] of [['move', 1, 0], ['text', 1, 0], ['brush', 0, 0], ['wand', 0, 0], ['pen', 0, 1], ['eraser', 0, 1]]) { selectLayer(l.id); T.setTool(t); await wait(40); need(!textBar.hidden === !!text && !$('#optHint').hidden === !!hint, 'the options bar with ' + t + ': text settings ' + !textBar.hidden + ', hint ' + !$('#optHint').hidden); }
+      T.setTool('move'); need(menuItems('window')[0].label === 'Layers', 'the Window menu of Design starts with ' + menuItems('window')[0].label);
+      // the tool pie: no name lies over another
+      { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '`', code: 'Backquote', bubbles: true, cancelable: true })); await wait(400); const r = [...$('#toolPie').children].map(e => e.getBoundingClientRect());
+        need(r.length > 6 && !r.some((p, i) => r.some((q, j) => j > i && p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1)), 'names on the tool pie lie over one another: ' + r.map(q => [q.left, q.top, q.width, q.height].map(Math.round)).join(' | ')); document.body.dispatchEvent(new KeyboardEvent('keyup', { key: '`', code: 'Backquote', bubbles: true })); T.setTool('move'); }
+      toggleHelp(true); $('#helpFind').value = 'marquee'; helpFilter(); need([...$('#help').querySelectorAll('h4')].filter(h => !h.hidden).map(h => h.textContent).join() === 'Design: tools', 'the Shortcuts search leaves empty headings'); toggleHelp(false);
       // a layer's own menu fits a small screen whole, and nothing in it was lost
       selectLayer(l.id); layerMenu(300, 300); need(pop.scrollHeight <= pop.clientHeight + 1 && pop.offsetHeight < 640, 'the layer menu is too long: ' + pop.offsetHeight);
       { const has = popStack[0].el.innerText; for (const t of ['Rename', 'Duplicate', 'Hide', 'Lock', 'Up', 'Down', 'Layer Style…', 'Copy', 'Paste', 'Rasterize', 'Brush shape', 'New', 'Delete']) need(has.includes(t), 'the layer menu has no ' + t); } closePop();
