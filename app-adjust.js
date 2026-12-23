@@ -50,6 +50,7 @@ function adjustPaint(c, l, forExport) {
 const ADJ_ICON = '<circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 010 11z" fill="currentColor"/>';
 // Photoshop's order in its menu, with its gaps
 const ADJ_ORDER = ['brightnessContrast', 'levels', 'curves', 'exposure', null, 'vibrance', 'hueSaturation', 'colorBalance', 'blackAndWhite', 'photoFilter', 'channelMixer', null, 'invert', 'posterization', 'thresholdClassEvent', 'gradientMapClass', 'selectiveColor'];
+defineLook('workOnly', { raster: 'keep', clean: v => (v === true ? true : undefined) });      // (the work below it, not the paper: drawTop, app-design.js)
 function newAdjust(type) {
   const adj = TGAdjust.create(type);
   if (!adj) return;
@@ -57,7 +58,7 @@ function newAdjust(type) {
   const names = new Set(font.design.layers.map(l => l.name)), base = TGAdjust.TYPES[type].name;
   let n = 1;
   while (names.has(base + ' ' + n)) n++;
-  const l = { ...newInkLayer(base + ' ' + n), adjust: adj, userMask: lmNew('reveal') }, cur = currentLayer();
+  const l = { ...newInkLayer(base + ' ' + n), adjust: adj, userMask: lmNew('reveal'), workOnly: true }, cur = currentLayer();
   if (cur.board) l.board = cur.board;
   if (cur.clip && cur.adjust) l.clip = true;
   insertLayer(l);
@@ -102,6 +103,13 @@ function adjProps(l) {
   } else rows.push(...T.set.map(s => slider(s, a)));
   for (const c of T.colors || []) if (c[0] !== 'tint' || a.useTint) rows.push(color(c));
   for (const f of T.flags || []) rows.push(flag(f));
+  // (on no artboard: the paper round the work as well, or the work alone; one answer for the canvas, as they all lie on one paper)
+  const paper = paperAdjusts(layerTree());
+  if (paper.includes(l)) {
+    const i = mk('input', { type: 'checkbox', checked: !paper.every(o => o.workOnly) });
+    i.onchange = () => { checkpoint(); for (const o of paperAdjusts(layerTree())) if (i.checked) delete o.workOnly; else o.workOnly = true; propDone(); };
+    rows.push(mk('label', { className: 'adj-flag', title: 'The canvas colour too, on screen and in exports. Off: only what is drawn below it' }, i, mk('span', { textContent: 'Change the paper too' })));
+  }
   const reset = mk('button', { type: 'button', className: 'ly-pbtn', textContent: 'Reset', title: 'Back to its first settings' });
   reset.onclick = () => { const was = TGAdjust.create(a.type); if (JSON.stringify(was) === JSON.stringify(layerById(l.id).adjust)) return; checkpoint(); layerById(l.id).adjust = was; adjUi.pt = -1; propDone(); };
   // (B with an adjustment in hand draws on a new layer: that its mask is what a brush is for was nowhere to be read)

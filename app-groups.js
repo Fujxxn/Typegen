@@ -361,8 +361,18 @@ function groupRowsFor(l, seen) {
   if (!l.group) return out;
   for (const g of groupChain(l)) { if (!seen.has(g.id)) { seen.add(g.id); if (!lyQ || lyHas(g.name)) out.push(g); } if (!g.open && !lyQ) break; }
   const field = lyList.querySelector('.ly-grp .ly-rename'), held = field && field.closest('.ly-grp');      // (its name being typed: left alone, as a layer's row is)
-  return out.map(g => (held && held.dataset.group === g.id ? held : groupRow(g)));
+  const dragged = lyList.querySelector('.ly-grp.dragging');      // (a group being dragged: its row stays the one the browser took hold of)
+  return out.map(g => (held && held.dataset.group === g.id ? held : dragged && dragged.dataset.group === g.id ? dragged : groupRow(g)));
 }
+// A dragged row resting on a folded group (or artboard) for a moment opens it, so it can be dropped at its place inside.
+// key: what it rests on (null: nothing); open(): unfolds it
+let lyRest = null;
+function lyRestOn(key, open) {
+  if (lyRest && lyRest.key === key) return;
+  clearTimeout(lyRest && lyRest.t);
+  lyRest = key ? { key, t: setTimeout(() => { lyRest = null; open(); }, 600) } : null;
+}
+for (const t of ['drop', 'dragend']) addEventListener(t, () => lyRestOn(null), true);
 const groupDepth = x => groupChain(x).length;
 function groupRow(g) {
   const on = currentGroup() === g, ls = groupLayers(g.id), locked = ls.length > 0 && ls.every(l => l.locked);
@@ -396,8 +406,8 @@ function groupRow(g) {
   row.addEventListener('dragend', () => row.classList.remove('dragging'));
   // dropped on the upper third: above the group; on the rest: into it, on top
   const where = ev => { const r = row.getBoundingClientRect(); return ev.clientY < r.top + r.height / 3 ? 'above' : 'in'; };
-  row.addEventListener('dragover', ev => { if (![...ev.dataTransfer.types].includes('text/x-typegen-layer')) return; ev.preventDefault(); const w = where(ev); row.classList.toggle('drop-above', w === 'above'); row.classList.toggle('drop-in', w === 'in'); });
-  row.addEventListener('dragleave', () => row.classList.remove('drop-above', 'drop-in'));
+  row.addEventListener('dragover', ev => { if (![...ev.dataTransfer.types].includes('text/x-typegen-layer')) return; ev.preventDefault(); const w = where(ev); row.classList.toggle('drop-above', w === 'above'); row.classList.toggle('drop-in', w === 'in'); lyRestOn(w === 'in' && !g.open && !row.classList.contains('dragging') && groupById(g.id) === g ? g.id : null, () => { if (groupById(g.id) !== g) return; g.open = true; renderLayers(); scheduleSave(); }); });
+  row.addEventListener('dragleave', () => { row.classList.remove('drop-above', 'drop-in'); lyRestOn(null); });
   row.addEventListener('drop', ev => {
     const id = ev.dataTransfer.getData('text/x-typegen-layer');
     if (!id) return;

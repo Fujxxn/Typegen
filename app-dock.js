@@ -32,6 +32,7 @@ function colW(side) {
 let lastOpened = null;
 // the least an open place needs to show its window's content (Colours: the swatches; Layers: a few rows)
 const PANEL_MIN = { colours: 290, layers: 130, props: 150, glyphs: 200, style: 170, material: 190, brush: 280 };
+const LAYERS_WANT = 390;                 // Layers with twelve rows (see slotHeights)
 const PANEL_FIT = new Set(['colours']);      // content of one size: exactly its minimum, never stretched
 // how much a window is needed while working (higher stays open longer when a column runs out of room)
 const PANEL_RANK = { props: 5, layers: 5, glyphs: 5, style: 4, brush: 4, material: 3, preview: 3, colours: 2, brain: 1 };
@@ -85,6 +86,9 @@ function slotHeights(cols, total, w = 0) {
   if (!fits.some((f, k) => open[k] && !f)) fits.fill(false);          // (all fixed: they share as usual)
   const m = mins(), extra = Math.max(0, total - sum(m)), sumF = cols.reduce((a, c, k) => a + (open[k] && !fits[k] ? c.slot.f : 0), 0) || 1;
   const hs = cols.map((c, k) => m[k] + (open[k] && !fits[k] ? Math.floor(extra * c.slot.f / sumF) : 0));
+  // as a layout comes (auto: nobody has moved the divider), Layers shows a dozen rows before the window above it grows
+  const ly = cols.findIndex((c, k) => open[k] && !fits[k] && c.slot.auto && c.slot.ids.includes('layers'));
+  if (ly >= 0) for (let k = 0; k < cols.length; k++) if (k !== ly && open[k] && !fits[k] && cols[k].slot.auto) { const d = clamp(LAYERS_WANT - hs[ly], 0, hs[k] - m[k]); hs[k] -= d; hs[ly] += d; }
   const grow = open.map((o, k) => o && !fits[k]), last = grow.lastIndexOf(true) >= 0 ? grow.lastIndexOf(true) : open.lastIndexOf(true), diff = total - sum(hs);
   if (last >= 0) hs[last] = Math.max(SLOT_HEAD, hs[last] + diff);
   return { hs, open, mins: m };
@@ -109,7 +113,7 @@ const layout = freshPanels();
 for (const id of PANEL_IDS) if (!layout[id]) layout[id] = { open: false, x: 120, y: 90 };
 function presetDocks(name) {
   const p = LAYOUT_PRESETS[name], d = { left: { w: docks.left.w, slots: [] }, right: { w: docks.right.w, slots: [] } };
-  for (const side of ['left', 'right']) d[side].slots = p.docks[side].map((ids, i) => ({ ids: ids.slice(), active: ids[0], f: (p.f && p.f[side] && p.f[side][i]) || 1 }));
+  for (const side of ['left', 'right']) d[side].slots = p.docks[side].map((ids, i) => ({ ids: ids.slice(), active: ids[0], f: (p.f && p.f[side] && p.f[side][i]) || 1, auto: true }));
   return d;
 }
 docks = presetDocks('Design');
@@ -149,7 +153,7 @@ function cleanDocks(d) {
     for (const s of Array.isArray(c.slots) ? c.slots : []) {
       const ids = (Array.isArray(s.ids) ? s.ids : []).filter(id => layout[id] && !seen.has(id) && !FLOAT_ONLY.has(id));
       ids.forEach(id => seen.add(id));
-      if (ids.length) out[side].slots.push({ ids, active: ids.includes(s.active) ? s.active : ids[0], f: clamp(+s.f || 1, 0.15, 8), folded: !!s.folded });
+      if (ids.length) out[side].slots.push({ ids, active: ids.includes(s.active) ? s.active : ids[0], f: clamp(+s.f || 1, 0.15, 8), folded: !!s.folded, ...(s.auto === true ? { auto: true } : {}) });
     }
   }
   return out;
@@ -481,7 +485,7 @@ function splitKey(e, p) {
     if (!a || !b) return;
     const ha = a.rect.height, hb = b.rect.height, dy = clamp(step, -(ha - a.min), hb - b.min), sum = a.slot.f + b.slot.f;
     const ea = Math.max(1, ha + dy - a.min), eb = Math.max(1, hb - dy - b.min);
-    a.slot.f = sum * ea / (ea + eb); b.slot.f = sum - a.slot.f;
+    a.slot.f = sum * ea / (ea + eb); b.slot.f = sum - a.slot.f; delete a.slot.auto; delete b.slot.auto;
   }
   relayout();
 }
@@ -499,7 +503,7 @@ function splitDrag(e, p, d) {
     else {
       // the two places' new heights, each kept at or above its minimum; their weights follow the room above the minimums
       const dy = clamp(ev.clientY - sy, -(ha - a.min), hb - b.min), sum = fa + fb, ea = Math.max(1, ha + dy - a.min), eb = Math.max(1, hb - dy - b.min);
-      a.slot.f = sum * ea / (ea + eb); b.slot.f = sum - a.slot.f;
+      a.slot.f = sum * ea / (ea + eb); b.slot.f = sum - a.slot.f; delete a.slot.auto; delete b.slot.auto;
     }
     applyPanels();
   };
@@ -549,9 +553,9 @@ function applyPreset(name) {
   toast('Layout: ' + name);
 }
 const savedLayouts = () => { try { return JSON.parse(localStorage.getItem(LAYOUTS_KEY)) || {}; } catch (e) { return {}; } };
-function saveLayoutAs() {
-  const name = (prompt('Name this layout', 'My layout') || '').trim().slice(0, 30);
-  if (!name) return;
+function saveLayoutAs() { askText({ text: 'Name this layout', value: 'My layout', ok: 'Save', note: 'Kept in this browser, under Window › Layouts. A name you used before is replaced.' }, saveLayoutNamed); }
+function saveLayoutNamed(name) {
+  name = name.slice(0, 30);
   const all = savedLayouts();
   all[name] = { panels: Object.fromEntries(PANEL_IDS.map(id => [id, { open: layout[id].open, x: layout[id].x, y: layout[id].y, w: layout[id].w, h: layout[id].h }])), docks: JSON.parse(JSON.stringify(docks)) };
   try { localStorage.setItem(LAYOUTS_KEY, JSON.stringify(all)); toast('Saved layout “' + name + '”'); } catch (e) { toast('Could not save: browser storage is off'); }

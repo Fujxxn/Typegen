@@ -2,12 +2,13 @@
      { kind: 'none' }
      { kind: 'gradient', style: linear | radial | angle | reflected | diamond, from: [u, v], to: [u, v] (fractions of the
        box), stops: [[at 0..1, '#rrggbb', opacity 0..1, midpoint to the next 0..1]], smooth?: true }
-     { kind: 'pattern', pattern: a name (Layer Style's) or 'media:<id>', scale, angle, x, y (units) }
+     { kind: 'pattern', pattern: a name (Layer Style's) or 'media:<id>', scale, angle, x, y (units),
+       color, back: a built-in pattern's marks and what is behind them ('none': see-through); left out: its own greys }
    and undefined for the layer's colour.
      clean(p)                       every value checked, or undefined
      make(style)                    a new gradient
      ramp(p, n)                     n + 1 colours along it (RGBA bytes): midpoints, opacities and Photoshop's Smooth included
-     style(g, p, box, tile)         what g.fillStyle should be over box { x, y, w, h }; tile(name) -> a canvas for a pattern
+     style(g, p, box, tile)         what g.fillStyle should be over box { x, y, w, h }; tile(name, p) -> a canvas for a pattern
      css(p)                         a CSS background for swatches
      svg(p, box, id)                an SVG gradient definition, or null (it has no such)
      fromPs(g, w, h)                Photoshop's angle, scale, offset and stops over a box w × h -> a paint
@@ -24,7 +25,8 @@ function TGPaintFactory() {
   function clean(p) {
     if (!p || typeof p !== 'object') return undefined;
     if (p.kind === 'none') return { kind: 'none' };
-    if (p.kind === 'pattern') return { kind: 'pattern', pattern: typeof p.pattern === 'string' && /^(media:)?[\w-]{1,60}$/.test(p.pattern) ? p.pattern : 'grid', scale: num(p.scale, 0.01, 50, 1), angle: num(p.angle, -360, 360, 0), x: num(p.x, -1e4, 1e4, 0), y: num(p.y, -1e4, 1e4, 0) };
+    if (p.kind === 'pattern') return { kind: 'pattern', pattern: typeof p.pattern === 'string' && /^(media:)?[\w-]{1,60}$/.test(p.pattern) ? p.pattern : 'grid', scale: num(p.scale, 0.01, 50, 1), angle: num(p.angle, -360, 360, 0), x: num(p.x, -1e4, 1e4, 0), y: num(p.y, -1e4, 1e4, 0),
+      ...(isHex(p.color) ? { color: p.color.toLowerCase() } : {}), ...(isHex(p.back) ? { back: p.back.toLowerCase() } : p.back === 'none' ? { back: 'none' } : {}) };
     if (p.kind !== 'gradient') return undefined;
     const stops = (Array.isArray(p.stops) ? p.stops : []).filter(s => Array.isArray(s) && isHex(s[1])).slice(0, 32).map(s => [r5(num(s[0], 0, 1, 0)), s[1].toLowerCase(), r5(num(s[2], 0, 1, 1)), r5(num(s[3], 0.01, 0.99, 0.5))]).sort((a, b) => a[0] - b[0]);
     while (stops.length < 2) stops.push([stops.length, stops.length ? stops[0][1] : '#000000', 1, 0.5]);
@@ -78,7 +80,7 @@ function TGPaintFactory() {
   function style(g, p, b, tile) {
     if (!p) return null;
     if (p.kind === 'pattern') {
-      const c = tile && tile(p.pattern);
+      const c = tile && tile(p.pattern, p);
       if (!c) return null;
       const f = g.createPattern(c, 'repeat'), k = p.scale / 30;      // (a tile's pixel is a document pixel)
       if (f && f.setTransform) f.setTransform(new DOMMatrix().translate(b.x + p.x, b.y + p.y).rotate(p.angle).scale(k, k));

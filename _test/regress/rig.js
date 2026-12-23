@@ -291,6 +291,8 @@
     const done = () => { pre.textContent = JSON.stringify(res); };
     const key = (type, init) => window.dispatchEvent(new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init }));
     const click = el => el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    // answers the app's question for a line of text (askText, app-prefs.js); null: Cancel. false: none is open
+    const askAnswer = v => { const d = document.querySelector('dialog.ask-text'); if (!d) return false; if (v == null) { d.querySelector('[data-no]').click(); return true; } d.querySelector('input').value = v; d.querySelector('.primary').click(); return true; };
     const answer = async v => { const d = $('dialog.ask[open]'); need(d, 'no question box is up'); d.querySelector('button[value=' + v + ']').click(); await wait(100);
       if (d.isConnected && !d.open) d.dispatchEvent(new Event('close'));      // (headless virtual time sometimes never delivers a dialog's close event: the app removes the box on it)
       await wait(50); };
@@ -495,7 +497,7 @@
     } else if (scene === 'scaledesign') {
       // Edit > Scale design…: every layer, artboard and guide at the typed percent, about the origin; one undo step
       const need = (ok, msg) => { if (!ok) throw new Error('scaledesign: ' + msg); };
-      const P = window.prompt; let asked = '';
+      let asked = '';
       T.setMode('design'); await wait(200);
       const d = T.design;
       T.checkpoint();
@@ -510,10 +512,8 @@
       d.guides = [{ id: 'G1', axis: 'x', at: 30 }];
       T.refresh(); await wait(60);
       need(JSON.stringify(T.menuItems('edit')).includes('Scale design'), 'no Scale design… in the Edit menu');
-      window.prompt = q => { asked = q; return '50'; };
       const steps = T.hist.length;
-      essScaleDesign(); await wait(80);
-      window.prompt = P;
+      essScaleDesign(); asked = $('dialog.ask-text label').textContent; askAnswer('50'); await wait(80);
       need(/percent/.test(asked), 'Scale design did not ask for a percent');
       const st = ink.strokes[ink.strokes.length - 1], nd = ink.paths[ink.paths.length - 1].nodes[1], b = d.boards[0];
       const facts = { text: [txt.x, txt.y, txt.bw, txt.bh, txt.size, txt.indentL], shape: [shp.x, shp.y, shp.w, shp.h], stroke: [st.w, ...st.pts], node: [nd.x, nd.y], board: [b.x, b.y, b.w, b.h, b.layout.colGut, b.layout.m[0]], guide: d.guides[0].at };
@@ -2464,8 +2464,6 @@
       // app-essentials.js: title dot, glyph tools (go to, duplicate, centre), glyph sheet, snapshots, JPEG / WebP export, history
       const got = [], dl = window.download, lim = (p, what) => Promise.race([p, new Promise((_, j) => setTimeout(() => j(new Error('locks: essentials: stuck at ' + what)), 15000))]);
       window.download = (data, name, type) => { if (essGrab) return dl(data, name, type); got.push({ name, type, size: data.size || data.length }); };      // (a caught picture still goes to app-essentials.js)
-      const P = window.prompt; let answer = '';
-      window.prompt = () => answer;
       T.setMode('font'); await wait(200);
       T.selectGlyph(65);
       const g = T.G(); T.checkpoint(); g.cells.clear(); g.strokes = []; g.paths = []; g.adv = 10;
@@ -2476,9 +2474,9 @@
       need(T.G().cells.has('4,-1') && !T.G().cells.has('0,-1'), 'essentials: centre did not move the cells: ' + [...T.G().cells].slice(0, 3));
       runAct('fit'); await wait(50);      // right-click › Fit width to shape (glyphInkBounds, app-glyph.js)
       need(T.G().cells.has('0,-1') && T.G().adv === 3, 'essentials: fit width left cells ' + [...T.G().cells].slice(0, 3) + ' width ' + T.G().adv);
-      answer = 'B'; essDuplicateGlyph(); await wait(50);
+      essDuplicateGlyph(); askAnswer('B'); await wait(50);
       need(T.curCp === 66 && T.font.glyphs[66].cells.size === 16, 'essentials: duplicate went to ' + T.curCp);
-      answer = 'U+00E9'; essGoTo(); await wait(50);
+      essGoTo(); askAnswer('U+00E9'); await wait(50);
       need(T.curCp === 0xe9 && T.font.glyphs[0xe9], 'essentials: go to landed on ' + T.curCp);
       const sheet = essGlyphSheet();
       need(sheet && sheet.width > 100 && sheet.height > 100, 'essentials: no glyph sheet');
@@ -2503,7 +2501,7 @@
       need(items.includes('undo 2'), 'essentials: history list is ' + JSON.stringify(items.slice(0, 5)));
       click([...$$('#pop button')].find(b => b.textContent.endsWith('undo 2'))); await wait(100);
       need(T.hist.length === before - 2, 'essentials: history jump went from ' + before + ' to ' + T.hist.length);
-      window.download = dl; window.prompt = P;
+      window.download = dl;
       res.ok = true;
     } else if (scene === 'toast') {
       // the first locked key that draws with the current code raises one toast a session
@@ -4840,6 +4838,102 @@
         need(await file(() => exportPNG(4), async () => { await until(() => EXP && EXP.of, 'the word was not shaded apart'); T.checkpoint(); font.piece.letters.pop(); font.piece.letters[0].paths[0].nodes[0].x -= 3; font.piece.material.type = 'gel'; T.pieceChanged(); }) === word, 'the word changed while it was made is another file'); need(font.piece.letters.length === 1 && font.piece.material.type === 'gel', 'the changes to the word are gone');
         T.setMode('design'); await wait(60); exportPNG(4); await until(() => !card.hidden, 'no card for the picture');
       } finally { window.download = dl; window.toast = tl; clearInterval(tick); }
+      res.ok = true;
+    } else if (scene === 'openitems') {
+      // small gaps closed in one round, a block each
+      const need = (ok, msg) => { if (!ok) throw new Error('openitems: ' + msg); };
+      const open = async (layers, more = {}) => { await T.openProject(JSON.stringify({ app: 'typegen', version: 1, name: 'open', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: layers[0].id, bg: '#ffffff', layers, ...more } })); await wait(200); T.setTool('move'); await wait(60); };
+      const base = { visible: true, locked: false, opacity: 1 }, ink = (id, strokes) => ({ ...base, id, kind: 'ink', name: id, color: '#e0402a', cells: [], strokes, paths: [] });
+      {   // a drawing's place and size: the options bar and the pill say its ink's, and set it
+        await open([ink('Oa', [{ w: 1, pts: [-10, -3, -6, 3] }, { w: 1, pts: [4, -3, 8, 3] }])]);
+        const l = () => layerById('Oa'), F = () => [...document.querySelectorAll('#tfBar input')], b = () => inkSelBox(inkSel(l())), type = async (i, v) => { const f = F()[i]; f.focus(); f.value = v; f.dispatchEvent(new Event('input', { bubbles: true })); f.dispatchEvent(new Event('change')); f.blur(); await wait(60); };
+        need(F().length === 6, 'no X Y W H for a drawing: ' + F().length);
+        strokeSelect(l(), [0]); await wait(60);
+        const one = b(), W = Math.round((one[2] - one[0]) * Z100);
+        need(+F()[2].value === W && !szEl.hidden && +szIns[0].value === W, 'the bar and the pill do not say the stroke’s width ' + W);
+        const n = hist.length, two = l().strokes[1].pts.join();
+        await type(2, W * 2);
+        need(Math.abs((b()[2] - b()[0]) * Z100 - W * 2) < 1 && Math.abs(b()[0] - one[0]) < 0.02 && l().strokes[1].pts.join() === two, 'W did not make the selected stroke twice as wide where it is');
+        need(hist.length === n + 1, 'more than one undo step for a width');
+        await type(0, 0);
+        need(Math.abs(b()[0]) < 0.02, 'X did not move it');
+      }
+      {   // the Design layout as it comes: a dozen layers on a laptop, shares as before where there is room; a divider moved by hand is kept
+        const C = (auto, f) => [{ slot: { ids: ['props', 'colours'], active: 'props', f: f[0], ...(auto ? { auto } : {}) }, vis: ['props', 'colours'] }, { slot: { ids: ['layers'], active: 'layers', f: f[1], ...(auto ? { auto } : {}) }, vis: ['layers'] }], h = (...a) => slotHeights(C(...a), 705, 232).hs;
+        need(h(true, [1, 1.5])[1] === LAYERS_WANT && h(false, [1, 1.5])[1] < 310, 'the default share on a laptop: ' + h(true, [1, 1.5]) + ', a layout of the user’s: ' + h(false, [1, 1.5]));
+        need(slotHeights(C(true, [1, 1.5]), 1000, 232).hs.join() === slotHeights(C(false, [1, 1.5]), 1000, 232).hs.join(), 'the share on a tall screen changed');
+        need(presetDocks('Design').right.slots.every(s => s.auto) && cleanDocks(JSON.parse(JSON.stringify(presetDocks('Design')))).right.slots.every(s => s.auto), 'the default share is not known again after a restart');
+      }
+      {   // a built-in pattern in colours of its own; one saved without them keeps its greys
+        const vec = (id, paint) => ({ ...base, id, kind: 'vec', name: id, color: '#3355ff', x: 0, y: 0, w: 4, h: 4, vec: { t: 'rect', r: [0, 0, 0, 0] }, paint });
+        await open([vec('Op', { kind: 'pattern', pattern: 'checker', scale: 1 })]);
+        const l = () => layerById('Op'), px = (x, y) => { const c = document.createElement('canvas'); c.width = c.height = 120; const g = c.getContext('2d'); g.scale(30, 30); paintLayer(g, l()); return [...g.getImageData(x, y, 1, 1).data].join(); };
+        need(px(4, 4) === '210,210,210,255' && px(20, 4) === '70,70,70,255' && !('color' in deserialize(serialize()).design.layers[0].paint), 'an old pattern does not look or save as it did: ' + px(4, 4) + ' ' + px(20, 4));
+        T.selectLayer('Op'); colourTarget = 'fill'; applyColour('#c02040');
+        need(l().paint && px(20, 4) === '192,32,64,255' && px(4, 4) === '210,210,210,255', 'a colour picked does not go to the pattern: ' + JSON.stringify(l().paint) + px(20, 4));
+        l().paint = TGPaint.clean({ ...l().paint, back: 'none' }); need(px(4, 4) === '0,0,0,0', 'no background is not see-through: ' + px(4, 4));
+        l().paint = TGPaint.clean({ ...l().paint, back: '#00FF80' }); need(px(4, 4) === '0,255,128,255' && deserialize(serialize()).design.layers[0].paint.back === '#00ff80', 'the background: ' + px(4, 4));
+      }
+      {   // an adjustment on no artboard: a new one changes the work alone, on screen and in exports; one from before the paper too
+        const sq = { ...base, id: 'Oq', kind: 'vec', name: 'q', color: '#ff0000', x: 0, y: 0, w: 4, h: 4, vec: { t: 'rect', r: [0, 0, 0, 0] } };
+        await open([sq]); newAdjust('invert'); await wait(60);
+        const at = (x, y) => { draw(); return [...ctx.getImageData(Math.round((view.x + x * view.z) * dpr), Math.round((view.y + y * view.z) * dpr), 1, 1).data].slice(0, 3).join(); };
+        const a = currentLayer(), exp = () => { const c = designPNG(1); return [...c.getContext('2d').getImageData(Math.round((2 - c.x0) * c.ppu), Math.round((2 - c.y0) * c.ppu), 1, 1).data].join(); };
+        ui.showGrid = false;
+        need(at(2, 2) === '0,255,255' && at(5.5, 5.5) === '255,255,255', 'a new Invert: the work ' + at(2, 2) + ', the paper ' + at(5.5, 5.5));
+        need(exp() === '0,255,255,255', 'its export: ' + exp());
+        renderProps(); const box = [...document.querySelectorAll('.adj-flag')].find(e => /paper/.test(e.textContent)).querySelector('input'); need(!box.checked, 'the paper switch is on');
+        box.checked = true; box.dispatchEvent(new Event('change')); await wait(40);
+        need(!a.workOnly && at(5.5, 5.5) === '0,0,0' && at(2, 2) === '0,255,255', 'told to change the paper too: ' + at(5.5, 5.5));
+        ui.showGrid = true;
+      }
+      {   // moving: gaps made equal to those beside it, and lines that end at what lines up, with how far apart in px
+        const at = 1 / view.z, B = [[-15, -8, -11, -4], [-8, -7, -4, -4]], one = i => { const a = []; for (const b of B) for (const v of [b[i], (b[i] + b[i + 2]) / 2, b[i + 2]]) snapAdd(a, v, 'edge', [b[1 - i], b[3 - i]]); return a; }, T0 = { xs: one(0), ys: one(1), boxes: B };
+        let s = snapMoved([-1 + 3 * at, -6.4, 3 + 3 * at, -2.4], T0, false, true);
+        need(Math.abs(s.d[0] + 3 * at) < 1e-9 && s.guides.some(g => Math.abs(g.gap - 3) < 1e-9 && g.bars.length === 2), 'the gap was not made equal: ' + JSON.stringify(s));
+        s = snapMoved([-15 + 2 * at, 1.1, -12 + 2 * at, 5], T0, false, true);
+        need(Math.abs(s.d[0] + 2 * at) < 1e-9 && s.guides.length === 1 && JSON.stringify(s.guides[0].spans) === '[[-8,-4]]' && s.guides[0].own[0] === 1.1, 'an edge met does not say from where to where: ' + JSON.stringify(s));
+        const said = [], ft = ctx.fillText, mv = ctx.lineTo; let low = 0; ctx.fillText = function (t) { said.push(t); return ft.apply(this, arguments); }; ctx.lineTo = function (x, y) { low = Math.max(low, y); return mv.apply(this, arguments); };
+        drawSnapLines(s.guides); ctx.fillText = ft; ctx.lineTo = mv;
+        need(said.join() === String(Math.round(5.1 * Z100 * 10) / 10) && low < view.y + 5 * view.z + 4, 'the line or its distance: ' + said + ' down to ' + low);
+        need(snapMoved([-1 + 3 * at, 20, 3 + 3 * at, 24], T0, false, true).guides.length === 0, 'a gap to things in another row');
+      }
+      {   // a dragged row resting on a folded group opens it; one that only passes does not
+        const tx = (id, group) => ({ ...base, id, kind: 'text', name: id, text: id, color: '#222222', family: 'Inter, sans-serif', size: 2, weight: 400, x: 0, y: 0, ...(group ? { group } : {}) });
+        await open([tx('Oa1', 'Gg1'), tx('Oa2', 'Gg1'), tx('Oa3')], { groups: [{ id: 'Gg1', name: 'Group', visible: true, opacity: 1, open: false }] });
+        if (!layout.layers.open) T.togglePanel('layers'); renderLayers(); await wait(60);
+        const g = () => groupById('Gg1'), row = s => document.querySelector(s), dt = new DataTransfer(); dt.setData('text/x-typegen-layer', 'Oa3');
+        const ev = (el, t) => { const r = el.getBoundingClientRect(); el.dispatchEvent(new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: dt, clientX: r.left + 40, clientY: r.bottom - 6 })); };
+        ev(row('.ly-grp'), 'dragover'); await wait(200); ev(row('.ly-grp'), 'dragleave'); await wait(600); need(!g().open, 'a row passing over it opened the group');
+        ev(row('.ly-grp'), 'dragover'); await wait(300); ev(row('.ly-grp'), 'dragover'); await wait(500); need(g().open && row('.ly-row[data-id="Oa1"]'), 'the group did not open under a row resting on it');
+        ev(row('.ly-row[data-id="Oa1"]'), 'dragover'); ev(row('.ly-row[data-id="Oa1"]'), 'drop'); await wait(60); need(layerById('Oa3').group === 'Gg1' && T.design.layers[0].id === 'Oa3', 'the row was not dropped at its place in the group: ' + T.design.layers.map(l => l.id + l.group));
+      }
+      {   // several layers selected: what they share goes to all of them, in one undo step, and Properties says so
+        const tx = (id, more) => ({ ...base, id, kind: 'text', name: id, text: id, color: '#222222', family: 'Inter, sans-serif', size: 2, weight: 400, x: 0, y: 0, align: 'left', ...more });
+        await open([tx('Oa1'), tx('Oa2', { y: 6, family: 'Georgia, serif' }), { ...base, id: 'Oq', kind: 'vec', name: 'q', color: '#ff0000', x: 9, y: 0, w: 4, h: 4, vec: { t: 'rect', r: [0, 0, 0, 0] } }, tx('Oa3', { y: 12, locked: true })]);
+        if (!layout.props.open) T.togglePanel('props'); msSet(['Oa1', 'Oa2', 'Oq', 'Oa3'], 'Oa1'); renderProps(); await wait(60);
+        const a = () => layerById('Oa1'), b = () => layerById('Oa2'), q = () => layerById('Oq'), c = () => layerById('Oa3'), one = (n, m) => need(hist.length === n + 1, m + ': not one undo step: ' + (hist.length - n));
+        need(/2 texts/.test($('#lyProps .ly-many').textContent) && /Opacity, blend and colour/.test($('#lyProps .ly-many').textContent), 'it is not said: ' + $('#lyProps .ly-many').textContent);
+        let n = hist.length; setText({ size: 3 }); one(n, 'size'); need(a().size === 3 && b().size === 3 && c().size === 2 && b().family === 'Georgia, serif', 'the size of all texts');
+        n = hist.length; setText({ family: 'Arial, sans-serif', align: 'center' }); one(n, 'font'); need(/Arial/.test(b().family) && b().align === 'center' && c().align === 'left' && !q().family, 'font and alignment of all texts');
+        ui.textBar = false; renderProps(); ui.textBar = true; const lead = $('#lyProps input[aria-label^="Line height"]'); need(lead, 'no line height'); n = hist.length; lead.value = 200; lead.dispatchEvent(new Event('input')); lead.dispatchEvent(new Event('change')); one(n, 'line height'); need(a().leading === 2 && b().leading === 2, 'line height: ' + [a().leading, b().leading]);
+        n = hist.length; colourTarget = 'fill'; applyColour('#0a8f55'); one(n, 'colour'); need([a(), b(), q()].every(l => l.color === '#0a8f55') && c().color === '#222222', 'a colour of all');
+        msSet(['Oq', 'Oa1', 'Oa2'], 'Oq'); need(textTarget() && textTarget().kind === 'text' && !textBar.hidden, 'a shape in hand with texts selected: no text settings');
+        undo(); need(a().color === '#222222' && q().color === '#ff0000', 'undo did not take the colour off all of them');
+      }
+      {   // a line of text asked for in the app's own window
+        let got = null, d;
+        const ask = o => { got = null; askText({ text: 'Size', value: 12, note: 'Above 0', check: v => (+v > 0 ? '' : 'Too small'), ...o }, v => { got = v; }); d = document.querySelector('dialog.ask-text'); };
+        ask({}); const f = d.querySelector('input');
+        need(document.activeElement === f && f.selectionStart === 0 && f.selectionEnd === 2 && /Above 0/.test(d.textContent), 'the field is not selected, or what is allowed is not said');
+        askAnswer('-1'); need(d.open && got === null && /Too small/.test(d.textContent), 'a wrong answer was taken');
+        askAnswer(' 7 '); need(!d.isConnected && got === '7', 'the answer did not come: ' + got);
+        ask({}); askAnswer(null); need(got === null, 'Cancel answered');
+        const P = window.prompt; let old = 0; window.prompt = () => { old++; return null; };
+        promptGuide(); need(askAnswer('y 80'), 'no question for a guide'); essSaveAs(); askAnswer(null); essScaleDesign(); askAnswer(null); newWildLayer(); askAnswer(null); saveLayoutAs(); askAnswer(null);
+        window.prompt = P;
+        const g = font.design.guides[0]; need(!old && g && g.axis === 'y' && Math.abs(g.at * Z100 - 80) < 0.01, 'a browser prompt, or no guide at y 80');
+      }
       res.ok = true;
     } else if (scene === 'strokes') {
       // the strokes of a drawing layer as objects (app-strokes.js): with the Move tool a press on a stroke selects it and a
@@ -10164,8 +10258,8 @@
       const back = panelEl('props').hidden ? 'props' : 'colours'; need(panelEl(back).hidden, 'the two are not tabs of one place');
       togglePanel(back); need(!panelEl(back).hidden, 'Window › ' + back + ' closed the window that was behind its tab');
       // the project's keys work from the word field of Lettering
-      setMode('lettering'); await wait(30); let asked = 0; const pr = window.prompt; window.prompt = () => { asked++; return null; };
-      press('S', { ctrlKey: true, shiftKey: true }, $('#wordIn')); await wait(30); window.prompt = pr; need(asked === 1, 'Ctrl Shift S in the word field is not Save as'); setMode('design'); await wait(30);
+      setMode('lettering'); await wait(30); 
+      press('S', { ctrlKey: true, shiftKey: true }, $('#wordIn')); await wait(30); need(askAnswer(null), 'Ctrl Shift S in the word field is not Save as'); setMode('design'); await wait(30);
       // Preferences keeps its pages inside its frame, and the page asked for has the focus
       openPrefs('color'); await wait(30);
       const box4 = s => $(s).getBoundingClientRect(), D = box4('#prefsDlg'), F = box4('#prefsDlg .pf-foot'), P = box4('#prefsDlg .pf-page:not([hidden])');
@@ -12913,8 +13007,8 @@
       // a layout grid starts as one that shows
       { boardList().push({ id: 'Bfj', name: 'Card', x: 60, y: 0, w: 20, h: 28 }); const bd = boardById('Bfj'); openLayoutDlg(bd); need(bd.layout && bd.layout.cols === 12 && $('#lgPreset').value === 'cols12', 'the layout grid starts as ' + JSON.stringify(bd.layout)); $('#layoutDlg').close('cancel'); await wait(30); need(!bd.layout, 'Cancel left a grid'); }
       // a swatch: named and removed from its menu, the name kept in the file; the window stays where it was scrolled to
-      { const P = window.prompt; window.prompt = () => 'Brand red'; const sw = () => $$('#colourBody .col-sw').find(b => /^#E01E5A/.test(b.title)); renderColours(); need(sw(), 'no swatch to name'); const pick = re => { sw().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 200 })); const r = [...$('#pop').querySelectorAll('button')].find(b => re.test(b.textContent)); need(r, 'the swatch menu lacks ' + re); r.click(); };
-        const n = swatchesOf().length; need((pick(/^Name/), swatchesOf().length === n) && /Brand red/.test(sw().title), 'the swatch was not named: ' + sw().title); need(deserialize(serialize()).design.swatchNames['#e01e5a'] === 'Brand red', 'a swatch name is not saved'); pick(/^Remove/); need(!sw() && swatchesOf().length === n - 1 && /Removed Brand red/.test(said()), 'the swatch was not removed, or nothing was said'); undo(); await wait(30); need(sw() && /Brand red/.test(sw().title), 'undo did not bring the named swatch back'); window.prompt = P; }
+      { const sw = () => $$('#colourBody .col-sw').find(b => /^#E01E5A/.test(b.title)); renderColours(); need(sw(), 'no swatch to name'); const pick = re => { sw().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 200 })); const r = [...$('#pop').querySelectorAll('button')].find(b => re.test(b.textContent)); need(r, 'the swatch menu lacks ' + re); r.click(); };
+        const n = swatchesOf().length; need((pick(/^Name/), askAnswer('Brand red'), swatchesOf().length === n) && /Brand red/.test(sw().title), 'the swatch was not named: ' + sw().title); need(deserialize(serialize()).design.swatchNames['#e01e5a'] === 'Brand red', 'a swatch name is not saved'); pick(/^Remove/); need(!sw() && swatchesOf().length === n - 1 && /Removed Brand red/.test(said()), 'the swatch was not removed, or nothing was said'); undo(); await wait(30); need(sw() && /Brand red/.test(sw().title), 'undo did not bring the named swatch back'); }
       // the next glyph not drawn yet
       { T.setMode('font'); await wait(60); for (const c of [65, 66]) { selectGlyph(c); G().strokes.push({ pts: [2, -8, 4, -2], w: 1.2 }); } selectGlyph(65); nextEmptyGlyph(); need(curCp === 67, 'after A the next empty glyph is ' + String.fromCodePoint(curCp)); need(menuItems('edit').some(i => i && i.label === 'Next empty glyph'), 'the Edit menu has no Next empty glyph'); T.setMode('design'); await wait(30); }
       // (next)

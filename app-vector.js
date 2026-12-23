@@ -42,7 +42,16 @@ const strokeReachAll = () => font.design.layers.reduce((m, l) => (l.visible && l
 const VEC_COLOR = '#e86a4a', vecColor = l => l.color || (l.kind === 'shape' ? SHP_COLOR : VEC_COLOR);
 // a pattern's tile on a canvas: Layer Style's own, or a picture of the project
 const vecTiles = new Map();
-function vecTile(name) {
+// in the paint's own two colours where it has them (p.color, p.back; none: the pattern's greys)
+const patGreys = new Map();              // name -> the darkest and lightest grey in it
+const patOwn = name => !name.startsWith('media:') && Object.prototype.hasOwnProperty.call(TGLayerFx.PATTERNS, name);
+function patGrey(name) {
+  if (!patGreys.has(name)) { let lo = 255, hi = 0; const d = TGLayerFx.PATTERNS[name].data; for (let i = 0; i < d.length; i += 4) { if (d[i] < lo) lo = d[i]; if (d[i] > hi) hi = d[i]; } patGreys.set(name, [lo, hi]); }
+  return patGreys.get(name);
+}
+const patColors = p => { const g = patGrey(p.pattern).map(v => rgbToHex(v, v, v)); return [p.color || g[0], p.back || g[1]]; };
+function vecTile(name, pt) {
+  if (pt && (pt.color || pt.back) && patOwn(name)) return patTile(name, ...patColors(pt));
   if (name.startsWith('media:')) { const f = mediaFrame({ kind: 'media', media: { id: name.slice(6) }, paused: true }); return f || null; }
   if (!vecTiles.has(name)) {
     const p = Object.prototype.hasOwnProperty.call(TGLayerFx.PATTERNS, name) && TGLayerFx.PATTERNS[name];
@@ -51,6 +60,17 @@ function vecTile(name) {
     vecTiles.set(name, c);
   }
   return vecTiles.get(name);
+}
+function patTile(name, ink, back) {
+  const key = name + ink + back;
+  if (!vecTiles.has(key)) {
+    if (vecTiles.size > 60) vecTiles.clear();      // (a colour being dragged makes one a move)
+    const p = TGLayerFx.PATTERNS[name], [lo, hi] = patGrey(name), a = hexToRgb(ink), b = back === 'none' ? null : hexToRgb(back), d = new Uint8ClampedArray(p.data.length);
+    for (let i = 0; i < d.length; i += 4) { const t = (p.data[i] - lo) / (hi - lo || 1); for (let c = 0; c < 3; c++) d[i + c] = b ? a[c] + (b[c] - a[c]) * t : a[c]; d[i + 3] = b ? 255 : 255 * (1 - t); }
+    const c = document.createElement('canvas'); c.width = p.w; c.height = p.h; c.getContext('2d').putImageData(new ImageData(d, p.w, p.h), 0, 0);
+    vecTiles.set(key, c);
+  }
+  return vecTiles.get(key);
 }
 // what a fill style is for paint p (or the colour) over the box b
 const vecStyle = (c, p, color, b) => (p ? (p.kind === 'none' ? null : TGPaint.style(c, p, b, vecTile) || (p.kind === 'pattern' ? 'rgba(128,128,128,0.35)' : color)) : color);
@@ -428,7 +448,7 @@ function newFillLayer(kind, at) {
   const names = { color: 'Colour Fill', gradient: 'Gradient Fill', pattern: 'Pattern Fill' }, used = new Set(font.design.layers.map(l => l.name));
   let n = 1;
   while (used.has(names[kind] + ' ' + n)) n++;
-  const l = newVecLayer('rect', { x: d[0], y: d[1], w: d[2] - d[0], h: d[3] - d[1] }, { name: names[kind] + ' ' + n, ...(kind === 'gradient' ? { paint: TGPaint.make('linear', vecLast, '#ffffff') } : kind === 'pattern' ? { paint: TGPaint.clean({ kind: 'pattern', pattern: 'dots' }) } : {}) });
+  const l = newVecLayer('rect', { x: d[0], y: d[1], w: d[2] - d[0], h: d[3] - d[1] }, { name: names[kind] + ' ' + n, ...(kind === 'gradient' ? { paint: TGPaint.make('linear', vecLast, '#ffffff') } : kind === 'pattern' ? { paint: TGPaint.clean({ kind: 'pattern', pattern: 'dots', color: vecLast, back: '#ffffff' }) } : {}) });
   if (l && b) l.board = b.id;
   if (l) { const s = pselNow(); if (s) { l.userMask = pselMask(l); pselLast = s.id; delete font.design.pxsel; lmChanged(); pselChanged(); } }      // (a selection: its mask, as Photoshop's)
   return l;
@@ -732,7 +752,7 @@ document.addEventListener('DOMContentLoaded', () => {
 { const all0 = fxReachAll; fxReachAll = function () { return Math.max(all0.apply(this, arguments), strokeReachAll()); }; }      // (room for strokes in exports)
 
 /* ---------------- Properties › Shape ---------------- */
-Object.assign(PI, { vec: '<path d="M3 5.5A2.5 2.5 0 015.5 3H13v7.5a2.5 2.5 0 01-2.5 2.5H3z"/>', corner: '<path d="M3 13V7a4 4 0 014-4h6"/>', strokew: '<path d="M2.5 4.5h11" stroke-width="1"/><path d="M2.5 11h11" stroke-width="3"/>', dash: '<path d="M2 8h3M6.5 8h3M11 8h3"/>', grad: '<rect x="2.5" y="4" width="11" height="8" rx="1.2"/><path d="M5 4v8M7.5 4v8" opacity=".5"/>', angle: '<path d="M3 13h10M3 13L11 4"/>', capbutt: '<path d="M2 8h9"/><path d="M11 4v8" opacity=".5"/>', capround: '<path d="M2 8h9" stroke-width="4"/>', capsquare: '<path d="M2 8h11M13 5v6H2"/>', joinmiter: '<path d="M3 13V3h10"/>', joinround: '<path d="M3 13V8a5 5 0 015-5h5"/>', joinbevel: '<path d="M3 13V7l4-4h6"/>', strin: '<rect x="3" y="3" width="10" height="10" opacity=".4"/><rect x="5" y="5" width="6" height="6"/>', strmid: '<rect x="3" y="3" width="10" height="10"/>', strout: '<rect x="4" y="4" width="8" height="8" opacity=".4"/><rect x="2" y="2" width="12" height="12"/>' });
+Object.assign(PI, { patback: '<rect x="2.5" y="2.5" width="11" height="11" rx="1"/><circle cx="6" cy="6" r="1"/><circle cx="10" cy="6" r="1"/><circle cx="6" cy="10" r="1"/><circle cx="10" cy="10" r="1"/>', vec: '<path d="M3 5.5A2.5 2.5 0 015.5 3H13v7.5a2.5 2.5 0 01-2.5 2.5H3z"/>', corner: '<path d="M3 13V7a4 4 0 014-4h6"/>', strokew: '<path d="M2.5 4.5h11" stroke-width="1"/><path d="M2.5 11h11" stroke-width="3"/>', dash: '<path d="M2 8h3M6.5 8h3M11 8h3"/>', grad: '<rect x="2.5" y="4" width="11" height="8" rx="1.2"/><path d="M5 4v8M7.5 4v8" opacity=".5"/>', angle: '<path d="M3 13h10M3 13L11 4"/>', capbutt: '<path d="M2 8h9"/><path d="M11 4v8" opacity=".5"/>', capround: '<path d="M2 8h9" stroke-width="4"/>', capsquare: '<path d="M2 8h11M13 5v6H2"/>', joinmiter: '<path d="M3 13V3h10"/>', joinround: '<path d="M3 13V8a5 5 0 015-5h5"/>', joinbevel: '<path d="M3 13V7l4-4h6"/>', strin: '<rect x="3" y="3" width="10" height="10" opacity=".4"/><rect x="5" y="5" width="6" height="6"/>', strmid: '<rect x="3" y="3" width="10" height="10"/>', strout: '<rect x="4" y="4" width="8" height="8" opacity=".4"/><rect x="2" y="2" width="12" height="12"/>' });
 LY_SECTIONS.unshift(['vec', 'Shape: corners, fill, stroke']);
 // the bar of a gradient: its stops dragged, a click adds one, a drag off it deletes it; the stop in hand below
 function gradBar(get, set) {
@@ -769,7 +789,7 @@ function gradBar(get, set) {
 }
 function paintRows(get, set, label, out) {
   const p = get(), kind = p ? p.kind : 'color';
-  out.push(pSelect('colour', label, [['color', 'Colour'], ['gradient', 'Gradient'], ['pattern', 'Pattern'], ...(label === 'Fill' ? [['none', 'No fill']] : [])], () => kind, v => { gradStop = 0; set(v === 'color' ? undefined : v === 'gradient' ? TGPaint.make('linear', get.color(), '#ffffff') : v === 'pattern' ? TGPaint.clean({ kind: 'pattern', pattern: 'dots' }) : { kind: 'none' }); }));
+  out.push(pSelect('colour', label, [['color', 'Colour'], ['gradient', 'Gradient'], ['pattern', 'Pattern'], ...(label === 'Fill' ? [['none', 'No fill']] : [])], () => kind, v => { gradStop = 0; set(v === 'color' ? undefined : v === 'gradient' ? TGPaint.make('linear', get.color(), '#ffffff') : v === 'pattern' ? TGPaint.clean({ kind: 'pattern', pattern: 'dots', color: get.color(), back: '#ffffff' }) : { kind: 'none' }); }));
   if (kind === 'color') out.push(pRow('colour', label.replace(' paint', '') + ' colour', pColor(get.color, get.setColor, label.replace(' paint', '') + ' colour')));
   if (kind === 'gradient') {
     const i = clamp(gradStop, 0, p.stops.length - 1), put = (k, v) => set(TGPaint.clean({ ...get(), stops: get().stops.map((s, j) => (j === i ? Object.assign([...s], { [k]: v }) : s)) }));
@@ -778,7 +798,10 @@ function paintRows(get, set, label, out) {
       pSelect('grad', 'Style', [['linear', 'Linear'], ['radial', 'Radial'], ['angle', 'Angle'], ['reflected', 'Reflected'], ['diamond', 'Diamond']], () => p.style, v => set(TGPaint.clean({ ...p, style: v }))),
       tools(pAction('flipx', 'Reverse the gradient', () => { checkpoint(); set(TGPaint.clean({ ...get(), stops: get().stops.map(s => [1 - s[0], s[1], s[2], 0.5]) })); propDone(); }), pAction('angle', 'Turn it a quarter', () => { checkpoint(); const g = get(), c = [(g.from[0] + g.to[0]) / 2, (g.from[1] + g.to[1]) / 2], q = f => [c[0] - (f[1] - c[1]), c[1] + (f[0] - c[0])]; set(TGPaint.clean({ ...g, from: q(g.from), to: q(g.to) })); propDone(); })));
   }
-  if (kind === 'pattern') out.push(pSelect('fx', 'Pattern', fxPatternChoices(), () => p.pattern, v => set(TGPaint.clean({ ...get(), pattern: v }))), pSlider('canvas', 'Scale', 5, 800, 1, () => Math.round(p.scale * 100), v => set(TGPaint.clean({ ...get(), scale: v / 100 })), pct), pSlider('angle', 'Angle', -180, 180, 1, () => Math.round(p.angle), v => set(TGPaint.clean({ ...get(), angle: v })), v => v + '°'));
+  if (kind === 'pattern') out.push(pSelect('fx', 'Pattern', fxPatternChoices(), () => p.pattern, v => set(TGPaint.clean({ ...get(), pattern: v }))),
+    ...(patOwn(p.pattern) ? [pRow('colour', 'Pattern colour', pColor(() => patColors(p)[0], v => set(TGPaint.clean({ ...get(), color: v })), 'Colour of the pattern’s marks')),
+      p.back === 'none' ? null : pRow('colour', 'Background', pColor(() => patColors(p)[1], v => set(TGPaint.clean({ ...get(), back: v })), 'Colour behind the pattern’s marks')),
+      tools(pToggle('patback', 'Background behind the pattern', () => get().back !== 'none', v => set(TGPaint.clean({ ...get(), back: v ? '#ffffff' : 'none' }))))].filter(Boolean) : []), pSlider('canvas', 'Scale', 5, 800, 1, () => Math.round(p.scale * 100), v => set(TGPaint.clean({ ...get(), scale: v / 100 })), pct), pSlider('angle', 'Angle', -180, 180, 1, () => Math.round(p.angle), v => set(TGPaint.clean({ ...get(), angle: v })), v => v + '°'));
 }
 // the shapes the fill and the stroke in Properties are given to: every selected one (not a locked one), the current one first
 const vecAll = l => [l, ...msLayers().filter(o => o !== l && ['vec', 'shape'].includes(o.kind) && !o.locked)];

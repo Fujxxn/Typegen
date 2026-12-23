@@ -82,9 +82,10 @@ function wildWord(t) {
   if (out) toast(`Left out: ${out} (Wildstyle has the letters A to Z and the numbers)`);
   return word;
 }
+const wildAsk = (text, value, ok, then) => askText({ text, value, ok, note: 'Letters A to Z and numbers', check: v => ([...v.toUpperCase().normalize('NFD')].some(c => c !== ' ' && TGWild.GLYPHS[c]) ? '' : 'Wildstyle has the letters A to Z and the numbers: none of them in that word') }, then);
 function newWildLayer(text) {
   if (!designing()) return;
-  if (text === undefined) text = prompt('Word for the wildstyle piece', 'WILD');
+  if (text === undefined) return wildAsk('Word for the wildstyle piece', 'WILD', 'Create', newWildLayer);
   text = wildWord(text);
   if (!text) return;
   const wild = wildClean({ text, seed: 1 + Math.floor(Math.random() * 99999) });
@@ -111,7 +112,7 @@ function wildSet(id, patch) {
 function wildMenu(l, sub) {
   const w = l.wild, id = l.id;
   return [
-    { label: 'Edit word…', run: () => { const t = wildWord(prompt('Word', w.text)); if (t && t !== w.text) wildSet(id, { text: t }); } },
+    { label: 'Edit word…', run: () => wildAsk('Word', w.text, 'Change', v => { const t = wildWord(v); if (t && t !== w.text) wildSet(id, { text: t }); }) },
     { label: 'New variation', kbd: '', run: () => wildSet(id, { seed: 1 + Math.floor(Math.random() * 99999) }) },
     { label: 'Colours', more: true, run: sub(WILD_COLOURS.map(([k, name]) => ({ label: name, checked: w.palette === k, run: () => wildSet(id, { palette: k }) }))) },
     { label: 'Parts', more: true, run: sub(WILD_PARTS.map(([k, name]) => ({ label: name, checked: !w.off.includes(k), run: () => wildSet(id, { off: w.off.includes(k) ? w.off.filter(x => x !== k) : [...w.off, k] }) }))) },

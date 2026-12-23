@@ -66,7 +66,7 @@ function guideDragMove(p, e) {
   snapShow = [];
   if (snapOn(e)) {
     const s = snapOne([v], g.axis === 'x' ? drag.T.xs : drag.T.ys, 6 / view.z);
-    if (s) { v += s.d; snapShow.push(g.axis === 'x' ? { x: s.t, why: s.why } : { y: s.t, why: s.why }); }
+    if (s) { v += s.d; snapShow.push(g.axis === 'x' ? { x: s.t, why: s.why, spans: s.spans } : { y: s.t, why: s.why, spans: s.spans }); }
   }
   g.at = snapPx(v);                     // (guides sit on whole design pixels)
   drawSoon();
@@ -83,15 +83,17 @@ function clearGuides() { if (!guideList().length) return; checkpoint(); font.des
 // a guide typed in: "x 120" / "y 80" (design px), or the position of the guide given
 function promptGuide(g) {
   const px = v => Math.round(v * Z100 * 10) / 10;
-  const s = prompt(g ? `${g.axis === 'x' ? 'Vertical' : 'Horizontal'} guide position (px)` : 'New guide: x 120 (vertical) or y 80 (horizontal), in px', g ? String(px(g.at)) : 'x ' + px(viewMid()[0]));
-  if (s == null) return;
-  const m = /^\s*([xy])?\s*(-?\d+(?:\.\d+)?)\s*$/i.exec(s);
-  if (!m) return toast('Type x or y and a position, e.g. x 120');
-  checkpoint();
-  if (g) g.at = +m[2] / Z100;
-  else guideList().push({ id: layerId('G'), axis: (m[1] || 'x').toLowerCase(), at: +m[2] / Z100 });
-  if (ui.showGuides === false) setDesignUI({ showGuides: true });
-  draw(); scheduleSave();
+  const read = s => /^\s*([xy])?\s*(-?\d+(?:[.,]\d+)?)\s*(?:px)?\s*$/i.exec(s);
+  askText({ text: g ? `Position of the ${g.axis === 'x' ? 'vertical' : 'horizontal'} guide` : 'New guide at', value: g ? px(g.at) : 'x ' + px(viewMid()[0]), unit: 'px', ok: g ? 'Move' : 'Add',
+    note: g ? 'From the rulers’ 0' : 'x and a place: a vertical guide. y and a place: a horizontal one', check: s => (read(s) ? '' : g ? 'Type a number, e.g. 120' : 'Type x or y and a place, e.g. x 120') }, s => {
+    const m = read(s), at = +m[2].replace(',', '.') / Z100, now = g && guideList().find(q => q.id === g.id);
+    if (g && !now) return;
+    checkpoint();
+    if (now) now.at = at;
+    else guideList().push({ id: layerId('G'), axis: (m[1] || 'x').toLowerCase(), at });
+    if (ui.showGuides === false) setDesignUI({ showGuides: true });
+    draw(); scheduleSave();
+  });
 }
 
 /* ---------------- snapping ---------------- */
@@ -99,18 +101,18 @@ const snapOn = e => designing() && ui.snap !== false && !(e && e.altKey);
 // the guides', layouts' and artboards' lines, added to the layers' edges by snapTargets (app-design.js)
 // (each with what it is, for the label: snapAdd in app-design.js; each kind only while it is on in View › Snap to)
 function guideTargets(xs, ys, skipBoard) {
-  const to = ui.snapTo || snapToClean(null), add = typeof snapAdd === 'function' ? snapAdd : (a, v) => a.push(v);
+  const to = ui.snapTo || snapToClean(null), add = snapAdd;
   if (to.guides && ui.showGuides !== false) for (const g of guideList()) add(g.axis === 'x' ? xs : ys, g.at, 'guide');
   for (const b of font.design.boards || []) {
     if (b.id === skipBoard) continue;
-    const name = b.name || 'Artboard';
+    const name = b.name || 'Artboard', X = [b.x, b.x + b.w], Y = [b.y, b.y + b.h];
     if (to.boards) {
-      add(xs, b.x, name + ' · left edge'); add(xs, b.x + b.w / 2, name + ' · centre'); add(xs, b.x + b.w, name + ' · right edge');
-      add(ys, b.y, name + ' · top edge'); add(ys, b.y + b.h / 2, name + ' · centre'); add(ys, b.y + b.h, name + ' · bottom edge');
+      add(xs, b.x, name + ' · left edge', Y); add(xs, b.x + b.w / 2, name + ' · centre', Y); add(xs, b.x + b.w, name + ' · right edge', Y);
+      add(ys, b.y, name + ' · top edge', X); add(ys, b.y + b.h / 2, name + ' · centre', X); add(ys, b.y + b.h, name + ' · bottom edge', X);
     }
     if (to.guides && b.layout && ui.showGuides !== false) {
       const L = TGLayout.layoutLines([b.x, b.y, b.w, b.h], b.layout);
-      for (const v of L.xs) add(xs, v, 'column'); for (const v of L.ys) add(ys, v, 'row'); for (const v of L.base) add(ys, v, 'baseline grid');
+      for (const v of L.xs) add(xs, v, 'column', Y); for (const v of L.ys) add(ys, v, 'row', X); for (const v of L.base) add(ys, v, 'baseline grid', X);
     }
   }
   if (ui.snapGrid && ui.showGrid) xs.step = ys.step = gridStep();      // (the grid: snapOne rounds to its step)
@@ -125,22 +127,93 @@ function designSnapPt(p, e, fallback = q => q, T) {
   // a point first (an anchor, a stroke's end, a centre): both ways at once, within the same reach
   let pt = null, pd = tol * tol;
   for (const q of T.pts || []) { const d = (q.x - p.x) ** 2 + (q.y - p.y) ** 2; if (d <= pd) { pd = d; pt = q; } }
-  if (pt) { snapShow.push({ x: pt.x, why: pt.why, pt: true }, { y: pt.y, pt: true }); return { ...p, x: pt.x, y: pt.y }; }
+  if (pt) { snapShow.push({ x: pt.x, why: pt.why, pt: true, own: [pt.y, pt.y] }, { y: pt.y, pt: true, own: [pt.x, pt.x] }); return { ...p, x: pt.x, y: pt.y }; }
   const sx = snapOne([p.x], T.xs, tol), sy = snapOne([p.y], T.ys, tol);
   if (!sx && !sy) return fallback(p);
   const q = fallback(p), out = { ...p, x: sx ? sx.t : q.x, y: sy ? sy.t : q.y };
-  if (sx) snapShow.push({ x: sx.t, why: sx.why }); if (sy) snapShow.push({ y: sy.t, why: sy.why });
+  if (sx) snapShow.push({ x: sx.t, why: sx.why, spans: sx.spans, own: [out.y, out.y] }); if (sy) snapShow.push({ y: sy.t, why: sy.why, spans: sy.spans, own: [out.x, out.x] });
   return out;
 }
 // an artboard being moved: the shift that puts one of its edges or its centre on a line
 function boardSnapShift(b, e) {
   snapShow = [];
   if (!snapOn(e)) return [0, 0];
-  const xs = [0], ys = [0];
+  const xs = [], ys = [], to = ui.snapTo || snapToClean(null);
+  snapAdd(xs, 0, 'origin', [0, 0]); snapAdd(ys, 0, 'origin', [0, 0]);
   guideTargets(xs, ys, b.id);
-  const tol = 6 / view.z, sx = snapOne([b.x, b.x + b.w / 2, b.x + b.w], xs, tol), sy = snapOne([b.y, b.y + b.h / 2, b.y + b.h], ys, tol);
-  if (sx) snapShow.push({ x: sx.t, why: ['left edge', 'centre', 'right edge'][sx.edge] + ' → ' + sx.why }); if (sy) snapShow.push({ y: sy.t, why: ['top edge', 'centre', 'bottom edge'][sy.edge] + ' → ' + sy.why });
-  return [sx ? sx.d : 0, sy ? sy.d : 0];
+  const s = snapMoved([b.x, b.y, b.x + b.w, b.y + b.h], { xs, ys, boxes: to.boards ? font.design.boards.filter(o => o !== b).map(o => [o.x, o.y, o.x + o.w, o.y + o.h]) : [] }, false, false);
+  snapShow = s.guides;
+  return s.d;
+}
+// A box being moved (B), snapped: its edges and centre to what lines up with them (T: snapTargets), or its gaps made equal
+// to those beside it, whichever is nearer. noX / noY: held straight that way. d: the shift; guides: all it meets there.
+function snapMoved(B, T, noX, noY) {
+  const tol = 6 / view.z, b = B.slice(), d = [0, 0], guides = [], NAMES = [['left edge', 'centre', 'right edge'], ['top edge', 'centre', 'bottom edge']];
+  const edges = i => [b[i], (b[i] + b[i + 2]) / 2, b[i + 2]], ts = [T.xs, T.ys], no = [noX, noY];
+  for (const i of [0, 1]) if (!no[i]) {
+    const s = snapOne(edges(i), ts[i], tol), g = gapSnap(b, T.boxes, i, tol);
+    d[i] = g && (!s || Math.abs(g.d) < Math.abs(s.d) - 1e-9) ? g.d : s ? s.d : 0;
+    b[i] += d[i]; b[i + 2] += d[i];
+  }
+  for (const i of [0, 1]) if (!no[i]) {
+    const own = [b[1 - i], b[3 - i]];
+    edges(i).forEach((v, k) => { const s = snapOne([v], ts[i], 1e-5); if (s) guides.push({ [i ? 'y' : 'x']: s.t, why: guides.some(q => !q.gap && (q.y !== undefined) === !!i) ? '' : NAMES[i][k] + ' → ' + s.why, spans: s.spans, own }); });
+    const g = gapSnap(b, T.boxes, i, 1e-5);
+    if (g) guides.push({ gap: g.g, axis: i, bars: g.bars, why: 'equal gaps' });
+  }
+  return { d, guides };
+}
+// b moved along axis i (0 x, 1 y) so that its gap to its neighbour is the one between two things in its row or column, or it
+// stands in the middle between two: the nearest such place within tol: { d, g: the gap, bars: [from, to, where across] }
+function gapSnap(b, boxes, i, tol) {
+  const o = 1 - i, near = q => Math.max(q[i] - b[i + 2], b[i] - q[i + 2], 0);
+  let row = (boxes || []).filter(q => q[o] < b[o + 2] && q[o + 2] > b[o]);
+  if (row.length < 2) return null;
+  if (row.length > 40) row = row.sort((p, q) => near(p) - near(q)).slice(0, 40);
+  row.sort((p, q) => p[i] - q[i]);
+  const w = b[i + 2] - b[i], mid = (p, q) => { const lo = Math.max(p[o], q[o]), hi = Math.min(p[o + 2], q[o + 2]); return (lo + hi) / 2; };
+  let best = null;
+  const at = (d, g, bars) => { if (Math.abs(d) <= tol && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, g, bars }; };
+  row.forEach((A, k) => {
+    const B = row.slice(k + 1).find(q => q[i] >= A[i + 2] - 1e-9), g = B && B[i] - A[i + 2];
+    if (!B || g * Z100 < 1) return;
+    const ab = [A[i + 2], B[i], mid(A, B)];
+    at(B[i + 2] + g - b[i], g, [ab, [B[i + 2], B[i + 2] + g, mid(B, b)]]);
+    at(A[i] - g - b[i + 2], g, [[A[i] - g, A[i], mid(A, b)], ab]);
+    const h = (g - w) / 2;
+    if (h * Z100 >= 1) at(A[i + 2] + h - b[i], h, [[A[i + 2], A[i + 2] + h, mid(A, b)], [B[i] - h, B[i], mid(B, b)]]);
+  });
+  return best;
+}
+// What a drag lines up with: a line from one end of the things on it to the other (box: the thing in hand, when a guide does
+// not say), the empty stretch between them in px, and gaps that are equal as measured bars.
+function drawSnapLines(list, box) {
+  const z = view.z, S = [u => Math.round(view.x + u * z) + 0.5, u => Math.round(view.y + u * z) + 0.5], pills = [];
+  // along axis i from a to b, at v across it, a small bar at each end
+  const line = (i, a, b, v) => { const P = (u, k) => (i ? [S[0](v) + k, S[1](u)] : [S[0](u), S[1](v) + k]); for (const [p, q] of [[P(a, 0), P(b, 0)], [P(a, -3), P(a, 3)], [P(b, -3), P(b, 3)]]) { ctx.moveTo(...p); ctx.lineTo(...q); } };
+  const pill = (i, a, b, v) => { if ((b - a) * z >= 14) pills.push([i, (a + b) / 2, v, String(Math.round((b - a) * Z100 * 10) / 10)]); };
+  ctx.save(); ctx.strokeStyle = SNAP_C; ctx.lineWidth = 1; ctx.beginPath();
+  for (const g of list) {
+    if (g.bars) { for (const [a, b, v] of g.bars) { line(g.axis, a, b, v); pill(g.axis, a, b, v); } continue; }
+    const i = g.x !== undefined ? 1 : 0, v = i ? g.x : g.y, own = g.own || (box ? [box[i], box[i + 2]] : null), sp = (g.spans || []).filter(Boolean), over = sp.length ? 0 : 12 / z;      // (a guide or the grid: no ends of its own)
+    if (!own) { if (sp.length) line(i, Math.min(...sp.map(s => s[0])), Math.max(...sp.map(s => s[1])), v); continue; }      // (a guide dragged onto something: it runs right across itself)
+    line(i, Math.min(own[0], ...sp.map(s => s[0])) - over, Math.max(own[1], ...sp.map(s => s[1])) + over, v);
+    if (sp.some(s => s[0] <= own[1] + 1e-6 && s[1] >= own[0] - 1e-6)) continue;      // (side by side on the line: nothing between them)
+    const after = Math.min(...sp.map(s => s[0]).filter(q => q > own[1])), before = Math.max(...sp.map(s => s[1]).filter(q => q < own[0]));
+    if (Number.isFinite(after)) pill(i, own[1], after, v);
+    if (Number.isFinite(before)) pill(i, before, own[0], v);
+  }
+  ctx.stroke();
+  ctx.font = '600 10px Inter, system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+  const seen = new Set();
+  for (const [i, u, v, t] of pills) {
+    const x = i ? S[0](v) : S[0](u), y = i ? S[1](u) : S[1](v), w = ctx.measureText(t).width + 8, k = [i, Math.round((i ? y : x) / 8), t].join();
+    if (seen.has(k)) continue;      // (left edge, centre and right edge met at once: the one distance said once)
+    seen.add(k);
+    ctx.fillStyle = '#c2185b'; ctx.beginPath(); ctx.roundRect(x - w / 2, y - 7, w, 14, 3); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillText(t, x, y + 0.5);
+  }
+  ctx.restore();
 }
 function boardSnapPt(p, e, skip) {
   const xs = [0], ys = [0];
@@ -178,9 +251,7 @@ function drawGuides() {
   }
   if (extractShow) drawExtractShow();
   if (snapShow.length) {
-    ctx.strokeStyle = SNAP_C; ctx.lineWidth = 1; ctx.beginPath();
-    for (const s of snapShow) if (s.x !== undefined) { ctx.moveTo(X(s.x), 0); ctx.lineTo(X(s.x), chh); } else { ctx.moveTo(0, Y(s.y)); ctx.lineTo(cw, Y(s.y)); }
-    ctx.stroke();
+    drawSnapLines(snapShow);
     const pt = snapShow.find(s => s.pt && s.x !== undefined), py = snapShow.find(s => s.pt && s.y !== undefined);
     if (pt && py) { ctx.strokeStyle = SNAP_C; ctx.lineWidth = 1.5; ctx.strokeRect(X(pt.x) - 4, Y(py.y) - 4, 8, 8); }      // (a point met: a small square on it)
     drawSnapLabels(snapShow);

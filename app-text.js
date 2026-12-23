@@ -1840,11 +1840,37 @@ function commitText() {
 const textBar = document.createElement('div');
 textBar.id = 'textBar'; textBar.hidden = true;
 $('#optBar').append(textBar);
-function textTarget() { const l = designing() && selMedia(); return l && l.kind === 'text' ? l : null; }
+// (several selected and the one in hand is no text: the top one of the texts among them)
+function textTarget() {
+  const l = designing() && selMedia();
+  if (l && l.kind === 'text') return l;
+  return (designing() && !textEd && msIds().length && msLayers().filter(o => o && o.kind === 'text' && !o.locked).pop()) || null;
+}
+// every text a text setting goes to: all of them selected (not a locked one), l first; while one is typed in, it alone
+const textAll = l => (textEd || l.locked ? [l] : [l, ...msLayers().filter(o => o && o !== l && o.kind === 'text' && !o.locked)]);
+// A text layer as Properties' controls see it with several texts selected: reads as l, and what any text has (these) is
+// written to all of them, a box's own settings to those with a box; the rest (its shape, its effects) stays l's
+const TEXT_SHARED = new Set(['leading', 'tracking', 'align', 'wordGap']), TEXT_SHARED_BOX = new Set(['valign', 'indentL', 'indentR', 'indentFirst', 'spaceBefore', 'spaceAfter', 'hyphenate', 'hang']);
+function textMany(l) {
+  const all = textAll(l);
+  if (all.length < 2) return l;
+  const to = (k, v) => (TEXT_SHARED_BOX.has(k) || (k === 'align' && /^justify/.test(v)) ? all.filter(o => o === l || o.bw) : TEXT_SHARED.has(k) ? all : [l]);
+  return new Proxy(l, {
+    set(t, k, v) { for (const o of to(k, v)) if (o !== l) textPart(o)[k] = v; else t[k] = v; return true; },
+    deleteProperty(t, k) { for (const o of to(k)) if (o !== l) delete textPart(o)[k]; else delete t[k]; return true; },
+  });
+}
 function setText(props) {
-  const l = textTarget(), t = l ? textPart(l) : TEXT_DEF;      // (letters selected: theirs alone, textPart)
+  const l = textTarget(), to = l ? textAll(l) : [TEXT_DEF], fam = 'family' in props ? null : l && textPart(l).family;
   if (l) checkpoint();
-  for (const [k, v] of Object.entries(props)) { if (v === undefined) delete t[k]; else t[k] = v; }
+  for (const o of to) {
+    const t = o === TEXT_DEF ? o : textPart(o);      // (letters selected: theirs alone, textPart)
+    for (const [k, v] of Object.entries(props)) {
+      if (k === 'size' && o !== l && o !== TEXT_DEF && textDyn(o)) continue;      // (its size is worked out from its box)
+      if (v === undefined || (k === 'style' && o !== l && fam && t.family !== fam)) delete t[k]; else t[k] = v;      // (a style's name is its font's own: another font goes by the weight and slant)
+    }
+  }
+  if (to.length > 1) cueSay(`Set on ${to.length} texts`);
   if (l) { stepIdle(); if (textEd && textEd.l === l) placeTextEditor(); draw(); renderLayers(); scheduleSave(); }      // (what it has already: no step)
   syncTextBar();
   textHoldBack();
@@ -1873,7 +1899,7 @@ function syncTextBar() {
     return b;
   });
   const col = mk2('input', { type: 'color', value: t.color || '#111111', title: 'Text colour' });
-  col.addEventListener('input', () => { const tl = textTarget(); if (tl) { propStart(); textPart(tl).color = col.value; draw(); } else TEXT_DEF.color = col.value; });
+  col.addEventListener('input', () => { const tl = textTarget(); if (tl) { propStart(); for (const o of textAll(tl)) textPart(o).color = col.value; draw(); } else TEXT_DEF.color = col.value; });
   col.addEventListener('change', () => { propEnd(); renderLayers(); });
   textBar.replaceChildren(fam, wt, sizeBox, it, ...al, col);
 }
@@ -1991,6 +2017,7 @@ function dynPopBuild(l) {
       if (dyn === 'spiral') rows.push(slide('Turns', 10, 80, 1, () => Math.round((l.turns || 3) * 10), v => { l.turns = v / 10; }, v => (v / 10).toFixed(1), 30));
     }
   } else if (dynOpen === 'space') {
+    l = textMany(l);                    // (several texts selected: for all of them)
     rows.push(slide('Line height', 60, 300, 1, () => Math.round(l.leading * 100), v => { l.leading = v / 100; }, pc, 120));
     rows.push(slide('Letters', -20, 100, 1, () => Math.round(l.tracking * 100), v => { l.tracking = v / 100; }, pc, 0));
   }

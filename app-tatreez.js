@@ -1163,11 +1163,8 @@ function tzResize(l, w2) {
 function tzResizeAsk(l) {
   const w = tzGrid(l);
   if (!w) return;
-  const v = prompt('Stitch size (px): each cell this wide', String(tzR6(w * Z100)));
-  if (v == null) return;
-  const px = parseFloat(v);
-  if (!(px > 0)) return toast('Type a size in px');
-  tzResize(l, px / Z100);
+  const num = v => parseFloat(v.replace(',', '.'));
+  askText({ text: 'Stitch size', value: tzR6(w * Z100), unit: 'px', ok: 'Change', note: 'How wide each stitch is; the whole piece grows or shrinks with it', check: v => (num(v) > 0 ? '' : 'Type a size above 0, e.g. 12') }, v => tzResize(l, num(v) / Z100));
 }
 // a drag let go: its offset in whole cells (before app-strokes.js, app-pointer.js and app-multisel.js read it)
 function tzDragRound() {

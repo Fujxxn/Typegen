@@ -31,6 +31,37 @@ function askDialog({ text, yes, no, focus = 'no', primary = 'yes' }) {
     (focus === 'yes' ? by : bn).focus();
   });
 }
+// One line asked for, in the app's own window (the browser's prompt() looks foreign and stops the page). then(text) is called
+// with what was typed, trimmed, once it is good; Esc or Cancel: not at all. o: text (the question), value (in the field,
+// selected), unit (a word after it), note (what is allowed, under it), ok (the button's name), check(text) -> what is
+// wrong with it, said in the note's place while the window stays, or '' when it is good; blank: an empty answer counts too.
+function askText(o, then) {
+  const d = document.createElement('dialog'), id = 'ask' + Date.now();
+  d.className = 'ask ask-text';
+  d.setAttribute('aria-labelledby', id);
+  d.innerHTML = `<form method="dialog"><label for="${id}-f" id="${id}"></label><div class="ask-line"><input id="${id}-f" type="text" autocomplete="off" spellcheck="false" aria-describedby="${id}-n"><span></span></div><p id="${id}-n" class="ask-note" aria-live="polite"></p><div class="dlg-actions"><button type="button" data-no>Cancel</button><button class="primary"></button></div></form>`;
+  const f = d.querySelector('input'), note = d.querySelector('.ask-note'), say = bad => { note.textContent = bad || o.note || ''; note.classList.toggle('bad', !!bad); if (bad) f.setAttribute('aria-invalid', 'true'); else f.removeAttribute('aria-invalid'); };
+  d.querySelector('label').textContent = o.text;
+  d.querySelector('.ask-line span').textContent = o.unit || '';
+  d.querySelector('.primary').textContent = o.ok || 'OK';
+  f.value = o.value === undefined ? '' : String(o.value);
+  say('');
+  const gone = () => { d.close(); d.remove(); };      // (at once: what the answer does may ask again)
+  f.addEventListener('input', () => say(''));
+  d.querySelector('[data-no]').onclick = gone;
+  d.querySelector('form').addEventListener('submit', e => {
+    e.preventDefault();
+    const v = f.value.trim(), bad = o.check && (v || o.blank) ? o.check(v) : '';
+    if (!v && !o.blank) return gone();      // (nothing typed: nothing asked for)
+    if (bad) { say(bad); f.select(); return; }
+    gone();
+    then(v);
+  });
+  d.addEventListener('close', () => d.remove());
+  document.body.append(d);
+  d.showModal();
+  f.focus(); f.select();
+}
 let lockBusy = false;
 // Click: all locked -> unlock them all after ONE confirm; otherwise lock whatever is live, to the code in use now (no confirm).
 async function lockToggle(keys, name) {
