@@ -9760,6 +9760,15 @@
       { const s = put('adj'); stkClose(); stkShow(W(), 0); await wait(20); const f = document.querySelector('.stk-pop input[aria-label="Blur"]'), type = v => { f.value = v; for (const t of ['input', 'change']) f.dispatchEvent(new Event(t, { bubbles: true })); };
         type('1'); type('0'); need(s[0].a.blur === 0, 'Blur typed back to 0 stays ' + s[0].a.blur); type('5000'); need(+f.value === s[0].a.blur && s[0].a.blur === 10, 'Blur past its end shows ' + f.value + ' for ' + s[0].a.blur);
         need(getComputedStyle(document.querySelector('.stk-pop-head .stk-x')).opacity === '1', 'the close button of a modifier\'s settings is not seen'); stkClose(); }
+      // Wireframe on the dark view: an object that is not selected can be seen
+      { const sc = f3dClean(M3D_EMPTY()), c = TGGL3D.render(sc, sc.camera, 200, 200, { editing: false, shading: 'wire', backdrop: F3D_BACKDROP }), g = document.createElement('canvas').getContext('2d'); g.canvas.width = g.canvas.height = 200; g.drawImage(c, 0, 0, 200, 200, 0, 0, 200, 200);
+        const d = g.getImageData(0, 0, 200, 200).data; let lit = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 90) lit++; need(lit > 100, 'the wire of an unselected cube: ' + lit + ' light px'); }
+      // brush nodes as modifiers follow the shape's edge, not its pixel steps: a slanted bar shrunk has straight sides, a square no spur at its corner
+      { const c = Object.assign(document.createElement('canvas'), { width: 240, height: 240 }), g = c.getContext('2d'), m = lmodOf('node-geoShrink'), run = () => { const r = m.pass(g.getImageData(0, 0, 240, 240).data, 240, 240, m.clean({}), 30), W2 = r.canvas.width, d = r.canvas.getContext('2d').getImageData(0, 0, W2, r.canvas.height).data; return (x, y) => d[((y + r.oy) * W2 + x + r.ox) * 4 + 3]; };
+        g.fillStyle = '#c02040'; g.fillRect(40, 40, 150, 150); let at = run(), out = 0; for (let y = 0; y < 240; y++) for (let x = 0; x < 240; x++) if ((x > 191 || y > 191) && at(x, y) > 60) out++; need(!out, 'a square shrunk by a node leaves ' + out + ' px outside itself');
+        g.clearRect(0, 0, 240, 240); g.beginPath(); g.moveTo(30, 60); g.lineTo(210, 130); g.lineTo(210, 200); g.lineTo(30, 130); g.fill(); at = run();
+        const top = []; for (let x = 60; x < 180; x++) { let y = 0; while (y < 239 && at(x, y) < 128) y++; const p = at(x, y), q = at(x, y - 1); top.push(y - (p - 127.5) / Math.max(1, p - q) - x * 70 / 180); }      // (where the edge is, to a part of a pixel)
+        const deep = Math.max(...top) - Math.min(...top); need(deep < 0.7, 'a slanted edge through a node has teeth ' + deep.toFixed(2) + ' px deep'); }
       if (bad.length) throw new Error('effectfinds: ' + bad.join(' | '));
       res.ok = true;
     } else if (scene === 'soakfinds') {

@@ -726,7 +726,7 @@ function render(scene, camState, w, h, opts = {}) {
     gl.uniform2f(u.uMat, o.rough ?? 0.5, o.metal ?? 0);
     if (wire) {
       g.wire(); gl.bindVertexArray(g.wvao); gl.uniform1f(u.uPush, 0); gl.uniform1f(u.uFlat, 1);
-      gl.uniform4fv(u.uColor, selected ? outCol : [0.08, 0.08, 0.08, 1]);
+      gl.uniform4fv(u.uColor, selected ? outCol : bg[3] && bg[0] * 0.3 + bg[1] * 0.59 + bg[2] * 0.11 < 0.25 ? [0.66, 0.66, 0.66, 1] : [0.08, 0.08, 0.08, 1]);      // (light lines on a dark view: black ones could not be seen)
       gl.drawElements(gl.LINES, g.wn, gl.UNSIGNED_INT, 0);
       continue;
     }
