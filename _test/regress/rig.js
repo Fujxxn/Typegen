@@ -7766,7 +7766,8 @@
       // right-click the shape layer: Save as brush shape
       T.selectLayer('S'); await wait(20);
       layerMenu(100, 100); await wait(20);
-      const row = [...document.querySelectorAll('#pop [role=menuitem], #pop button')].find(b => b.textContent.trim().startsWith('Save as brush shape'));
+      [...document.querySelectorAll('#pop button')].find(b => b.textContent.trim().startsWith('Brush shape')).click(); await wait(40);      // (its two rows in a submenu)
+      const row = [...document.querySelectorAll('.menu button')].find(b => b.textContent.trim().startsWith('Save as brush shape'));
       need(row, 'the layer menu has no Save as brush shape');
       let h = T.hist.length; row.click(); await wait(40);
       need(T.font.brushShapes && T.font.brushShapes.length === 1 && T.font.brushShapes[0].rings.length >= 1 && T.font.brushShapes[0].rings[0].length >= 3, 'no brush shape saved: ' + JSON.stringify(T.font.brushShapes).slice(0, 120));
