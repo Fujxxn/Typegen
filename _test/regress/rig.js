@@ -4858,6 +4858,12 @@
         await type(0, 0);
         need(Math.abs(b()[0]) < 0.02, 'X did not move it');
       }
+      {   // the Design layout as it comes: a dozen layers on a laptop, shares as before where there is room; a divider moved by hand is kept
+        const C = (auto, f) => [{ slot: { ids: ['props', 'colours'], active: 'props', f: f[0], ...(auto ? { auto } : {}) }, vis: ['props', 'colours'] }, { slot: { ids: ['layers'], active: 'layers', f: f[1], ...(auto ? { auto } : {}) }, vis: ['layers'] }], h = (...a) => slotHeights(C(...a), 705, 232).hs;
+        need(h(true, [1, 1.5])[1] === LAYERS_WANT && h(false, [1, 1.5])[1] < 310, 'the default share on a laptop: ' + h(true, [1, 1.5]) + ', a layout of the user’s: ' + h(false, [1, 1.5]));
+        need(slotHeights(C(true, [1, 1.5]), 1000, 232).hs.join() === slotHeights(C(false, [1, 1.5]), 1000, 232).hs.join(), 'the share on a tall screen changed');
+        need(presetDocks('Design').right.slots.every(s => s.auto) && cleanDocks(JSON.parse(JSON.stringify(presetDocks('Design')))).right.slots.every(s => s.auto), 'the default share is not known again after a restart');
+      }
       {   // a line of text asked for in the app's own window
         let got = null, d;
         const ask = o => { got = null; askText({ text: 'Size', value: 12, note: 'Above 0', check: v => (+v > 0 ? '' : 'Too small'), ...o }, v => { got = v; }); d = document.querySelector('dialog.ask-text'); };
