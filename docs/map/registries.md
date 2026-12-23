@@ -185,7 +185,7 @@ What each kind of layer is and does. `kindHook(l, name, …)` calls the layer's 
 | `vec` | app-vector.js:198 |
 | `smart` | app-smart.js:160 |
 
-Looks (`defineLook`, checked and saved in this order): `color` app.js:347, `blend` app.js:348, `clip` app.js:349, `flipX` app.js:350, `flipY` app.js:351, `rot, skx, sky` app.js:352, `warp` app.js:353, `mesh` app.js:354, `fx` app.js:356, `fill` app.js:362, `bg` app.js:363, `adj` app.js:366, `material` app.js:370, `growth` app.js:388, `mask` app.js:389, `relight` app.js:390, `lightFrom` app.js:398, `occlude` app.js:399, `plane` app.js:400, `behind` app.js:406, `depthOff` app.js:407, `seeThru` app.js:408, `tzLook` app.js:409, `wildLook` app.js:410, `wildParts` app.js:411, `userMask` app.js:412, `adjust` app.js:414, `group` app.js:415, `gHid` app.js:416, `pin` app.js:417, `fillPs` app-blend.js:11, `tzThreads` app-tatreez.js:95, `psd` app-psd.js:16, `paint` app-vector.js:29, `stroke` app-vector.js:30, `lockAlpha` app-alphalock.js:18.
+Looks (`defineLook`, checked and saved in this order): `color` app.js:347, `blend` app.js:348, `clip` app.js:349, `flipX` app.js:350, `flipY` app.js:351, `rot, skx, sky` app.js:352, `warp` app.js:353, `mesh` app.js:354, `fx` app.js:356, `fill` app.js:362, `bg` app.js:363, `adj` app.js:366, `material` app.js:370, `growth` app.js:388, `mask` app.js:389, `relight` app.js:390, `lightFrom` app.js:398, `occlude` app.js:399, `plane` app.js:400, `behind` app.js:406, `depthOff` app.js:407, `seeThru` app.js:408, `tzLook` app.js:409, `wildLook` app.js:410, `wildParts` app.js:411, `userMask` app.js:412, `adjust` app.js:414, `group` app.js:415, `gHid` app.js:416, `pin` app.js:417, `fillPs` app-blend.js:11, `tzThreads` app-tatreez.js:97, `psd` app-psd.js:16, `paint` app-vector.js:29, `stroke` app-vector.js:30, `lockAlpha` app-alphalock.js:18.
 
 ## Modes — `MODE_HOOKS` / `defineMode` in app-modes.js
 
@@ -448,13 +448,13 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `g` | app-essentials.js:418 | `if (k === 'g' && !e.shiftKey && !e.altKey && inFont()) return run(essGoTo);` |
 | `Escape` | app-pick.js:231 | `document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pickEl.hidden) pickClose(); }, true);` |
 | `Escape` | app-shapes.js:391 | `window.addEventListener('keydown', e => { if (e.key === 'Escape' && shpPanel.open) { shpPanelClose(); e.stopP…` |
-| `Escape` | app-tatreez.js:440 | `} else if (e.key === 'Escape' && TZ.motif) { own(); TZ.motif = null; tzHandChanged(); }` |
-| `Escape` | app-tatreez.js:441 | `else if (e.key === 'Escape' && TZB && $('#pop').hidden && $('#help').hidden && !drag) { own(); tzBuildDone();…` |
-| `code` | app-tatreez.js:518 | `for (const k of ['code', 'name']) if (k in props) { const v = String(props[k] \|\| '').trim().slice(0, k === 'c…` |
-| `Enter` | app-tatreez.js:537 | `inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });` |
-| `note` | app-tatreez.js:731 | `for (const k of ['region', 'meaning', 'note']) { const v = extra && typeof extra[k] === 'string' ? extra[k].t…` |
-| `Enter` `Escape` | app-tatreez.js:808 | `form.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); else if (e.key === 'Escape') form.hidden…` |
-| `Enter` `Escape` | app-tatreez.js:1005 | `bar.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) go(); else if (e.k…` |
+| `Escape` | app-tatreez.js:442 | `} else if (e.key === 'Escape' && TZ.motif) { own(); TZ.motif = null; tzHandChanged(); }` |
+| `Escape` | app-tatreez.js:443 | `else if (e.key === 'Escape' && TZB && $('#pop').hidden && $('#help').hidden && !drag) { own(); tzBuildDone();…` |
+| `code` | app-tatreez.js:520 | `for (const k of ['code', 'name']) if (k in props) { const v = String(props[k] \|\| '').trim().slice(0, k === 'c…` |
+| `Enter` | app-tatreez.js:539 | `inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });` |
+| `note` | app-tatreez.js:733 | `for (const k of ['region', 'meaning', 'note']) { const v = extra && typeof extra[k] === 'string' ? extra[k].t…` |
+| `Enter` `Escape` | app-tatreez.js:810 | `form.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); else if (e.key === 'Escape') form.hidden…` |
+| `Enter` `Escape` | app-tatreez.js:1007 | `bar.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) go(); else if (e.k…` |
 | `a` | app-strokes.js:177 | `if (mod && !e.shiftKey && !e.altKey && k === 'a') { // every stroke of the current drawing layer (of the isol…` |
 | `c` | app-strokes.js:186 | `if (mod && !e.shiftKey && k === 'c') strokeClip = null; // (the whole drawing copied, as before: its paste wi…` |
 | `v` | app-strokes.js:187 | `if (mod && !e.shiftKey && k === 'v' && strokeClip && clipOurs && !layerClip) { take(); strokePaste(); }` |

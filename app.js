@@ -190,7 +190,7 @@ function cleanStrokes(arr) {
           if (o.brush === 'cybertrace') { o.brush = 'cybersigil'; o.pc = 1; }      // 'Cyber sigil — precise' is now a switch on Cyber sigil, kept by the stroke
           if (st.nib === 'flat') { o.nib = 'flat'; o.a = +st.a || 0; }
           if (Array.isArray(st.pr) && st.pr.length === o.pts.length / 2) o.pr = st.pr.map(v => clamp(+v || 1, 0.05, 3));
-          if (o.brush === 'tatreez' && typeof tzClean === 'function') o.tz = tzClean(st.tz) || { op: 'stitch', thread: 0 };      // a Tatreez stroke: what it is (app-tatreez.js); none said: a stitch in the first thread
+          if ((o.brush === 'tatreez' || o.brush && st.tz) && typeof tzClean === 'function') o.tz = tzClean(st.tz) || { op: 'stitch', thread: 0 };      // a Tatreez stroke: what it is (app-tatreez.js); none said: a stitch in the first thread
           return o;
         });
 }

@@ -458,7 +458,7 @@ cv.addEventListener('pointerdown', e => {
     cv.style.cursor = 'grabbing';
     return;
   }
-  if (e.altKey && (e.button === 0 || e.button === 2) && (tool === 'brush' || tool === 'line') && !(e.button === 0 && tool === 'brush' && wingBrush()) && !(e.button === 0 && brushId() === 'tatreez')) {   // with a wing blade brush, Alt + draw is a Cut instead; with Tatreez, an erase (app-tatreez.js)
+  if (e.altKey && (e.button === 0 || e.button === 2) && (tool === 'brush' || tool === 'line') && !(e.button === 0 && tool === 'brush' && wingBrush()) && !(e.button === 0 && tzBrush(brushId()))) {   // with a wing blade brush, Alt + draw is a Cut instead; with Tatreez, an erase (app-tatreez.js)
     drag = { k: 'size', sx: e.clientX, w0: ui.brushW, at: p };     // Alt + drag left / right: brush size, no ink
     hover = p; draw();
     return;
