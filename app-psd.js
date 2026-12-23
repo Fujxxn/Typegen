@@ -344,7 +344,7 @@ function psdDouble(p) {
 if (navigator.locks) navigator.locks.request('typegen-window', { mode: 'shared' }, () => new Promise(() => {})).catch(() => {});
 const psdAlone = async () => { try { return navigator.locks ? (await navigator.locks.query()).held.filter(k => k.name === 'typegen-window').length <= 1 : false; } catch (e) { return false; } };
 async function psdCleanup(days = 7) {
-  if (!await psdAlone()) return 0;
+  if (!await psdAlone() || saveHold) return 0;      // (saveHold: the last work is not in yet)
   const named = [serialize(), projectText(), ...SMARTS.map(s => JSON.stringify(designOut(s.design))), ...SMARTS.flatMap(s => [...s.hist, ...s.fut]), localStorage.getItem(LS_KEY) || ''];
   for (const s of await essSnapList().catch(() => [null])) { if (!s) return 0; named.push(typeof s.data === 'string' ? s.data : ''); }      // (snapshots not readable: nothing is deleted)
   if (layerClip) named.push(layerClip.layer);

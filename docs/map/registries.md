@@ -218,9 +218,9 @@ What each mode (`font.mode`) shows and handles. `modeHook(name, …)` calls the 
 
 | mode | hooks (where each is given) |
 |---|---|
-| `design` | `ink` `changed` app.js:1247 · `fit` app-canvas.js:120 · `draw` app-canvas.js:235 · `zoomRange` app-finish.js:749 · `inkBox` app-finish.js:796 · `toolOk` app-ui.js:84 · `canvasMenu` app-ui.js:636 · `windows` `preset` app-dock.js:163 · `exportButton` `exportItems` `fileExports` app-lettering.js:642 · `status` app-status.js:66 · `svg` app-svg.js:284 · `pieTools` `paletteTools` app-commands.js:271 · `picture` `quickExport` app-essentials.js:62 · `ink` app-vector.js:712 |
-| `lettering` | `ink` `changed` app.js:1248 · `fit` app-canvas.js:121 · `draw` app-canvas.js:236 · `inkBox` app-finish.js:797 · `toolOk` app-ui.js:85 · `canvasMenu` app-ui.js:635 · `windows` `preset` app-dock.js:165 · `keys` app-lettering.js:383 · `exportButton` `exportItems` `fileExports` app-lettering.js:643 · `status` app-status.js:77 · `svg` app-svg.js:285 · `pieTools` `paletteTools` app-commands.js:272 · `picture` `quickExport` app-essentials.js:63 |
-| `font` | `ink` `changed` app.js:1249 · `fit` app-canvas.js:119 · `draw` app-canvas.js:234 · `inkBox` app-finish.js:798 · `toolOk` app-ui.js:86 · `canvasMenu` app-ui.js:634 · `windows` `preset` app-dock.js:164 · `exportButton` `exportItems` `fileExports` app-lettering.js:644 · `status` app-status.js:81 · `svg` app-svg.js:286 · `pieTools` `paletteTools` app-commands.js:273 · `picture` `quickExport` app-essentials.js:61 |
+| `design` | `ink` `changed` app.js:1253 · `fit` app-canvas.js:120 · `draw` app-canvas.js:235 · `zoomRange` app-finish.js:749 · `inkBox` app-finish.js:796 · `toolOk` app-ui.js:84 · `canvasMenu` app-ui.js:636 · `windows` `preset` app-dock.js:163 · `exportButton` `exportItems` `fileExports` app-lettering.js:642 · `status` app-status.js:66 · `svg` app-svg.js:284 · `pieTools` `paletteTools` app-commands.js:271 · `picture` `quickExport` app-essentials.js:62 · `ink` app-vector.js:712 |
+| `lettering` | `ink` `changed` app.js:1254 · `fit` app-canvas.js:121 · `draw` app-canvas.js:236 · `inkBox` app-finish.js:797 · `toolOk` app-ui.js:85 · `canvasMenu` app-ui.js:635 · `windows` `preset` app-dock.js:165 · `keys` app-lettering.js:383 · `exportButton` `exportItems` `fileExports` app-lettering.js:643 · `status` app-status.js:77 · `svg` app-svg.js:285 · `pieTools` `paletteTools` app-commands.js:272 · `picture` `quickExport` app-essentials.js:63 |
+| `font` | `ink` `changed` app.js:1255 · `fit` app-canvas.js:119 · `draw` app-canvas.js:234 · `inkBox` app-finish.js:798 · `toolOk` app-ui.js:86 · `canvasMenu` app-ui.js:634 · `windows` `preset` app-dock.js:164 · `exportButton` `exportItems` `fileExports` app-lettering.js:644 · `status` app-status.js:81 · `svg` app-svg.js:286 · `pieTools` `paletteTools` app-commands.js:273 · `picture` `quickExport` app-essentials.js:61 |
 | `3d` | `windows` `preset` `status` `picture` `quickExport` `exportButton` `exportItems` `fileExports` `svg` `menus` `canvasMenu` `ink` `changed` `draw` `fit` `inkBox` `toolOk` `pieTools` `paletteTools` `ownsPlainKeys` app-mode3d.js:25 |
 
 ## Keyboard — every key test in the app files (284 lines)
@@ -438,14 +438,14 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Enter` | app-layermods.js:156 | `input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };` |
 | `Escape` | app-layermods.js:866 | `addEventListener('keydown', e => { if (LM_LINE && e.key === 'Escape') { e.preventDefault(); e.stopPropagation…` |
 | `Enter` | app-asciimarks.js:288 | `input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };` |
-| `F11` | app-essentials.js:406 | `if (e.key === 'F11') { e.preventDefault(); return essFullscreen(); }` |
-| `s` | app-essentials.js:411 | `if (k === 's' && e.shiftKey && !e.altKey) return run(essSaveAs);` |
-| `s` | app-essentials.js:412 | `if (k === 's' && e.altKey) return run(() => essSnapshot('manual'));` |
-| `o` | app-essentials.js:413 | `if (k === 'o' && !e.shiftKey && !e.altKey) return run(() => $('#fileIn').click());` |
-| `n` | app-essentials.js:414 | `if (k === 'n' && e.altKey) return run(newDesignCanvas);` |
-| `e` | app-essentials.js:415 | `if (k === 'e' && !e.shiftKey && !e.altKey && !(designing() && (msIds().length > 1 \|\| currentGroup()))) return…` |
-| `c` | app-essentials.js:417 | `if (k === 'c' && e.shiftKey && !e.altKey) return run(essCopyPicture);` |
-| `g` | app-essentials.js:418 | `if (k === 'g' && !e.shiftKey && !e.altKey && inFont()) return run(essGoTo);` |
+| `F11` | app-essentials.js:473 | `if (e.key === 'F11') { e.preventDefault(); return essFullscreen(); }` |
+| `s` | app-essentials.js:478 | `if (k === 's' && e.shiftKey && !e.altKey) return run(essSaveAs);` |
+| `s` | app-essentials.js:479 | `if (k === 's' && e.altKey) return run(() => essSnapshot('manual'));` |
+| `o` | app-essentials.js:480 | `if (k === 'o' && !e.shiftKey && !e.altKey) return run(() => $('#fileIn').click());` |
+| `n` | app-essentials.js:481 | `if (k === 'n' && e.altKey) return run(newDesignCanvas);` |
+| `e` | app-essentials.js:482 | `if (k === 'e' && !e.shiftKey && !e.altKey && !(designing() && (msIds().length > 1 \|\| currentGroup()))) return…` |
+| `c` | app-essentials.js:484 | `if (k === 'c' && e.shiftKey && !e.altKey) return run(essCopyPicture);` |
+| `g` | app-essentials.js:485 | `if (k === 'g' && !e.shiftKey && !e.altKey && inFont()) return run(essGoTo);` |
 | `Escape` | app-pick.js:231 | `document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pickEl.hidden) pickClose(); }, true);` |
 | `Escape` | app-shapes.js:391 | `window.addEventListener('keydown', e => { if (e.key === 'Escape' && shpPanel.open) { shpPanelClose(); e.stopP…` |
 | `Escape` | app-tatreez.js:442 | `} else if (e.key === 'Escape' && TZ.motif) { own(); TZ.motif = null; tzHandChanged(); }` |

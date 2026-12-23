@@ -32,7 +32,7 @@ let inkStamp = 0;
 const stampOf = e => e._n || (e._n = ++inkStamp);      // (an id for one worked-out ink: a new one when the ink changes)
 const lyHasFx = l => !!(fxOn(l) || (l.adj && !l.adj.off) || (l.material && l.material.type !== 'none' && !l.material.off));
 // what the row shows apart from the ink: name, eye, lock, play, opacity, fx, and (text, pictures) the layer itself
-const rowKey = l => [l.name, l.visible, l.locked, !!l.lockAlpha, l.paused, l.opacity, lyHasFx(l), !!l.clip, l.userMask ? JSON.stringify(l.userMask) + !!(LM && LM.id === l.id) : '', l.adjust ? l.adjust.type : '', l.kind === 'ink' ? l.color || '' : inkJSON(l)].join('\u0001');
+const rowKey = l => [l.name, l.visible, l.locked, !!l.lockAlpha, l.paused, l.opacity, lyHasFx(l), !!l.clip, l.userMask ? JSON.stringify(l.userMask) + !!(LM && LM.id === l.id) : '', l.adjust ? l.adjust.type : '', l.kind === 'ink' ? l.color || '' : l.kind === 'frame3d' ? inkJSON({ ...l, scene: null }) + f3dSceneKey(l.scene) : inkJSON(l)].join('\u0001');
 function rowFresh(row, l) {
   if (!row) return false;
   if (row.querySelector('.ly-rename')) return true;          // (being renamed: left alone)

@@ -804,11 +804,16 @@ function saveWork() {
   clearTimeout(saveTimer);
   if (saveHold) return;
   savePending = false; keepOther();
-  try { localStorage.setItem(LS_KEY, projectText(false, true)); saveFailed = false; }
-  catch (e) {      // (the browser's storage is full or off: said once, not swallowed, or the work is silently gone at the next start)
-    if (!saveFailed && typeof toast === 'function') toast(saveWhy(e), 9000);
-    saveFailed = true;
+  let text = '';
+  try { text = projectText(false, true); localStorage.setItem(LS_KEY, text); saveFailed = false; bigOver(); }
+  catch (e) {      // (too much for this storage: in the big one, app-essentials.js)
+    if (text && typeof bigSave === 'function') bigSave(text, e); else saveNot(e);
   }
+}
+// (the browser's storage is full or off: said once, not swallowed, or the work is silently gone at the next start)
+function saveNot(e) {
+  if (!saveFailed && typeof toast === 'function') toast(saveWhy(e), 9000);
+  saveFailed = true;
 }
 let saveFailed = false;
 // why the project could not be kept: storage turned off, the project itself (a browser gives a page some 5 million
@@ -839,8 +844,9 @@ function saveRisk() {
 // this window writes over is kept as a snapshot first (essKeepOther, app-essentials.js).
 let otherWork = null, otherSaid = false;
 addEventListener('storage', e => {
-  if (e.key !== LS_KEY || !e.newValue) return;
-  otherWork = e.newValue;
+  if (e.key === BIG_KEY) bigOther(!!e.newValue);
+  if ((e.key !== LS_KEY && e.key !== BIG_KEY) || !e.newValue) return;
+  if (e.key === LS_KEY) otherWork = e.newValue;
   if (!otherSaid) toast('Typegen is open in another window too: only the one changed last is kept for next time. Save both with File › Save project', 9000);
   otherSaid = true;
 });

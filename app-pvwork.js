@@ -44,7 +44,7 @@ function pvWorkerBody() {
     self.Locks.attach(() => wfont, { ribDefault: m.ribDefault });
     self.BR = self.Locks.live();
     UI = { ironParams: ev('(' + m.ironParams + ')'), circuitParams: ev('(' + m.circuitParams + ')') };
-    ev('var f3 = ' + m.f3 + ';\n' + m.toD);
+    ev('var C_TEXT = Symbol("text"), f3 = ' + m.f3 + ';\n' + m.toD);      // (C_TEXT: where toD keeps an outline's text, app.js)
     toDw = self.toD;
     // the Snap brain: made from the trained data as the page makes its own (brainFrom, app-pointer.js), per data snapshot
     ev('var frozenBrains = new WeakMap(); ' + m.brainFrom);
