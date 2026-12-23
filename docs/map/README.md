@@ -192,8 +192,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-shapebuild.js` | 279 | [app-shapebuild.md](app-shapebuild.md) | Typegen app: the Shape Builder tool (Illustrator's Shift M), design mode, in the Shape layer button's list (Shift U steps to it). It works … |
 | `app-smart.js` | 654 | [app-smart.md](app-smart.md) | Typegen app: smart objects (design mode). A layer (kind 'smart', a box layer) that shows a whole design of its own; its copies share it, an… |
 | `app-modeldl.js` | 70 | [app-modeldl.md](app-modeldl.md) | Typegen: the model card. What is happening to a picture model (vision.js, TGVision.jobs) is shown at the foot of the canvas, in every mode:… |
-| `app-skins.js` | 196 | [app-skins.md](app-skins.md) | Typegen app: skins and playful touches: the settings they share, the lettering drawn for them, their sounds, and Edit › Preferences › Skins… |
-| `app-drive.js` | 326 | [app-drive.md](app-drive.md) | Typegen app: Drive: exporting as a stick of drives. Shares one scope with the other app files (see app.js). - the drive itself, drawn here … |
+| `app-skins.js` | 289 | [app-skins.md](app-skins.md) | Typegen app: skins and playful touches: the settings they share, the lettering drawn for them, their sounds, and Edit › Preferences › Skins… |
+| `app-drive.js` | 271 | [app-drive.md](app-drive.md) | Typegen app: Drive: exporting as a stick of drives. Shares one scope with the other app files (see app.js). - the drive itself, drawn here … |
 | `app-deck.js` | 196 | [app-deck.md](app-deck.md) | Typegen app: the Command deck (F4, Window › Command deck, the mark at the left of the menu bar): the app's places on a tilted board of tile… |
 | `app-touches.js` | 110 | [app-touches.md](app-touches.md) | Typegen app: playful touches: small things that answer an ordinary action, each over in less than 400 ms of movement, none of them in the w… |
 | `app-boot.js` | 55 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
@@ -1486,20 +1486,20 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-skins.js
 
-- 10–35  the settings  _(26 lines)_
-- 36–94  drawn lettering  _(59 lines)_
-- 95–115  sounds (off until asked for)  _(21 lines)_
-- 116–138  arrows between things that are not in a row  _(23 lines)_
-- 139–196  Edit › Preferences › Skins  _(58 lines)_
+- 11–37  the settings  _(27 lines)_
+- 38–96  drawn lettering  _(59 lines)_
+- 97–187  the kit: parts any window can use  _(91 lines)_
+- 188–208  sounds (off until asked for)  _(21 lines)_
+- 209–231  arrows between things that are not in a row  _(23 lines)_
+- 232–289  Edit › Preferences › Skins  _(58 lines)_
 
 ### app-drive.js
 
-- 13–125  the drive, drawn  _(113 lines)_
-  - 86–125  the design as a die-cut sticker  _(40 lines)_
-- 126–173  the picture of what is exported  _(48 lines)_
-- 174–260  the rack: what can be exported  _(87 lines)_
-- 261–326  a file being written  _(66 lines)_
-  - 302–326  the file is there  _(25 lines)_
+- 13–69  the drive, drawn  _(57 lines)_
+- 70–117  the picture of what is exported  _(48 lines)_
+- 118–205  the rack: what can be exported  _(88 lines)_
+- 206–271  a file being written  _(66 lines)_
+  - 247–271  the file is there  _(25 lines)_
 
 ### app-deck.js
 
