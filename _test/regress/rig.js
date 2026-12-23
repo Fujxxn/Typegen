@@ -6471,12 +6471,12 @@
       res.size = m.size; res.cells = m.cells.size; res.threads = m.threads.map(t => ({ label: [t.code, t.name].filter(Boolean).join(' · ') || t.color, stitches: t.stitches }));
       // the menus offer it
       const labels = rows => rows.filter(Boolean).map(r => r.label || '');
-      need(labels(tzChartRows(L(), 'Export ')).join() === 'Export Stitch chart PDF…,Export Stitch chart PNG', 'layer rows: ' + labels(tzChartRows(L(), 'Export ')));
+      need(labels(tzChartRows(L(), 'Export ')).join() === 'Export stitch chart PDF…,Export stitch chart PNG', 'layer rows: ' + labels(tzChartRows(L(), 'Export ')));
       layerMenu(300, 300); await wait(20);
-      need([...$('#pop').querySelectorAll('button')].some(b => /Stitch chart PDF/.test(b.textContent)), 'no Stitch chart row in the layer menu'); closePop && closePop();
-      need(labels(modeHook('exportItems')).some(l => /^Stitch chart PDF/.test(l)) && labels(modeHook('fileExports')).some(l => /^Export Stitch chart PNG/.test(l)), 'the Export menus have no Stitch chart rows');
+      need([...$('#pop').querySelectorAll('button')].some(b => /stitch chart PDF/i.test(b.textContent)), 'no Stitch chart row in the layer menu'); closePop && closePop();
+      need(labels(modeHook('exportItems')).some(l => /^Stitch chart PDF/.test(l)) && labels(modeHook('fileExports')).some(l => /^Export stitch chart PNG/.test(l)), 'the Export menus have no Stitch chart rows');
       designMenu({ clientX: 300, clientY: 300, preventDefault() {} }); await wait(20);
-      need([...$('#pop').querySelectorAll('button')].some(b => /Stitch chart PDF/.test(b.textContent)), 'no Stitch chart row in the canvas menu'); closePop && closePop();
+      need([...$('#pop').querySelectorAll('button')].some(b => /stitch chart PDF/i.test(b.textContent)), 'no Stitch chart row in the canvas menu'); closePop && closePop();
       // the PDF and the PNG
       const got = [], dl = window.download;
       window.download = (d, n, ty) => { got.push([d, n, ty]); return Promise.resolve('completed'); };
@@ -6850,7 +6850,7 @@
       need(tzLookOf(L()).look === 'chart' && !L().tzLook, 'a new layer is not on Chart');
       selectLayer('Lt'); T.refresh();
       const h0 = T.hist.length;
-      await row('Stitched');
+      await row('Look: stitched');
       need(L().tzLook && L().tzLook.look === 'stitched' && T.hist.length === h0 + 1, 'Stitched: ' + JSON.stringify(L().tzLook) + ' steps ' + (T.hist.length - h0));
       T.undo(); await wait(20); need(!L().tzLook, 'undo did not put Chart back');
       redo(); await wait(20); need(L().tzLook && L().tzLook.look === 'stitched', 'redo');
@@ -6875,7 +6875,7 @@
       const dup = T.font.design.layers.find(l => l.id !== 'Lt' && tzOn(l));
       need(dup && dup.tzLook && dup.tzLook.look === 'stitched' && dup.tzLook !== L().tzLook, 'duplicate lost it');
       // Chart puts it back
-      selectLayer('Lt'); await row('Chart');
+      selectLayer('Lt'); await row('Look: chart');
       need(!L().tzLook || L().tzLook.look !== 'stitched', 'Chart did not put it back');
       // ---- the stitched paint (tzStitchPaint): a small piece Ls (single stitches in a checker, a half stitch, another
       // brush's stroke beside it) and a 200 x 200 fill Lb in two threads; runs on a real clock (ui.js LIVE)

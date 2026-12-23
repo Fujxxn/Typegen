@@ -209,7 +209,7 @@ function tzLookSet(l, o) {
 function tzLookRows(l) {
   if (!tzOn(l) || l.locked) return [];
   const cur = tzLookOf(l).look;
-  return TZ_LOOKS.map(([id, name]) => ({ label: name, checked: cur === id, run: () => { if (cur === id) return; checkpoint(); tzLookSet(l, { look: id }); glyphChanged(); scheduleSave(); renderProps(); } }));
+  return TZ_LOOKS.map(([id, name]) => ({ label: 'Look: ' + name.toLowerCase(), checked: cur === id, run: () => { if (cur === id) return; checkpoint(); tzLookSet(l, { look: id }); glyphChanged(); scheduleSave(); renderProps(); } }));
 }
 // Properties › Tatreez: the look and its cloth and thread settings (compact: a row each, the stitched ones only in that look)
 function tzLookProps(l) {
@@ -554,7 +554,7 @@ function tzThreadsEl() {
     box.append(row);
   });
   const add = document.createElement('button');
-  add.className = 'tz-add'; add.textContent = '+'; add.title = 'Add a thread'; add.disabled = !l;
+  add.className = 'tz-add'; add.textContent = '+ Add a thread'; add.disabled = !l;
   add.onclick = () => { const L = tzLayer(); if (!L) return; TZ.thread = tzThreadAdd(L, {}); tzHandChanged(); };
   box.append(add);
   return box;
