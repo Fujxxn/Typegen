@@ -86,7 +86,7 @@ function colourNow() {
   const l = currentLayer();
   if (colourTarget === 'bg') { const b = font.design.bg || '#ffffff'; return { ok: true, hex: b === 'transparent' ? '#ffffff' : b }; }
   if (colourTarget === 'fill' && tool === 'bucket') return { ok: true, hex: BUCKET.color };      // (with the Paint bucket in hand: its colour, app-bucket.js)
-  if (colourTarget === 'fill') return kindHook(l, 'fill') ? { ok: true, hex: l.color || '#111111' } : { ok: false, why: l.kind === 'media' ? 'Pictures have no fill colour' : `${kindHook(l, 'noun')}: it has no one fill colour` };
+  if (colourTarget === 'fill') return kindHook(l, 'fill') ? { ok: true, hex: l.color || '#111111' } : { ok: false, why: l.kind === 'media' ? 'Pictures have no fill colour' : `${kindHook(l, 'noun')}: it has no single fill colour` };
   if (colourTarget === 'outline') return l.kind === 'media' ? { ok: false, why: 'Pictures have no outline' } : { ok: true, hex: layerOutline(l).color };
   return { ok: true, hex: layerShadow(l).color };
 }
@@ -250,7 +250,7 @@ function renderColours() {
   if (recent) recent.classList.add('col-recent');
   const l = currentLayer();
   box.classList.toggle('col-off', !now.ok);
-  box.replaceChildren(seg, area, hue, mk3('div', { className: 'col-now' }), nums, ...(imgBox ? [imgBox] : []), ...(pal ? [pal] : []), sw(swatchesOf(), true), ...(recent ? [recent] : []));
+  box.replaceChildren(seg, ...(now.ok ? [] : [mk3('div', { className: 'col-why', textContent: now.why })]), area, hue, mk3('div', { className: 'col-now' }), nums, ...(imgBox ? [imgBox] : []), ...(pal ? [pal] : []), sw(swatchesOf(), true), ...(recent ? [recent] : []));
   box.querySelector('.col-now').append(cur, hex, ...tools);
   if (colourTarget === 'bg') {            // the canvas can also have no background at all (a checkerboard on screen, empty in the PNG)
     const clear = font.design.bg === 'transparent';

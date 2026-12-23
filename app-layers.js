@@ -608,7 +608,7 @@ const tools = (...b) => { const list = b.filter(Boolean); return mk('div', { cla
 // the layer's effect object, created from its defaults the first time it is set
 const fxOf = (l, key, def) => (l[key] = { ...def, ...l[key] });
 // a number's name on the options bar: its word (Tolerance, Feather, Opacity), or with Icons only the letter or sign alone
-const tbWord = (sign, title) => { const s = mk('span', { textContent: sign }); s.dataset.word = title.split(/[ :(]/)[0]; return s; };
+const tbWord = (sign, title) => { const s = mk('span', { textContent: sign }); s.dataset.word = title.replace(/^Brush size/, 'Size').split(/[ ,:(]/)[0]; return s; };
 const pxOf = v => Math.round(v * Z100) + 'px';
 const pct = v => v + '%';
 
@@ -656,7 +656,7 @@ function sectionRows(key, l, ink) {
     if (box && !curve && !block && !warp) {
       body.push(pair(px('indentl', 'Indent left', 'indentL', 0, 300), px('indentr', 'Indent right', 'indentR', 0, 300)));
       body.push(pair(px('indentf', 'Indent first line (negative: a hanging indent)', 'indentFirst', -300, 300), wordGap));
-      body.push(pair(px('spaceb', 'Space before a paragraph', 'spaceBefore', 0, 200), px('spacea', 'Space after a paragraph', 'spaceAfter', 0, 200)));
+      body.push(pair(px('spaceb', 'Space before paragraph', 'spaceBefore', 0, 200), px('spacea', 'Space after paragraph', 'spaceAfter', 0, 200)));
     }
     const valign = (v, title) => pToggle('v' + v, title, () => (l.valign || 'top') === v, () => { if (v === 'top') delete l.valign; else l.valign = v; });
     if (box && (!dyn || block)) body.push(tools(valign('top', 'Top of the box'), valign('middle', 'Middle of the box'), valign('bottom', 'Bottom of the box')));
