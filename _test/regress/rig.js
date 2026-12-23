@@ -10649,6 +10649,20 @@
         }
         need(shortName('Shadow colour') === 'Shadow colour', 'a shadow colour is called only Colour');
         l.fx = b0; stkChanged(); }
+      // from the keyboard: a modifier's settings take the focus as they open, and Esc goes back to its card
+      { const key = (el, k) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })), l = currentLayer(), b0 = l.fx; l.fx = undefined; stkMake(l).push(stkNew('dropShadow', l)); stkChanged();
+        key(document.body, 'F6'); document.querySelector('.stk-card .stk-name').click(); await wait(40);
+        need(document.activeElement.closest('.stk-pop-body'), 'the settings of a modifier opened from the keyboard are not reached: ' + document.activeElement.tagName);
+        key(document.activeElement, 'Escape'); await wait(40); need(!stkOpen && document.activeElement.matches('.stk-name'), 'Esc did not come back to the card');
+        document.activeElement.blur(); l.fx = b0; stkChanged(); }
+      // Shortcuts: the search keeps the rows with every word typed; ? itself is not typed into it
+      { const e = new KeyboardEvent('keydown', { key: '?', shiftKey: true, bubbles: true, cancelable: true }); document.body.dispatchEvent(e);
+        const f = $('#helpFind'), rows = () => $$('.help-grid > div').filter(d => !d.hidden).length; need(!$('#help').hidden && document.activeElement === f && e.defaultPrevented, 'the Shortcuts search is not ready to type in');
+        const n0 = rows(); f.value = 'undo'; f.dispatchEvent(new Event('input')); need(rows() >= 2 && rows() < n0 && rows() % 2 === 0, 'the search shows ' + rows() + ' of ' + n0);
+        f.value = 'zzqx'; f.dispatchEvent(new Event('input')); need(!rows() && !$('#helpNone').hidden, 'nothing found, nothing said'); f.click(); need(!$('#help').hidden, 'a click in the search closed the card');
+        toggleHelp(false); toggleHelp(true); need(rows() === n0, 'the last search is still on'); toggleHelp(false); }
+      // the Brush window: names of nodes readable however far out it fits them
+      { T.togglePanel('brush', true); await wait(300); const g = $('.gnode .gn-title'), k = g.getBoundingClientRect().height / g.offsetHeight; need(parseFloat(getComputedStyle(g).fontSize) * k > 9.5, 'node names are ' + (parseFloat(getComputedStyle(g).fontSize) * k).toFixed(1) + ' px'); T.togglePanel('brush', false); }
       // a step's bar says in words how to end it
       $('#lyMask').click(); await wait(60);
       const done = $$('#lmBar button').find(b => /^Done/.test(b.getAttribute('aria-label') || b.title));
