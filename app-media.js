@@ -207,6 +207,8 @@ function mediaAnimate() {               // one more paint at the next frame; dra
   if (!mediaRaf) mediaRaf = requestAnimationFrame(() => { mediaRaf = 0; if (designing() && !document.hidden) drawSoon(); });
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && designing()) draw(); });
+// the layers that show a file: the design's own and those inside its smart objects (a video in one stood still after the project was opened again)
+const mediaUsers = id => [font.design, ...[...smartAll(font.design).values()].filter(Boolean).map(smartDesign)].flatMap(d => d.layers.filter(l => l.kind === 'media' && l.media.id === id));
 // play / pause follows the layer (it keeps the moment it was paused, l.at in ms, saved with it: an undo or opening the file again showed
 // another frame; a video's element is shared by its copies)
 function mediaPlayState(l) {
@@ -214,14 +216,15 @@ function mediaPlayState(l) {
   if (l.kind === 'media' && l.paused && l.at === undefined && e && e.status === 'ready' && e.type !== 'image') l.at = Math.round(e.type === 'video' ? e.video.currentTime * 1000 : performance.now() % e.total);
   if (l.kind === 'media' && !l.paused) delete l.at;
   if (!e || e.type !== 'video' || e.status !== 'ready') return;
-  const users = font.design.layers.filter(x => x.kind === 'media' && x.media.id === l.media.id);
+  const users = mediaUsers(l.media.id);
   if (users.some(x => !x.paused)) { if (e.video.paused) e.video.play().catch(() => {}); return; }
   if (!e.video.paused) e.video.pause();
   const at = users[0] && users[0].at !== undefined ? users[0].at / 1000 : null;
-  if (at !== null && Math.abs(e.video.currentTime - at) > 0.02) { e.video.onseeked = () => { fxRev++; draw(); layersSoon(); }; e.video.currentTime = at; }
+  if (at !== null && Math.abs(e.video.currentTime - at) > 0.02) { e.video.onseeked = () => { fxRev++; for (const s of SMART.values()) s.pics.clear(); draw(); layersSoon(); };      // (a smart object keeps a picture of it)
+    e.video.currentTime = at; }
 }
 // after an undo or another project: each video plays or stands as its layers say
-function mediaPlaySync() { for (const [id, e] of MEDIA) if (e.type === 'video' && e.status === 'ready' && font.design.layers.some(l => l.kind === 'media' && l.media.id === id)) mediaPlayState({ media: { id } }); }      // (one inside a smart object only: left as it is)
+function mediaPlaySync() { for (const [id, e] of MEDIA) if (e.type === 'video' && e.status === 'ready' && mediaUsers(id).length) mediaPlayState({ media: { id } }); }
 
 /* ----- placing files ----- */
 // at: the canvas point (units) to centre the first file on; null = the middle of the view

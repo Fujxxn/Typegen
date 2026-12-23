@@ -482,7 +482,7 @@ function f3dCamChanged(cam) {
   f3dTag();
   draw();
 }
-function f3dHint(msg = 'Nothing selected: click an object, or A for all') {
+function f3dHint(msg = `Nothing selected: click ${F3D && F3D.me ? 'a point, an edge or a face' : 'an object'}, or A for all`) {
   if (!F3D) return;
   F3D.text.textContent = F3D.hint = msg; statusSoon();      // (the 3D mode shows no line over the frame: its status bar says it)
   clearTimeout(F3D.hintT); F3D.hintT = setTimeout(f3dTag, 2500);

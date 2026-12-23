@@ -66,7 +66,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `blend-gpu.js` | 98 | [blend-gpu.md](blend-gpu.md) | TGBlendGpu: TGBlend.top (blend.js) worked out by WebGL2, on the part of two canvases that counts. run(src, back, mode, fill, rect, at) -> a… |
 | `layerfx-gpu.js` | 359 | [layerfx-gpu.md](layerfx-gpu.md) | Typegen layer style on the graphics card (TGLayerFxGpu) The same job as TGLayerFx.render (layerfx.js), worked out by WebGL2 fragment shader… |
 | `layout-grid.js` | 400 | [layout-grid.md](layout-grid.md) | TGLayout: guide layouts (columns, rows, margins, baseline) and reading a layout grid out of a picture of a design. No DOM, no model: pure m… |
-| `liveshape.js` | 178 | [liveshape.md](liveshape.md) | TGLiveShape: the geometry of live shape layers (design mode). Pure maths, no DOM: the app side is app-shapes.js. Test: node --test _test/li… |
+| `liveshape.js` | 249 | [liveshape.md](liveshape.md) | TGLiveShape: the geometry of live shape layers (design mode). Pure maths, no DOM: the app side is app-shapes.js. Test: node --test _test/li… |
 | `bucket.js` | 121 | [bucket.md](bucket.md) | TGBucket: the Paint bucket's pixel maths, as Photoshop's: which pixels are like the one pressed (within a tolerance, joined to it or anywhe… |
 | `jpegsim.js` | 112 | [jpegsim.md](jpegsim.md) | TGJpeg: a picture made to look saved as a low-quality JPEG, as a real encoder would spoil it (no file is written). degrade(rgba, w, h, { q,… |
 | `pixsel.js` | 309 | [pixsel.md](pixsel.md) | TGPixSel: the pixel maths of selections (Photoshop's selection tools). Pictures are straight RGBA, selections are one byte per pixel (0 out… |
@@ -116,7 +116,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-text.js` | 2078 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
 | `app-colours.js` | 302 | [app-colours.md](app-colours.md) | Typegen app: the Colours window of design mode. A colour area (saturation across, brightness up), a hue strip, a hex field and H S B / R G … |
 | `app-status.js` | 283 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
-| `app-media.js` | 566 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
+| `app-media.js` | 569 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
 | `app-depth.js` | 136 | [app-depth.md](app-depth.md) | Typegen app: depth for pictures. Each still picture file (media id) can get one depth map (TGDepth in depth.js: how near each pixel is, 1 =… |
 | `app-vision.js` | 1156 | [app-vision.md](app-vision.md) | Typegen app: picture vision. What the picture models (vision.js) and their maths (vision-math.js) do for picture layers: - one layer mask p… |
 | `app-depthfx.js` | 350 | [app-depthfx.md](app-depthfx.md) | Typegen app: what the Layer Style window's Depth Map does to layers (spec docs/superpowers/specs/2026-11-23-layer-style-depth-design.md). S… |
@@ -148,7 +148,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-frame3d-link.js` | 66 | [app-frame3d-link.md](app-frame3d-link.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): live link. An object made with Shift A > From layer keeps its source layer (o.s… |
 | `app-frame3d-ops.js` | 147 | [app-frame3d-ops.md](app-frame3d-ops.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): object operations as Blender's. Ctrl J joins the selected objects into the acti… |
 | `app-frame3d-gizmo.js` | 134 | [app-frame3d-gizmo.md](app-frame3d-gizmo.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Blender's transform gizmos. Move: an arrow per axis, a square per plane, the ce… |
-| `app-frame3d-ui.js` | 226 | [app-frame3d-ui.md](app-frame3d-ui.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Blender's 3D view interface inside the frame, kept to what keys and menus don't… |
+| `app-frame3d-ui.js` | 227 | [app-frame3d-ui.md](app-frame3d-ui.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Blender's 3D view interface inside the frame, kept to what keys and menus don't… |
 | `app-frame3d-planes.js` | 142 | [app-frame3d-planes.md](app-frame3d-planes.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Images as Planes, as Blender's. Shift A > Image as Plane puts a picture layer o… |
 | `app-depthmesh.js` | 271 | [app-depthmesh.md](app-depthmesh.md) | Typegen app: a picture's depth made into a real 3D model (TGDepthMesh, depthmesh.js). Layer Style › Depth Map › 3D Model on a photo with a … |
 | `app-depthmod.js` | 255 | [app-depthmod.md](app-depthmod.md) | Typegen app: 3D Model, a modifier in any layer's Effects stack (Add modifier › Surface), outside 3D frames: the layer made into a real 3D o… |
@@ -186,11 +186,11 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `typeholo-sfx.js` | 2 | [typeholo-sfx.md](typeholo-sfx.md) | Typegen: the hologram's key sounds (app-typeholo.js), FLAC in base64. Generated by _test/tools/make-sfx.js from references/sfx/ (JuniorSoun… |
 | `app-typeholo.js` | 877 | [app-typeholo.md](app-typeholo.md) | Typegen app: the Text window (design mode), a slim upright window over the canvas that holds every setting a text layer has, all of them sc… |
 | `app-typeholo-look.js` | 280 | [app-typeholo-look.md](app-typeholo-look.md) | Typegen app: how the Text window (app-typeholo.js) looks: the symbols of its rows, which move with their value, and the pictures of its sta… |
-| `app-vector.js` | 843 | [app-vector.md](app-vector.md) | Typegen app: vector shapes, fills and strokes, fill layers and the Gradient tool (design mode). A vector shape is a box layer (kind 'vec'):… |
+| `app-vector.js` | 846 | [app-vector.md](app-vector.md) | Typegen app: vector shapes, fills and strokes, fill layers and the Gradient tool (design mode). A vector shape is a box layer (kind 'vec'):… |
 | `app-alphalock.js` | 182 | [app-alphalock.md](app-alphalock.md) | Typegen app: Lock transparent pixels (Photoshop's alpha lock, `l.lockAlpha`, saved) and Photoshop's Alt + click between two rows of Layers … |
 | `app-gradtool.js` | 370 | [app-gradtool.md](app-gradtool.md) | Typegen app: the Gradient tool's settings, set before dragging, as Photoshop's (design mode). - The options bar (#gradToolBar, while the to… |
 | `app-shapebuild.js` | 279 | [app-shapebuild.md](app-shapebuild.md) | Typegen app: the Shape Builder tool (Illustrator's Shift M), design mode, in the Shape layer button's list (Shift U steps to it). It works … |
-| `app-smart.js` | 654 | [app-smart.md](app-smart.md) | Typegen app: smart objects (design mode). A layer (kind 'smart', a box layer) that shows a whole design of its own; its copies share it, an… |
+| `app-smart.js` | 657 | [app-smart.md](app-smart.md) | Typegen app: smart objects (design mode). A layer (kind 'smart', a box layer) that shows a whole design of its own; its copies share it, an… |
 | `app-modeldl.js` | 70 | [app-modeldl.md](app-modeldl.md) | Typegen: the model card. What is happening to a picture model (vision.js, TGVision.jobs) is shown at the foot of the canvas, in every mode:… |
 | `app-skins.js` | 303 | [app-skins.md](app-skins.md) | Typegen app: skins and playful touches: the settings they share, the lettering drawn for them, their sounds, and Edit › Preferences › Skins… |
 | `app-drive.js` | 282 | [app-drive.md](app-drive.md) | Typegen app: Drive: exporting as a stick of drives. Shares one scope with the other app files (see app.js). - the drive itself, drawn here … |
@@ -883,14 +883,14 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-media.js
 
-- 7–566  media  _(560 lines)_
+- 7–569  media  _(563 lines)_
   - 65–120  decoding  _(56 lines)_
   - 121–160  IndexedDB: one record per file { blob, name, kind }  _(40 lines)_
-  - 161–225  what the canvas draws  _(65 lines)_
-  - 226–287  placing files  _(62 lines)_
-  - 288–373  another picture in a layer's place (Photoshop's Replace contents, Illustrator's Relink)  _(86 lines)_
-  - 374–491  project files  _(118 lines)_
-  - 492–566  copy and paste  _(75 lines)_
+  - 161–228  what the canvas draws  _(68 lines)_
+  - 229–290  placing files  _(62 lines)_
+  - 291–376  another picture in a layer's place (Photoshop's Replace contents, Illustrator's Relink)  _(86 lines)_
+  - 377–494  project files  _(118 lines)_
+  - 495–569  copy and paste  _(75 lines)_
 
 ### app-depth.js
 
@@ -1149,7 +1149,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-frame3d-ui.js
 
-- 108–226  building it  _(119 lines)_
+- 109–227  building it  _(119 lines)_
 
 ### app-frame3d-planes.js
 
@@ -1446,14 +1446,14 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 18–96  fill and stroke: both kinds of shape  _(79 lines)_
 - 97–239  the kind  _(143 lines)_
-- 240–470  making and changing them  _(231 lines)_
-  - 285–443  text as outlines (Illustrator's Create Outlines, Photoshop's Convert to Shape)  _(159 lines)_
-  - 444–470  fill layers  _(27 lines)_
-- 471–570  the tools  _(100 lines)_
-- 571–689  the Gradient tool  _(119 lines)_
-- 690–738  points: the Edit points and Pen tools  _(49 lines)_
-- 739–753  pictures used as patterns  _(15 lines)_
-- 754–843  Properties › Shape  _(90 lines)_
+- 240–471  making and changing them  _(232 lines)_
+  - 286–444  text as outlines (Illustrator's Create Outlines, Photoshop's Convert to Shape)  _(159 lines)_
+  - 445–471  fill layers  _(27 lines)_
+- 472–571  the tools  _(100 lines)_
+- 572–690  the Gradient tool  _(119 lines)_
+- 691–741  points: the Edit points and Pen tools  _(51 lines)_
+- 742–756  pictures used as patterns  _(15 lines)_
+- 757–846  Properties › Shape  _(90 lines)_
 
 ### app-alphalock.js
 
@@ -1483,12 +1483,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 21–157  versions  _(137 lines)_
 - 158–208  the kind  _(51 lines)_
-- 209–286  what a layer's contents are  _(78 lines)_
-- 287–345  giving contents  _(59 lines)_
-- 346–452  making one  _(107 lines)_
-- 453–605  editing contents  _(153 lines)_
-  - 558–605  the bar  _(48 lines)_
-- 606–654  project files  _(49 lines)_
+- 209–289  what a layer's contents are  _(81 lines)_
+- 290–348  giving contents  _(59 lines)_
+- 349–455  making one  _(107 lines)_
+- 456–608  editing contents  _(153 lines)_
+  - 561–608  the bar  _(48 lines)_
+- 609–657  project files  _(49 lines)_
 
 ### app-modeldl.js
 

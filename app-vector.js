@@ -7,7 +7,7 @@
    Paint bucket: a drag on a shape lays its gradient, on anything else a new gradient fill layer; on the selected one the line,
    its ends and stops are dragged. Corner dots inside a selected rectangle (drag: all, Alt: that one).
    Points: the Edit points and Pen tools get a stand-in drawing (vecInk, through design mode's `ink` hook) holding the shape's outline;
-   vecInkSync writes back what they did. A rectangle or ellipse is a path from the first edit on.
+   vecInkSync writes back what they did. A rectangle, an ellipse or a live shape (Edit points) is a path from the first edit on.
    Fill layers (Layer › New fill layer) are rectangles the size of the artboard. Properties › Shape: corners, fill, stroke.
    Photoshop's shapes open as these (psd-map.js).
    Shares one scope with the other app files: classic scripts, loaded in order by index.html (see app.js).
@@ -252,8 +252,9 @@ function newVecLayer(t, box, more = {}) {
 let vecLast = VEC_COLOR;                // (the colour a new one gets: the last one's)
 // the outline in units, with the layer's turn, mirror and distortion in it
 function vecUnits(l) {
-  const subs = l.kind === 'vec' ? TGVec.parts(l.vec, l).flatMap(p => p.subs) : [shpGeom(l).cs.outer, shpGeom(l).cs.inner].filter(Boolean).map((c, i) => ({ op: 'add', ...(i ? { same: true } : {}), closed: true, pts: c.map(p => [p[0], p[1], p[0], p[1], p[0], p[1]]) }));
-  const map = (warpOf(l) || meshOf(l)) && boxMap(l), cx = l.x + l.w / 2, cy = l.y + l.h / 2;
+  const map = (warpOf(l) || meshOf(l)) && boxMap(l);      // (bent: every point of a live shape's outline, so its sides bend with it)
+  const subs = l.kind === 'vec' ? TGVec.parts(l.vec, l).flatMap(p => p.subs) : [shpGeom(l).cs.outer, shpGeom(l).cs.inner].filter(Boolean).map((c, i) => ({ op: 'add', ...(i ? { same: true } : {}), closed: true, pts: map ? c.map(p => [p[0], p[1], p[0], p[1], p[0], p[1]]) : TGLiveShape.handles(c, shpGeom(l).cs.sharp) }));
+  const cx = l.x + l.w / 2, cy = l.y + l.h / 2;
   const at = (x, y) => { if (l.flipX) x = 2 * cx - x; if (l.flipY) y = 2 * cy - y; if (map) [x, y] = map((x - l.x) / l.w, (y - l.y) / l.h); return tfPoint(l, x, y, [cx, cy]); };
   return subs.map(s => ({ ...s, pts: s.pts.map(p => [...at(p[0], p[1]), ...at(p[2], p[3]), ...at(p[4], p[5])]) }));
 }
@@ -689,8 +690,8 @@ cv.addEventListener('dblclick', e => {
 
 /* ---------------- points: the Edit points and Pen tools ---------------- */
 const VEC_INK = new WeakMap();
-const vecPts = l => JSON.stringify([l.x, l.y, l.w, l.h, l.vec, l.rot, l.skx, l.sky, l.flipX, l.flipY, l.warp, l.mesh]);
-const vecInkLayer = () => { const l = designing() && (tool === 'node' || tool === 'pen') ? currentLayer() : null; return l && l.kind === 'vec' ? l : null; };
+const vecPts = l => JSON.stringify([l.x, l.y, l.w, l.h, l.vec || l.shape, l.rot, l.skx, l.sky, l.flipX, l.flipY, l.warp, l.mesh]);
+const vecInkLayer = () => { const l = designing() && (tool === 'node' || tool === 'pen') ? currentLayer() : null; return l && (l.kind === 'vec' || (l.kind === 'shape' && tool === 'node')) ? l : null; };      // (a live shape too: Edit points showed nothing on one, and did nothing)
 const vecInkNone = () => ({ adv: 24, cells: new Set(), strokes: [], paths: [] });
 // the stand-in: the outline as it is seen (turned, mirrored and distorted ones too: the first edit makes a plain path of it).
 // Never the drawing of another layer, so nothing else is edited or deleted; a locked or hidden one has no points
@@ -722,11 +723,13 @@ function vecInkSync() {
     return;
   }
   const was = { ...l };
+  if (l.kind === 'shape') { l.color = vecColor(l); l.kind = 'vec'; delete l.shape; }
   Object.assign(l, u.box, { vec: u.v });
   vecPaintsMoved(l, was, u.box);
   for (const k of ['rot', 'skx', 'sky', 'warp', 'mesh', 'flipX', 'flipY']) delete l[k];
   if (was.userMask) lmCarry(was, l);
   e.key = vecPts(l);
+  if (was.kind !== l.kind) { layersSoon(); syncStatus(); }
 }
 {
   const ink0 = MODES.design.ink, changed0 = designChanged, draw0 = inkForDrawing, can0 = designCanDraw;
