@@ -10272,6 +10272,18 @@
       }
       need($('.sk-plastics').hidden, 'the plastics are offered for the deck');
       click($('.sk-page [data-skin="plain"]')); need(looks() === look && boxes().join() === was.join() && !document.body.dataset.plastic, 'Plain is not what it was');
+      $('#prefsDlg').close();
+      // every plastic there is (the kit's too): its words, and white on its fill
+      for (const n of Object.keys(SK_PLASTIC)) { const e = document.body.appendChild(Object.assign(document.createElement('i'), {})); e.dataset.plastic = n; const s = getComputedStyle(e), v = k => rgb(s.getPropertyValue(k).trim()), k = Math.min(ratio(v('--pl-ink'), v('--pl')), ratio(v('--pl-ink'), v('--pl-low')), ratio([255, 255, 255], v('--pl-fill'))); e.remove(); need(k >= 4.5, n + ' has words of ' + k.toFixed(2) + ':1'); }
+      // the other windows: nothing in them moves either
+      const L = currentLayer(); stkMake(L).push(stkNew('dropShadow', L)); stkChanged(); renderProps(); await wait(60);
+      const shows = [['Layer Style', () => openFx({ kind: 'layer' }), () => closeFx(false), '.fxdlg'], ['Add modifier', () => click($('.stk-add')), () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), '.stk-lib'], ['a menu', () => openMenu('file'), () => closePop(), '#pop'], ['the brush picker', () => brushHudOpen(true), () => brushHudClose(), '#brushHud'], ['the search', () => cmdOpen(), () => cmdClose(), '#cmdPal']];
+      for (const [name, show, shut, sel] of shows) {
+        show(); await wait(150); const at = () => [...document.querySelectorAll(sel + ', ' + sel + ' *')].filter(e => e.offsetWidth && !/^(SVG|PATH|OPTION)$/i.test(e.tagName)).map(e => { const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round).join(); }), plain = at(); need(plain.length > 5, name + ' did not open');
+        for (const skin of ['drive', 'deck']) { skSet('panels', skin); await wait(20); const now = at(), k = now.findIndex((b, j) => b !== plain[j]); need(now.length === plain.length && k < 0, `${skin}: something in ${name} moved, ${plain[k]} → ${now[k]}`); }
+        skSet('panels', 'plain'); shut(); await wait(40);
+      }
+      openPrefs('skins');
       // the picture of a row is its switch
       click($('.sk-pic[data-for="pfDrive"]')); need(SK.drive && $('#pfDrive').getAttribute('aria-checked') === 'true', 'the picture does not switch Drive on'); click($('#pfDrive'));
       need($('#pfT_peel').disabled, 'a touch can be set while all of them are off'); click($('#pfPlay')); need(SK.play && !$('#pfT_peel').disabled && skOn('peel'), 'Playful touches does not turn them on'); click($('#pfT_peel')); need(!skOn('peel') && skOn('slot'), 'one touch is not off by itself');

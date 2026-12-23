@@ -528,7 +528,7 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Enter` | app-gradtool.js:248 | `else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (e.target.matches('input')) { e.tar…` |
 | `Delete` `Backspace` | app-gradtool.js:249 | `else if ((e.key === 'Delete' \|\| e.key === 'Backspace') && !e.target.matches('input')) { e.preventDefault(); e…` |
 | `panels` `plastic` | app-skins.js:36 | `if (k === 'panels' \|\| k === 'plastic') dispatchEvent(new Event('skinchange'));` |
-| `sound` | app-skins.js:272 | `if (k === 'sound' && SK.sound) skSound('try');` |
+| `sound` | app-skins.js:273 | `if (k === 'sound' && SK.sound) skSound('try');` |
 | `function` | app-drive.js:211 | `window[n] = function (...a) { if (!EXP) DV.kind = typeof k === 'function' ? k(...a) : k; return f0.apply(this…` |
 | `Escape` | app-deck.js:139 | `if (e.key === 'Escape') { e.preventDefault(); return deckHide(); }` |
 | `Tab` | app-deck.js:140 | `if (e.key === 'Tab') { const all = [...DECK.el.querySelectorAll('button')], i = all.indexOf(document.activeEl…` |
