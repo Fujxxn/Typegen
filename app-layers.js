@@ -101,7 +101,7 @@ function renderLayers() {
     if (!hid) {
     // (set only when it says something else: each row touched is laid out again, thousands of them for one that changed.
     // LY_LATER: what lyClipMarks, msRows and the artboard below put on or take off themselves)
-    const cls = 'ly-row' + (l === cur ? ' on' : '') + (l.visible ? '' : ' off') + (l.kind === 'ink' && l.id === font.design.active && l !== cur ? ' ink-active' : ''), gd = l.group ? groupDepth(l) : 0;
+    const cls = 'ly-row' + (l === cur ? ' on' : '') + (l.visible ? '' : ' off') + (l.kind === 'ink' && !l.adjust && l.id === font.design.active && l !== cur ? ' ink-active' : ''), gd = l.group ? groupDepth(l) : 0;
     if (row.className.replace(LY_LATER, '') !== cls) row.className = cls;
     if (row._on !== (l === cur)) { row._on = l === cur; row.querySelector('.ly-name')?.setAttribute('aria-pressed', l === cur ? 'true' : 'false'); }
     if (row._gd !== gd) row.style.setProperty('--gd', row._gd = gd);
@@ -364,7 +364,7 @@ function syncLayerSelection() {
     const l = layerById(r.dataset.id);
     r.classList.toggle('on', l === cur);
     r.querySelector('.ly-name')?.setAttribute('aria-pressed', l === cur ? 'true' : 'false');
-    r.classList.toggle('ink-active', l.kind === 'ink' && l.id === font.design.active && l !== cur);
+    r.classList.toggle('ink-active', l.kind === 'ink' && !l.adjust && l.id === font.design.active && l !== cur);
   }
   if (layout.props.open) renderProps();
   renderColours(); syncTextBar();

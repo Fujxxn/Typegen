@@ -444,7 +444,7 @@ function smartMenuItems(l = currentLayer()) {
   layerMenuItems = function () {
     const out = items0.apply(this, arguments), i = out.findIndex(it => it && /^Group layers/.test(it.label || ''));
     if (!out.length) return out;
-    out.splice(i < 0 ? out.length : i, 0, { label: 'Smart object', more: true, run: () => { const x = cmdAt[0], y = cmdAt[1]; setTimeout(() => openPop(smartMenuItems(), x, y, false, 'layerSub'), 0); } }, 'sep');
+    out.splice(i < 0 ? out.length : i, 0, { label: 'Smart object', more: true, run: Object.assign(() => { const x = cmdAt[0], y = cmdAt[1]; setTimeout(() => openPop(smartMenuItems(), x, y, false, 'layerSub'), 0); }, { items: smartMenuItems() }) }, 'sep');      // (items: it opens under the pointer, as the rows round it; this and Rasterize alone waited for a click)
     return out;
   };
 }
