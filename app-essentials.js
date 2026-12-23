@@ -467,10 +467,11 @@ function essScaleDesign() {
   toast(`Design scaled to ${essPct(pct / 100)}%`);
 }
 // k times the size, about the origin: places, sizes, stroke widths, text sizes and spacing in units, warps, layout grids
+// (kept to six figures however small it gets: to a thousandth of a unit, a design scaled to 1 % and back lost its thin lines)
 function scaleDesign(k) {
-  const d = font.design, r3 = v => Math.round(v * k * 1000) / 1000, at = (x, y) => [x * k, y * k];
+  const d = font.design, r3 = v => +(v * k).toPrecision(6), at = (x, y) => [x * k, y * k];
   for (const b of d.boards || []) {
-    Object.assign(b, { x: r3(b.x), y: r3(b.y), w: r3(b.w), h: r3(b.h) });
+    Object.assign(b, { x: r3(b.x), y: r3(b.y), w: clamp(r3(b.w), 1 / Z100, 4000), h: clamp(r3(b.h), 1 / Z100, 4000) });
     const L = b.layout;
     if (L) { L.colGut = r3(L.colGut); L.rowGut = r3(L.rowGut); L.m = L.m.map(r3); if (L.base) { L.base = r3(L.base); L.baseOff = r3(L.baseOff || 0); } }
   }

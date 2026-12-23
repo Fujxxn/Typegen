@@ -87,13 +87,13 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `svgimport.js` | 276 | [svgimport.md](svgimport.md) | TGSvgIn: an SVG file read as vector shapes, so a dropped logo comes in as editable, sharp vector layers (app-import.js). What it reads: pat… |
 | `smart.js` | 67 | [smart.md](smart.md) | TGSmart: smart objects without a page: where one is placed, how it bends, how new contents fit. clean(s) a smart object's reference from a … |
 | `app-kinds.js` | 144 | [app-kinds.md](app-kinds.md) | Typegen app: the registries of layer kinds and layer looks (design mode), as app-modes.js is for modes. KINDS. Each kind of layer (ink, tex… |
-| `app.js` | 1335 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
+| `app.js` | 1339 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 396 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-cursors.js` | 149 | [app-cursors.md](app-cursors.md) | Typegen app: the pointer's look over the canvas, one per tool. `cur(name)` names a cursor of CURSORS, `toolCursor` is the tool's own, `canv… |
 | `app-pointer.js` | 811 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
 | `app-finish.js` | 949 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-export.js` | 218 | [app-export.md](app-export.md) | Typegen app: a file being written (PNG, JPEG, WebP, SVG, PDF, Copy picture / Copy as SVG, Print). A file's materials are shaded at its own … |
-| `app-glyph.js` | 321 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
+| `app-glyph.js` | 323 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
 | `app-ui.js` | 1405 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
 | `app-dock.js` | 714 | [app-dock.md](app-dock.md) | Typegen app: windows (the panels): float anywhere, dock in a column on the left or right edge, stack several in a column and group them as … |
 | `app-scrub.js` | 208 | [app-scrub.md](app-scrub.md) | Typegen app: scrubbable values. Drag a setting's name (or icon) or its value left / right to change it, in every panel: Shift moves 10x fas… |
@@ -139,7 +139,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-layermods-blender.js` | 721 | [app-layermods-blender.md](app-layermods-blender.md) | Typegen app: more of Blender's modifiers in a layer's Effects stack (Add modifier › Generate and Deform), beside Array, Mirror and Solidify… |
 | `app-asciimarks.js` | 364 | [app-asciimarks.md](app-asciimarks.md) | Typegen app: the ASCII modifier's poster tools (Add modifier › Surface › ASCII; the modifier itself is in app-layermods.js). Adds to its ca… |
 | `app-stack-thumbs.js` | 247 | [app-stack-thumbs.md](app-stack-thumbs.md) | Typegen app: Add modifier's moving previews (app-stack.js's wide menu). Hovering a tile shows a small card at the pointer, following it (a … |
-| `app-essentials.js` | 555 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
+| `app-essentials.js` | 556 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
 | `app-pick.js` | 232 | [app-pick.md](app-pick.md) | Typegen app: picking layers by their pixels with the Move tool in design mode. Shares one scope with the other app files (classic scripts, … |
 | `app-frame3d.js` | 691 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
 | `app-frame3d-edit.js` | 705 | [app-frame3d-edit.md](app-frame3d-edit.md) | Typegen app: working inside a 3D frame (app-frame3d.js holds the layer and its drawing). Move / Rotate / Scale with Blender's behaviour: Sh… |
@@ -175,7 +175,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-console-gl.js` | 378 | [app-console-gl.md](app-console-gl.md) | Typegen app: the pictures of the Modifier console (app-console.js), drawn in WebGL2: a modifier's card, after references/misc/modifier-card… |
 | `app-console.js` | 580 | [app-console.md](app-console.md) | Typegen app: the Modifier console (design mode; Window › Modifier console, Ctrl Alt M, the button beside Add modifier). The current layer's… |
 | `app-multisel.js` | 320 | [app-multisel.md](app-multisel.md) | Typegen app: several layers selected at once, in design mode. In the Layers window: Ctrl + click a row adds it or takes it away, Shift + cl… |
-| `app-groups.js` | 1048 | [app-groups.md](app-groups.md) | Typegen app: layer groups and the layer commands that work on whole layers, in design mode (Photoshop's Layer menu). Groups (layerSection):… |
+| `app-groups.js` | 1052 | [app-groups.md](app-groups.md) | Typegen app: layer groups and the layer commands that work on whole layers, in design mode (Photoshop's Layer menu). Groups (layerSection):… |
 | `app-strokegroups.js` | 421 | [app-strokegroups.md](app-strokegroups.md) | Typegen app: groups of strokes, the box that selects strokes, and their order in the stack, as Illustrator's, in design mode with the Move … |
 | `app-raster.js` | 197 | [app-raster.md](app-raster.md) | Typegen app: Rasterize, as Photoshop's Layer › Rasterize, for everything in design mode (and a glyph, the lettering word or the 3D scene in… |
 | `app-bucket.js` | 284 | [app-bucket.md](app-bucket.md) | Typegen app: the Paint bucket (G, design mode), as Photoshop's. What a press fills: - a picture's pixels: every pixel like the one pressed,… |
@@ -194,7 +194,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-modeldl.js` | 70 | [app-modeldl.md](app-modeldl.md) | Typegen: the model card. What is happening to a picture model (vision.js, TGVision.jobs) is shown at the foot of the canvas, in every mode:… |
 | `app-skins.js` | 293 | [app-skins.md](app-skins.md) | Typegen app: skins and playful touches: the settings they share, the lettering drawn for them, their sounds, and Edit › Preferences › Skins… |
 | `app-drive.js` | 272 | [app-drive.md](app-drive.md) | Typegen app: Drive: exporting as a stick of drives. Shares one scope with the other app files (see app.js). - the drive itself, drawn here … |
-| `app-deck.js` | 196 | [app-deck.md](app-deck.md) | Typegen app: the Command deck (F4, Window › Command deck, the mark at the left of the menu bar): the app's places on a tilted board of tile… |
+| `app-deck.js` | 199 | [app-deck.md](app-deck.md) | Typegen app: the Command deck (F4, Window › Command deck, the mark at the left of the menu bar): the app's places on a tilted board of tile… |
 | `app-cartridges.js` | 111 | [app-cartridges.md](app-cartridges.md) | Typegen app: File › Restore snapshot as a rack of cartridges: each snapshot in the plastic of the mode it was taken in, with its own pictur… |
 | `app-touches.js` | 110 | [app-touches.md](app-touches.md) | Typegen app: playful touches: small things that answer an ordinary action, each over in less than 400 ms of movement, none of them in the w… |
 | `app-fun.js` | 96 | [app-fun.md](app-fun.md) | Typegen app: windows with a character of their own: Colours as paint chips and stickers here, and the switches of all of them. Shares one s… |
@@ -626,12 +626,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 49–679  state  _(631 lines)_
   - 357–679  the looks a layer may carry (app-kinds.js), checked on load in this order  _(323 lines)_
-- 680–873  history & persistence  _(194 lines)_
-- 874–1237  geometry: glyph -> contours  _(364 lines)_
-  - 991–1197  vector outlines: paths of nodes with bezier handles  _(207 lines)_
-  - 1198–1237  sizes without limits: a brush size is any positive number, kept to three figures  _(40 lines)_
-- 1238–1335  change notifications  _(98 lines)_
-  - 1240–1335  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(96 lines)_
+- 680–877  history & persistence  _(198 lines)_
+- 878–1241  geometry: glyph -> contours  _(364 lines)_
+  - 995–1201  vector outlines: paths of nodes with bezier handles  _(207 lines)_
+  - 1202–1241  sizes without limits: a brush size is any positive number, kept to three figures  _(40 lines)_
+- 1242–1339  change notifications  _(98 lines)_
+  - 1244–1339  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(96 lines)_
 
 ### app-canvas.js
 
@@ -683,9 +683,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-glyph.js
 
-- 6–147  glyph actions  _(142 lines)_
-- 148–206  preview strip  _(59 lines)_
-- 207–321  export  _(115 lines)_
+- 6–149  glyph actions  _(144 lines)_
+- 150–208  preview strip  _(59 lines)_
+- 209–323  export  _(115 lines)_
 
 ### app-ui.js
 
@@ -1104,9 +1104,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 338–386  16-18 font mode glyph tools  _(49 lines)_
   - 387–419  19 glyph sheet  _(33 lines)_
   - 420–444  20 project statistics  _(25 lines)_
-  - 445–502  Scale design: every layer, artboard and guide made bigger or smaller together  _(58 lines)_
-  - 503–538  the menus: app-ui.js menuItems() splices these in  _(36 lines)_
-  - 539–555  keys (capture: before app-ui.js reads Ctrl S as a plain save)  _(17 lines)_
+  - 445–503  Scale design: every layer, artboard and guide made bigger or smaller together  _(59 lines)_
+  - 504–539  the menus: app-ui.js menuItems() splices these in  _(36 lines)_
+  - 540–556  keys (capture: before app-ui.js reads Ctrl S as a plain save)  _(17 lines)_
 
 ### app-pick.js
 
@@ -1336,21 +1336,21 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-groups.js
 
-- 15–109  groups as data  _(95 lines)_
-  - 53–109  the layers as a tree: [layer | { g, items }], bottom first, runs of a group's layers together  _(57 lines)_
-- 110–170  the current group  _(61 lines)_
-- 171–275  group, ungroup, show, duplicate  _(105 lines)_
-  - 242–275  several layers copied and pasted, with their groups  _(34 lines)_
-- 276–335  drawing the tree  _(60 lines)_
-- 336–507  the Layers window: group rows, indents, drops  _(172 lines)_
-  - 484–491  the head of the Layers window: mask, adjustment, group  _(8 lines)_
-  - 492–507  blend, opacity, clipping at the top of Layers: for all that is selected, or the group  _(16 lines)_
-- 508–656  merge, stamp, rasterize  _(149 lines)_
-- 657–680  arrange  _(24 lines)_
-- 681–798  move, align, distribute  _(118 lines)_
-  - 758–798  a click on a grouped layer takes its group (Illustrator's Selection tool)  _(41 lines)_
-- 799–958  Free Transform of several layers (Ctrl T)  _(160 lines)_
-- 959–1048  the Layer menu, and its keys  _(90 lines)_
+- 15–112  groups as data  _(98 lines)_
+  - 56–112  the layers as a tree: [layer | { g, items }], bottom first, runs of a group's layers together  _(57 lines)_
+- 113–173  the current group  _(61 lines)_
+- 174–278  group, ungroup, show, duplicate  _(105 lines)_
+  - 245–278  several layers copied and pasted, with their groups  _(34 lines)_
+- 279–338  drawing the tree  _(60 lines)_
+- 339–510  the Layers window: group rows, indents, drops  _(172 lines)_
+  - 487–494  the head of the Layers window: mask, adjustment, group  _(8 lines)_
+  - 495–510  blend, opacity, clipping at the top of Layers: for all that is selected, or the group  _(16 lines)_
+- 511–659  merge, stamp, rasterize  _(149 lines)_
+- 660–683  arrange  _(24 lines)_
+- 684–801  move, align, distribute  _(118 lines)_
+  - 761–801  a click on a grouped layer takes its group (Illustrator's Selection tool)  _(41 lines)_
+- 802–961  Free Transform of several layers (Ctrl T)  _(160 lines)_
+- 962–1052  the Layer menu, and its keys  _(91 lines)_
 
 ### app-strokegroups.js
 
@@ -1511,7 +1511,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 10–74  the places  _(65 lines)_
   - 47–74  pictures of the work on the tiles  _(28 lines)_
 - 75–122  the board, drawn  _(48 lines)_
-- 123–196  opening, moving, leaving  _(74 lines)_
+- 123–199  opening, moving, leaving  _(77 lines)_
 
 ### app-cartridges.js
 

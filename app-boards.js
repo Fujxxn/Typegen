@@ -676,7 +676,7 @@ function boardHold(b, was) {
     if (on(was, x, y) && !on(b, x, y)) l.pin = true;
   }
 }
-function setBoard(b, props) { checkpoint(); const was = { ...b }; Object.assign(b, props); if ('w' in props || 'h' in props) boardHold(b, was); if (props.clip === true) delete b.clip; if ('color' in props && !props.color) delete b.color; if ('print' in props && !props.print) delete b.print; adoptLayers(); syncBoardBar(); draw(); layersSoon(); scheduleSave(); }
+function setBoard(b, props) { checkpoint(); const was = { ...b }; Object.assign(b, props); if ('w' in props || 'h' in props) boardHold(b, was); if (props.clip === true) delete b.clip; if ('color' in props && !props.color) delete b.color; if ('print' in props && !props.print) delete b.print; adoptLayers(); stepIdle(); syncBoardBar(); draw(); layersSoon(); scheduleSave(); }
 
 /* ----- export: one board at its own pixel size, white, with its own visible layers ----- */
 // the board PNG / SVG exports take when the design has any: the selected one, else the one worked on or looked at (layoutBoard, app-guides.js)

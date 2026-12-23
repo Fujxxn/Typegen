@@ -28,8 +28,8 @@ body.sk-drive { --fn-tape: var(--pl); --fn-tape-ink: var(--pl-ink); }
 .fun-chips .fn-chips.small .col-sw.on::after { right: 3px; top: 3px; width: 5px; height: 5px; }
 .fun-chips .fn-chips.small .col-add { background: none; font-size: 14px; }
 /* the rack in the skin's own material */
-.sk-drive.fun-chips .fn-chips { border-bottom: 3px solid var(--pl); }
-.sk-deck.fun-chips .fn-chips { border-bottom: 3px solid #ffb20f; border-radius: 0; }
+.sk-drive.fun-chips .fn-chips { box-shadow: inset 0 1px 0 #000, inset 0 -3px 0 var(--pl); }      /* (inside it: a border pushed the row of stickers down) */
+.sk-deck.fun-chips .fn-chips { box-shadow: inset 0 1px 0 #000, inset 0 -3px 0 #ffb20f; border-radius: 0; }
 .sk-deck.fun-chips .fn-chips .col-sw { border-radius: 0; }
 /* used lately: round stickers on their waxed strip */
 .fun-chips .fn-stickers { display: flex; flex-wrap: wrap; gap: 0; margin-top: 8px; padding: 6px 5px 6px 6px; border: 0; border-radius: 4px; background: repeating-linear-gradient(115deg, rgba(40, 40, 60, 0.05) 0 1px, transparent 1px 7px), linear-gradient(#f0ede2, #dcd8ca); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55), 0 2px 5px rgba(0, 0, 0, 0.45); }
