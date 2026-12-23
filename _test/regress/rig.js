@@ -4405,6 +4405,14 @@
       { const q = mediaSpots(dot)[2], at = [cr.left + q[0] + 3, cr.top + q[1] + 3], w0 = size(dot); pe('pointerdown', at); pe('pointermove', [at[0] + 1, at[1] + 1]); await wait(40); const w1 = size(dot); pe('pointerup', [at[0] + 1, at[1] + 1]); need(Math.abs(w1[0] - w0[0]) <= 1, 'the corner hops to the pointer: ' + w0 + ' -> ' + w1); }
       dot.rot = 45; dot.w = dot.h = 4; T.refresh();
       { const q = mediaSpots(dot)[4]; need(designCursor(gpos({ clientX: cr.left + q[0], clientY: cr.top + q[1] })) === 'nesw-resize', 'the top side of a box turned 45 degrees is pulled up and right'); }
+      // a message: over the middle of the canvas, up long enough to be read, out of the way of the pointer
+      { toast('x'.repeat(100), 100); const t = $('#toast'), b = t.getBoundingClientRect(), s = insets(), mid = cr.left + (s.l + cr.width - s.r) / 2; need(Math.abs((b.left + b.right) / 2 - mid) < 8, 'the message is not over the middle of the canvas');
+        const go = (x, y) => dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y })); go(b.left + 9, b.top + 9); need(t.classList.contains('away'), 'the message stays under the pointer'); go(b.left, b.bottom + 90); need(!t.classList.contains('away'), 'the message does not come back'); await wait(400); need(!t.hidden, 'a long message went before it could be read'); }
+      // files held over the window: where they land, and nothing left behind by a drop something else took
+      { const dt = new DataTransfer(); dt.items.add(new File(['x'], 'a.png', { type: 'image/png' })); const at = P(50, 50), ev = (type, [x, y], el = cv) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, dataTransfer: dt }));
+        ev('dragenter', at); ev('dragover', at); need(!dropMark.hidden && dropMark.classList.contains('here') && /Drop to place/.test(dropMark.textContent), 'no mark where the file lands: ' + dropMark.textContent);
+        ev('dragover', [innerWidth - 40, 300], document.body); need(!dropMark.classList.contains('here') && /middle/.test(dropMark.textContent), 'over a window: ' + dropMark.textContent);
+        const eat = e => { e.preventDefault(); e.stopPropagation(); }; cv.addEventListener('drop', eat); ev('drop', at); cv.removeEventListener('drop', eat); need(dropMark.hidden && !document.body.classList.contains('dropping'), 'the drop mark stays after the drop'); }
       res.ok = true;
       done();
     } else if (scene === 'tflabel') {
@@ -7611,7 +7619,7 @@
       // an HDRI dropped on the frame: kept, saved with the project
       const bytes = n => new Promise((ok, no) => { const x = new XMLHttpRequest(); x.open('GET', '_test/regress/fixtures/hdr/' + n); x.responseType = 'arraybuffer'; x.onload = () => ok(new Uint8Array(x.response)); x.onerror = no; x.send(); });
       const exr = await bytes('zip.exr');
-      need(r3DropHdri([new File([exr], 'zip.exr')], { x: 20, y: 20 }), 'the drop was not taken');
+      need(r3DropHdri([new File([exr], 'zip.exr')], [20, 20]), 'the drop was not taken');
       for (let i = 0; i < 40 && !l().scene.world.hdri; i++) await wait(25);
       const hd = l().scene.world.hdri;
       need(hd && hd.id && hd.name === 'zip.exr', 'no HDRI set: ' + JSON.stringify(hd));

@@ -648,8 +648,14 @@ dialog.ask p { margin: 0 0 6px; font-size: var(--fs-main); line-height: 1.45; }
 .ly-btns { display: flex; align-items: center; gap: 2px; }
 .ly-btns .spacer { flex: 1; }
 .ly-btns button:disabled { opacity: 0.35; }
-body.dropping::after { content: 'Drop to place on the canvas'; position: fixed; inset: 8px; z-index: 100; pointer-events: none; display: grid; place-items: center;
-  border: 2px dashed var(--accent); border-radius: 14px; background: rgba(13, 153, 255, 0.08); color: var(--accent); font-size: var(--fs-xl); font-weight: 600; }
+/* (files held over the window: the canvas edged in blue, a mark where they will land and what letting go does) */
+body.dropping::after { content: ''; position: fixed; top: var(--top-h); bottom: 24px; left: calc(var(--dock-l, 12px) - 12px); right: calc(var(--dock-r, 12px) - 12px); z-index: 100; pointer-events: none;
+  border: 2px solid var(--accent); background: rgba(13, 153, 255, 0.06); }
+#dropMark { position: fixed; left: 0; top: 0; z-index: 101; pointer-events: none; }
+#dropMark i { display: none; position: absolute; left: -46px; top: -31px; width: 92px; height: 62px; border: 1.5px dashed var(--accent); border-radius: 3px; background: rgba(13, 153, 255, 0.12); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.6); }
+#dropMark b { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); padding: 5px 11px; border-radius: 13px; background: var(--accent-fill); color: #fff; font-size: var(--fs-main); font-weight: 600; white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); }
+#dropMark.here i { display: block; }
+#dropMark.here b { top: 40px; transform: translate(-50%, 0); }
 #lyProps { flex: 1 1 auto; min-height: 0; overflow-y: auto; border-top: 1px solid var(--border); padding: 4px 8px 8px; }
 .ly-phead { font-size: var(--fs-body); color: var(--muted); padding: 4px 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #lyProps .row { min-height: 26px; }
