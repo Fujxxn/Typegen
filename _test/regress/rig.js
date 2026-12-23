@@ -10489,6 +10489,59 @@
       essHistoryMenu(50, 50); checkpoint(); need(!TAPE.el, 'a new step leaves an old tape open');
       need(!$('.tp-combo'), 'the count of undos shows beside it'); skSet('play', false);
       res.funTape = 'ok';
+    } else if (scene === 'fun-3d') {
+      // Instruments for 3D (app-fun-3d.js): they say what the camera and the material are, take no pointer, and go when off
+      const need = (ok, msg) => { if (!ok) throw new Error('fun-3d: ' + msg); }, say = k => $(`#fnDash [data-g="${k}"]`).textContent;
+      T.setMode('3d'); await until(() => F3D && F3D.cam, 5000, 'the view did not open'); draw(); need(!$('#fnDash'), 'on under ?regress without being asked for');
+      skSet('play', true); await wait(60); need($('#fnDash') && getComputedStyle($('#fnDash')).pointerEvents === 'none', 'no instruments, or they take the pointer');
+      const M = TGCam3D.math, look = (dir, up) => { F3D.cam.rot = M.qLookAlong(dir, up); TGCam3D.update(F3D.cam); dashShow(); return say('head') + ' ' + say('pitch'); };
+      need(look([0, 1, 0], [0, 0, 1]) === '000° 0°' && look([1, 0, 0], [0, 0, 1]) === '090° 0°' && look([0, 0, -1], [0, 1, 0]) === '000° −90°', 'it does not say where the camera looks: ' + look([1, 0, 0], [0, 0, 1]));
+      const o = font.scene3d.objects[0]; F3D.active = o.id; dashShow(); need(say('name') === o.name && say('size') === '2.00 × 2.00 × 2.00', 'the object in hand: ' + say('size'));
+      skSet('dash', false); need(!$('#fnDash'), 'its switch leaves it on'); skSet('dash', true);
+      T.setMode('design'); const l = T.newTextLayer('GEM', 0, 0); T.insertLayer(l); T.selectLayer(l.id); csAddBoth(l); csRen(l).v.metal = 0.4; csOpen('look');
+      const fig = () => $$('#fnGauge .dg').map(e => e.textContent).join(' ');
+      need(/^40%Metallic/.test(fig()), 'the gauges: ' + fig()); for (const [t, w] of [['lights', /Lights?/], ['shape', /Depth/], ['picture', /Exposure/]]) { csGo(t); need(w.test(fig()), t + ': ' + fig()); }
+      skSet('play', false); csRefresh(); need(!$('#fnGauge'), 'not the plain panel again'); csClose();
+      res.fun3d = 'ok';
+    } else if (scene === 'fun-packs') {
+      // Packs and sticker sheets (app-fun-packs.js): the Wildstyle slaps pick what the settings pick; Seed library and Tatreez only look different
+      const need = (ok, msg) => { if (!ok) throw new Error('fun-packs: ' + msg); }, slaps = () => $$('.fn-slaps button');
+      T.setMode('design'); newWildLayer('GEM'); const id = currentLayer().id, w = () => layerById(id).wild; renderProps(); need(!slaps().length, 'on under ?regress without being asked for');
+      const rows = $$('#lyProps button, #lyProps input, #lyProps select').length; skSet('play', true); await wait(60);
+      need(slaps().length === 6 && $$('#lyProps button, #lyProps input, #lyProps select').length === rows + 6 && slaps().every(b => b.title), 'the sheet, or a setting is gone');
+      await until(() => $$('.fn-slaps canvas').length === 6, 15000, 'not every slap is drawn');
+      const n = T.hist.length, pal = w().palette, seed = w().seed; click(slaps().find(b => !b.classList.contains('on'))); need(w().palette !== pal && T.hist.length === n + 1, 'a slap does not take its colours');
+      await wait(60); click(slaps()[4]); need(w().seed !== seed && w().text === 'GEM' && T.hist.length === n + 2, 'a slap does not take its variation'); T.undo(); T.undo(); need(w().seed === seed && w().palette === pal, 'undo');
+      need(WILD_KEPT.size <= 2, 'pictures of the sheet are kept among the pieces');
+      SeedLib.open(); await wait(100); const bg = getComputedStyle($('.seedlib-nav .b.on')).backgroundImage; need(/gradient/.test(bg), 'the pack in hand has no foil'); skSet('play', false); need(getComputedStyle($('.seedlib-nav .b.on')).backgroundImage === 'none', 'the plain library is not back'); SeedLib.close();
+      need(!slaps().length, 'not the plain window again');
+      res.funPacks = 'ok';
+    } else if (scene === 'fun-start') {
+      // How to begin, on an empty canvas (app-fun-start.js): each sticker does the first thing, all gone when work starts
+      const need = (ok, msg) => { if (!ok) throw new Error('fun-start: ' + msg); }, st = () => $$('#fnStart button');
+      T.setMode('design'); setTool('move'); draw(); need(designEmpty() && !st().length, 'on under ?regress without being asked for, or the canvas is not empty');
+      skSet('play', true); need(st().length === 4 && st().every(b => b.title && b.offsetWidth) && getComputedStyle($('#fnStart')).pointerEvents === 'none', 'the stickers are not there');
+      const r = st()[0].getBoundingClientRect(), c = cv.getBoundingClientRect(); need(r.left > c.left && r.right < c.right && r.top > c.top, 'they lie off the canvas');
+      for (const [i, t] of [[0, 'brush'], [1, 'text'], [3, 'shapes']]) { click(st()[i]); need(T.tool === t && !st().length, `sticker ${i} takes ${T.tool}`); setTool('move'); need(st().length === 4, 'not back on an empty canvas'); }
+      firstTip(); need(!firstTipOn(), 'the first-run message says it a second time'); $('#toast').hidden = true;
+      T.addInkLayer(); currentLayer().strokes.push({ w: 1, pts: [0, 0, 20, 20] }); draw(); need(!st().length, 'still there over the first stroke');
+      T.setMode('lettering'); need(st().length === 3, 'no words to start from'); click(st()[1]); need(T.piece.text === 'Moon' && !st().length, 'the word: ' + T.piece.text);
+      T.setMode('design'); currentLayer().strokes.length = 0; draw(); need(st().length === 4, 'not back once it is empty'); skSet('play', false); need(!st().length, 'its switch leaves it on');
+      res.funStart = 'ok';
+    } else if (scene === 'fun-text') {
+      // The Text window in Drive plastic (app-fun-text.js): the glass skin's window, every row where it was, readable, and back
+      const need = (ok, msg) => { if (!ok) throw new Error('fun-text: ' + msg); };
+      T.setMode('design'); HOLO.on = true; HOLO.k = 1; HOLO.x = 900; HOLO.y = 100; const l = T.newTextLayer('Pocket', 0, 0); T.insertLayer(l); T.selectLayer(l.id); holoSync(true); await wait(120);
+      const parts = () => [...holo.querySelectorAll('.hx-f, .hx-flag, .hx-name, .hx-bg')].filter(e => e.offsetWidth), boxes = () => parts().map(e => { const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(v => Math.round(v)).join(); }).join(' '), look = () => parts().map(e => getComputedStyle(e).backgroundImage + getComputedStyle(e).color).join();
+      const was = boxes(), plain = look(); need(parts().length > 12 && !holo.classList.contains('drive'), 'the window, or on under ?regress without being asked for');
+      openPrefs('skins'); click($('#pfHoloDrive')); need(holo.classList.contains('drive') && holoSkin === 'glass' && $('#pfHoloDrive').getAttribute('aria-checked') === 'true' && !$('.sk-plastics').hidden, 'its switch does not put it on');
+      need(boxes() === was && look() !== plain, 'a row moved, or nothing changed');
+      const lum = c => { const q = c.map(v => (v /= 255) <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)); return 0.2126 * q[0] + 0.7152 * q[1] + 0.0722 * q[2]; }, rgb = s => { const c = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d'); c.fillStyle = s; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+      const ratio = (a, b) => { const x = lum(rgb(a)), y = lum(rgb(b)); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      for (const p of Object.keys(SK_PLASTICS)) { skSet('plastic', p); const v = n => getComputedStyle(holo).getPropertyValue(n).trim(); need(holo.dataset.plastic === p && ratio(v('--pl-ink'), v('--pl')) >= 4.5 && ratio(v('--pl-mark'), '#221f27') >= 4.5, p + ': its words are too faint ' + ratio(v('--pl-mark'), '#221f27').toFixed(2)); }
+      skSet('plastic', 'red'); setSkin('cyber', false); need(!holo.classList.contains('drive'), 'the hologram wears it too'); setSkin('glass', false); setHoloDrive(false); need(look() === plain, 'glass is not what it was');
+      holoDrive = null; skSet('panels', 'drive'); need(holo.classList.contains('drive'), 'it does not follow the windows'); skSet('panels', 'plain'); need(look() === plain, 'nor back'); $('#prefsDlg').close();
+      res.funText = 'ok';
     } else if (scene === 'switchskin') {
       // the Arcade skin of the Switcher and the Variant Switcher (app-switchskin.js): the same card, keys, wheel and clicks
       const need = (ok, msg) => { if (!ok) throw new Error('switchskin: ' + msg); };
