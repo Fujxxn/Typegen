@@ -505,6 +505,9 @@ const propEnd = () => {
   if (propGesture && propStep && propStep === histN && hist.length && hist[hist.length - 1] === serialize()) { stepBack(); }      // (dragged away and back, or against its end: nothing to undo)
   propGesture = false; propStep = 0; scheduleSave(); layersSoon();
 };
+// (a number typed as it already was, or typed and typed back: the browser reports no change, so the step was never closed, and
+// the next setting changed got none of its own)
+addEventListener('blur', e => { if (propGesture && e.target && e.target.type === 'number') propEnd(); }, true);
 const propDone = () => { draw(); scheduleSave(); renderLayers(); };
 function mk(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
 const pRow = (icon, title, ...controls) => mk('div', { className: 'ly-prow' }, pIcon(icon, title), ...controls);

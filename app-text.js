@@ -1827,7 +1827,7 @@ function syncTextBar() {
   for (const [v, n] of textStyleOpts(t)) wt.append(mk2('option', { value: v, textContent: n }));
   wt.value = textStyleValue(t); wt.onchange = () => setText(textStyleProps(textTarget() ? textPart(textTarget()) : TEXT_DEF, wt.value));
   const size = mk2('input', { type: 'number', min: 4, max: 2000, step: 1, value: Math.round(t.size * Z100), title: 'Size (px)', disabled: !!(l && textDyn(l)) });
-  size.onchange = () => { const v = +size.value; if (v > 0) setText({ size: v / Z100 }); };
+  size.onchange = () => { const v = +size.value; if (v > 0) setText({ size: v / Z100 }); else syncTextBar(); };
   const sizeBox = mk2('label', { className: 'tb-num', title: 'Size (px)' }); sizeBox.append(mk2('span', { textContent: 'Size' }), size);
   const it = mk2('button', { className: 'tb-tog' + (t.italic ? ' on' : ''), textContent: 'I', title: 'Italic' }); it.style.fontStyle = 'italic';
   it.onclick = () => setText({ italic: !t.italic, style: undefined });

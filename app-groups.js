@@ -688,8 +688,8 @@ function grpClickTarget(l) {
   if (cur && chain.includes(cur)) return null;      // (it, or a group round it, is what is selected: moved as it is)
   const inAt = grpIn ? chain.findIndex(g => g.id === grpIn) : -1;
   if (grpIn && inAt < 0) grpIn = null;
+  if (sel.includes(l.id) && sel.length === 1) return null;      // (gone in down to it, or picked in Layers: what is outlined is what moves)
   if (inAt < 0) return chain[0];
-  if (sel.includes(l.id) && sel.length === 1) return null;      // (gone in down to it)
   return chain[inAt + 1] || null;
 }
 {
