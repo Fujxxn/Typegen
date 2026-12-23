@@ -9794,6 +9794,12 @@
       { put('volume'); T.setTool('move'); const r = cv.getBoundingClientRect(), pe = (t, o) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: r.left + 300, clientY: r.top + 200, pointerId: 5, pointerType: 'mouse', ...o })), kd = k => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
         document.activeElement.blur(); pe('pointermove', {}); const n = T.hist.length; kd('r'); need(T.hist.length === n + 1, 'R does not start a turn'); kd('Enter'); need(T.hist.length === n, 'a turn of nothing is an undo step');
         kd('g'); pe('pointerdown', { button: 2, buttons: 2 }); cv.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 300, clientY: r.top + 200, button: 2 })); await wait(30); need($('#pop').hidden && T.hist.length === n, 'a right-click that puts a move back opens the menu'); }
+      // Relight on a photo whose depth cannot be found: asked for once, the reason stays up, the window's buttons stay the same ones
+      { const c = document.createElement('canvas'); c.width = c.height = 40; c.getContext('2d').fillRect(0, 0, 40, 40); await addMediaFiles([new File([await new Promise(r => c.toBlob(r))], 'ph.png', { type: 'image/png' })], [0, 0]); await wait(150);
+        const l = font.design.layers.find(x => x.kind === 'media'), find0 = detectDepth; let asked = 0; detectDepth = (...a) => { asked++; return find0(...a); };
+        try { openFx({ kind: 'layer', layer: l }); fxWin.shown = { kind: 'dpane', key: 'relight' }; fxRender(); await wait(500); const b = [...$('#fxDlg').querySelectorAll('button')].find(x => x.textContent === 'Cancel'); await wait(700);
+          need(asked === 1 && b.isConnected && /failed/.test($('#fxDlg').textContent), 'Relight without a depth model: asked ' + asked + ' times, buttons ' + (b.isConnected ? 'kept' : 'replaced')); } finally { detectDepth = find0; }
+        if (fxWin) closeFx(false); font.design.layers.splice(font.design.layers.indexOf(l), 1); T.selectLayer('W'); }
       if (bad.length) throw new Error('effectfinds: ' + bad.join(' | '));
       res.ok = true;
     } else if (scene === 'soakfinds') {
