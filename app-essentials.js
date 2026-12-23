@@ -523,6 +523,7 @@ function essentialsMenu(name) {
       font_ && { label: 'Clear glyph', kbd: 'Del', disabled: isEmpty(G()), run: () => runAct('clear') },
       font_ && 'sep',
       font_ && { label: 'Go to character…', kbd: 'Ctrl G', run: essGoTo },
+      font_ && { label: 'Next empty glyph', kbd: 'Shift .', run: nextEmptyGlyph },
       font_ && { label: 'Duplicate glyph to…', disabled: isEmpty(G()), run: essDuplicateGlyph },
       font_ && { label: 'Centre glyph in its width', disabled: isEmpty(G()), run: essCentreGlyph },
     ],

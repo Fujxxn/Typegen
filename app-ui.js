@@ -1333,6 +1333,7 @@ document.addEventListener('keydown', e => {
   }
   if (k === '{' || k === '}') return resizeHovered(k === '}' ? 1 : -1);     // Shift + [ ]: the stroke under the pointer
   if (k === ',' || k === '.') return stepGlyph(k === '.' ? 1 : -1);
+  if (inFont() && (k === '>' || (k === '.' && e.shiftKey))) return nextEmptyGlyph();
   if (HOLD_KEYS[k] && !e.shiftKey) {
     if (designing() && tool !== 'brush' && !flowBrush()) return;      // (D, X, Q… with another tool in hand and a brush without these strokes: nothing to hold, so the tool stays)
     if (!e.repeat) { kindKey = { k, t: performance.now(), drew: false }; if (tool !== 'brush') setTool('brush'); }
