@@ -12440,6 +12440,18 @@
         g0.strokes = [{ w: 1, pts: [2, 0, 4, -8] }]; T.refresh(); await wait(40); const plain = sum(); font.style.slant = 14; const leans = sum(); font.style.slant = 0; const back = sum();
         need(leans !== plain && back === plain, 'Slant does not show on the letter, or stays when taken off'); g0.strokes = keep; T.refresh(); T.setMode('design'); await wait(80); }
       res.ok = true;
+    } else if (scene === 'freshjobs') {
+      // everyday jobs with colours, photo edits, smart objects, guides, history, Tatreez, wildstyle, preferences and files that fail
+      const need = (ok, msg) => { if (!ok) throw new Error('freshjobs: ' + msg); };
+      const said = () => ($('#toast').hidden ? '' : $('#toast').textContent);
+      T.setMode('design'); await wait(100);
+      // a colour picked for a gradient goes to its stop in hand, for a shape with a stroke to that stroke; the eyedropper on I
+      { newShapeLayer({ x: 1, y: 1, w: 4, h: 4 }); const l = currentLayer(); l.paint = TGPaint.make('linear', '#112233', '#ffffff'); l.stroke = strokeClean({ ...STROKE_DEF, color: '#ff0000' }); gradStop = 0;
+        colourTarget = 'fill'; need(colourNow().hex === '#112233' && colourNow().note, 'Colours does not show the stop in hand'); applyColour('#00aa66'); need(l.paint && l.paint.stops[0][1] === '#00aa66' && l.paint.stops[1][1] === '#ffffff', 'a colour picked took the gradient away: ' + JSON.stringify(l.paint));
+        colourTarget = 'outline'; need(colourNow().hex === '#ff0000', 'Outline is not the shape’s stroke'); applyColour('#0000ff'); need(l.stroke.color === '#0000ff' && !layerFx(l).layer.length, 'Outline put a second line round a shape with a stroke');
+        colourTarget = 'fill'; const E = window.EyeDropper; window.EyeDropper = class { open() { return Promise.resolve({ sRGBHex: '#abcdef' }); } }; document.dispatchEvent(new KeyboardEvent('keydown', { key: 'i', code: 'KeyI', bubbles: true })); await wait(30); window.EyeDropper = E; need(l.paint.stops[0][1] === '#abcdef', 'I is not the eyedropper: ' + l.paint.stops[0][1]); }
+      // (next)
+      res.ok = true;
     } else throw new Error('unknown ui scene ' + scene);
     done();
   }
