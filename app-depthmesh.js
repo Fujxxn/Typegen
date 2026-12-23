@@ -214,11 +214,10 @@ function fxDmeshPane(pane, l, sh) {
   if (!depthReady(l)) {                    // (the model is the depth: worked out first, once; a failure or a cancel waits for the button)
     const e = DEPTH.get(l.media.id), id = l.media.id, tried = fxWin.tried || (fxWin.tried = new Map());
     const go = inRender => { tried.set(id, 'on'); detectDepth(l).finally(() => { tried.set(id, 'done'); if (fxWin && fxWin.shown && fxWin.shown.key === 'dmesh') fxRender(); }); if (!inRender) fxRender(); };
-    const again = () => setTimeout(() => { if (fxWin && fxWin.shown === sh) fxRender(); }, 250);
     if (!(e && e.status === 'busy') && !tried.has(id)) go(true);
     if ((e && e.status === 'busy') || tried.get(id) === 'on') {
-      pane.append(dfNote('Finding what is near and far first… ' + Math.round((e && e.p || 0) * 100) + '%'), dfBtn('Cancel detection', () => depthCancel(l)));
-      again();
+      const first = x => dfFinding(x).replace('far…', 'far first…');
+      pane.append(dfWatch(id, dfNote(first(DEPTH.get(id))), first), dfBtn('Cancel detection', () => depthCancel(l)));      // (dfWatch: app-depthfx.js)
     } else pane.append(dfNote(e && e.error ? 'Depth detection failed: ' + e.error : 'Find what is near and far in the photo' + (e && e.stopped ? ' (cancelled)' : '') + '.'),
       dfBtn(e && e.error ? 'Try again' : 'Find depth', () => go()));
     return;

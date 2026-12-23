@@ -119,7 +119,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-media.js` | 534 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
 | `app-depth.js` | 136 | [app-depth.md](app-depth.md) | Typegen app: depth for pictures. Each still picture file (media id) can get one depth map (TGDepth in depth.js: how near each pixel is, 1 =… |
 | `app-vision.js` | 1156 | [app-vision.md](app-vision.md) | Typegen app: picture vision. What the picture models (vision.js) and their maths (vision-math.js) do for picture layers: - one layer mask p… |
-| `app-depthfx.js` | 322 | [app-depthfx.md](app-depthfx.md) | Typegen app: what the Layer Style window's Depth Map does to layers (spec docs/superpowers/specs/2026-11-23-layer-style-depth-design.md). S… |
+| `app-depthfx.js` | 337 | [app-depthfx.md](app-depthfx.md) | Typegen app: what the Layer Style window's Depth Map does to layers (spec docs/superpowers/specs/2026-11-23-layer-style-depth-design.md). S… |
 | `app-guides.js` | 464 | [app-guides.md](app-guides.md) | Typegen app: guides, snapping and layout grids in design mode. Shares one scope with the other app files (classic scripts, loaded in order … |
 | `app-boards.js` | 858 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
 | `app-svg.js` | 286 | [app-svg.md](app-svg.md) | Typegen app: SVG export, in every mode. Ink is written as vector paths: the same outlines the canvas fills (layerPath / gpath / lpath, thro… |
@@ -150,7 +150,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-frame3d-gizmo.js` | 134 | [app-frame3d-gizmo.md](app-frame3d-gizmo.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Blender's transform gizmos. Move: an arrow per axis, a square per plane, the ce… |
 | `app-frame3d-ui.js` | 226 | [app-frame3d-ui.md](app-frame3d-ui.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Blender's 3D view interface inside the frame, kept to what keys and menus don't… |
 | `app-frame3d-planes.js` | 142 | [app-frame3d-planes.md](app-frame3d-planes.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Images as Planes, as Blender's. Shift A > Image as Plane puts a picture layer o… |
-| `app-depthmesh.js` | 272 | [app-depthmesh.md](app-depthmesh.md) | Typegen app: a picture's depth made into a real 3D model (TGDepthMesh, depthmesh.js). Layer Style › Depth Map › 3D Model on a photo with a … |
+| `app-depthmesh.js` | 271 | [app-depthmesh.md](app-depthmesh.md) | Typegen app: a picture's depth made into a real 3D model (TGDepthMesh, depthmesh.js). Layer Style › Depth Map › 3D Model on a photo with a … |
 | `app-depthmod.js` | 255 | [app-depthmod.md](app-depthmod.md) | Typegen app: 3D Model, a modifier in any layer's Effects stack (Add modifier › Surface), outside 3D frames: the layer made into a real 3D o… |
 | `app-frame3d-match.js` | 496 | [app-frame3d-match.md](app-frame3d-match.md) | Typegen app: Photo Floor (was Photo match; what Blender's fSpy does), a 3D frame plugin. Started from menus: File › New Photo Floor…, the f… |
 | `app-frame3d-props.js` | 201 | [app-frame3d-props.md](app-frame3d-props.md) | Typegen app: a 3D frame's settings in Properties, like every other layer's: foldable sections of value fields (drag the name or the box, do… |
@@ -903,8 +903,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 5–40  plane projection  _(36 lines)_
 - 41–112  behind subject  _(72 lines)_
-- 113–322  the Layer Style window: Depth Map and Picture  _(210 lines)_
-  - 287–322  click steps started from the window  _(36 lines)_
+- 113–337  the Layer Style window: Depth Map and Picture  _(225 lines)_
+  - 302–337  click steps started from the window  _(36 lines)_
 
 ### app-guides.js
 
@@ -1144,10 +1144,10 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-depthmesh.js
 
-- 11–272  the model of a picture  _(262 lines)_
+- 11–271  the model of a picture  _(261 lines)_
   - 85–184  endings: a new 3D frame, files  _(100 lines)_
-  - 185–248  the Layer Style pane  _(64 lines)_
-  - 249–272  inside a 3D frame: Shift A › Depth Model  _(24 lines)_
+  - 185–247  the Layer Style pane  _(63 lines)_
+  - 248–271  inside a 3D frame: Shift A › Depth Model  _(24 lines)_
 
 ### app-depthmod.js
 

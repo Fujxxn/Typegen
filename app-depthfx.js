@@ -191,15 +191,13 @@ function fxDepthPane(pane, l, sh) {
   if (!src) { pane.append(dfNote('Put a photo below this layer to use its depth.')); return; }
   if (!depthReady(src)) {
     const e = DEPTH.get(src.media.id);
-    const again = () => setTimeout(() => { if (fxWin && fxWin.shown === sh) fxRender(); }, 250);
     if (e && e.status === 'busy') {
-      pane.append(dfNote('Finding what is near and far… ' + Math.round((e.p || 0) * 100) + '%'), dfBtn('Cancel detection', () => depthCancel(src)));
-      again();
+      pane.append(dfWatch(src.media.id, dfNote(dfFinding(e)), dfFinding), dfBtn('Cancel detection', () => depthCancel(src)));
     } else {
       const tried = fxWin.tried || (fxWin.tried = new Map()), id = src.media.id;      // (media id -> 'on' while a detection asked for here starts, 'done' after)
       const go = inRender => { tried.set(id, 'on'); detectDepth(src).finally(() => { tried.set(id, 'done'); if (fxWin) fxRender(); }); if (!inRender) fxRender(); };
       if (!tried.has(id) && !sh.idle) go(true);    // (asked for, by the category's name: start at once, once; opened by the Picture button: wait for Find depth)
-      if (tried.get(id) === 'on') { pane.append(dfNote('Finding what is near and far… starting')); again(); return; }
+      if (tried.get(id) === 'on') { pane.append(dfWatch(id, dfNote(dfFinding()), dfFinding)); return; }
       pane.append(dfNote(e && e.error ? 'Depth detection failed: ' + e.error : 'Find what is near and far in the photo' + (e && e.stopped ? ' (cancelled)' : '') + '.'),
         dfBtn(e && e.error ? 'Try again' : 'Find depth', go, 'Find what is near and far (the first time downloads a ' + TGVision.MODELS.depth.sizeMB + ' MB model)'));
     }
@@ -222,13 +220,30 @@ function fxDepthPane(pane, l, sh) {
     pRow('', 'Detect again', dfBtn('Detect again', () => detectAgain(src).then(() => { if (fxWin) fxRender(); }), 'Work the depth out afresh, e.g. after an erase')),
     dfNote(DEPTH.get(src.media.id)?.source === 'iphone' ? 'Depth: from the iPhone Portrait photo' : 'Depth: worked out from the picture'));
 }
+// while a photo's depth is being found only its line changes: the window made again four times a second swapped its buttons
+// under the pointer, and a press on Cancel or OK was lost. Once that is over (or it starts), the pane is made again
+function dfWatch(id, note, text) {
+  const sh = fxWin.shown, was = (DEPTH.get(id) || {}).status;
+  const tick = () => {
+    if (!fxWin || fxWin.shown !== sh || !note.isConnected) return;
+    const e = DEPTH.get(id);
+    if ((e || {}).status !== was) return fxRender();
+    note.textContent = text(e); setTimeout(tick, 250);
+  };
+  setTimeout(tick, 250);
+  return note;
+}
+const dfFinding = e => 'Finding what is near and far… ' + (e && e.status === 'busy' ? Math.round((e.p || 0) * 100) + '%' : 'starting');
 function fxRelightPane(pane, l) {
   pane.append(fxEl('h4', { textContent: 'Relight' }));
   if (!depthReady(l)) {                    // (the light reads the photo's shape from its depth: worked out first, as asked for)
-    const e = DEPTH.get(l.media.id);
-    if (!(e && e.status === 'busy')) detectDepth(l).then(() => { if (fxWin) fxRender(); });
-    pane.append(dfNote('Finding what is near and far first…'));
-    setTimeout(() => { if (fxWin && fxWin.shown && fxWin.shown.key === 'relight') fxRender(); }, 250);
+    const id = l.media.id, tried = fxWin.tried || (fxWin.tried = new Map());      // (asked for once: one that failed was started again without end)
+    const go = () => { tried.set(id, 'on'); detectDepth(l).finally(() => { tried.set(id, 'done'); if (fxWin) fxRender(); }); };
+    if (!tried.has(id) && (DEPTH.get(id) || {}).status !== 'busy') go();
+    const e = DEPTH.get(id), first = x => dfFinding(x).replace('far…', 'far first…');
+    if ((e && e.status === 'busy') || tried.get(id) === 'on') { pane.append(dfWatch(id, dfNote(first(e)), first)); if (e && e.status === 'busy') pane.append(dfBtn('Cancel detection', () => depthCancel(l))); return; }
+    pane.append(dfNote(e && e.error ? 'Depth detection failed: ' + e.error : 'The light needs to know what is near and far in the photo' + (e && e.stopped ? ' (cancelled)' : '') + '.'),
+      dfBtn(e && e.error ? 'Try again' : 'Find depth', () => { go(); fxRender(); }));
     return;
   }
   const r = () => l.relight, make = () => { if (!l.relight) l.relight = { ...RELIGHT_DEF, on: false }; return l.relight; };
