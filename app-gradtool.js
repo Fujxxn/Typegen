@@ -199,7 +199,7 @@ function gtPresetPop(x, y) {
 function gtUse(p) { gtSel = { row: 'c', i: 0 }; gradSet({ name: p.name, c: p.c.map(s => ({ ...s })), a: p.a.map(s => ({ ...s })) }); }
 
 /* ---------------- the Gradient Editor ---------------- */
-let gtDlg = null, gtWas = null, gtSel = { row: 'c', i: 0 };      // gtSel: the stop in hand (row 'c' colour, 'a' opacity)
+let gtFocus = null, gtDlg = null, gtWas = null, gtSel = { row: 'c', i: 0 };      // gtSel: the stop in hand (row 'c' colour, 'a' opacity)
 const gtVal = (L, t, get) => {               // a list's value at t, its midpoints too (paint.js's fromPs)
   if (t <= L[0].at) return get(L[0]);
   for (let i = 1; i < L.length; i++) if (t <= L[i].at) { const d = L[i].at - L[i - 1].at, m = L[i].mid; let f = d > 0 ? (t - L[i - 1].at) / d : 1; f = f < m ? f / m * 0.5 : 0.5 + (f - m) / (1 - m) * 0.5; const A = get(L[i - 1]), B = get(L[i]); return A.map((v, k) => v + (B[k] - v) * f); }
@@ -209,11 +209,12 @@ function gradEditor() {
   if (!gtDlg) gtBuild();
   gtWas = JSON.parse(JSON.stringify({ name: GRAD.name, c: GRAD.c, a: GRAD.a, smooth: GRAD.smooth }));
   gtSel = { row: 'c', i: 0 };
+  const had = document.activeElement;
   if (!gtDlg.open) gtDlg.show();
   gtDlg.classList.add('show');
   if (!gtDlg.style.left) { const r = gradToolBar.getBoundingClientRect(); gtDlg.style.left = Math.max(8, Math.round(r.left)) + 'px'; gtDlg.style.top = Math.round(r.bottom + 8) + 'px'; }
   gtRender();
-  gtDlg.querySelector('.gt-ok').focus();
+  gtFocus.opened(had);
 }
 function gtClose(ok) {
   if (!gtDlg || !gtDlg.classList.contains('show')) return;
@@ -233,6 +234,7 @@ function gtBuild() {
     <div class="gt-stop"></div>
     <div class="gt-foot"><button type="button" class="gt-cancel">Cancel</button><button type="button" class="gt-ok">OK</button></div>`;
   document.body.append(gtDlg);
+  gtFocus = dialogKeys(gtDlg);          // (app-ui.js)
   const q = s => gtDlg.querySelector(s);
   q('.gt-x').onclick = () => gtClose(false);
   q('.gt-cancel').onclick = () => gtClose(false);
@@ -243,7 +245,7 @@ function gtBuild() {
   gtDlg.addEventListener('keydown', e => {
     if (e.target.matches('input[type=text], input[type=number]') && e.key !== 'Escape' && e.key !== 'Enter') { e.stopPropagation(); return; }
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); gtClose(false); }
-    else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (e.target.matches('input')) e.target.blur(); else gtClose(true); }
+    else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (e.target.matches('input')) { e.target.blur(); gtDlg.focus(); } else if (e.target.matches('button')) e.target.click(); else gtClose(true); }      // (a button in focus is what Enter presses: on Cancel it kept the changes)
     else if ((e.key === 'Delete' || e.key === 'Backspace') && !e.target.matches('input')) { e.preventDefault(); e.stopPropagation(); gtDelete(); }
     else e.stopPropagation();
   });

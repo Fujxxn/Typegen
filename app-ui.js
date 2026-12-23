@@ -508,6 +508,22 @@ document.addEventListener('pointerdown', e => {
 // pointer (detail > 0): a control pressed from the keyboard keeps focus, or the next Tab would start from the top (a11y.js)
 document.addEventListener('click', e => { if (!e.detail) return; const b = e.target.closest('button, [tabindex]'); if (b && !b.closest('dialog') && !b.matches('input, select, textarea')) b.blur(); });
 
+// A window with OK and Cancel that is not modal (Layer Style, the Gradient Editor): Tab goes round inside it, as in any dialog
+// (it walked off into the menu bar and the panels behind), and what had focus gets it back when the window closes. Its Enter
+// and Esc are its own. opened(): call it once the window shows
+function dialogKeys(dlg) {
+  let from = null;
+  dlg.tabIndex = -1;                    // (the window itself has the keys at first: Enter is OK, not the button that happens to come first)
+  dlg.addEventListener('keydown', e => {
+    if (e.key !== 'Tab' || e.ctrlKey || e.altKey || e.metaKey) return;
+    const list = [...dlg.querySelectorAll('button, input, select, textarea, [tabindex="0"]')].filter(b => !b.disabled && b.tabIndex >= 0 && b.getClientRects().length && !b.closest('[inert]')), i = list.indexOf(document.activeElement);
+    if (!list.length || (e.shiftKey ? i > 0 : i >= 0 && i < list.length - 1)) return;
+    e.preventDefault(); list[e.shiftKey ? list.length - 1 : 0].focus();
+  }, true);
+  dlg.addEventListener('close', () => { if (from && from.isConnected && kbdMode() && !document.querySelector('dialog[open]')) from.focus(); from = null; });
+  return { opened(el = document.activeElement) { from = el && el !== document.body && !dlg.contains(el) && !inPop(el) ? el : null; dlg.focus({ preventScroll: true }); } };
+}
+
 /* ----- toolbar: tap to select, hold or right-click for the rest ----- */
 
 // Ribcage: the brushes built on the Rib sweep node, and its two styles (shown in the Brush menu while it is in hand)

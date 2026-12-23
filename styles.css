@@ -1826,6 +1826,7 @@ dialog[open]::backdrop { animation: tg-fade 0.14s var(--ease); }
 html.no-motion *, html.no-motion *::before, html.no-motion *::after, html.no-motion ::backdrop { animation: none !important; transition: none !important; }
 
 /* ----- Layer Style window (app-fx.js): Photoshop's fx dialog, compact ----- */
+dialog.fxdlg:focus, #gradDlg:focus { outline: none; }      /* (the window has the keys, not one of its buttons: dialogKeys, app-ui.js) */
 dialog.fxdlg { position: fixed; inset: auto; left: calc(50vw - 430px); top: 7vh; margin: 0; width: 860px; max-width: calc(100vw - 8px); height: min(760px, 86vh); max-height: calc(100vh - 8px); min-width: 520px; min-height: 360px; padding: 0; overflow: hidden; resize: both; z-index: 60; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45); }
 dialog.fxdlg[open] { display: flex; flex-direction: column; }
 .fxdlg-head { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 6px 0 10px; border-bottom: 1px solid var(--border); cursor: move; user-select: none; flex: none; }

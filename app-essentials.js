@@ -378,13 +378,19 @@ function essStats() {
     `Project: ${(font.name || 'Untitled').trim()}`,
     `Font: ${gs.length} drawn glyphs, ${strokes} strokes and outlines`,
     `Design: ${ls.length} layers (${ls.filter(l => l.kind === 'ink').length} ink, ${ls.filter(l => l.kind === 'media').length} pictures, ${ls.filter(l => l.kind === 'text').length} text), ${(font.design.boards || []).length} artboards`,
-    `Lettering: "${font.piece.text || ''}"`,
+    `Lettering: ${font.piece.text ? '“' + font.piece.text + '”' : 'no word yet'}`,
     `Brushes: ${font.brushes.length}`,
     `Undo steps: ${hist.length} back, ${fut.length} forward`,
     `Size: ${kb(serialize().length)}`,
     essDirty ? 'Changed since the last project save' : 'No changes since the last project save',
   ];
-  alert(lines.join('\n'));
+  const d = document.createElement('dialog');
+  d.className = 'ask psd-report';
+  d.innerHTML = '<form method="dialog"><p>Project statistics</p><ul></ul><div class="dlg-actions"><button class="primary">Close</button></div></form>';
+  for (const t of lines) d.querySelector('ul').append(Object.assign(document.createElement('li'), { textContent: t }));
+  d.addEventListener('close', () => d.remove());
+  document.body.append(d);
+  d.showModal();
 }
 
 /* ----- Scale design: every layer, artboard and guide made bigger or smaller together ----- */

@@ -453,7 +453,9 @@ function openFx(target, focus) {
   if (p) Object.assign(fxDlg.style, { left: clamp(p.x, 0, innerWidth - 120) + 'px', top: clamp(p.y, 0, innerHeight - 60) + 'px', margin: '0' });
   if (p && p.w) Object.assign(fxDlg.style, { width: Math.min(p.w, innerWidth - 8) + 'px', height: Math.min(p.h, innerHeight - 8) + 'px' });
   fxRender();
+  const had = document.activeElement;
   if (!fxDlg.open) fxDlg.show();
+  fxFocus.opened(had);
   if (!p) fxBeside(target.layer);
   if (fxWin.shown && fxWin.shown.kind === 'picture') fxDlg.querySelector('.fxdlg-cat.shown')?.scrollIntoView({ block: 'nearest' });
   draw();
@@ -711,6 +713,7 @@ function fxDragHeader(head) {
     head.onpointerup = () => { head.onpointermove = head.onpointerup = null; const b = fxDlg.getBoundingClientRect(); try { localStorage.setItem('typegen.fxdlg', JSON.stringify({ ...(fxPos() || {}), x: Math.round(b.left), y: Math.round(b.top) })); } catch (er) { /* storage off */ } };
   };
 }
+const fxFocus = dialogKeys(fxDlg);          // (app-ui.js)
 fxDlg.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); e.stopPropagation(); const q = fxDlg.querySelector('.fxdlg-search'); if (q) { q.focus(); q.select(); } return; }
   if (e.target.matches('input[type=text], input[type=number], textarea')) return;

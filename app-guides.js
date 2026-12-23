@@ -222,7 +222,7 @@ let layoutDlg = null;
 const enterIsOk = dlg => dlg.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); dlg.close('ok'); } });
 function openLayoutDlg(b) {
   b = b || layoutBoard();
-  if (!b) return toast('Make an artboard first (F), then give it a layout grid');
+  if (!b) return toast('Make an artboard first (Shift V), then give it a layout grid');
   const px = 1 / Z100, was = b.layout ? JSON.parse(JSON.stringify(b.layout)) : null;
   checkpoint();
   if (!layoutDlg) {
