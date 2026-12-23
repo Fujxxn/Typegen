@@ -221,7 +221,7 @@ function shpOverlay() {
     return;
   }
   const dragging = drag && drag.k === 'shpdot', l = dragging ? layerById(drag.id) : shpTarget();
-  if (!l || l.kind !== 'shape') return;
+  if (!l || l.kind !== 'shape' || (drag && !dragging)) return;      // (carried or resized: its own handles are out of the way)
   const hs = shpHandles(l), s = shpClean(l.shape);
   ctx.save();
   if (dragging && drag.moved) shpGuides(l, hs);

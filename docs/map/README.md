@@ -103,9 +103,9 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-hud.js` | 989 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
 | `app-switchskin.js` | 371 | [app-switchskin.md](app-switchskin.md) | Typegen app: Arcade, the skin of the Switcher (hold Tab) and the Variant Switcher (Shift + Tab): a game select screen after references/misc… |
 | `app-pvwork.js` | 229 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
-| `app-design.js` | 1595 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
-| `app-transform.js` | 423 | [app-transform.md](app-transform.md) | Typegen app: transform modes for pictures and text boxes (design mode, Move tool). Shares one scope with the other app files (classic scrip… |
-| `app-layers.js` | 995 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
+| `app-design.js` | 1598 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
+| `app-transform.js` | 424 | [app-transform.md](app-transform.md) | Typegen app: transform modes for pictures and text boxes (design mode, Move tool). Shares one scope with the other app files (classic scrip… |
+| `app-layers.js` | 1004 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-layermask.js` | 508 | [app-layermask.md](app-layermask.md) | Typegen app: layer masks (Photoshop's userMask) on every kind of layer, on adjustment layers and on groups, in design mode. A mask hides pa… |
 | `app-blend.js` | 64 | [app-blend.md](app-blend.md) | Typegen app: blend modes past a canvas's own (blend.js, blend-gpu.js) where layers are drawn: a layer, a clip group, a group, a clipped lay… |
 | `app-adjust.js` | 156 | [app-adjust.md](app-adjust.md) | Typegen app: adjustment layers (design mode): a layer that changes the colours of everything below it, and nothing on the layers themselves… |
@@ -764,39 +764,39 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-design.js
 
-- 7–1595  design mode  _(1589 lines)_
+- 7–1598  design mode  _(1592 lines)_
   - 152–215  many layers: only what is on screen is painted  _(64 lines)_
   - 216–303  a drawing layer moved whole: its traced contours shifted, not traced again  _(88 lines)_
   - 304–362  the endless background: paper, a grid that keeps its spacing on screen at any zoom, the origin  _(59 lines)_
   - 363–407  a layer's look: colour, blend, clipping, shadow, outline, adjustments, flip  _(45 lines)_
   - 408–587  a layer carried by the Move tool: its styles and modifiers are not worked out again on every step  _(180 lines)_
   - 588–710  materials on ink and text layers (the Processor's Material, the Material window): material.js shading  _(123 lines)_
-  - 711–897  drawing the layers  _(187 lines)_
-  - 898–950  rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked  _(53 lines)_
-  - 951–1020  smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin  _(70 lines)_
-  - 1021–1187  the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect)  _(167 lines)_
-  - 1188–1363  layer operations (the Layers panel, menus and keys call these)  _(176 lines)_
-  - 1364–1595  File > New design canvas, right-click menu, PNG export  _(232 lines)_
+  - 711–898  drawing the layers  _(188 lines)_
+  - 899–951  rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked  _(53 lines)_
+  - 952–1021  smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin  _(70 lines)_
+  - 1022–1190  the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect)  _(169 lines)_
+  - 1191–1366  layer operations (the Layers panel, menus and keys call these)  _(176 lines)_
+  - 1367–1598  File > New design canvas, right-click menu, PNG export  _(232 lines)_
 
 ### app-transform.js
 
-- 16–423  transform modes  _(408 lines)_
-  - 146–153  text resized in proportion: its size and every setting measured in units scale together  _(8 lines)_
-  - 154–254  the warp grid: a bicubic Bézier patch of 16 points over the box  _(101 lines)_
-  - 255–291  Warp mode on the Move tool: press, drag  _(37 lines)_
-  - 292–311  skew: a side (or a corner, by the way it is dragged) slants the box along that edge  _(20 lines)_
-  - 312–356  turning from just outside a corner: a small round turn icon sits out from the top-right one, along its diagonal  _(45 lines)_
-  - 357–423  the shortcut card: hover a handle a moment and it lists what each key does there  _(67 lines)_
+- 16–424  transform modes  _(409 lines)_
+  - 147–154  text resized in proportion: its size and every setting measured in units scale together  _(8 lines)_
+  - 155–255  the warp grid: a bicubic Bézier patch of 16 points over the box  _(101 lines)_
+  - 256–292  Warp mode on the Move tool: press, drag  _(37 lines)_
+  - 293–312  skew: a side (or a corner, by the way it is dragged) slants the box along that edge  _(20 lines)_
+  - 313–357  turning from just outside a corner: a small round turn icon sits out from the top-right one, along its diagonal  _(45 lines)_
+  - 358–424  the shortcut card: hover a handle a moment and it lists what each key does there  _(67 lines)_
 
 ### app-layers.js
 
-- 7–995  layers panel  _(989 lines)_
-  - 29–151  many layers: rows kept, thumbnails painted only when they scroll into view  _(123 lines)_
-  - 152–461  clipping masks in the list  _(310 lines)_
-  - 462–742  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(281 lines)_
-  - 743–753  blend, opacity, clipping: one row at the top of the Layers window (where Photoshop keeps them)  _(11 lines)_
-  - 754–822  position, size, flip: in the options bar while a picture is selected with the Move tool  _(69 lines)_
-  - 823–995  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(173 lines)_
+- 7–1004  layers panel  _(998 lines)_
+  - 29–160  many layers: rows kept, thumbnails painted only when they scroll into view  _(132 lines)_
+  - 161–470  clipping masks in the list  _(310 lines)_
+  - 471–751  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(281 lines)_
+  - 752–762  blend, opacity, clipping: one row at the top of the Layers window (where Photoshop keeps them)  _(11 lines)_
+  - 763–831  position, size, flip: in the options bar while a picture is selected with the Move tool  _(69 lines)_
+  - 832–1004  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(173 lines)_
 
 ### app-layermask.js
 
