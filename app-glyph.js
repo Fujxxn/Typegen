@@ -96,14 +96,23 @@ const glyphActions = {
   },
   paste() {
     if (!clipboard) return;
-    checkpoint();
     const o = JSON.parse(clipboard), label = G().label;
     if (designing()) {                 // design mode: the glyph is added to the canvas, nothing is replaced
+      // (where it can be seen: into the view when its own place is out of it, a glyph's always is somewhere round the origin; and
+      // over the picture that is in hand or covers it, as a stroke drawn there: it went into the lowest drawing layer)
+      const g = { cells: new Set(o.cells), strokes: cleanStrokes(o.strokes), paths: cleanPaths(o.paths) }, box = () => { const b = pathBox({ cs: buildContours(g).filter(goodContour) }); return b || [0, 0, 1, 1]; }, m = viewMid(), s = insets();
+      let b = box();
+      if (b[2] < (s.l - view.x) / view.z || b[0] > (cw - s.r - view.x) / view.z || b[3] < (s.t - view.y) / view.z || b[1] > (chh - s.b - view.y) / view.z) { shiftGlyph(g, Math.round(m[0] - (b[0] + b[2]) / 2), Math.round(m[1] - (b[1] + b[3]) / 2)); b = box(); }
+      Object.assign(o, { cells: [...g.cells], strokes: g.strokes, paths: g.paths });
+      inkForDrawing({ x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2 });
+      if (!designCanDraw()) return;
+      checkpoint();
       const d = designInk();
       for (const c of o.cells) d.cells.add(c);
       d.strokes.push(...freshIds(o.strokes)); d.paths.push(...freshIds(o.paths || []));      // (ids of their own: with those copied from, an undo and redo gave them others)
       return;
     }
+    checkpoint();
     font.glyphs[curCp] = { adv: o.adv, cells: new Set(o.cells), strokes: o.strokes, paths: o.paths || [], label };
     fitView();
   },
