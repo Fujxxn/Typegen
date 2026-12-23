@@ -1,7 +1,7 @@
 /* Typegen app: Drive: exporting as a stick of drives. Shares one scope with the other app files (see app.js).
-   - the drive itself, drawn here as SVG (dvStick): a glossy plastic body (DV_PLASTIC), metal plug, clear cap, black label
-     window, carbon grip, two lamps, round buttons, made-up machine codes, a price tag; the design's own picture on it as a
-     die-cut sticker (dvSticker)
+   - the drive itself, drawn here as SVG (dvStick): a glossy plastic body (SK_PLASTIC), metal plug, clear cap, black label
+     window, carbon grip, two lamps, round buttons, made-up machine codes, a price tag (skTag); the design's own picture on it as a
+     die-cut sticker (skSticker, app-skins.js)
    - the rack (#driveRack): the Export button's menu as one stick per kind of file. Its rows are the mode's own
      (modeHook('exportItems'), app-modes.js): the sizes are the round buttons, what is no kind of file is a row at its foot
    - the card of a file being written (#exportCard, app-export.js) as the drive being filled: the figure is how far it is, the
@@ -11,16 +11,6 @@
 'use strict';
 
 /* ---------------- the drive, drawn ---------------- */
-// per plastic: the glare, lit, body, shade, foot (almost black), ink of the wordmark
-const DV_PLASTIC = {
-  red: ['#ff8d94', '#ff2a3c', '#e3132a', '#a90a1e', '#2a0308', '#ffe9ea'],
-  blue: ['#9cc4ff', '#2f7bff', '#1355e4', '#0b37a4', '#030c2c', '#e8f0ff'],
-  green: ['#e6ff7a', '#2fe23c', '#14b92a', '#0b7f1c', '#02240a', '#0a2a10'],
-  yellow: ['#fffbc0', '#ffe11f', '#e4bb06', '#9c7c03', '#2a2101', '#33290a'],
-  violet: ['#dcb8ff', '#9a55ff', '#7a30e6', '#501ba3', '#150530', '#f3e9ff'],
-  orange: ['#ffd9a0', '#ff8f1f', '#ee6c06', '#a64604', '#2b1201', '#2e1505'],
-  smoke: ['#eef1f7', '#9aa0ae', '#6d7280', '#454955', '#111218', '#f5f6fa'],
-};
 const DV_KINDS = { PNG: 'blue', SVG: 'green', PDF: 'red', JPEG: 'yellow', WEBP: 'violet', OTF: 'orange', GLB: 'smoke' };
 const DV_W = 1060, DV_H = 360;
 const DV_BODY = 'M226 14H424Q436 14 436 26V32Q436 42 448 42H594Q606 42 606 32V26Q606 14 618 14H936L952 30V104H1040V328Q1040 346 1022 346H226Q210 346 210 330Q236 180 210 30Q210 14 226 14Z';
@@ -31,7 +21,7 @@ const DV_KEY_R = 33, DV_KEY_INK = ['#e29207', '#1746e8', '#0c9c5c'];
 let dvN = 0;
 // o: { plastic, seed, head (large), sub, pill, word, keys: [labels], cap, foot }
 function dvStick(o) {
-  const id = 'dv' + ++dvN, P = DV_PLASTIC[o.plastic] || DV_PLASTIC.red, R = skRand(o.seed || o.head), u = n => `url(#${id}${n})`;
+  const id = 'dv' + ++dvN, P = SK_PLASTIC[o.plastic] || SK_PLASTIC.red, R = skRand(o.seed || o.head), u = n => `url(#${id}${n})`;
   const word = skType(o.word || 'TYPEGEN', { h: 27, k: 1.22, r: 7, gap: 11, x: 239, y: 70 });
   const head = skTypeFit(o.head || '', { h: 56, k: 0.6, r: 10, gap: 12, x: 262, y: 130 }, o.wide || 280);
   const keys = o.keys || [], at = DV_KEYS[keys.length] || [];
@@ -76,52 +66,6 @@ function dvStick(o) {
   </svg>`;
 }
 const dvKeyAt = (n, i) => { const [x, y] = DV_KEYS[n][i], d = DV_KEY_R * 2 - 4; return `left:${((x - d / 2) / DV_W * 100).toFixed(3)}%;top:${((y - d / 2) / DV_H * 100).toFixed(3)}%;width:${(d / DV_W * 100).toFixed(3)}%;height:${(d / DV_H * 100).toFixed(3)}%;--ki:${DV_KEY_INK[i % 3]}`; };
-// a paper price tag: what a file weighs
-function dvTag(text, seed = '') {
-  const id = 'dt' + ++dvN, t = skTypeFit(text, { h: 40, k: 0.6, r: 9, gap: 8, x: 14, y: 40 }, 168);
-  return `<svg class="dv-tag" stroke="none" viewBox="0 0 196 92" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbfbfb"/><stop offset=".45" stop-color="#d7d8da"/><stop offset=".55" stop-color="#fff"/><stop offset="1" stop-color="#bfc0c4"/></linearGradient></defs>
-    <path d="M2 2H190L194 8V90H6L2 84Z" fill="url(#${id})" stroke="#8b8c92" stroke-width="1"/><path d="${skBars(seed + text, 14, 9, 112, 21)}" fill="#111"/><text x="132" y="17" font-size="8" font-weight="700" fill="#111">TYPEGEN</text><text x="132" y="27" font-size="8" fill="#111">FILE SIZE</text><path d="${t.d}" fill="none" stroke="#0b0b0d" stroke-width="4.600" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-}
-
-/* ----- the design as a die-cut sticker ----- */
-// src: a canvas (what is see-through is cut away), or null: the app's own mark. A white edge, a dark line inside it, a tear
-// (o: m the white edge, fit the room round the picture, plain: no tear)
-function dvSticker(src, W, H, seed = '', o = {}) {
-  const c = skEl('canvas', { width: W, height: H }), g = c.getContext('2d'), R = skRand('s' + seed), m = o.m || Math.round(Math.max(6, W / 34));
-  src = src || dvMark();
-  const room = 2 * (o.fit || 1.7 * m), k = Math.min((W - room) / src.width, (H - room) / src.height), w = src.width * k, h = src.height * k, x = (W - w) / 2, y = (H - h) / 2;
-  g.imageSmoothingQuality = 'high';
-  const flat = (color, r) => {                       // the outline grown by r, in one colour
-    const f = skEl('canvas', { width: W, height: H }), q = f.getContext('2d'), n = Math.round(clamp(10 + r * 2.2, 14, 96));      // (enough of them that a wide edge is smooth)
-   
-    for (let i = 0; i < n; i++) q.drawImage(src, x + Math.cos(i / n * 6.2832) * r, y + Math.sin(i / n * 6.2832) * r, w, h);
-    for (let i = 0; i < 8 && r > 4; i++) q.drawImage(src, x + Math.cos(i / 8 * 6.2832) * r * 0.5, y + Math.sin(i / 8 * 6.2832) * r * 0.5, w, h);
-    q.globalCompositeOperation = 'source-in'; q.fillStyle = color; q.fillRect(0, 0, W, H);
-    return f;
-  };
-  const edge = flat('#f7f5f6', m * 1.35);
-  g.drawImage(edge, 0, 0); g.drawImage(edge, 0, 0);      // (twice: a soft edge grown is still soft)
-  g.drawImage(flat('#0c0a0e', m * 0.36), 0, 0);
-  g.drawImage(src, x, y, w, h);
-  g.globalCompositeOperation = 'source-atop';
-  const s = g.createLinearGradient(0, 0, W * 0.8, H);
-  s.addColorStop(0, 'rgba(255,255,255,.26)'); s.addColorStop(0.38, 'rgba(255,255,255,.03)'); s.addColorStop(0.5, 'rgba(255,255,255,.16)'); s.addColorStop(0.56, 'rgba(255,255,255,0)'); s.addColorStop(1, 'rgba(30,10,40,.22)');
-  g.fillStyle = s; g.fillRect(0, 0, W, H);
-  if (o.plain) return c;
-  // (a tear across one corner: the paper shows beside the crack)
-  const P = [], x0 = W * (0.8 + R() * 0.08), x1 = W * (0.62 + R() * 0.08), n = 9;
-  for (let i = 0; i <= n; i++) P.push([x0 + (x1 - x0) * i / n + (R() - 0.5) * W * 0.035, H * (0.42 + 0.62 * i / n)]);
-  const line = (dx, lw, color) => { g.beginPath(); P.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0] + dx, p[1])); g.lineWidth = lw; g.strokeStyle = color; g.lineJoin = 'round'; g.stroke(); };
-  line(m * 0.35, m * 0.5, '#fff'); line(0, m * 0.34, '#141018');
-  return c;
-}
-// the app's mark, for a file with nothing to show
-function dvMark() {
-  const c = skEl('canvas', { width: 330, height: 200 }), g = c.getContext('2d'), t = skType('Tg', { h: 104, k: 0.95, r: 20, gap: 40, x: 40, y: 48 });
-  g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 34; g.strokeStyle = '#ffd21f'; g.stroke(new Path2D(t.d));
-  g.lineWidth = 8; g.strokeStyle = '#e3132a'; g.stroke(new Path2D(t.d));
-  return c;
-}
 
 /* ---------------- the picture of what is exported ---------------- */
 const DV = { pic: null, key: '', kind: '', card: null, tick: 0, done: 0, first: true };
@@ -167,7 +111,9 @@ function dvLetters() {
   }
   return trimmed(c);
 }
-const dvStuck = (el, src, seed) => { const s = dvSticker(src, 460, 400, seed); s.className = 'dv-sticker'; s.style.rotate = [-6, 4, -4, 6, 3, -5][Math.floor(skRand(seed)() * 6)] + 'deg'; el.querySelector('.dv-sticker')?.remove(); el.querySelector('.dv-svg').after(s); };
+// what that picture was of: another artboard, mode or step since, and it is made again
+const dvWhat = () => [font.mode, designing() && (boardToExport() || {}).id, hist.length, fxRev].join();
+const dvStuck = (el, src, seed) => { const s = skSticker(src, 460, 400, seed); s.className = 'dv-sticker'; s.style.rotate = [-6, 4, -4, 6, 3, -5][Math.floor(skRand(seed)() * 6)] + 'deg'; el.querySelector('.dv-sticker')?.remove(); el.querySelector('.dv-svg').after(s); };
 
 /* ---------------- the rack: what can be exported ---------------- */
 // how large a file at this scale is, in px: an artboard's exactly, a canvas's to a pixel or two from a small paint of it
@@ -244,10 +190,11 @@ function dvRackOpen() {
     b.onclick = () => (b.dataset.do === 'look' ? run(() => openPrefs('skins')) : b.dataset.do ? dvRack.close() : run(r ? r.run : rest[+b.dataset.rest].run));
     if (r) for (const t of ['pointerenter', 'focus']) b.addEventListener(t, () => { st.querySelector('.dv-sub').textContent = r.now; });      // (the size of the button under the pointer)
   }
+  for (const el of dvRack.querySelectorAll('.dv')) for (const t of ['pointerleave', 'focusout']) el.addEventListener(t, () => { el.querySelector('.dv-sub').textContent = sticks[+el.dataset.i].main.now; });
   dvRack.showModal();
   (dvRack.querySelector('.dv-go') || dvRack.querySelector('footer button'))?.focus();
   // the stickers come a moment later: the rack is up at once
-  const put = () => { if (!dvRack.open) return; DV.pic = dvPicture(); try { DV.box = dvSeen(); } catch (e) { /* a picture that cannot be read: no size */ }
+  const put = () => { if (!dvRack.open) return; DV.pic = dvPicture(); DV.key = dvWhat(); try { DV.box = dvSeen(); } catch (e) { /* a picture that cannot be read: no size */ }
     for (const el of dvRack.querySelectorAll('.dv')) { const s = sticks[+el.dataset.i]; el.querySelector('.dv-sub').textContent = s.main.now; el.querySelector('.dv-go').setAttribute('aria-label', dvSaid(s.kind, s.main)); el.querySelectorAll('.dv-key').forEach((b, j) => { b.setAttribute('aria-label', dvSaid(s.kind, s.runs[j])); b.title = s.runs[j].label + (s.runs[j].now ? ', ' + s.runs[j].now : ''); }); }
     for (const el of dvRack.querySelectorAll('.dv')) dvStuck(el, DV.pic, sticks[+el.dataset.i].kind + name); };
   if (skStill()) put(); else requestAnimationFrame(() => setTimeout(put, 0));
@@ -280,15 +227,15 @@ function dvCard(job) {
     DV.card = skEl('span', { className: 'dv-hold busy' }, dvHold(DV.kind || 'PNG', fileBase(), { head: '' }));
     DV.card.setAttribute('aria-hidden', 'true');
     expEl.append(DV.card); skFoot(expEl);
-    dvStuck(DV.card.querySelector('.dv'), DV.pic || dvCrop(), fileBase());
+    dvStuck(DV.card.querySelector('.dv'), DV.key === dvWhat() && DV.pic || (in3d() ? null : dvCrop()), fileBase());
     DV.tick = setInterval(() => dvCount(job), 250);
   }
   dvCount(job);
 }
-// the figure: how much is done, where that is known; else the seconds it has taken
+// the figure: how much is done, where there are several things to work out; else the seconds it has taken
 function dvCount(job) {
   if (!DV.card) return;
-  const n = job.of ? Math.floor(job.done / job.of * 100) : -1;
+  const n = job.of > 1 ? Math.floor(job.done / job.of * 100) : -1;
   dvHead(DV.card.querySelector('.dv-head'), n >= 0 ? n + '%' : Math.floor((performance.now() - job.t0) / 1000) + 'S');
   const s = DV.card.querySelector('.dv-sub'), t = n >= 0 ? `${Math.min(job.done + 1, job.of)} of ${job.of} to work out` : 'writing…';
   if (s.textContent !== t) s.textContent = t;
@@ -304,7 +251,7 @@ function dvGone() { clearTimeout(DV.done); if (dvEl) dvEl.hidden = true; }
 function dvDone(kind, size, name) {
   if (!dvEl) { dvEl = skEl('div', { id: 'driveDone', hidden: true }); dvEl.setAttribute('aria-hidden', 'true'); document.body.append(dvEl); }      // (said by the toast: this is its picture)
   dvEl.className = 'dv-hold in';
-  dvEl.innerHTML = dvHold(kind, name, { head: kind, pill: 'DRIVE', sub: name.length > 21 ? name.slice(0, 19) + '…' : name }) + dvTag(skSize(size), name);
+  dvEl.innerHTML = dvHold(kind, name, { head: kind, pill: 'DRIVE', sub: name.length > 21 ? name.slice(0, 19) + '…' : name }) + skTag(skSize(size), name);
   dvStuck(dvEl.querySelector('.dv'), DV.pic, name);
   dvEl.hidden = false; skFoot(dvEl);
   setTimeout(() => skSound('click'), 170);
@@ -319,7 +266,7 @@ const DV_EXT = { png: 'PNG', jpg: 'JPEG', jpeg: 'JPEG', webp: 'WEBP', svg: 'SVG'
     const told = dl0.apply(this, arguments);
     if (held || !(SK.drive || SK.play)) return told;
     const kind = DV_EXT[String(name).split('.').pop().toLowerCase()], size = () => (data instanceof Blob ? data.size : data.byteLength ?? new Blob([data]).size);
-    Promise.resolve(told).then(how => { if (/cancel|fail|interrupt/i.test(how || '')) return; setTimeout(() => { if (kind) { if (SK.drive) { DV.pic = dvPicture(); dvDone(kind, size(), name); } } else if (typeof touchTag === 'function') touchTag(size(), name); }, 0); }, () => {});
+    Promise.resolve(told).then(how => { if (/cancel|fail|interrupt/i.test(how || '')) return; setTimeout(() => { if (kind) { if (SK.drive) { DV.pic = dvPicture(); DV.key = dvWhat(); dvDone(kind, size(), name); } } else if (typeof touchTag === 'function') touchTag(size(), name); }, 0); }, () => {});
     return told;
   };
 }
