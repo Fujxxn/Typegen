@@ -9942,6 +9942,36 @@
       { addInkLayer(); const d = designInk(); d.strokes = [{ w: 0.5, pts: [-3, 0, 3, 1] }]; designCache.delete(d); const s = put('volume', 'path3d'); s[1].v.layer = String(d.id); styleCopy(W()); stylePaste([d]); need(stkOf(d).length === 2 && stkOf(d)[1].v.layer === '', 'a pasted Follow path follows ' + JSON.stringify(stkOf(d)[1] && stkOf(d)[1].v.layer)); font.design.layers.splice(font.design.layers.indexOf(d), 1); T.selectLayer('W'); }
       if (bad.length) throw new Error('effectfinds: ' + bad.join(' | '));
       res.ok = true;
+    } else if (scene === 'corners') {
+      // what no earlier round had tried by hand. Every line is asked, then all that fail are named
+      const bad = [], need = (ok, msg) => { if (!ok) bad.push(msg); }, errs = [];
+      addEventListener('error', e => errs.push(e.message));
+      setMode('design'); await wait(60); view.user = true;
+      const fresh = () => { font.design = Object.assign(newDesign(), { layers: [newInkLayer('Layer 1')] }); font.design.active = font.design.layers[0].id; designSel = null; MS = new Set(); grpSel = null; hist.length = 0; fut.length = 0; const r = cv.getBoundingClientRect(); Object.assign(view, { z: 20, x: r.width / 2, y: r.height / 2 }); renderLayers(); draw(); };
+      const pe = (t, x, y) => { const r = cv.getBoundingClientRect(); cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: r.left + view.x + x * view.z, clientY: r.top + view.y + y * view.z, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 7, pointerType: 'mouse' })); };
+      const pull = (a, b) => { pe('pointermove', ...a); pe('pointerdown', ...a); for (let i = 1; i <= 4; i++) pe('pointermove', a[0] + (b[0] - a[0]) * i / 4, a[1] + (b[1] - a[1]) * i / 4); pe('pointerup', ...b); };
+      // a video inside a smart object plays when its file is read, stands when it is paused in there, and its row is painted when it has come
+      {
+        fresh();
+        const film = Object.assign(document.createElement('canvas'), { width: 40, height: 30, paused: true, currentTime: 0, play() { this.paused = false; return Promise.resolve(); }, pause() { this.paused = true; } });
+        Object.defineProperty(film, 'readyState', { value: 4 }); film.getContext('2d').fillRect(0, 0, 40, 30);
+        MEDIA.set('film', { status: 'ready', type: 'video', video: film, pw: 40, ph: 30, stored: true });
+        const l = { id: layerId('M'), kind: 'media', name: 'film', visible: true, locked: false, opacity: 1, paused: false, media: { id: 'film', type: 'video', name: 'film.webm', pw: 40, ph: 30 }, x: -4, y: -3, w: 8, h: 6 };
+        insertLayer(l); selectLayer(l.id); const s = smartMake([l]); need(s && s.kind === 'smart', 'video: no smart object');
+        film.pause(); mediaPlaySync(); need(!film.paused, 'a video inside a smart object does not play');
+        await smartEdit(s); const q = font.design.layers.find(x => x.kind === 'media'); setLayer(q.id, { paused: true }); need(film.paused, 'not paused inside'); smartDone(false); need(!film.paused, 'paused inside, then cancelled: it stands');
+        MEDIA.set('film', { status: 'loading' }); need(kindHook(s, 'thumb', document.createElement('canvas').getContext('2d'), 1, 1) === 'missing', 'the row of a smart object is kept while its picture is still coming');
+        MEDIA.delete('film');
+      }
+      // a live shape: Edit points shows its few points and makes it a path at the first change; Convert to path and Combine keep them few
+      {
+        fresh(); const mkShape = (v, o = {}) => { const l = { id: layerId('S'), kind: 'shape', name: 'Rectangle', visible: true, locked: false, opacity: 1, x: -6, y: -4, w: 12, h: 8, color: '#ff0000', shape: TGLiveShape.clean({ n: 4, ...v }), ...o }; insertLayer(l); selectLayer(l.id); return l; };
+        const l = mkShape({ v: 0 }); setTool('node'); draw(); need(G().paths.length === 1 && G().paths[0].nodes.length === 4, 'Edit points on a live rectangle: ' + JSON.stringify(G().paths.map(p => p.nodes.length)));
+        pull([6, 4], [8, 6]); { const n = layerById(l.id); need(n.kind === 'vec' && !n.shape && n.w > 13.5 && hist.length === 1, 'its corner did not move: ' + [n.kind, n.w, hist.length]); } undo(); need(layerById(l.id).kind === 'shape', 'undo: not a live shape again');
+        setTool('move'); const c = mkShape({ v: -1.3 }), n = vecToPath(c); need(n.vec.subs[0].pts.length === 4, 'a circle as a path: ' + n.vec.subs[0].pts.length + ' points');
+      }
+      need(!errs.length, 'errors: ' + errs.slice(0, 3).join(' | '));
+      if (bad.length) throw new Error('corners: ' + bad.join(' || '));
     } else if (scene === 'soakfinds') {
       // what long random sessions and the last small list turned up. Every line is asked, then all that fail are named
       const bad = [], need = (ok, msg) => { if (!ok) bad.push(msg); }, errs = [];

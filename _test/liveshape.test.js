@@ -61,3 +61,17 @@ test('wavy, zigzag and scalloped edges: whole periods, in and out of the plain o
   assert.strictEqual(L.name(B, { n: 6, edge: 'wave', ea: 0.5 }), 'Wavy hexagon');
   for (const [nm, st] of L.PRESETS) assert.ok(L.contours(B, st).outer.length > 8, nm);
 });
+
+test('a contour as few points with handles: near the outline, corners kept', () => {
+  const cub = (a, b, t) => { const s = 1 - t; return [0, 1].map(k => s * s * s * a[2 + k] + 3 * s * s * t * a[4 + k] + 3 * s * t * t * b[k] + t * t * t * b[2 + k]); };
+  const off = (p, c) => Math.min(...c.map((a, i) => { const b = c[(i + 1) % c.length], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); }));
+  const many = { Square: 4, Rounded: 8, Circle: 4, Hexagon: 6, Star: 10, Sparkle: 8, Burst: 24, Frame: 4, Banner: 6 };
+  for (const box of [{ cx: 0, cy: 0, w: 100, h: 100 }, { cx: 5, cy: 9, w: 200, h: 60 }]) for (const [nm, st] of L.PRESETS) {
+    const cs = L.contours(box, st), h = L.handles(cs.outer, cs.sharp);
+    if (many[nm]) assert.strictEqual(h.length, many[nm], nm + ': ' + h.length + ' points');
+    assert.ok(h.length < cs.outer.length / 3, nm + ': still ' + h.length + ' of ' + cs.outer.length);
+    const back = h.flatMap((a, i) => Array.from({ length: 12 }, (q, k) => cub(a, h[(i + 1) % h.length], k / 12)));
+    assert.ok(Math.max(...back.map(p => off(p, cs.outer))) < box.w / 200, nm + ' strays from the outline');
+    assert.ok(Math.max(...cs.outer.map(p => off(p, back))) < box.w / 200, nm + ' leaves the outline');
+  }
+});

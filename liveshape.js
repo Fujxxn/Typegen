@@ -113,7 +113,7 @@ function TGLiveShapeFactory() {
     out.push(tip);
     return out;
   }
-  // { outer, inner (null: no hole), body (the outline without its tail) }
+  // { outer, inner (null: no hole), body (the outline without its tail), sharp (corners and straight sides only) }
   function contours(b, s) {
     s = clean(s);
     const c = [b.cx, b.cy], w = Math.max(b.w, 1e-9), h = Math.max(b.h, 1e-9), base = basePoly({ ...b, w, h }, s);
@@ -129,7 +129,78 @@ function TGLiveShapeFactory() {
     const body = poly;
     const inner = s.hole > 0 ? body.map(([x, y]) => [b.cx + (x - b.cx) * s.hole, b.cy + (y - b.cy) * s.hole]) : null;
     const outer = s.tail ? spliceTail(body, c, tipOf(b, s), 0.2 * Math.min(w, h)) : body;
-    return { outer, inner, body };
+    return { outer, inner, body, sharp: s.v >= 0 && (s.edge === 'none' || s.ea <= 0) && !s.notch };
+  }
+  // a contour (many close points) as few points with handles, [inx, iny, x, y, outx, outy] each: corners and straight sides
+  // as they are, curves as cubics no further than about a thousandth of its size from it. For making it a path to edit: a plain
+  // rectangle came out with a hundred points
+  function handles(P, sharp) {      // (sharp: contours says so, nothing in it is a curve)
+    const N0 = P.length, dir = (a, b) => { const l = dist(a, b) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; }, turn = (u, v) => Math.atan2(cr(u[0], u[1], v[0], v[1]), u[0] * v[0] + u[1] * v[1]);
+    let x0 = 1e18, y0 = 1e18, x1 = -1e18, y1 = -1e18;
+    for (const p of P) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+    const size = Math.max(x1 - x0, y1 - y0), tol = size / 1200;
+    P = P.filter((p, i) => dist(p, P[(i + N0 - 1) % N0]) > size * 1e-6);
+    P = P.filter((p, i) => Math.abs(turn(dir(P[(i + P.length - 1) % P.length], p), dir(p, P[(i + 1) % P.length]))) > 1e-4);      // (the points along a straight side)
+    const n = P.length;
+    if (n < 3 || sharp) return P.map(p => [p[0], p[1], p[0], p[1], p[0], p[1]]);
+    const at = i => P[((i % n) + n) % n], sides = P.map((p, i) => dir(p, at(i + 1))), len = P.map((p, i) => dist(p, at(i + 1))), side = i => sides[((i % n) + n) % n], ln = i => len[((i % n) + n) % n];
+    const hard = P.map((p, i) => Math.abs(turn(side(i - 1), side(i))) > 0.5);
+    // a side is straight between two corners, or when it is much longer than the steps of the curve it runs into
+    const flat = P.map((p, i) => { const a = hard[i], b = hard[(i + 1) % n]; return (a && b) || ((a || ln(i) > 1.8 * ln(i - 1)) && (b || ln(i) > 1.8 * ln(i + 1))); });
+    const stop = P.map((p, i) => hard[i] || flat[i] !== flat[(i + n - 1) % n] || (flat[i] && flat[(i + n - 1) % n]));
+    const upright = new Map();
+    if (!stop.some(Boolean)) for (const k of [0, 1]) for (const s of [1, -1]) { let b = 0; for (let i = 1; i < n; i++) if (s * P[i][k] > s * P[b][k] + 1e-9) b = i; stop[b] = true; upright.set(b, k); }      // (round all the way: its four outermost points, where it runs straight up or across)
+    const out = new Map(), put = i => { const k = ((i % n) + n) % n; if (!out.has(k)) out.set(k, [...P[k], ...P[k], ...P[k]]); return out.get(k); };
+    const bend = (i, j) => { const u = side(i), a = -turn(u, side(j)) * ln(i) / (ln(i) + ln(j)), c = Math.cos(a), s = Math.sin(a); return [u[0] * c - u[1] * s, u[0] * s + u[1] * c]; };      // (the way on at the end of a curve, from its last two steps)
+    const mid = i => { const a = ln(i - 1), b = ln(i), u = side(i - 1), v = side(i), k = upright.get(i % n); if (k !== undefined) return k ? [Math.sign(u[0] + v[0]), 0] : [0, Math.sign(u[1] + v[1])]; return dir([0, 0], [u[0] * b + v[0] * a, u[1] * b + v[1] * a]); };
+    const fit = (a, b, t1, t2, deep) => {
+      const p0 = at(a), p3 = at(b), u = [0];
+      for (let i = a; i < b; i++) u.push(u[u.length - 1] + ln(i));
+      for (let i = 0; i < u.length; i++) u[i] /= u[b - a] || 1;
+      let h1, h2, worst = 1e9, split;
+      // a round or oval corner: its handles are known (they run to where the two sides would meet)
+      const den = cr(t1[0], t1[1], t2[0], t2[1]), phi = Math.abs(turn(t1, t2));
+      if (phi > 0.05 && phi < 2) {
+        const dx = p3[0] - p0[0], dy = p3[1] - p0[1], k = 4 / 3 * Math.tan(phi / 4) / Math.tan(phi / 2), a1 = cr(dx, dy, t2[0], t2[1]) / den, a2 = cr(t1[0], t1[1], dx, dy) / den;
+        if (a1 > 0 && a2 > 0) {
+          h1 = a1 * k; h2 = a2 * k;
+          const B = [p0, [p0[0] + t1[0] * h1, p0[1] + t1[1] * h1], [p3[0] - t2[0] * h2, p3[1] - t2[1] * h2], p3], C = Array.from({ length: 49 }, (q, i) => { const t = i / 48, s = 1 - t; return [0, 1].map(c => s * s * s * B[0][c] + 3 * s * s * t * B[1][c] + 3 * s * t * t * B[2][c] + t * t * t * B[3][c]); });
+          worst = 0;
+          for (let i = a + 1; i < b; i++) { const p = at(i); let d = 1e9; for (let j = 0; j < 48; j++) { const q = C[j], ex = C[j + 1][0] - q[0], ey = C[j + 1][1] - q[1], t = clamp(((p[0] - q[0]) * ex + (p[1] - q[1]) * ey) / (ex * ex + ey * ey || 1), 0, 1); d = Math.min(d, Math.hypot(p[0] - q[0] - t * ex, p[1] - q[1] - t * ey)); } worst = Math.max(worst, d); }
+        }
+      }
+      for (let go = 0; go < 24 && worst > tol; go++) {
+        let c00 = 0, c01 = 0, c11 = 0, q0 = 0, q1 = 0;
+        for (let i = 0; i < u.length; i++) {
+          const t = u[i], s = 1 - t, b1 = 3 * t * s * s, b2 = 3 * t * t * s, b3 = t * t * t + b2, b0 = 1 - b3, p = at(a + i), dx = p[0] - p0[0] * b0 - p3[0] * b3, dy = p[1] - p0[1] * b0 - p3[1] * b3;
+          c00 += b1 * b1; c11 += b2 * b2; c01 -= b1 * b2 * (t1[0] * t2[0] + t1[1] * t2[1]); q0 += b1 * (dx * t1[0] + dy * t1[1]); q1 -= b2 * (dx * t2[0] + dy * t2[1]);
+        }
+        const det = c00 * c11 - c01 * c01, chord = dist(p0, p3);
+        h1 = det > 1e-12 ? (q0 * c11 - q1 * c01) / det : chord / 3; h2 = det > 1e-12 ? (c00 * q1 - c01 * q0) / det : chord / 3;
+        if (!(h1 > chord * 0.01 && h2 > chord * 0.01 && h1 < chord * 2 && h2 < chord * 2)) h1 = h2 = chord / 3;
+        const B = [p0, [p0[0] + t1[0] * h1, p0[1] + t1[1] * h1], [p3[0] - t2[0] * h2, p3[1] - t2[1] * h2], p3];
+        worst = 0; split = a + ((b - a) >> 1);
+        for (let i = 1; i < u.length - 1; i++) {
+          const t = u[i], s = 1 - t, p = at(a + i), q = k => s * s * s * B[0][k] + 3 * s * s * t * B[1][k] + 3 * s * t * t * B[2][k] + t * t * t * B[3][k], d = k => 3 * s * s * (B[1][k] - B[0][k]) + 6 * s * t * (B[2][k] - B[1][k]) + 3 * t * t * (B[3][k] - B[2][k]);
+          const ex = q(0) - p[0], ey = q(1) - p[1], e = Math.hypot(ex, ey), vx = d(0), vy = d(1), vv = vx * vx + vy * vy;
+          if (e > worst) { worst = e; split = a + i; }
+          if (vv > 1e-18) u[i] = clamp(t - (ex * vx + ey * vy) / vv, 0, 1);
+        }
+      }
+      if (worst > tol && b - a > 2 && deep < 9) { const t = mid(split); fit(a, split, t1, t, deep + 1); fit(split, b, t, t2, deep + 1); return; }
+      const A = put(a), Z = put(b);
+      A[4] = p0[0] + t1[0] * h1; A[5] = p0[1] + t1[1] * h1; Z[0] = p3[0] - t2[0] * h2; Z[1] = p3[1] - t2[1] * h2;
+    };
+    const first = stop.indexOf(true);
+    for (let a = first; a < first + n;) {
+      let b = a + 1;
+      while (!stop[b % n]) b++;
+      if (flat[a % n] || b - a < 2) { put(a); put(b); }
+      else if (b - a === 2 && hard[a % n] && hard[b % n]) { put(a); put(a + 1); put(b); }      // (a blunt corner between two sharp ones)
+      else fit(a, b, hard[a % n] ? bend(a, a + 1) : flat[(a + n - 1) % n] ? side(a - 1) : mid(a), hard[b % n] ? bend(b - 1, b - 2) : flat[b % n] ? side(b) : mid(b), 0);
+      a = b;
+    }
+    return [...out.keys()].sort((a, b) => a - b).map(k => out.get(k));
   }
   // the dot: on the outline at the top-right corner; u points out from the centre through it
   function dot(b, s, cs) {
@@ -172,7 +243,7 @@ function TGLiveShapeFactory() {
     ['Seal', { n: 4, v: -1.3, edge: 'zigzag', ea: 0.3, ec: 24 }], ['Wavy box', { n: 4, v: -0.2, edge: 'wave', ea: 0.3, ec: 16 }],
     ['Bubble', { n: 4, v: -0.5, tail: [-0.45, 1.5] }], ['Ring', { n: 4, v: -1.3, hole: 0.6 }], ['Frame', { n: 4, v: 0, hole: 0.75 }], ['Banner', { n: 4, v: 0, notch: 0.4 }],
   ];
-  return { DEFAULT, PRESETS, EDGES, STOPS, V_NAMES, snap, clean, contours, dot, tailOutside, name, svgPath, rayHit, angDiff };
+  return { DEFAULT, PRESETS, EDGES, STOPS, V_NAMES, snap, clean, contours, handles, dot, tailOutside, name, svgPath, rayHit, angDiff };
 }
 const TGLiveShape = TGLiveShapeFactory();
 if (typeof module !== 'undefined') module.exports = TGLiveShape;

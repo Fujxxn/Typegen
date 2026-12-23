@@ -185,7 +185,7 @@ defineKind('smart', { noun: 'Smart object', base: 'Smart object', letter: 'O', b
     return false;
   },
   texture(l, k, forExport) { const p = smartPic(l.smart.v, smartK(l, k), forExport); return p ? { tex: p.cv, moving: p.moving } : null; },
-  thumb(l, g, k) { const p = smartPic(l.smart.v, smartK(l, k), false); if (p) g.drawImage(p.cv, l.x, l.y, l.w, l.h); return p ? 'ok' : 'missing'; },
+  thumb(l, g, k) { const p = smartPic(l.smart.v, smartK(l, k), false); if (p) g.drawImage(p.cv, l.x, l.y, l.w, l.h); return p && !smartWaits(l.smart.v) ? 'ok' : 'missing'; },      // ('missing': painted again when a picture in it has arrived; its row stayed white)
   fxKey: l => { const e = smartOf(l.smart.v); return [l.smart.v, e.status === 'ready' ? smartSig(e) : e.status]; },
   count: 'smart object',
   title: l => 'Smart object: ' + l.name,
@@ -283,6 +283,9 @@ async function smartFromPsd(file) {
   if (!ok || !out) throw new Error('cancelled');
   return out;
 }
+
+// a picture in it, or in a smart object it holds, is still on its way
+const smartWaits = v => { const e = SMART.get(v), d = e && e.status === 'ready' ? smartDesign(e) : null; return !d || [...smartAll(d).values()].includes(null) || mediaIds(d).some(id => !MEDIA.has(id) || MEDIA.get(id).status === 'loading'); };
 
 /* ---------------- giving contents ---------------- */
 const smartApply = (layers, T, v, to, from) => layers.map(l => (T.has(l) ? T.make(l, v, to, from) : l));
@@ -517,7 +520,7 @@ function smartDone(keep = true) {
   let n = 0;
   if (rec && font.design.layers.some(s.T.has)) n = smartGive(s.T, rec, s.from);
   if (layerById(s.sel)) selectLayer(s.sel);
-  smartSync(); scheduleSave();
+  smartSync(); mediaPlaySync(); scheduleSave();      // (a video stopped in the contents plays on when that is cancelled)
   if (n) toast(n > 1 ? `${n} copies follow` : 'Contents updated');
   return true;
 }
