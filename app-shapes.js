@@ -179,7 +179,7 @@ function shpDotEnd(d) {
   const l = layerById(d.id);
   if (!l) { draw(); return; }
   if (!d.moved) { shpPanelOpen(d.job); draw(); return; }      // a click: the panel on that handle's row
-  scheduleSave(); renderLayers(); shpPanelSync(); draw();
+  stepIdle(); scheduleSave(); renderLayers(); shpPanelSync(); draw();
 }
 // the wheel on the corners or sides handle: sides
 cv.addEventListener('wheel', e => {
@@ -187,7 +187,7 @@ cv.addEventListener('wheel', e => {
   if (!h || (h.id !== 'sides' && h.id !== 'corners')) return;
   e.preventDefault(); e.stopImmediatePropagation();
   checkpoint();
-  const s = shpClean(h.l.shape); s.n = Math.max(3, Math.min(12, s.n + (e.deltaY < 0 ? 1 : -1))); h.l.shape = s;
+  const s = shpClean(h.l.shape); s.n = Math.max(3, Math.min(12, s.n + (e.deltaY < 0 ? 1 : -1))); h.l.shape = s; stepIdle();
   shpFlash = performance.now(); shpPanelSync(); scheduleSave(); renderLayers(); draw();
 }, { capture: true, passive: false });
 

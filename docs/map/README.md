@@ -87,7 +87,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `svgimport.js` | 236 | [svgimport.md](svgimport.md) | TGSvgIn: an SVG file read as vector shapes, so a dropped logo comes in as editable, sharp vector layers (app-import.js). What it reads: pat… |
 | `smart.js` | 67 | [smart.md](smart.md) | TGSmart: smart objects without a page: where one is placed, how it bends, how new contents fit. clean(s) a smart object's reference from a … |
 | `app-kinds.js` | 144 | [app-kinds.md](app-kinds.md) | Typegen app: the registries of layer kinds and layer looks (design mode), as app-modes.js is for modes. KINDS. Each kind of layer (ink, tex… |
-| `app.js` | 1283 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
+| `app.js` | 1284 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 381 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-cursors.js` | 149 | [app-cursors.md](app-cursors.md) | Typegen app: the pointer's look over the canvas, one per tool. `cur(name)` names a cursor of CURSORS, `toolCursor` is the tool's own, `canv… |
 | `app-pointer.js` | 786 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
@@ -618,12 +618,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 49–665  state  _(617 lines)_
   - 343–665  the looks a layer may carry (app-kinds.js), checked on load in this order  _(323 lines)_
-- 666–842  history & persistence  _(177 lines)_
-- 843–1191  geometry: glyph -> contours  _(349 lines)_
-  - 948–1151  vector outlines: paths of nodes with bezier handles  _(204 lines)_
-  - 1152–1191  sizes without limits: a brush size is any positive number, kept to three figures  _(40 lines)_
-- 1192–1283  change notifications  _(92 lines)_
-  - 1194–1283  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(90 lines)_
+- 666–843  history & persistence  _(178 lines)_
+- 844–1192  geometry: glyph -> contours  _(349 lines)_
+  - 949–1152  vector outlines: paths of nodes with bezier handles  _(204 lines)_
+  - 1153–1192  sizes without limits: a brush size is any positive number, kept to three figures  _(40 lines)_
+- 1193–1284  change notifications  _(92 lines)_
+  - 1195–1284  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(90 lines)_
 
 ### app-canvas.js
 
