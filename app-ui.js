@@ -333,6 +333,10 @@ function popPreview(b, it) {
 // rows between: while it heads there nothing changes, wherever it passes (popAiming); it stops or turns, and the row under it counts
 let popTrail = [];                      // where the pointer was in the last moment: [x, y, time]
 document.addEventListener('pointermove', e => {
+  if (document.body.classList.contains('menu-keys') && (e.movementX || e.movementY)) {      // (the pointer has the menu again: the row the keys were on lets go)
+    document.body.classList.remove('menu-keys');
+    if (inPop(document.activeElement) && document.activeElement.matches('button')) document.activeElement.blur();
+  }
   if (popStack.length < 2) { popTrail.length = 0; return; }
   const t = performance.now();
   popTrail.push([e.clientX, e.clientY, t]);
@@ -415,6 +419,7 @@ function openPop(items, x, y, above = false, owner = null) {
   popCloseFrom(0);
   popStack = [{ el: pop, src, row: null }];
   popTyped = '';
+  document.body.classList.remove('menu-keys');
   popFill(0, items);
   pop.hidden = false;
   popOwner = owner;
@@ -465,6 +470,7 @@ function popType(list, i, ch) {
   if (at) at.focus();
 }
 function popKeys(e, el = e.currentTarget) {
+  if (!/^(Control|Shift|Alt|Meta)$/.test(e.key)) document.body.classList.add('menu-keys');      // (one row is lit, the keys': not the one under the resting pointer too)
   const level = Math.max(0, popStack.findIndex(p => p.el === el));
   const list = popItems(el), i = list.indexOf(document.activeElement), k = e.key, at = document.activeElement;
   const own = () => { e.preventDefault(); e.stopPropagation(); };

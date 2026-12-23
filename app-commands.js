@@ -155,6 +155,9 @@ function cmdMore(add) {
   setT('Align left', { align: 'left' }, 'left align'); setT('Align centre', { align: 'center' }, 'center text'); setT('Align right', { align: 'right' }, 'right align');
   setT('Capitals', { caps: txt && l.caps === 'all' ? undefined : 'all' }, 'uppercase, all caps, upper case'); setT('Underline', { under: !(txt && l.under) }, 'underlined, line under text'); setT('Strikethrough', { strike: !(txt && l.strike) }, 'crossed out, line through');
   const each = f => (l.locked ? null : f), locked = `“${l.name}” is locked`;
+  const has = !l.adjust && (!isInk(l) || !isEmpty(l));
+  for (const it of has ? bsRows(l) : []) add('Layer', it.label, it.run, '', false, null, 'custom brush, shape brush, pattern brush, art brush, stamp brush');
+  if (has) add('Layer', 'Copy as SVG', () => copySVG(l), '', false, null, 'copy vector, illustrator, figma, clipboard');
   for (const v of [75, 50, 25, 100]) add('Layer', `Opacity ${v}%`, each(() => setLayer(l.id, { opacity: v / 100 })), '', Math.round(l.opacity * 100) === v, locked, 'transparency, see-through, fade, transparent layer');
   for (const b of BLENDS) if (b) add('Blend mode', b[1], each(() => setLayer(l.id, { blend: b[0] === 'source-over' ? undefined : b[0] })), '', (l.blend || 'source-over') === b[0], locked, 'blending mode, layer mode');
   const fit = !l.locked && (l.kind !== 'ink' && isBox(l) || ink || txt);

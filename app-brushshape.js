@@ -57,5 +57,5 @@ function bsMakeBrush(e, step = true) {
   return b;
 }
 // the right-click rows for a layer
-const bsRows = l => (l && l.kind !== 'frame3d' ? [{ label: 'Save as brush shape', run: () => bsSave(l) },
-  { label: 'Make a brush from this shape', run: () => { if (!bsOutline(l)) return toast('This layer has no outline to save'); checkpoint(); bsMakeBrush(bsSave(l, false), false); } }] : []);
+const bsRows = l => (l && l.kind !== 'frame3d' ? [{ label: 'Save as brush shape', fold: 'Brush shape', run: () => bsSave(l) },
+  { label: 'Make a brush from this shape', fold: 'Brush shape', run: () => { if (!bsOutline(l)) return toast('This layer has no outline to save'); checkpoint(); bsMakeBrush(bsSave(l, false), false); } }] : []);

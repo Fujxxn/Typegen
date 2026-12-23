@@ -427,33 +427,37 @@ $('#lyPlace').onclick = () => $('#mediaIn').click();
 // what is used now and then sits one step away: the ⋯ button and a right-click on a row
 function layerMenu(x, y) {
   const l = currentLayer(), i = layerIndex(l.id), n = font.design.layers.length;
+  // (what is done with any layer first, then its look, what it is made of, then something new; Delete last. It was one long list,
+  // new things on top, that ran off a small screen)
   openPop([
-    { label: 'New drawing layer', run: addInkLayer },
-    { label: 'New text', kbd: 'T', run: () => setTool('text') },
-    { label: 'Place image, GIF or video…', run: () => $('#mediaIn').click() },
-    'sep',
-    { label: 'Move up', disabled: i >= n - 1, run: () => moveLayer(l.id, i + 1) },
-    { label: 'Move down', disabled: i <= 0, run: () => moveLayer(l.id, i - 1) },
-    { label: 'Duplicate', kbd: 'Ctrl J', run: () => duplicateLayer(l.id) },
     { label: 'Rename', kbd: 'F2', run: () => setTimeout(renameSel) },      // (once the menu has gone: it takes the focus with it)
+    { label: 'Duplicate', kbd: 'Ctrl J', run: () => duplicateLayer(l.id) },
+    { label: l.visible ? 'Hide' : 'Show', inline: 'Layer', run: () => setLayer(l.id, { visible: !l.visible }) },
+    { label: l.locked ? 'Unlock' : 'Lock', inline: 'Layer', run: () => setLayer(l.id, { locked: !l.locked }) },
+    { label: 'Move up', inline: 'Move', short: 'Up', disabled: i >= n - 1, run: () => moveLayer(l.id, i + 1) },
+    { label: 'Move down', inline: 'Move', short: 'Down', disabled: i <= 0, run: () => moveLayer(l.id, i - 1) },
+    ...clipAlphaItems(l),      // (clip to the layer below, Lock transparent pixels: app-alphalock.js)
+    ...(boardOf(l) ? [{ label: `Keep on “${boardOf(l).name}”`, checked: !!l.pin, run: () => setLayer(l.id, { pin: l.pin ? undefined : true }) }] : []),      // (wherever its middle is: app-boards.js)
+    'sep',
     { label: 'Layer Style…', kbd: 'Shift F', run: () => openFx({ kind: 'layer', layer: l }) },
-    ...styleRows([l]),                  // (Copy / Paste Layer Style: app-fx.js)
-    { label: 'Copy as SVG', run: () => copySVG(l) },
-    ...inkVecRow(l),                    // (Convert to vector shape: app-vector.js)
-    mediaReplaceRow(l),                 // (another picture in its place: app-media.js)
-    pathRow([l]),                       // (Convert to path: app-vector.js)
-    rasterRow(),                        // (app-raster.js)
-    ...bsRows(l),      // (Save as brush shape, Make a brush from this shape: app-brushshape.js)
+    ...styleRows([l]).map(it => ({ ...it, inline: 'Style', short: it.label.split(' ')[0] })),      // (Copy / Paste Layer Style: app-fx.js)
     ...(typeof tzLookRows === 'function' ? tzLookRows(l) : []),      // (a Tatreez piece's look: Chart / Stitched, app-tatreez.js)
-    ...(typeof tzChartRows === 'function' ? tzChartRows(l, 'Export ') : []),      // (a Tatreez piece's stitch chart: app-tatreez-chart.js)
+    'sep',
+    mediaReplaceRow(l),                 // (another picture in its place: app-media.js)
     (depthIsPic(l) || fxPicBelow(l)) && { svg: picSvg('pic'), label: 'Depth Map & picture…', run: () => openFx({ kind: 'layer', layer: l }, 'depth') },
     seeThruPic(l) && { svg: `<svg viewBox="0 0 16 16">${SEETHRU_ICON}</svg>`, label: seeThruLabel(l), run: () => seeThru(l, x, y) },
     pmPicItem(l),      // (app-frame3d-match.js)
-    { label: l.locked ? 'Unlock' : 'Lock', run: () => setLayer(l.id, { locked: !l.locked }) },
-    ...clipAlphaItems(l),      // (clip to the layer below, Lock transparent pixels: app-alphalock.js)
-    ...(boardOf(l) ? [{ label: `Keep on “${boardOf(l).name}”`, checked: !!l.pin, run: () => setLayer(l.id, { pin: l.pin ? undefined : true }) }] : []),      // (wherever its middle is: app-boards.js)
-    { label: l.visible ? 'Hide' : 'Show', run: () => setLayer(l.id, { visible: !l.visible }) },
     'sep',
+    ...inkVecRow(l),                    // (Convert to vector shape: app-vector.js)
+    pathRow([l]),                       // (Convert to path: app-vector.js)
+    rasterRow(),                        // (app-raster.js)
+    ...bsRows(l),      // (Save as brush shape, Make a brush from this shape: app-brushshape.js)
+    { label: 'Copy as SVG', run: () => copySVG(l) },
+    ...(typeof tzChartRows === 'function' ? tzChartRows(l, 'Export ') : []),      // (a Tatreez piece's stitch chart: app-tatreez-chart.js)
+    'sep',
+    { label: 'New drawing layer', fold: 'New', run: addInkLayer },
+    { label: 'New text', fold: 'New', kbd: 'T', run: () => setTool('text') },
+    { label: 'Place image, GIF or video…', fold: 'New', run: () => $('#mediaIn').click() },
     { label: `Delete “${l.name}”`, kbd: 'Del', run: () => deleteLayer(l.id) },
   ].filter(Boolean), x, y, false, 'layerMenu');
 }
