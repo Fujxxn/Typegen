@@ -10013,6 +10013,12 @@
       G().strokes = [{ w: 1, pts: [1, -1, 5, -5] }]; font.glyphs[67] = newGlyph(67); font.glyphs[67].cells.add('1,-2'); fontChanged(); { const a = gpath(66), c = gpath(67), el = $('[data-style="radius"]'); el.value = 0.3; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); need(gpath(66) === a && gpath(67).d !== c.d, 'Radius: the brushed letter was worked out again, or the one in squares was not'); }
       // the Seed library over the 3D view: Esc and Delete are not the scene's
       setMode('3d'); await wait(120); SeedLib.open(); { const n = font.scene3d.objects.length; press('Delete'); press('Escape'); await wait(30); need(!document.querySelector('.seedlib') && font.scene3d.objects.length === n, 'in 3D the Seed library does not close with Esc, or Delete reaches the scene'); } SeedLib.close(); setMode('design');
+      // a menu opened with the mouse: the arrows walk it, the layer under it stays where it is
+      setTool('move'); { const tx = newTextLayer('menu', 0, 0); insertLayer(tx); selectLayer(tx.id); document.activeElement.blur(); const x0 = tx.x, y0 = tx.y, n = hist.length; openMenu('edit'); press('ArrowDown');
+        need(tx.x === x0 && tx.y === y0 && hist.length === n && inPop(document.activeElement), 'an arrow key with a menu open moved the layer'); closePop(); }
+      // picking what is picked already takes no undo step: a shape's preset, a picture's actual size, a material, a letter's style, a fill outside the frame
+      { const n = hist.length; $('#shapeSeg .on').click(); need(hist.length === n, 'the style a letter has already took an undo step'); setMode('lettering'); await wait(60); $('#matSeg [data-mat="none"]').click(); const n1 = hist.length; $('#matSeg [data-mat="none"]').click(); need(hist.length === n1, 'the material it has already took an undo step');
+        setMode('font'); await wait(60); setTool('rect'); const n2 = hist.length; drag = { k: 'rect', c0: -40, r0: 90, c1: -38, r1: 92 }; endDrag(new PointerEvent('pointerup')); need(hist.length === n2, 'a box of squares outside the frame took an undo step'); setMode('design'); await wait(60); }
       need(!errs.length, 'errors: ' + errs.join(' ; '));
       if (bad.length) throw new Error('soakfinds: ' + bad.join(' || '));
       res.ok = true;

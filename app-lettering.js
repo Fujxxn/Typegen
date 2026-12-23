@@ -556,6 +556,7 @@ $$('#matSeg button').forEach(b => b.onclick = () => {
   const m = matTarget(true);
   m.type = b.dataset.mat; delete m.off;
   if (TGMaterial.PRESETS[m.type]) Object.assign(m, TGMaterial.PRESETS[m.type]);      // a material button is a starting point
+  stepIdle();                           // (the one it has already: no step)
   syncMaterial(); matChanged();
   if (lettering() && m.type !== 'none' && piece().letters.every(L => !L.strokes.length && !L.paths.length)) toast('The material shows on what you draw: draw over the letters with the brush (B) or the pen (P)');      // (picked before anything was drawn, nothing happened at all)
 });
@@ -566,6 +567,7 @@ $('#matReset').onclick = () => {                                                
   const keep = { type: m.type, off: m.off };
   for (const k of Object.keys(m)) delete m[k];
   Object.assign(m, LT.newMaterial(), TGMaterial.PRESETS[keep.type] || {}, keep);
+  stepIdle();
   syncMaterial(); matChanged();
 };
 $$('[data-mat-k]').forEach(el => {

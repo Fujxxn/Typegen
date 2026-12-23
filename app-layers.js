@@ -941,7 +941,7 @@ function syncTfBar() {
     pToggle('flipx', 'Flip horizontally', () => !!l.flipX, v => { if (v) l.flipX = true; else delete l.flipX; }),
     pToggle('flipy', 'Flip vertically', () => !!l.flipY, v => { if (v) l.flipY = true; else delete l.flipY; }));
   if (pic) parts.push(
-    pAction('actual', `Actual size: ${m.pw} × ${m.ph} px`, () => { checkpoint(); const cx = l.x + l.w / 2, cy = l.y + l.h / 2; l.w = m.pw / Z100; l.h = m.ph / Z100; l.x = cx - l.w / 2; l.y = cy - l.h / 2; propDone(); }),
+    pAction('actual', `Actual size: ${m.pw} × ${m.ph} px`, () => { checkpoint(); const cx = l.x + l.w / 2, cy = l.y + l.h / 2; l.w = m.pw / Z100; l.h = m.ph / Z100; l.x = cx - l.w / 2; l.y = cy - l.h / 2; stepIdle(); propDone(); }),
     depthIsPic(l) ? picButton(l) : null,
     seeThruPic(l) ? seeThruButton(l) : null);
   if (tfOn(l) || warpOf(l) || meshOf(l)) parts.push(pAction('reset', 'Reset shape: no turn, slant, distortion or warp', () => { checkpoint(); delete l.rot; delete l.skx; delete l.sky; delete l.warp; delete l.mesh; propDone(); }));
