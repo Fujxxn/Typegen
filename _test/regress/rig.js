@@ -9585,6 +9585,12 @@
       key('Tab', { code: 'Tab' }); need(!F3D.me && F3D.sel.has(ob().id), 'Tab did not go back to Object Mode');
       key('g'); key('x'); key('1'); key('Enter'); need(ob().pos[0] === 1, 'G in Object Mode did not move the object');
       key('Tab', { code: 'Tab' }); key('2', { code: 'Digit2' }); await wait(60); T.refresh(); await wait(60);
+      // a hollow shape: points behind its own surface are not on show, and a box leaves them, until X-ray; too many faces are said on the page
+      { f3dMeLeave(); const L = f3dLayer(), put = m => { L.scene.objects = f3dClean({ objects: [{ ...f3dShape('cube'), id: 'U', type: 'mesh', mesh: { pos: [...m.pos], idx: [...m.idx] } }] }).objects; F3D.sel = new Set(['U']); F3D.active = 'U'; f3dChanged(); };
+        put(TGMesh3D.extrude([[[-2, -2], [2, -2], [2, 2], [1, 2], [1, -1], [-1, -1], [-1, 2], [-2, 2]]], { extrude: 1, bevelDepth: 0 })); F3D.cam.rot = TGCam3D.math.qLookAlong([0, 1, -0.2], [0, 0, 1]); TGCam3D.update(F3D.cam); f3dMeEnter(); f3dMeSetMode('vert');
+        const o = f3dMeObj(), all = () => { f3dMeBoxEnd({ at: [-9e3, -9e3], to: [9e3, 9e3], mode: 'set' }); return [...F3D.me.sel].map(i => o.mesh.pos.slice(i * 3, i * 3 + 3)); };
+        const got = all(); need(got.length >= 4 && got.length < 16 && !got.some(p => p[1] > -1.5 && p[2] < 0), 'a box took points behind the surface: ' + JSON.stringify(got)); F3D.me.xray = true; need(all().length === 16, 'X-ray does not take them all'); f3dMeLeave();
+        put({ pos: [0, 0, 0, 1, 0, 0, 0, 1, 0], idx: Array.from({ length: 180003 }, (_, i) => i % 3) }); f3dMeEnter(); need(!F3D.me && /60,000/.test($('#toast').textContent), 'too many faces: ' + $('#toast').textContent); }
       res.ok = true;
     } else if (scene === 'fxkeys') {
       // the ways into the Layer Style window (app-fx.js): a tap of F over a thing opens its element styles, Shift+F the selected layer's, over a
