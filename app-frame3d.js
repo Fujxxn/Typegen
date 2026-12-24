@@ -552,6 +552,9 @@ function f3dKey(e) {
   if (!F3D) return false;
   const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
   if (F3D.modal) return f3dModalKey(e);
+  // no numpad (a laptop): Alt and the top row do what it does. Alt + Shift for Ctrl, the view from the other side, as the browser
+  // keeps Ctrl 1 to 9 for its tabs. (1 2 3 alone are Edit Mode's)
+  if (e.altKey && /^Digit\d$|^Period$/.test(e.code)) { f3dKeyAs(e.code === 'Period' ? 'NumpadDecimal' : 'Numpad' + e.code.slice(5), { key: e.code === 'Period' ? '.' : e.code.slice(5), ctrlKey: e.ctrlKey || e.shiftKey, altKey: e.ctrlKey }); return true; }
   if (f3dPlug('key', e)) return true;
   if (f3dKeyMore(e)) return true;
   if (ctrl && k === 'z') { f3dHistory(e.shiftKey ? redo : undo); return true; }

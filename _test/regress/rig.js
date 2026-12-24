@@ -10791,6 +10791,11 @@
       const M = TGCam3D.math, look = (dir, up) => { F3D.cam.rot = M.qLookAlong(dir, up); TGCam3D.update(F3D.cam); dashShow(); return say('head') + ' ' + say('pitch'); };
       need(look([0, 1, 0], [0, 0, 1]) === '000° 0°' && look([1, 0, 0], [0, 0, 1]) === '090° 0°' && look([0, 0, -1], [0, 1, 0]) === '000° −90°', 'it does not say where the camera looks: ' + look([1, 0, 0], [0, 0, 1]));
       const o = font.scene3d.objects[0]; F3D.active = o.id; dashShow(); need(say('name') === o.name && say('size') === '2.00 × 2.00 × 2.00', 'the object in hand: ' + say('size'));
+      // no numpad: Alt with the top row, in Edit Mode too (its 1 2 3 stay); through the camera the instruments stand clear of the frame
+      const key = (code, m = {}) => window.dispatchEvent(new KeyboardEvent('keydown', { code, key: code.slice(-1), bubbles: true, cancelable: true, ...m })); TGCam3D.setKeyMode('3d');
+      key('Digit1', { altKey: true }); await until(() => F3D.cam.axis === 'front', 3000, 'Alt 1 did nothing'); key('Digit3', { altKey: true, shiftKey: true }); await until(() => F3D.cam.axis === 'left', 3000, 'Alt Shift 3 did nothing');
+      F3D.sel = new Set([o.id]); f3dMeEnter(); key('Digit7', { altKey: true }); await until(() => F3D.cam.axis === 'top' && f3dMeOn(), 3000, 'Alt 7 in Edit Mode did nothing'); f3dMeLeave();
+      key('Digit0', { altKey: true }); await wait(400); draw(); await wait(50); { const s = f3dShot(), v = F3D.el.getBoundingClientRect(), b = $('#fnDash').getBoundingClientRect(); need(font.scene3d.inCam && (b.top >= v.top + s.y + s.h || b.right <= v.left + s.x), 'the instruments cover the camera frame: ' + [b.top - v.top, s.y + s.h]); } key('Digit0', { altKey: true }); await wait(300);
       skSet('dash', false); need(!$('#fnDash'), 'its switch leaves it on'); skSet('dash', true);
       T.setMode('design'); const l = T.newTextLayer('GEM', 0, 0); T.insertLayer(l); T.selectLayer(l.id); csAddBoth(l); csRen(l).v.metal = 0.4; csOpen('look');
       const fig = () => $$('#fnGauge .dg').map(e => e.textContent).join(' ');

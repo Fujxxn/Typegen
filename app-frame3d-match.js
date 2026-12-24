@@ -483,7 +483,7 @@ F3D_PLUGINS.unshift({      // (first: a press on a pin is the pin's, before box 
     const moved = Math.abs(cam.dist - s.cam.dist) > 1e-6 * s.cam.dist || cam.rot.some((v, i) => Math.abs(v - s.cam.rot[i]) > 1e-6) || cam.ortho;
     Object.assign(cam, s.cam, { axis: null });
     TGCam3D.update(cam);
-    if (moved) f3dHint('The camera is matched to the picture: Numpad 0 to look around');
+    if (moved) f3dHint('The camera is matched to the picture: Num 0 or Alt 0 to look around');
     return false;
   },
   pointer: pmPointer,

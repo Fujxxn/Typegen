@@ -143,7 +143,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-stack-thumbs.js` | 247 | [app-stack-thumbs.md](app-stack-thumbs.md) | Typegen app: Add modifier's moving previews (app-stack.js's wide menu). Hovering a tile shows a small card at the pointer, following it (a … |
 | `app-essentials.js` | 577 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
 | `app-pick.js` | 232 | [app-pick.md](app-pick.md) | Typegen app: picking layers by their pixels with the Move tool in design mode. Shares one scope with the other app files (classic scripts, … |
-| `app-frame3d.js` | 703 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
+| `app-frame3d.js` | 706 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
 | `app-frame3d-edit.js` | 705 | [app-frame3d-edit.md](app-frame3d-edit.md) | Typegen app: working inside a 3D frame (app-frame3d.js holds the layer and its drawing). Move / Rotate / Scale with Blender's behaviour: Sh… |
 | `app-frame3d-select.js` | 93 | [app-frame3d-select.md](app-frame3d-select.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): box select and the pivot point, as Blender's. Drag from empty space (or B, then… |
 | `app-frame3d-guides.js` | 52 | [app-frame3d-guides.md](app-frame3d-guides.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): the axis a Move / Rotate / Scale is locked to, drawn as a solid line in Blender… |
@@ -202,7 +202,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-fun.js` | 100 | [app-fun.md](app-fun.md) | Typegen app: windows with a character of their own: Colours as paint chips and stickers here, and the switches of all of them. Shares one s… |
 | `app-fun-font.js` | 108 | [app-fun-font.md](app-fun-font.md) | Typegen app: Glyphs as a sticker album and Preview's empty slots (the switch 'album', app-fun.js). A letter that is drawn is a die-cut stic… |
 | `app-fun-rack.js` | 163 | [app-fun-rack.md](app-fun-rack.md) | Typegen app: Material as chips hung on a rack (the switch 'rack', app-fun.js) and Edit › History as a tape (the switch 'tape'). A chip is t… |
-| `app-fun-3d.js` | 111 | [app-fun-3d.md](app-fun-3d.md) | Typegen app: instruments for 3D (the switch 'dash', app-fun.js), in the Command deck's style. In 3D mode a cluster at the foot of the view:… |
+| `app-fun-3d.js` | 114 | [app-fun-3d.md](app-fun-3d.md) | Typegen app: instruments for 3D (the switch 'dash', app-fun.js), in the Command deck's style. In 3D mode a cluster at the foot of the view:… |
 | `app-fun-packs.js` | 51 | [app-fun-packs.md](app-fun-packs.md) | Typegen app: packs and sticker sheets (the switch 'packs', app-fun.js). The Seed library's brushes are booster packs in their own foil, its… |
 | `app-fun-start.js` | 69 | [app-fun-start.md](app-fun-start.md) | Typegen app: how to begin, on an empty canvas (the switch 'start', app-fun.js): stickers lying where the work will be, each a button that d… |
 | `app-fun-text.js` | 46 | [app-fun-text.md](app-fun-text.md) | Typegen app: a third skin of the Text window, Drive: the same slim window in glossy plastic, its rows behind the dark label window, what is… |
@@ -1134,11 +1134,11 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 21–147  the layer  _(127 lines)_
 - 148–246  drawing  _(99 lines)_
   - 180–246  settling (the Rendered look)  _(67 lines)_
-- 247–703  working inside a frame  _(457 lines)_
+- 247–706  working inside a frame  _(460 lines)_
   - 359–526  fit to view, locked  _(168 lines)_
   - 527–549  selecting  _(23 lines)_
-  - 550–591  keys  _(42 lines)_
-  - 592–703  adding, duplicating, deleting  _(112 lines)_
+  - 550–594  keys  _(45 lines)_
+  - 595–706  adding, duplicating, deleting  _(112 lines)_
 
 ### app-frame3d-edit.js
 
@@ -1559,8 +1559,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-fun-3d.js
 
-- 8–46  3D mode: the cluster  _(39 lines)_
-- 47–111  3D Render: the gauges  _(65 lines)_
+- 8–49  3D mode: the cluster  _(42 lines)_
+- 50–114  3D Render: the gauges  _(65 lines)_
 
 ### app-fun-packs.js
 
