@@ -3669,7 +3669,7 @@
       const txt = d => { let s2 = ''; for (let i = 0; i < d.length; i += 0x8000) s2 += String.fromCharCode.apply(null, d.subarray(i, i + 0x8000)); return s2; };
       need(got2.length === 2, 'PDFs written: ' + got2.length);
       const [cm, rgb] = got2.map(x => txt(x[0]));
-      need(/\/OutputIntents \[<< \/Type \/OutputIntent \/S \/GTS_PDFX \/OutputConditionIdentifier \(Coated FOGRA39/.test(cm), 'no Output Intent');
+      need(cm.includes('/OutputIntents [<< /Type /OutputIntent /S /GTS_PDFX /OutputConditionIdentifier (' + prof.name), 'no Output Intent');      // (Adobe's profile or a free FOGRA39: whichever is in passes/color)
       need(/\/Group << \/S \/Transparency \/CS \/DeviceCMYK >>/.test(cm) && !/DeviceRGB/.test(cm), 'the CMYK PDF is not all CMYK');
       need(/\/DeviceRGB/.test(rgb) && !/OutputIntents/.test(rgb), 'PDF colour RGB did not write RGB');
       // the content stream (deflated): pure black as K only, the navy through the profile

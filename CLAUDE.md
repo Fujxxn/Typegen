@@ -254,7 +254,7 @@ The map comes from `_test/tools/map.js`. The pre-commit hook (`.githooks/pre-com
 
 The checks above run there with nothing installed or set: `_test/tools/browser.js` finds Edge on Windows and the container's Chromium elsewhere (`EDGE=<path>` overrides both), and gives the UI scenes the window size they need. The 37 render cases match the Windows baseline exactly; `gallery` has a baseline of its own (`gallery-baseline-linux.json`), because text is drawn with other fonts. Expected to fail or skip there, none of them a known fault of the app:
 
-- `color` (needs `passes/color/CoatedFOGRA39.icc`) and `wildref`, `wildref-mouse`, `wildref-spines` (need `training-data/wildstyle/`): files that are not versioned.
+- `color` (needs `passes/color/CoatedFOGRA39.icc`; the free `FOGRA39L_coated.icc` will do: `apt-get update`, `apt-get download colord-data`, `dpkg-deb -x`, copy it there under that name) and `wildref`, `wildref-mouse`, `wildref-spines` (need `training-data/wildstyle/`): files that are not versioned.
 - `run.js --as-locked`: needs `engines/locks.json`, written on the user's PC by the running app.
 - `heavyfont` (a time limit; the software graphics there are slow).
 - Unit tests that compare with Blender, Adobe's profiles or a Windows font skip.
