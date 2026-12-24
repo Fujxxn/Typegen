@@ -1895,7 +1895,7 @@ dialog.fxdlg[open] { display: flex; flex-direction: column; }
 .fxdlg-head .seg button { padding: 2px 8px; font-size: 11px; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 .fxdlg-head > .fxdlg-x { margin-left: auto; }      /* (at the right end, where every window has it) */
 .fxdlg-head > :is(.fxdlg-scope, .seg) + .fxdlg-x { margin-left: 0; }
-.fxdlg-body { display: grid; grid-template-columns: 232px 1fr; flex: 1; min-height: 0; }
+.fxdlg-body { display: grid; grid-template-columns: 232px minmax(0, 1fr); flex: 1; min-height: 0; }
 .fxdlg-side { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--border); background: var(--canvas); }
 .fxdlg-find { padding: 6px 6px 4px; flex: none; }
 .fxdlg-search { width: 100%; box-sizing: border-box; height: 24px; padding: 0 8px; border: 1px solid var(--line-2); border-radius: 5px; background: var(--field); color: var(--text); font: inherit; font-size: 11px; }
@@ -1911,7 +1911,7 @@ dialog.fxdlg[open] { display: flex; flex-direction: column; }
 .fxdlg-cat.opens > .fxdlg-group:hover .fxdlg-cname { text-decoration: underline; }
 .fxdlg-cat.shown > .fxdlg-group { background: var(--panel-2); }
 .fxdlg-note { margin: 2px 0 10px; font-size: 11px; line-height: 1.4; color: var(--muted); }
-.fxdlg-act { height: 24px; padding: 0 10px; font-size: 11px; border: 1px solid var(--line-2); background: rgba(255, 255, 255, 0.06); }      /* (as Add modifier: with no edge Find depth read as a line of text) */
+.fxdlg-act { min-height: 24px; padding: 3px 10px; line-height: 16px; overflow-wrap: anywhere; font-size: 11px; border: 1px solid var(--line-2); background: rgba(255, 255, 255, 0.06); }      /* (as Add modifier: with no edge Find depth read as a line of text) */
 .fxdlg-act:hover:not(:disabled) { border-color: var(--muted); background: rgba(255, 255, 255, 0.12); }
 /* a 3D object's material pictures (app-frame3d-props.js) */
 .f3p-pics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 4px 0; }
@@ -1955,7 +1955,7 @@ body:not(.lbl-icons) .fxdlg-pane > .ly-prow > .ly-ico[data-label] { width: auto;
 .fxdlg-pane > .ly-prow > .vfield > output { flex: none; width: 58px; max-width: none; pointer-events: auto; cursor: text; }      /* (a click types into it, a drag scrubs: app-scrub.js) */
 .fxdlg-pane > .ly-prow > select { height: 24px; }
 .fxdlg-pane > .ly-prow > input[type=color] { width: 56px; height: 22px; }
-.fxdlg-pane > .ly-tog { margin: 4px 0 4px 144px; }
+.fxdlg-pane > .ly-tog { margin: 4px 0 4px 144px; max-width: calc(100% - 144px); height: auto; min-height: 24px; white-space: normal; text-align: left; } .fxdlg-pane > .ly-tog::after { min-width: 0; padding: 3px 0; white-space: normal !important; }      /* (a long name takes two lines in the narrow window: it pushed OK out of it) */
 body.lbl-icons .fxdlg-pane > .ly-tog { margin-left: 30px; }
 .fxdlg-foot { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-top: 1px solid var(--border); flex: none; }
 .fxdlg-pv { margin-right: auto; display: flex; align-items: center; gap: 4px; font-size: 11px; }

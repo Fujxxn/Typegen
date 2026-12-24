@@ -109,8 +109,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-layers.js` | 1139 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-layermask.js` | 508 | [app-layermask.md](app-layermask.md) | Typegen app: layer masks (Photoshop's userMask) on every kind of layer, on adjustment layers and on groups, in design mode. A mask hides pa… |
 | `app-blend.js` | 64 | [app-blend.md](app-blend.md) | Typegen app: blend modes past a canvas's own (blend.js, blend-gpu.js) where layers are drawn: a layer, a clip group, a group, a clipped lay… |
-| `app-adjust.js` | 167 | [app-adjust.md](app-adjust.md) | Typegen app: adjustment layers (design mode): a layer that changes the colours of everything below it, and nothing on the layers themselves… |
-| `app-select.js` | 1260 | [app-select.md](app-select.md) | Typegen app: pixel selections, as Photoshop's, in design mode. One selection for the whole canvas, on no layer, shown by marching ants, mad… |
+| `app-adjust.js` | 185 | [app-adjust.md](app-adjust.md) | Typegen app: adjustment layers (design mode): a layer that changes the colours of everything below it, and nothing on the layers themselves… |
+| `app-select.js` | 1263 | [app-select.md](app-select.md) | Typegen app: pixel selections, as Photoshop's, in design mode. One selection for the whole canvas, on no layer, shown by marching ants, mad… |
 | `heavyfont.js` | 179 | [heavyfont.md](heavyfont.md) | Typegen: fonts with enormous glyphs (traced textures, sigil letters: ten thousand points a letter and more). The browser takes seconds to m… |
 | `fontfeat.js` | 117 | [fontfeat.md](fontfeat.md) | Typegen: OpenType features of a font file. A canvas has no font-feature-settings, so a feature that is off by default (discretionary ligatu… |
 | `app-fonts.js` | 238 | [app-fonts.md](app-fonts.md) | Typegen app: installed fonts. Every font on the computer, for text layers: the list, each face loaded from its own file when it is first wa… |
@@ -831,7 +831,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 14–48  drawing one  _(35 lines)_
 - 49–81  making one  _(33 lines)_
-- 82–167  its settings, in Properties  _(86 lines)_
+- 82–185  its settings, in Properties  _(104 lines)_
 
 ### app-select.js
 
@@ -854,9 +854,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 920–980  Select and mask  _(61 lines)_
 - 981–1023  Transform selection  _(43 lines)_
 - 1024–1067  over the canvas: what is in hand  _(44 lines)_
-- 1068–1100  the options bar  _(33 lines)_
-- 1101–1220  menus and keys  _(120 lines)_
-- 1221–1260  once everything is loaded: what it adds to other parts  _(40 lines)_
+- 1068–1103  the options bar  _(36 lines)_
+- 1104–1223  menus and keys  _(120 lines)_
+- 1224–1263  once everything is loaded: what it adds to other parts  _(40 lines)_
 
 ### app-fonts.js
 
