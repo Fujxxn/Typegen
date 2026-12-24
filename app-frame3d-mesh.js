@@ -34,7 +34,7 @@ function f3dMeEnter() {
   if (!F3D || F3D.me) return;
   const l = f3dLayer();
   let o = l && (l.scene.objects.find(x => x.id === F3D.active && F3D.sel.has(x.id)) || f3dSelObjs()[0]);
-  if (!o || o.hidden) return f3dHint('Select an object to edit: click it, then Tab');
+  if (!o || o.hidden) { const why = 'Select an object to edit: click it, then Tab'; toast(why); return f3dHint(why); }      // (on the page: the line at the foot was not seen)
   const tris = o.type === 'mesh' ? (o.mesh.idx || []).length / 3 : TGGL3D.mesh(o.type).idx.length / 3;
   if (tris > 60000) { const why = `“${o.name}” has ${Math.round(tris).toLocaleString('en-US')} triangles: Edit Mode takes up to 60,000`; toast(why, 5000); return f3dHint(why); }      // (the line at the frame's foot, or the status bar, alone was not seen)
   const ready = o.type === 'mesh' && !o.src && !o.mesh.nrm && Array.isArray(o.mesh.fg) && o.mesh.fg.length === o.mesh.idx.length / 3;
