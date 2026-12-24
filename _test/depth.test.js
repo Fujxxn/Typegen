@@ -25,11 +25,11 @@ test('upsample keeps a step edge where the picture has one', () => {
 
 test('upsample is fast on a phone photo', () => {
   const w = 518, h = 388, data = new Float32Array(w * h).map((_, i) => (i % w) / w);
-  const t = Date.now();
-  const m = D.upsample({ w, h, data }, guide(4000, 3000, true), 4000, 3000);
-  const ms = Date.now() - t;
+  const g = guide(4000, 3000, true), t = process.cpuUsage();      // (the processor time it takes, not the clock: a busy machine failed it)
+  const m = D.upsample({ w, h, data }, g, 4000, 3000);
+  const u = process.cpuUsage(t), ms = Math.round((u.user + u.system) / 1000);
   assert.equal(m.data.length, 4000 * 3000);
-  assert.ok(ms < 1500, ms + ' ms');
+  assert.ok(ms < 1500, ms + ' ms of processor time');
 });
 
 test('mask: a depth band, with feather', () => {
