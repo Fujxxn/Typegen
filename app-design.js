@@ -529,6 +529,25 @@ function warpRoom(l, m) {
   }
   return [m, m];
 }
+// Is part of this picture evenly see-through (glass, a faded echo or background; not the soft edge of a letter)? The overlaps of
+// paintWarped's triangles would show in it as a net of darker lines. Text says so by its settings; anything else is looked
+// at (a picture file once: the other kinds draw into a canvas they may use again) through a small copy taken pixel for pixel: a see-through pixel with see-through ones all round it.
+const seeThruTex = new WeakMap();
+function warpSeeThru(l, tex, w, h) {
+  if (l.kind === 'text') return !!(l.echoN && (l.echoFade == null ? 0.75 : l.echoFade) < 1) || !!(l.bg && l.bg.on && l.bg.opacity < 1);
+  if (tex.videoWidth) return false;
+  if (l.kind === 'media' && seeThruTex.has(tex)) return seeThruTex.get(tex);
+  const k = Math.min(1, 256 / Math.max(w, h)), W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k));
+  const g = Object.assign(document.createElement('canvas'), { width: W, height: H }).getContext('2d', { willReadFrequently: true });
+  g.imageSmoothingEnabled = false; g.drawImage(tex, 0, 0, W, H);
+  let n = 0;
+  try {
+    const d = g.getImageData(0, 0, W, H).data, at = (x, y) => { const a = d[(y * W + x) * 4 + 3]; return a > 5 && a < 250; };
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) if (at(x, y) && at(x - 1, y) && at(x + 1, y) && at(x, y - 1) && at(x, y + 1)) n++;
+  } catch (err) {}
+  seeThruTex.set(tex, n > 8);
+  return n > 8;
+}
 let warpTex = document.createElement('canvas'), warpOut = document.createElement('canvas');      // (let: a smart object drawn inside a paint has its own, app-smart.js)
 function paintWarped(c, l, forExport, k) {
   const b = boxOf(l), map = boxMap(l);      // (through the warp grid too, when it has one)
@@ -559,7 +578,11 @@ function paintWarped(c, l, forExport, k) {
   const g2 = warpOut.getContext('2d');
   g2.setTransform(1, 0, 0, 1, 0, 0); g2.clearRect(0, 0, warpOut.width, warpOut.height);
   g2.setTransform(c.getTransform());
-  const n0 = meshOf(l) ? 28 : 16, fine = (a, b) => (b - a > 3 ? Math.min(60, Math.ceil(n0 * (b - a) / 3)) : n0), M = fine(u0, u1), N = fine(v0, v1), P = [], grow = 1.25 / k;      // (each triangle's clip is grown by under a pixel, so no hairlines show between them)
+  const n0 = meshOf(l) ? 28 : 16, fine = (a, b) => (b - a > 3 ? Math.min(60, Math.ceil(n0 * (b - a) / 3)) : n0), M = fine(u0, u1), N = fine(v0, v1), P = [];
+  // Each triangle's clip is grown by about a pixel, so no hairlines show between them. A see-through picture would be laid down
+  // twice there: its triangles are cut to their edges and added up, the two halves of an edge's pixel making the whole.
+  const thru = warpSeeThru(l, tex, tw, th), grow = thru ? 0 : 1.25 / k;
+  if (thru) g2.globalCompositeOperation = 'lighter';
   for (let j = 0; j <= N; j++) for (let i = 0; i <= M; i++) {
     const q = map(u0 + (u1 - u0) * i / M, v0 + (v1 - v0) * j / N), w = tfPoint(l, q[0], q[1]);
     P.push({ x: w[0], y: w[1], sx: (fx ? 1 - i / M : i / M) * tw, sy: (fy ? 1 - j / N : j / N) * th });
@@ -584,6 +607,7 @@ function paintWarped(c, l, forExport, k) {
     const p00 = P[j * (M + 1) + i], p10 = P[j * (M + 1) + i + 1], p01 = P[(j + 1) * (M + 1) + i], p11 = P[(j + 1) * (M + 1) + i + 1];
     tri(p00, p10, p11); tri(p00, p11, p01);
   }
+  g2.globalCompositeOperation = 'source-over';
   if (!l.depthOff && (l.occlude || (l.plane && l.plane.occlude)) && typeof occludeCut === 'function') occludeCut(g2, l);      // text on a surface, hidden where the photo is nearer (app-vision.js)
   c.save();
   c.setTransform(1, 0, 0, 1, 0, 0);
