@@ -244,6 +244,7 @@ defineMode('lettering', { draw: () => drawLettering() });
 // (still: over the picture of the artwork just kept, hoverDraw)
 function drawEditor(still) {
   const g = G(), m = font.metrics, z = view.z, des = designing();
+  if (des && propGesture) textEdgeKeep();      // (a text that starts on the right, made wider in Properties: app-text-rtl.js)
   const fx = view.x, fy = view.y - m.ascent * z, fw = g.adv * z, fh = rows() * z;
   if (still) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(artCv, 0, 0); designPen(); }
   else if (des) paintDesignBackground(); else paintBackground(g, m, z, fx, fy, fw, fh);

@@ -517,6 +517,18 @@ const dprOf = c => c === ctx ? dpr : 1;
 // texture; it is laid through the four corners as a mesh of triangles, each an affine piece of the perspective mapping,
 // onto a canvas of the target's size; that canvas then goes onto c in one piece, so opacity, adjustments and the shadow
 // apply to the whole shape and not to each triangle. null: nothing to draw yet (the picture is still loading).
+// the room round a bent or distorted text's box, across and down, for what it paints past it: m, and further for letters round
+// a curve and for echoes; in perspective not past where the plane they lie on meets the horizon
+function warpRoom(l, m) {
+  const far = echoReach(l), more = textLayout(l).pad || 0, b = boxOf(l), q = squareToQuad(boxQuad(l)), P = meshOf(l) && meshPts(l);
+  if (!q || !(more || far[0] || far[1])) return [m, m];
+  const front = (u, v) => { const s = P ? patchAt(P, u, v, 0.25) : [u, v]; return q.H[6] * s[0] + q.H[7] * s[1] + 1 > 0.15; };
+  for (let f = 1; f > 0.05; f *= 0.8) {
+    const x = m + (more + far[0]) * f, y = m + (more + far[1]) * f, du = x / b.w, dv = y / b.h;
+    if (front(-du, -dv) && front(1 + du, -dv) && front(-du, 1 + dv) && front(1 + du, 1 + dv)) return [x, y];
+  }
+  return [m, m];
+}
 let warpTex = document.createElement('canvas'), warpOut = document.createElement('canvas');      // (let: a smart object drawn inside a paint has its own, app-smart.js)
 function paintWarped(c, l, forExport, k) {
   const b = boxOf(l), map = boxMap(l);      // (through the warp grid too, when it has one)
@@ -532,25 +544,25 @@ function paintWarped(c, l, forExport, k) {
   } else {
     const gr = growResult(l), gb = gr && gr.box, reach = gb ? Math.max(0, b.x - gb[0], gb[2] - b.x - b.w, b.y - gb[1], gb[3] - b.y - b.h) : 0;
     const m = textPad(l) + Math.max(0, reach + 0.05 - l.size * 0.15);      // room for an outline, for letters that overhang and for the background (app-transform.js), and for grown parts (app-growth.js)
-
-    const ppu = Math.min(Math.max(k, 8) * 1.5, 3000 / Math.max(b.w + 2 * m, b.h + 2 * m));
-    tw = Math.max(2, Math.ceil((b.w + 2 * m) * ppu)); th = Math.max(2, Math.ceil((b.h + 2 * m) * ppu));
+    const [mx, my] = warpRoom(l, m);
+    const ppu = Math.min(Math.max(k, 8) * 1.5, 3000 / Math.max(b.w + 2 * mx, b.h + 2 * my));
+    tw = Math.max(2, Math.ceil((b.w + 2 * mx) * ppu)); th = Math.max(2, Math.ceil((b.h + 2 * my) * ppu));
     if (warpTex.width !== tw || warpTex.height !== th) { warpTex.width = tw; warpTex.height = th; }
     const g = warpTex.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, tw, th);
-    g.setTransform(ppu, 0, 0, ppu, -(b.x - m) * ppu, -(b.y - m) * ppu);
+    g.setTransform(ppu, 0, 0, ppu, -(b.x - mx) * ppu, -(b.y - my) * ppu);
     paintLayer(g, l, forExport, true);
-    tex = warpTex; u0 = -m / b.w; u1 = 1 + m / b.w; v0 = -m / b.h; v1 = 1 + m / b.h;
+    tex = warpTex; u0 = -mx / b.w; u1 = 1 + mx / b.w; v0 = -my / b.h; v1 = 1 + my / b.h;
   }
   if (!tw || !th) return null;
   if (warpOut.width !== c.canvas.width || warpOut.height !== c.canvas.height) { warpOut.width = c.canvas.width; warpOut.height = c.canvas.height; }
   const g2 = warpOut.getContext('2d');
   g2.setTransform(1, 0, 0, 1, 0, 0); g2.clearRect(0, 0, warpOut.width, warpOut.height);
   g2.setTransform(c.getTransform());
-  const N = meshOf(l) ? 28 : 16, P = [], grow = 1.25 / k;      // (each triangle's clip is grown by under a pixel, so no hairlines show between them)
-  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
-    const q = map(u0 + (u1 - u0) * i / N, v0 + (v1 - v0) * j / N), w = tfPoint(l, q[0], q[1]);
-    P.push({ x: w[0], y: w[1], sx: (fx ? 1 - i / N : i / N) * tw, sy: (fy ? 1 - j / N : j / N) * th });
+  const n0 = meshOf(l) ? 28 : 16, fine = (a, b) => (b - a > 3 ? Math.min(60, Math.ceil(n0 * (b - a) / 3)) : n0), M = fine(u0, u1), N = fine(v0, v1), P = [], grow = 1.25 / k;      // (each triangle's clip is grown by under a pixel, so no hairlines show between them)
+  for (let j = 0; j <= N; j++) for (let i = 0; i <= M; i++) {
+    const q = map(u0 + (u1 - u0) * i / M, v0 + (v1 - v0) * j / N), w = tfPoint(l, q[0], q[1]);
+    P.push({ x: w[0], y: w[1], sx: (fx ? 1 - i / M : i / M) * tw, sy: (fy ? 1 - j / N : j / N) * th });
   }
   const tri = (A, B, C) => {
     const d = (A.sx - C.sx) * (B.sy - C.sy) - (B.sx - C.sx) * (A.sy - C.sy);
@@ -568,8 +580,8 @@ function paintWarped(c, l, forExport, k) {
     g2.drawImage(tex, 0, 0);
     g2.restore();
   };
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const p00 = P[j * (N + 1) + i], p10 = P[j * (N + 1) + i + 1], p01 = P[(j + 1) * (N + 1) + i], p11 = P[(j + 1) * (N + 1) + i + 1];
+  for (let j = 0; j < N; j++) for (let i = 0; i < M; i++) {
+    const p00 = P[j * (M + 1) + i], p10 = P[j * (M + 1) + i + 1], p01 = P[(j + 1) * (M + 1) + i], p11 = P[(j + 1) * (M + 1) + i + 1];
     tri(p00, p10, p11); tri(p00, p11, p01);
   }
   if (!l.depthOff && (l.occlude || (l.plane && l.plane.occlude)) && typeof occludeCut === 'function') occludeCut(g2, l);      // text on a surface, hidden where the photo is nearer (app-vision.js)

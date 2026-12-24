@@ -154,8 +154,11 @@ function vecPaintOn(c, l) {
   else for (const p of g.parts) vecStroke(c, l.stroke, p.path, b, p.closed);
 }
 // with the layer's plain shadow or old outline, or see-through with a stroke over its fill: painted whole first
-function vecPaint(l, c, { noLayerFx, sh, shadowOn }) {
+function vecFlip(l, c) {      // (mirrored: a live shape too, whose tail and wavy edge did not turn round)
   if (l.flipX || l.flipY) { const x = l.x + l.w / 2, y = l.y + l.h / 2; c.translate(x, y); c.scale(l.flipX ? -1 : 1, l.flipY ? -1 : 1); c.translate(-x, -y); }
+}
+function vecPaint(l, c, { noLayerFx, sh, shadowOn }) {
+  vecFlip(l, c);
   const ol = noLayerFx ? null : layerOutline(l), many = strokeOn(l) || vecGeom(l).parts.length > 1;
   if (ol && ol.on) { if (sh.on) shadowOn(); c.lineWidth = ol.width * 2; c.lineJoin = 'round'; c.strokeStyle = ol.color; for (const p of vecGeom(l).parts) c.stroke(p.path); c.shadowColor = 'transparent'; }
   shapeWhole(c, many && (c.globalAlpha < 1 || (sh.on && !(ol && ol.on))), sh.on && !(ol && ol.on) ? shadowOn : null, g => vecPaintOn(g, l));

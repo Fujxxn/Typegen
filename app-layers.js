@@ -634,8 +634,9 @@ for (const k of ['canvas', 'letters', ...Object.keys(foldBy)]) lyFolded.add(k); 
 document.addEventListener('DOMContentLoaded', () => { foldReady = true; });
 let propGesture = false;
 let propStep = 0;                       // (histN of the step a gesture took; 0: none)
-const propStart = () => { if (!propGesture) { propGesture = true; const n = histN; checkpoint(); propStep = histN > n ? histN : 0; if (typeof cueProps === 'function') cueProps(); } };      // (cueProps: the layers it changes lit, app-cues-tools.js)
+const propStart = () => { if (!propGesture) { propGesture = true; const n = histN; checkpoint(); textEdgeHold(); propStep = histN > n ? histN : 0; if (typeof cueProps === 'function') cueProps(); } };      // (cueProps: the layers it changes lit, app-cues-tools.js)
 const propEnd = () => {
+  if (propGesture) textEdgeKeep();
   if (propGesture && propStep && propStep === histN && stepSame()) { stepBack(); }      // (dragged away and back, or against its end: nothing to undo)
   propGesture = false; propStep = 0; scheduleSave(); layersSoon();
 };

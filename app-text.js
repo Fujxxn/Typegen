@@ -130,7 +130,15 @@ defineKind('text', { noun: 'Text layer', base: 'Text', letter: 'T', box: true,
   grow(l, k, s) { if (s.units) scaleText(l, s, k); else l.size = s.size * k; if (s.bw != null) l.bw = s.bw * k; if (s.bh != null) l.bh = s.bh * k; },
   thumb(l, g) { textPaint(g, l, (t, x, y) => { g.fillStyle = textInk(l); g.fillText(t, x, y); }); return 'ok'; },
   fxKey: l => [ownToken, sysFonts.token, ...((l.flipX || l.flipY) && textEd && textEd.l === l ? ['typed'] : [])],
-  pad: (l, bb) => Math.max(bb[2] - bb[0], bb[3] - bb[1]) + (l.size || 0),      // (echoes, overhangs and a background panel reach past the box)
+  pad(l, bb) {                          // (overhangs, echoes and a background panel reach past the box; bent or distorted, as far as that room is bent with it)
+    let r = Math.hypot(...echoReach(l)) + textBgReach(l);
+    const f = r && (warpOf(l) || meshOf(l)) && boxMap(l);
+    if (f) {
+      const b = boxOf(l), [x, y] = warpRoom(l, textPad(l)), us = [-x / b.w, 0.5, 1 + x / b.w], vs = [-y / b.h, 0.5, 1 + y / b.h];
+      for (const u of us) for (const v of vs) { const q = tfPoint(l, ...f(u, v)); r = Math.max(r, bb[0] - q[0], q[0] - bb[2], bb[1] - q[1], q[1] - bb[3]); }
+    }
+    return Math.max(bb[2] - bb[0], bb[3] - bb[1]) + (l.size || 0) + r;
+  },
   shapeKey: l => 't' + textLayout(l).key + '|' + l.x + ',' + l.y,
   shapeFill: (l, g) => textPaint(g, l, (t, x, y) => g.fillText(t, x, y)),
   shapeBox(l) { const b = boxOf(l), pad = textLayout(l).pad || 0; return [b.x - pad, b.y - pad, b.x + b.w + pad, b.y + b.h + pad]; },
@@ -1053,6 +1061,7 @@ function textJitter(l, lay) {
 }
 // Echo: the text again behind itself, echoN times, each copy echoX / echoY further off and echoFade as opaque as the
 // one before (the furthest is drawn first). paint(outlined) draws one copy.
+const echoReach = l => { const n = clamp(l.echoN | 0, 0, 40); return [n * Math.abs(l.echoX || 0), n * Math.abs(l.echoY || 0)]; };      // how far the last copy lies from the text, across and down
 function textEcho(c, l, paint) {
   const n = clamp(l.echoN | 0, 0, 40);
   if (!n) return;
@@ -1600,8 +1609,10 @@ function editText(l, isNew, at) {
   ta.setAttribute('autocomplete', 'off'); ta.wrap = 'off';
   document.body.append(ta);
   l._editing = true;
-  textEd = { l, ta, isNew, before: l.text, keep: false, step: hist[hist.length - 1] };
+  textEd = { l, ta, isNew, before: l.text, keep: false, step: hist[hist.length - 1], n: histN };
   ta.addEventListener('input', () => {
+    // (a setting changed in the middle of the typing took a step: what is typed after it has its own, or undoing it took back both)
+    if (histN !== textEd.n) { checkpoint(); textEd.n = histN; }
     const was = String(l.text), edge = textDirEdge(l);
     l.text = ta.value; textSpansEdit(l, was, l.text); textEd.alt = false;
     if (edge !== null) l.x += edge - textDirEdge(l);
@@ -1875,6 +1886,7 @@ function commitText() {
     if (!isNew && String(before).trim()) { syncUndo(); toast(`Deleted “${l.name}” (Ctrl Z brings it back)`); } else if (last) stepBack(); else if (isNew && at >= 0) { hist.length = at; syncUndo(); }
   } else {
     if (!isNew && l.text === before) { if (last) stepBack(); else if (at >= 0) { hist.splice(at, 1); syncUndo(); } }
+    else if (at > 0 && hist[at - 1] === step) { hist.splice(at, 1); syncUndo(); }      // (a setting changed before the first letter: that step is the start too, and one of the two did nothing)
     if (l.autoName) l.name = String(l.text).split('\n')[0].slice(0, 30) || 'Text';
   }
   renderLayers(); draw(); scheduleSave();
@@ -1907,7 +1919,7 @@ function textMany(l) {
 }
 function setText(props) {
   const l = textTarget(), to = l ? textAll(l) : [TEXT_DEF], fam = 'family' in props ? null : l && textPart(l).family;
-  if (l) checkpoint();
+  if (l) { checkpoint(); textEdgeHold(); }
   for (const o of to) {
     const t = o === TEXT_DEF ? o : textPart(o);      // (letters selected: theirs alone, textPart)
     for (const [k, v] of Object.entries(props)) {
@@ -1916,7 +1928,7 @@ function setText(props) {
     }
   }
   if (to.length > 1) cueSay(`Set on ${to.length} texts`);
-  if (l) { stepIdle(); if (textEd && textEd.l === l) placeTextEditor(); draw(); renderLayers(); scheduleSave(); }      // (what it has already: no step)
+  if (l) { textEdgeKeep(); stepIdle(); if (textEd && textEd.l === l) placeTextEditor(); draw(); renderLayers(); scheduleSave(); }      // (what it has already: no step)
   syncTextBar();
   textHoldBack();
 }

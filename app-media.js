@@ -505,6 +505,7 @@ document.addEventListener('copy', () => { clipOurs = false; });      // (text co
 
 function copyAny() {
   const l = designing() && selMedia();
+  if (designing() && !l && isEmpty(designInk())) return toast('Nothing is drawn on this layer to copy');
   clipOurs = true;
   if (!l) { layerClip = null; return runAct('copy'); }
   layerClip = { layer: JSON.stringify(l, (k, v) => k === '_depthView' ? undefined : v), n: 0 };      // (Show depth is a view, not part of the layer)

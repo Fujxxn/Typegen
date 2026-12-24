@@ -150,7 +150,7 @@ function selectGroup(id) {
   };
   inkForDrawing = function () { if (!designSel && designing()) inkOffAdjust(); return inkD0.apply(this, arguments); };
   duplicateLayer = function (id) { const g = currentGroup(); if (g && layerById(id) && inGroup(layerById(id), g.id)) return duplicateGroup(g.id); return dup0.apply(this, arguments); };
-  copyAny = function () { if (designing() && (msIds().length || currentGroup())) return copyLayers(); layersClip = null; return copy0.apply(this, arguments); };
+  copyAny = function () { if (designing() && (msIds().length || currentGroup() || currentLayer().adjust)) return copyLayers(); layersClip = null; return copy0.apply(this, arguments); };
   pasteOurs = function () { if (layersClip && designing()) return pasteLayers(); return paste0.apply(this, arguments); };
   syncTfBar = function () { if (alignBar()) return; return tf0.apply(this, arguments); };
   scaleDesign = function (k) { const r = scale0.apply(this, arguments); for (const o of [...font.design.layers.filter(l => l.kind === 'ink'), ...(font.design.groups || [])]) lmMap(o, (x, y) => [x * k, y * k], k); return r; };
@@ -245,7 +245,7 @@ function duplicateGroup(id) {
 /* ----- several layers copied and pasted, with their groups ----- */
 let layersClip = null;                  // { json, n: pasted so far }
 const layersOut = (ls, gs) => ({ groups: gs, layers: ls.map(l => ({ ...JSON.parse(JSON.stringify(l, (k, v) => (k[0] === '_' ? undefined : v))), ...(l.cells ? { cells: [...l.cells] } : {}) })) });
-function layersIn(o, at, parent, shift) {
+function layersIn(o, at, parent, shift, sight) {      // sight: over a picture that would hide them (pasted: app-pick.js)
   const gid = new Map(), lid = new Map(), was = new Set(o.groups.map(g => g.id)), used = namesUsed();
   for (const g of o.groups) gid.set(g.id, layerId('G'));
   for (const l of o.layers) lid.set(l.id, layerId(kindHook(l, 'letter')));
@@ -258,6 +258,7 @@ function layersIn(o, at, parent, shift) {
     return c;
   });
   font.design.layers.splice(at, 0, ...out);
+  if (sight) placeInSight(out, [...new Set(out.map(l => { const r = o.groups.find(q => !was.has(q.parent) && groupChain(l).some(c => c.id === gid.get(q.id))); return r ? groupById(gid.get(r.id)) : l; }))]);
   groupsTogether();
   const g = o.groups.find(x => !was.has(x.parent)), one = g && o.layers.every(l => l.group && was.has(l.group)) && o.groups.filter(x => !was.has(x.parent)).length === 1;
   if (one) selectGroup(gid.get(g.id)); else msSet(out.map(l => l.id));
@@ -267,12 +268,12 @@ function copyLayers() {
   const ls = selLayers(), ids = new Set(ls.map(l => l.id)), gs = groupList().filter(g => { const k = groupLayers(g.id); return k.length && k.every(l => ids.has(l.id)); });
   layersClip = { json: JSON.stringify(layersOut(ls, gs)), n: 0 };
   clipOurs = true; layerClip = null;
-  toast(`Copied ${ls.length} layers`);
+  toast(ls.length > 1 ? `Copied ${ls.length} layers` : `Copied “${ls[0].name}”`);
 }
 function pasteLayers() {
   const g = currentGroup(), sel = selLayers(), top = sel[sel.length - 1], p = g ? g.parent : top && top.group;
   checkpoint();
-  layersIn(JSON.parse(layersClip.json), top ? font.design.layers.indexOf(top) + 1 : font.design.layers.length, p, ++layersClip.n);
+  layersIn(JSON.parse(layersClip.json), top ? font.design.layers.indexOf(top) + 1 : font.design.layers.length, p, ++layersClip.n, true);
   moveToolFor();
 }
 
