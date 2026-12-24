@@ -192,7 +192,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-alphalock.js` | 182 | [app-alphalock.md](app-alphalock.md) | Typegen app: Lock transparent pixels (Photoshop's alpha lock, `l.lockAlpha`, saved) and Photoshop's Alt + click between two rows of Layers … |
 | `app-gradtool.js` | 371 | [app-gradtool.md](app-gradtool.md) | Typegen app: the Gradient tool's settings, set before dragging, as Photoshop's (design mode). - The options bar (#gradToolBar, while the to… |
 | `app-shapebuild.js` | 279 | [app-shapebuild.md](app-shapebuild.md) | Typegen app: the Shape Builder tool (Illustrator's Shift M), design mode, in the Shape layer button's list (Shift U steps to it). It works … |
-| `app-smart.js` | 657 | [app-smart.md](app-smart.md) | Typegen app: smart objects (design mode). A layer (kind 'smart', a box layer) that shows a whole design of its own; its copies share it, an… |
+| `app-smart.js` | 658 | [app-smart.md](app-smart.md) | Typegen app: smart objects (design mode). A layer (kind 'smart', a box layer) that shows a whole design of its own; its copies share it, an… |
 | `app-modeldl.js` | 70 | [app-modeldl.md](app-modeldl.md) | Typegen: the model card. What is happening to a picture model (vision.js, TGVision.jobs) is shown at the foot of the canvas, in every mode:… |
 | `app-skins.js` | 303 | [app-skins.md](app-skins.md) | Typegen app: skins and playful touches: the settings they share, the lettering drawn for them, their sounds, and Edit › Preferences › Skins… |
 | `app-drive.js` | 282 | [app-drive.md](app-drive.md) | Typegen app: Drive: exporting as a stick of drives. Shares one scope with the other app files (see app.js). - the drive itself, drawn here … |
@@ -1496,9 +1496,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 209–289  what a layer's contents are  _(81 lines)_
 - 290–348  giving contents  _(59 lines)_
 - 349–455  making one  _(107 lines)_
-- 456–608  editing contents  _(153 lines)_
-  - 561–608  the bar  _(48 lines)_
-- 609–657  project files  _(49 lines)_
+- 456–609  editing contents  _(154 lines)_
+  - 562–609  the bar  _(48 lines)_
+- 610–658  project files  _(49 lines)_
 
 ### app-modeldl.js
 

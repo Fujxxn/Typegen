@@ -493,6 +493,7 @@ function smartEdit(l) {
     const top = d.layers.slice().reverse().find(q => isBox(q) && q.visible && !q.locked);
     if (top) selectLayer(top.id);
     smartSync();
+    $('#toast').hidden = true;      // (what was said about the layer outside: 'double-click edits what is in it')
     fitView(); draw(); scheduleSave();
     return true;
   });
