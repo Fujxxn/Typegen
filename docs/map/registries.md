@@ -306,9 +306,9 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `delete` `backspace` | app-ui.js:1358 | `if (k === 'delete' \|\| k === 'backspace') {` |
 | `Space` | app-ui.js:1393 | `if (e.code === 'Space' && spaceDown) { spaceDown = false; setTool(tool); }` |
 | `Tab` | app-ui.js:1395 | `if (e.key === 'Tab' && !layout.glyphs.open && tabDownAt) {` |
-| `quills` `spread` | app-panels.js:273 | `const rows = WING_ROWS.filter(([k, , , , , when]) => when === piece && !(k === 'quills' && ['crest', 'pair'].…` |
-| `sweep` `falloff` | app-panels.js:274 | `&& !(k === 'sweep' && p.wing !== 'comb') && !(k === 'falloff' && !['fan', 'tier', 'stack'].includes(p.wing)));` |
-| `Escape` | app-panels.js:434 | `document.addEventListener('keydown', e => { if (e.key === 'Escape') closeBarPop(); });` |
+| `quills` `spread` | app-panels.js:282 | `const rows = WING_ROWS.filter(([k, , , , , when]) => when === piece && !(k === 'quills' && ['crest', 'pair'].…` |
+| `sweep` `falloff` | app-panels.js:283 | `&& !(k === 'sweep' && p.wing !== 'comb') && !(k === 'falloff' && !['fan', 'tier', 'stack'].includes(p.wing)));` |
+| `Escape` | app-panels.js:444 | `document.addEventListener('keydown', e => { if (e.key === 'Escape') closeBarPop(); });` |
 | `tab` | app-lettering.js:394 | `if (k === 'tab') { e.preventDefault(); return true; }` |
 | `c` | app-lettering.js:395 | `if (mod && k === 'c') { e.preventDefault(); if (L) { letterClip = cloneInk(L); toast('Drawing copied'); } els…` |
 | `x` | app-lettering.js:396 | `if (mod && k === 'x' && !e.shiftKey && !e.altKey) { e.preventDefault(); if (L && (L.strokes.length \|\| L.paths…` |

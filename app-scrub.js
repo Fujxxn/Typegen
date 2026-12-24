@@ -124,7 +124,7 @@ function scrubEdit(input, grip, firstKey) {
 }
 // pressed twice on a setting's name (the word in its row, or left of the box in the same field)
 function scrubReset(e) {
-  const row = e.target.closest(SCRUB_BOX), ico = e.target.closest('.ly-ico, .tb-num > span'), field = e.target.closest('.vfield'), out = field && field.querySelector('output');
+  const row = e.target.closest(SCRUB_BOX), ico = e.target.closest('.ly-ico, .tb-num > span, .bb-pop .row > span'), field = e.target.closest('.vfield'), out = field && field.querySelector('output');
   if (!row || !(ico || (out && !field.closest('.fxdlg-pane') && e.clientX >= field.getBoundingClientRect().left && e.clientX < out.getBoundingClientRect().left))) return false;
   const input = scrubInput(row.firstElementChild || row), to = input && input.resetTo && input.resetTo();
   if (typeof to !== 'number' || !Number.isFinite(to)) return false;
