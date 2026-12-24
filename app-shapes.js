@@ -29,7 +29,10 @@ const shpName = l => TGLiveShape.name(shpBox(l), l.shape);
 // a shape not renamed is called what it is (Circle, 5-point star, Pill…), and follows its settings: three rows named Shape
 // could not be told apart (asked by renderLayers, before the rows)
 const shpNames = () => { for (const l of font.design.layers) if (l.autoName && l.kind === 'shape') l.name = shpName(l); };
-const shpUpright = l => !tfOn(l) && !warpOf(l) && !(typeof meshOf === 'function' && meshOf(l)) && !l.flipX && !l.flipY;
+const shpStraight = l => !tfOn(l) && !warpOf(l) && !(typeof meshOf === 'function' && meshOf(l));      // (it may be mirrored: Flip)
+const shpUpright = l => shpStraight(l) && !l.flipX && !l.flipY;
+// a point of a mirrored shape <-> of the shape as it is kept; and a direction
+const shpMir = (l, [x, y]) => [l.flipX ? 2 * l.x + l.w - x : x, l.flipY ? 2 * l.y + l.h - y : y], shpMirTo = (l, [x, y]) => [l.flipX ? -x : x, l.flipY ? -y : y];
 const shpAt = p => { const ls = font.design.layers; for (let i = ls.length - 1; i >= 0; i--) { const l = ls[i]; if (l.visible && l.kind === 'shape' && shpHits(l, p.x, p.y)) return l; } return null; };
 // box: { x, y, w, h } in units; none: a 160 px square in the middle of the view (or centred on at)
 function newShapeLayer(box, at) {
@@ -61,8 +64,8 @@ const shpSvgD = l => TGLiveShape.svgPath(shpGeom(l).cs);
 const shpHitCtx = document.createElement('canvas').getContext('2d');
 function shpHits(l, x, y) {          // in the shape itself (its tail too), or in its box
   if (inOutline(l, x, y)) return true;
-  if (!shpUpright(l)) return false;
-  return shpHitCtx.isPointInPath(shpPathOf(l), x, y, 'evenodd');
+  if (!shpStraight(l)) return false;
+  return shpHitCtx.isPointInPath(shpPathOf(l), ...shpMir(l, [x, y]), 'evenodd');
 }
 // drawn into c (units); shadowOn: the layer's shadow, under the outline
 function shpPaint(c, l, ol, shadowOn) {
@@ -101,21 +104,21 @@ const shpIconPaths = {};
 const shpIcon = id => shpIconPaths[id] || (shpIconPaths[id] = new Path2D(SHP_ICONS[id]));
 let shpHot = null, shpFlash = 0;
 const scr = q => [view.x + q[0] * view.z, view.y + q[1] * view.z];
-// the shape the handles belong to: the selected, upright, unlocked shape, with the Move or Shape layer tool, outside Ctrl T
+// the shape the handles belong to: the selected, unturned, unlocked shape, with the Move or Shape layer tool, outside Ctrl T
 function shpTarget() {
   if (!designing() || (tool !== 'move' && tool !== 'shapes')) return null;
   const l = selMedia();
-  return l && l.kind === 'shape' && l.visible && !l.locked && shpUpright(l) && !tfActive(l) ? l : null;
+  return l && l.kind === 'shape' && l.visible && !l.locked && shpStraight(l) && !tfActive(l) ? l : null;
 }
 // where each handle sits on screen
 function shpHandles(l) {
   const g = shpGeom(l), d = g.dot, s = shpClean(l.shape), c = scr([g.b.cx, g.b.cy]);
-  const [x0, y0] = scr([l.x, l.y]), [x1, y1] = scr([l.x + l.w, l.y + l.h]), at = scr(d.at);
+  const [x0, y0] = scr([l.x, l.y]), [x1, y1] = scr([l.x + l.w, l.y + l.h]), at = scr(shpMir(l, d.at)), u = shpMirTo(l, d.u), on = (x, y) => scr(shpMir(l, [x, y]));
   return {
-    corners: [at[0] - d.u[0] * SHP_INSET, at[1] - d.u[1] * SHP_INSET],
+    corners: [at[0] - u[0] * SHP_INSET, at[1] - u[1] * SHP_INSET],
     sides: [c[0], y0 - 20],
-    tail: s.tail ? scr([g.b.cx + s.tail[0] * g.b.w, g.b.cy + s.tail[1] * g.b.h]) : [x0 - 16, y1 + 16],
-    hole: s.hole ? scr([g.b.cx + d.u[0] * d.r * s.hole, g.b.cy + d.u[1] * d.r * s.hole]) : c,
+    tail: s.tail ? on(g.b.cx + s.tail[0] * g.b.w, g.b.cy + s.tail[1] * g.b.h) : [x0 - 16, y1 + 16],
+    hole: s.hole ? on(g.b.cx + d.u[0] * d.r * s.hole, g.b.cy + d.u[1] * d.r * s.hole) : c,
   };
 }
 // which of them there is room for: on a shape small on screen the ones inside it would cover it (it could not be moved, nor
@@ -138,7 +141,7 @@ function shpDotDown(p, e) {
   const h = shpHandleAt(p);
   if (!h) return false;
   const l = h.l, g = shpGeom(l);
-  drag = { k: 'shpdot', id: l.id, job: h.id, at: [p.x, p.y], sx: p.sx, s0: shpClean(l.shape), u: g.dot.u, R: Math.max(g.dot.r, 30 / view.z), c: [g.b.cx, g.b.cy], moved: false, read: '', hit: false };
+  drag = { k: 'shpdot', id: l.id, job: h.id, at: [p.x, p.y], sx: p.sx, s0: shpClean(l.shape), u: shpMirTo(l, g.dot.u), R: Math.max(g.dot.r, 30 / view.z), c: [g.b.cx, g.b.cy], moved: false, read: '', hit: false };
   const d = drag;
   d.hold = setTimeout(() => { if (drag === d && !d.moved) { drag = null; shpPanelOpen(d.job); draw(); } }, 420);
   draw();
@@ -161,12 +164,12 @@ function shpDotMove(p, e) {
   } else if (d.job === 'tail') {
     let x = p.x;
     if (!free && Math.abs(x - d.c[0]) * view.z < 8) { x = d.c[0]; hit = true; read = 'Straight down'; }
-    const b = shpBox(l);
-    s.tail = [(x - b.cx) / b.w, (p.y - b.cy) / b.h];
-    if (!TGLiveShape.tailOutside(b, s, [x, p.y])) { s.tail = null; read = 'let go here: no tail'; hit = false; }
+    const b = shpBox(l), t = shpMir(l, [x, p.y]);
+    s.tail = [(t[0] - b.cx) / b.w, (t[1] - b.cy) / b.h];
+    if (!TGLiveShape.tailOutside(b, s, t)) { s.tail = null; read = 'let go here: no tail'; hit = false; }
     else if (!hit) read = 'Tail';
   } else if (d.job === 'hole') {
-    const body = shpGeom(l).cs.body, ang = Math.atan2(p.y - d.c[1], p.x - d.c[0]), rr = TGLiveShape.rayHit(body, d.c, ang) || d.R;
+    const body = shpGeom(l).cs.body, q = shpMir(l, [p.x, p.y]), ang = Math.atan2(q[1] - d.c[1], q[0] - d.c[0]), rr = TGLiveShape.rayHit(body, d.c, ang) || d.R;
     let v = Math.max(0, Math.min(0.92, Math.hypot(p.x - d.c[0], p.y - d.c[1]) / rr));
     if (!free) ({ v, hit } = TGLiveShape.snap(v, ST.hole, 0.04));
     if (v < 0.08) v = 0;
@@ -269,7 +272,7 @@ function shpArrow(x0, y0, x1, y1) {
 }
 // a hovered handle says what it does: its name and job in a pill, an arrow the way to drag
 function shpHint(l, hs, id) {
-  const q = hs[id], g = shpGeom(l), u = g.dot.u, c = hs.hole && shpClean(l.shape).hole ? scr([g.b.cx, g.b.cy]) : hs.hole;
+  const q = hs[id], g = shpGeom(l), u = shpMirTo(l, g.dot.u), c = hs.hole && shpClean(l.shape).hole ? scr([g.b.cx, g.b.cy]) : hs.hole;
   if (id === 'corners') { shpArrow(q[0] - u[0] * 13, q[1] - u[1] * 13, q[0] - u[0] * 34, q[1] - u[1] * 34); shpArrow(q[0] + u[0] * 13, q[1] + u[1] * 13, q[0] + u[0] * 30, q[1] + u[1] * 30); }
   if (id === 'sides') { shpArrow(q[0] - 13, q[1], q[0] - 32, q[1]); shpArrow(q[0] + 13, q[1], q[0] + 32, q[1]); }
   if (id === 'tail' && !shpClean(l.shape).tail) shpArrow(q[0] - 9, q[1] + 9, q[0] - 26, q[1] + 26);
@@ -342,7 +345,8 @@ function shpPanelBuild() {
   chips('cE', [['None', s => { s.edge = 'none'; }, 'none'], ['Wave', s => { s.edge = 'wave'; }, 'wave'], ['Zigzag', s => { s.edge = 'zigzag'; }, 'zigzag'], ['Scallop', s => { s.edge = 'scallop'; }, 'scallop']]);
   chips('cH', [['None', s => { s.hole = 0; }, 0], ['Thick', s => { s.hole = 0.35; }, 0.35], ['Medium', s => { s.hole = 0.6; }, 0.6], ['Thin', s => { s.hole = 0.8; }, 0.8]]);
   chips('cO', [['None', s => { s.notch = 0; }, 0], ['Small', s => { s.notch = 0.2; }, 0.2], ['Medium', s => { s.notch = 0.4; }, 0.4], ['Deep', s => { s.notch = 0.6; }, 0.6]]);
-  chips('cT', [['None', s => { s.tail = null; }], ['↙', s => { s.tail = [-0.45, 1.5]; }], ['↓', s => { s.tail = [0, 1.55]; }], ['↘', s => { s.tail = [0.45, 1.5]; }], ['←', s => { s.tail = [-1.55, 0.3]; }], ['→', s => { s.tail = [1.55, 0.3]; }]]);
+  const tailTo = q => s => { s.tail = shpMirTo(shpPanelLayer() || {}, q); };      // (as it points on screen, on a mirrored shape too)
+  chips('cT', [['None', s => { s.tail = null; }], ['↙', tailTo([-0.45, 1.5])], ['↓', tailTo([0, 1.55])], ['↘', tailTo([0.45, 1.5])], ['←', tailTo([-1.55, 0.3])], ['→', tailTo([1.55, 0.3])]]);
   for (const r of ['v', 'ea', 'hole', 'notch']) {
     q(r).addEventListener('input', e => edit(s => {
       let v = +e.target.value;

@@ -744,6 +744,7 @@ function surfacePlace(pic, u, v, text) {
   setTimeout(() => draw(), 1050);
   designSel = t.id;
   propDone();
+  if (/^Click a flat surface/.test($('#toast').textContent)) $('#toast').hidden = true;      // (done: it went on asking)
   announce('The text lies on the surface');
   return t;
 }
