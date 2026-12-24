@@ -297,7 +297,7 @@ function layerRow(l) {
   eye.onclick = ev => { ev.stopPropagation(); if (ev.detail) return; if (ev.ctrlKey || ev.metaKey) return zoomToLayer(layerById(l.id)); setLayer(l.id, { visible: !l.visible }); };      // (from the keyboard; a mouse press is the sweep's)
   const name = document.createElement('span');
   name.className = 'ly-name'; name.dir = 'auto'; name.textContent = l.name;      // (an Arabic or Hebrew name was cut at its start, not at its end)
-  name.title = kindHook(l, 'title') + ' (double-click to rename; Shift or Ctrl + click selects several)';
+  name.title = l.name + ' · ' + kindHook(l, 'title') + ' (double-click to rename; Shift or Ctrl + click selects several)';
   name.ondblclick = ev => { ev.stopPropagation(); renameLayer(l, name); };
   // from the keyboard: the name is the row's button. Enter / Space selects, F2 renames, Up / Down step between layers, the menu key opens the layer menu
   name.tabIndex = 0; name.setAttribute('role', 'button'); name.setAttribute('aria-pressed', l === cur ? 'true' : 'false');

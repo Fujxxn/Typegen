@@ -632,7 +632,7 @@ dialog.ask p { margin: 0 0 6px; font-size: var(--fs-main); line-height: 1.45; }
 .ly-find { flex: none; height: 22px; margin: 2px 6px 0; padding: 0 6px; box-sizing: border-box; min-width: 0; font: inherit; font-size: var(--fs-small); color: var(--text); background: var(--canvas); border: 1px solid transparent; border-radius: 5px; outline: none; user-select: text; }
 .ly-find:focus { border-color: var(--accent); }
 .ly-none { padding: 8px 6px; font-size: var(--fs-small); color: var(--muted); }
-.ly-row { display: flex; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 6px; cursor: default; border: 1px solid transparent; user-select: none; content-visibility: auto; contain-intrinsic-size: auto 26px; }      /* (rows out of view are not laid out or painted: thousands of layers scroll freely) */
+.ly-row { display: flex; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 6px; cursor: default; border: 1px solid transparent; user-select: none; content-visibility: auto; contain-intrinsic-size: auto 24px; }      /* (rows out of view are not laid out or painted: thousands of layers scroll freely) */
 .ly-row:hover { background: var(--panel-2); }
 .ly-row.on { background: rgba(13, 153, 255, 0.22); border-color: rgba(13, 153, 255, 0.5); }
 .ly-row.ink-active .ly-name::after { content: ' ✎'; color: var(--muted); }
@@ -1731,7 +1731,7 @@ body:not(.lbl-icons) #lyProps .ly-pbody > .ly-prow:has(.vfield) { min-width: 104
 #p-layers .ly-row .ly-act { width: 16px; }
 #p-layers .ly-row .ly-act svg { width: 12px; height: 12px; }
 #p-layers .ly-row:not(:hover):not(:focus-within) .ly-act,
-#p-layers .ly-row:not(:hover):not(:focus-within) .ly-btn:not(.locked):last-child,
+#p-layers :is(.ly-row, .ly-grp):not(:hover):not(:focus-within) .ly-btn:not(.locked):last-child,
 #p-layers .ly-row:not(:hover):not(:focus-within) .ly-op:not(.set) { display: none; }
 #p-layers .ly-rename ~ * { display: none; }      /* (what stands after a name being typed gives it its room: it had 44 px) */
 @container (max-width: 240px) { #p-layers .ly-row .ly-op:not(.set), #p-layers .ly-grp .ly-act { display: none; } }      /* (a narrow column: under the pointer the name shrank to a letter or two, and a row taken by its middle to drag it had its opacity changed instead; the opacity is at the top of Layers, a group's copy and bin in its right-click menu, on Ctrl J and Delete) */
