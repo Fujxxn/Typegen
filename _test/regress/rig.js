@@ -8290,6 +8290,13 @@
       need(rows('file').includes('Rasterize the word into the design'), 'no way into the design in File'); selL = null; letteringKey({ ctrlKey: true, preventDefault() {} }, 'c'); need(/letter first/.test(said()), 'Ctrl C with no letter says: ' + said());
       P()[0].strokes.push(box(1, -8, 4, 6)); growthStart(font.piece); syncMatGrowth(); await wait(60);
       { const g = $('#matGrowth'), bad = [...g.querySelectorAll('.ly-prow.solo > .ly-tog')].filter(b => b.scrollWidth > b.clientWidth + 1 || getComputedStyle(b, '::before').content === 'none'); need(g.querySelector('h4') && !bad.length, 'Growth: parts cut off or without a tick: ' + bad.map(b => b.dataset.label)); }
+      // a letter dragged keeps its material, where it is dragged to, and the typeface's styles follow it (black / left behind before)
+      { font.piece.growth = undefined; Object.assign(font.piece.material, window.TGLettering.newMaterial(), TGMaterial.PRESETS.plastic, { type: 'plastic', tint: '#ff0000', stipple: undefined }); T.setTool('move'); pieceChanged(); await wait(300); need(matImg, 'the word was not shaded');
+        const L = P()[0], red = dy => { draw(); const q = LT.toPiece(L, 5, -5), d = ctx.getImageData(Math.round((view.x + q[0] * view.z) * dpr), Math.round((view.y + (q[1] + dy) * view.z) * dpr), 1, 1).data; return d[0] > 120 && d[1] < 110; };
+        need(red(0), 'no red letter to drag'); drag = { lt: 1, k: 'lmove', L, ox: 0, oy: 0, x0: 0, y0: 0, sx: -99, sy: 0 };
+        const r = cv.getBoundingClientRect(); letteringDrag({ clientX: r.left + view.x, clientY: r.top + view.y - 9 * view.z }); need(!matImg && Math.abs(L.y + 9) < 0.1 && red(0) && !red(9), 'the letter lost its material on the way');
+        const d = drag; drag = null; letteringUp(d); need(red(0), 'black until shaded again'); await wait(300); need(matImg && !matHold && red(0), 'not shaded again after the drag');
+        font.fx = [{ ...TGLayerFx.DEFAULTS.stroke, type: 'stroke', on: true }]; draw(); L.y = 0; pieceChanged(); await wait(300); need(red(0) && !red(-9), 'the styled word stayed where it was'); font.fx = undefined; font.piece.material.type = 'none'; L.placed = false; layoutPiece(); pieceChanged(); }
       // the Brush list: the card with pictures, and all of it in the window
       T.setTool('brush'); openFlyout(document.querySelector('#toolbar [data-slot="draw"]')); await wait(30); need([...document.querySelectorAll('#pop button')].some(b => /with pictures/.test(b.textContent)), 'the Brush list does not lead to the pictures');
       need(pop.scrollHeight <= pop.clientHeight + 1 || pop.classList.contains('tight'), 'the Brush list is longer than the window'); closePop();
