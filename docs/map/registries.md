@@ -222,7 +222,7 @@ What each mode (`font.mode`) shows and handles. `modeHook(name, …)` calls the 
 | `font` | `ink` `changed` app.js:1293 · `fit` app-canvas.js:125 · `draw` app-canvas.js:240 · `inkBox` app-finish.js:871 · `toolOk` app-ui.js:101 · `canvasMenu` app-ui.js:732 · `windows` `preset` app-dock.js:172 · `exportButton` `exportItems` `fileExports` app-lettering.js:739 · `status` app-status.js:82 · `svg` app-svg.js:296 · `pieTools` `paletteTools` app-commands.js:305 · `picture` `quickExport` app-essentials.js:62 |
 | `3d` | `windows` `preset` `status` `picture` `quickExport` `exportButton` `exportItems` `fileExports` `svg` `menus` `canvasMenu` `ink` `changed` `draw` `fit` `inkBox` `toolOk` `pieTools` `paletteTools` `ownsPlainKeys` app-mode3d.js:25 |
 
-## Keyboard — every key test in the app files (311 lines)
+## Keyboard — every key test in the app files (312 lines)
 
 The main handler is the `keyboard` section of app-ui.js; lettering mode has its own (`letteringKey`, app-lettering.js); the switchers theirs (app-hud.js).
 
@@ -431,10 +431,11 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Enter` | app-fx.js:618 | `else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); const r = [...nav.querySelectorAll('.f…` |
 | `ArrowDown` | app-fx.js:619 | `else if (e.key === 'ArrowDown') { e.preventDefault(); const r = [...nav.querySelectorAll('.fxdlg-row')].find(…` |
 | `color` | app-fx.js:671 | `else if (kind === 'color') { if (!(k === 'color' && (s.fill === 'gradient' \|\| (s.gradient && s.type !== 'stro…` |
-| `Escape` | app-fx.js:720 | `if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeFx(false); }` |
-| `Enter` | app-fx.js:721 | `else if (e.key === 'Enter' && !e.target.matches('button, select')) { e.preventDefault(); closeFx(true); }` |
-| `Enter` | app-fx.js:727 | `if (e.target.closest?.('input, select, textarea, [contenteditable="true"]' + (e.key === 'Enter' ? ', button' …` |
-| `Enter` | app-fx.js:728 | `e.preventDefault(); e.stopPropagation(); closeFx(e.key === 'Enter');` |
+| `back` | app-fx.js:683 | `else if (kind === 'patcolor') { if (patOwn(s.pattern)) out.push(pRow('colour', label, pColor(() => patColors(…` |
+| `Escape` | app-fx.js:721 | `if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeFx(false); }` |
+| `Enter` | app-fx.js:722 | `else if (e.key === 'Enter' && !e.target.matches('button, select')) { e.preventDefault(); closeFx(true); }` |
+| `Enter` | app-fx.js:728 | `if (e.target.closest?.('input, select, textarea, [contenteditable="true"]' + (e.key === 'Enter' ? ', button' …` |
+| `Enter` | app-fx.js:729 | `e.preventDefault(); e.stopPropagation(); closeFx(e.key === 'Enter');` |
 | `volume` `render` | app-stack.js:47 | `const stkSvg = k => '<svg viewBox="0 0 16 16">${(k === 'volume' && VOL_ICON) \|\| (k === 'render' && RM_ICON) \|…` |
 | `ArrowUp` `ArrowDown` `Delete` | app-stack.js:117 | `name.onkeydown = e => { if (e.altKey && (e.key === 'ArrowUp' \|\| e.key === 'ArrowDown')) { e.preventDefault();…` |
 | `Enter` | app-stack.js:529 | `if (e.key === 'Enter') { e.preventDefault(); const t = visible().flat()[0]; if (t) t.click(); }` |

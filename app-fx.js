@@ -403,7 +403,7 @@ const FX_FIELDS = {
   colorOverlay: [['blend', 'blend', 'Blend mode'], ['color', 'color', 'Colour'], ['opacity', 'pct', 'Opacity']],
   gradientOverlay: [['blend', 'blend', 'Blend mode'], ['opacity', 'pct', 'Opacity'], ['gradient', 'gradient', 'Gradient'], ['style', ['linear', 'Linear', 'radial', 'Radial', 'angle', 'Angle', 'reflected', 'Reflected', 'diamond', 'Diamond'], 'Style'],
     ['angle', 'deg', 'Angle'], ['scale', 'scale', 'Scale'], ['reverse', 'bool', 'Reverse']],
-  patternOverlay: [['blend', 'blend', 'Blend mode'], ['opacity', 'pct', 'Opacity'], ['pattern', 'pattern', 'Pattern'], ['scale', 'scale', 'Scale']],
+  patternOverlay: [['blend', 'blend', 'Blend mode'], ['opacity', 'pct', 'Opacity'], ['pattern', 'pattern', 'Pattern'], ['color', 'patcolor', 'Pattern colour'], ['back', 'patcolor', 'Background'], ['scale', 'scale', 'Scale']],
   outerGlow: [['blend', 'blend', 'Blend mode'], ['opacity', 'pct', 'Opacity'], ['color', 'color', 'Colour'], ['gradient', 'gradient', 'Gradient'], ['spread', 'pct', 'Spread'], ['size', 'len', 'Size']],
   dropShadow: [['blend', 'blend', 'Blend mode'], ['color', 'color', 'Colour'], ['opacity', 'pct', 'Opacity'], ['light', 'angle'], ['distance', 'len', 'Distance'], ['spread', 'pct', 'Spread'], ['size', 'len', 'Size']],
 };
@@ -680,6 +680,7 @@ function fxRows(s, fields, owner) {
     else if (kind === 'deg') out.push(pSlider('turns', label, -180, 180, 1, () => Math.round(s[k]), v => { s[k] = v; live(); }, v => v + '°'));
     else if (kind === 'scale') out.push(pSlider('size', label, 10, 1000, 1, () => Math.round(s[k] * 100), v => { s[k] = v / 100; live(); }, v => v + '%'));
     else if (kind === 'pattern') out.push(pSelect('repeat', label, fxPatternChoices(), () => s[k], v => { s[k] = v; }));
+    else if (kind === 'patcolor') { if (patOwn(s.pattern)) out.push(pRow('colour', label, pColor(() => patColors(s)[k === 'back' ? 1 : 0], v => { s[k] = v; live(); }, k === 'back' ? 'Colour behind the pattern’s marks' : 'Colour of the pattern’s marks'))); }      // (a built-in one: a picture has its own)
     else if (kind === 'gradient') {
       if (s.type === 'stroke' && s.fill !== 'gradient') continue;
       const optional = s.type !== 'gradientOverlay' && s.type !== 'stroke';      // (glows: a colour or a gradient)

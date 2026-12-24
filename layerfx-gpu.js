@@ -253,8 +253,8 @@ function render(job) {
     const mapTo = (op, set) => { const t = scratch(); run('map', t, U => { U.t('a', tA); U.t('dI', dI || tA); U.t('dO', dO || tA); U.t('m1', tA); U.t('m2', tA); U.i('op', op); U.i('flag', 0); U.f('p1', 0); U.f('p2', 0); U.f('p3', 0); set(U); }); return t; };
     const hex = h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
     const patterns = { ...F.PATTERNS, ...(job.patterns || {}) }, patTex = new Map();
-    const patOf = id => {
-      const p = patterns[id] || F.PATTERNS.grid;
+    const patOf = (id, s) => {
+      const p = s ? F.inked(patterns[id] || F.PATTERNS.grid, s) : patterns[id] || F.PATTERNS.grid;
       if (!patTex.has(p)) { const f = new Float32Array(p.w * p.h * 4); for (let i = 0; i < f.length; i++) f[i] = p.data[i] / 255; patTex.set(p, { t: tex('rgba', f, p.w, p.h), w: p.w, h: p.h }); }
       return patTex.get(p);
     };
@@ -265,7 +265,7 @@ function render(job) {
     };
     // lay one mask over the picture: opts { ch, src: 'flat'|'grad'|'overlay'|'content'|'pattern'|'dist', colour, gradient, ... }
     const over = (mask, o) => {
-      const pat = o.src === 'pattern' ? patOf(o.pattern) : null;
+      const pat = o.src === 'pattern' ? patOf(o.pattern, o.inks) : null;
       run('over', accB, U => {
         U.t('acc', accA); U.t('m', mask); U.t('col', tCol); U.t('pat', pat ? pat.t : tCol); U.t('dist', o.dist || tA);
         U.i('ch', o.ch || 0); U.i('src', { flat: 0, grad: 1, overlay: 2, content: 3, pattern: 4, dist: 5 }[o.src]); U.i('mode', Math.max(0, BLEND_ID.indexOf(o.blend))); U.f('op', o.opacity);
@@ -314,7 +314,7 @@ function render(job) {
         over(tA, { src: 'overlay', gradient: s.gradient, opacity: s.opacity, blend: s.blend,
           overlay: { gst: { linear: 0, radial: 1, angle: 2, reflected: 3, diamond: 4 }[s.style] || 0, cx, cy, r, ca: Math.cos(s.angle * Math.PI / 180), sa: -Math.sin(s.angle * Math.PI / 180), rev: s.reverse } });
       } else if (s.type === 'patternOverlay') {
-        over(tA, { src: 'pattern', pattern: s.pattern, scale: s.scale || 1, opacity: s.opacity, blend: s.blend });
+        over(tA, { src: 'pattern', pattern: s.pattern, inks: s, scale: s.scale || 1, opacity: s.opacity, blend: s.blend });
       } else if (s.type === 'bevel') {
         DI(); DO();
         const sz = Math.max(1, size), st = { inner: 0, outer: 1, emboss: 2, pillow: 3, stroke: 4 }[s.style] || 0;

@@ -62,7 +62,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `ios-media.js` | 399 | [ios-media.md](ios-media.md) | TGIos: iPhone / iPad files made readable for the canvas. Chrome and Electron draw JPEG, PNG, GIF, WebP and AVIF themselves; the rest of wha… |
 | `seethru.js` | 221 | [seethru.md](seethru.md) | TGSeeThru: take the backdrop out of a photo of a see-through thing (glass, a plastic bag, cling film, smoke, ice) and keep the thing at its… |
 | `retouch.js` | 400 | [retouch.md](retouch.md) | TGRetouch: the pixel maths behind the retouch tools (app-retouch.js): Spot healing, Content-aware fill and move, the Healing brush, Content… |
-| `layerfx.js` | 425 | [layerfx.md](layerfx.md) | Typegen layer style (TGLayerFx) Photoshop's layer styles as data and as pixels, with no DOM: the styles' defaults, cleaning a saved list, c… |
+| `layerfx.js` | 436 | [layerfx.md](layerfx.md) | Typegen layer style (TGLayerFx) Photoshop's layer styles as data and as pixels, with no DOM: the styles' defaults, cleaning a saved list, c… |
 | `blend.js` | 67 | [blend.md](blend.md) | TGBlend: the blend modes a canvas does not have (Photoshop's Dissolve, Linear Burn, Darker Color, Linear Dodge, Lighter Color, Vivid, Linea… |
 | `blend-gpu.js` | 98 | [blend-gpu.md](blend-gpu.md) | TGBlendGpu: TGBlend.top (blend.js) worked out by WebGL2, on the part of two canvases that counts. run(src, back, mode, fill, rect, at) -> a… |
 | `layerfx-gpu.js` | 359 | [layerfx-gpu.md](layerfx-gpu.md) | Typegen layer style on the graphics card (TGLayerFxGpu) The same job as TGLayerFx.render (layerfx.js), worked out by WebGL2 fragment shader… |
@@ -132,7 +132,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-seethru.js` | 211 | [app-seethru.md](app-seethru.md) | Typegen app: see-through background removal. One click on a picture of glass, a plastic bag, cling film, ice or smoke: the backdrop goes an… |
 | `app-commands.js` | 399 | [app-commands.md](app-commands.md) | Typegen app: ways to reach things that take no room on screen until they are wanted. - the command palette (Ctrl P): type a few letters of … |
 | `app-growth.js` | 368 | [app-growth.md](app-growth.md) | Typegen app: Growth on ink and text layers (design mode). The layer's own shape is read as a mask, growth.js grows parts from its skeleton … |
-| `app-fx.js` | 856 | [app-fx.md](app-fx.md) | Typegen app: Layer Style (Photoshop's fx), the app side. Shares one scope with the other app files: classic scripts, loaded in order by ind… |
+| `app-fx.js` | 857 | [app-fx.md](app-fx.md) | Typegen app: Layer Style (Photoshop's fx), the app side. Shares one scope with the other app files: classic scripts, loaded in order by ind… |
 | `app-stack.js` | 579 | [app-stack.md](app-stack.md) | Typegen app: the modifier stack (Blender's), in Properties › Effects. A layer's effects as cards, first applied at the top: Typegen's own e… |
 | `app-volume.js` | 179 | [app-volume.md](app-volume.md) | Typegen app: Volume, a modifier in the Effects stack (app-stack.js) that gives a drawing or text layer real depth, outside 3D frames: every… |
 | `app-volgizmo.js` | 202 | [app-volgizmo.md](app-volgizmo.md) | Typegen app: Blender's rotate and move for 3D layers in design mode. A layer whose Effects stack has a Volume (app-volume.js) is a solid se… |
@@ -538,10 +538,10 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### layerfx.js
 
-  - 14–118  the styles  _(105 lines)_
-  - 119–229  the maths: distance field, blur, blend modes  _(111 lines)_
-  - 230–242  built-in patterns (64 x 64 RGBA, made by code)  _(13 lines)_
-  - 243–425  the CPU renderer  _(183 lines)_
+  - 14–119  the styles  _(106 lines)_
+  - 120–230  the maths: distance field, blur, blend modes  _(111 lines)_
+  - 231–253  built-in patterns (64 x 64 RGBA, made by code; Lines 60, whole times its 12 px step: at 64 it broke where tiles meet)  _(23 lines)_
+  - 254–436  the CPU renderer  _(183 lines)_
 
 ### layerfx-gpu.js
 
@@ -1027,12 +1027,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 10–367  drawing  _(358 lines)_
   - 20–49  live values: while a setting is dragged, styles are worked out smaller, then at full size on release  _(30 lines)_
   - 50–367  view moves: while the wheel zooms or the view pans, the last result is shown scaled and moved, sharp once it settles  _(318 lines)_
-- 368–856  the Layer Style window  _(489 lines)_
-  - 750–770  the Brush group: the brush in hand's Processor nodes (processor.js), session only  _(21 lines)_
-  - 771–819  what the keys open: the thing under the pointer  _(49 lines)_
-  - 820–826  the typeface's styles on glyphs drawn as type: the preview strip, the glyph editor, Lettering's word  _(7 lines)_
-  - 827–833  exports: how far the styles reach past the drawing (units), so a PNG / SVG leaves room for them  _(7 lines)_
-  - 834–856  Copy / Paste Layer Style (Photoshop's): a layer's effects on others  _(23 lines)_
+- 368–857  the Layer Style window  _(490 lines)_
+  - 751–771  the Brush group: the brush in hand's Processor nodes (processor.js), session only  _(21 lines)_
+  - 772–820  what the keys open: the thing under the pointer  _(49 lines)_
+  - 821–827  the typeface's styles on glyphs drawn as type: the preview strip, the glyph editor, Lettering's word  _(7 lines)_
+  - 828–834  exports: how far the styles reach past the drawing (units), so a PNG / SVG leaves room for them  _(7 lines)_
+  - 835–857  Copy / Paste Layer Style (Photoshop's): a layer's effects on others  _(23 lines)_
 
 ### app-stack.js
 

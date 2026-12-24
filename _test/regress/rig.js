@@ -4547,7 +4547,7 @@
       const word = () => { const c = document.createElement('canvas'); c.width = 220; c.height = 90; const g = c.getContext('2d'); g.font = '800 70px Inter, sans-serif'; g.fillStyle = '#c03020'; g.fillText('Fx', 20, 72); return { data: g.getImageData(0, 0, 220, 90).data, w: 220, h: 90 }; };
       const S = (t, o = {}) => ({ ...F.make(t), ...o });
       const cases = F.TYPES.map(t => [t, [S(t, t === 'bevel' ? { size: 0.3 } : t === 'stroke' ? { size: 0.12 } : {})]]);
-      cases.push(['gradient-radial', [S('gradientOverlay', { style: 'radial' })]], ['pattern', [S('patternOverlay', { pattern: 'checker' })]],
+      cases.push(['gradient-radial', [S('gradientOverlay', { style: 'radial' })]], ['pattern', [S('patternOverlay', { pattern: 'checker' })]], ['pattern in two colours', [S('patternOverlay', { pattern: 'lines', color: '#c02040', back: '#ffe9a0' })]],
         ['stack', [S('dropShadow'), S('outerGlow', { size: 0.3 }), S('colorOverlay', { blend: 'multiply', color: '#80ff80' }), S('innerShadow'), S('stroke', { position: 'center', size: 0.1 }), S('bevel', { style: 'emboss', technique: 'hard' })]],
         ['blends', [S('colorOverlay', { blend: 'luminosity', color: '#ffcc00' }), S('satin', { blend: 'soft-light' })]],
         ['part of a layer', [S('gradientOverlay'), S('patternOverlay', { opacity: 0.5 }), S('bevel', { size: 0.3, texture: { pattern: 'noise', scale: 1, depth: 2, invert: false } })], { px: 2.5, box: [-30, -11, 300, 200] }],
