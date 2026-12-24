@@ -217,12 +217,12 @@ What each mode (`font.mode`) shows and handles. `modeHook(name, …)` calls the 
 
 | mode | hooks (where each is given) |
 |---|---|
-| `design` | `ink` `changed` app.js:1291 · `fit` app-canvas.js:126 · `draw` app-canvas.js:241 · `zoomRange` app-finish.js:822 · `inkBox` app-finish.js:869 · `toolOk` app-ui.js:99 · `canvasMenu` app-ui.js:734 · `windows` `preset` app-dock.js:171 · `exportButton` `exportItems` `fileExports` app-lettering.js:677 · `status` app-status.js:66 · `svg` app-svg.js:294 · `pieTools` `paletteTools` app-commands.js:303 · `picture` `quickExport` app-essentials.js:63 · `ink` app-vector.js:736 |
-| `lettering` | `ink` `changed` app.js:1292 · `fit` app-canvas.js:127 · `draw` app-canvas.js:242 · `inkBox` app-finish.js:870 · `toolOk` app-ui.js:100 · `canvasMenu` app-ui.js:733 · `windows` `preset` app-dock.js:173 · `keys` app-lettering.js:391 · `menus` app-lettering.js:430 · `exportButton` `exportItems` `fileExports` app-lettering.js:678 · `status` app-status.js:78 · `svg` app-svg.js:295 · `pieTools` `paletteTools` app-commands.js:304 · `picture` `quickExport` app-essentials.js:64 |
-| `font` | `ink` `changed` app.js:1293 · `fit` app-canvas.js:125 · `draw` app-canvas.js:240 · `inkBox` app-finish.js:871 · `toolOk` app-ui.js:101 · `canvasMenu` app-ui.js:732 · `windows` `preset` app-dock.js:172 · `exportButton` `exportItems` `fileExports` app-lettering.js:679 · `status` app-status.js:82 · `svg` app-svg.js:296 · `pieTools` `paletteTools` app-commands.js:305 · `picture` `quickExport` app-essentials.js:62 |
+| `design` | `ink` `changed` app.js:1291 · `fit` app-canvas.js:126 · `draw` app-canvas.js:241 · `zoomRange` app-finish.js:822 · `inkBox` app-finish.js:869 · `toolOk` app-ui.js:99 · `canvasMenu` app-ui.js:734 · `windows` `preset` app-dock.js:171 · `exportButton` `exportItems` `fileExports` app-lettering.js:737 · `status` app-status.js:66 · `svg` app-svg.js:294 · `pieTools` `paletteTools` app-commands.js:303 · `picture` `quickExport` app-essentials.js:63 · `ink` app-vector.js:736 |
+| `lettering` | `ink` `changed` app.js:1292 · `fit` app-canvas.js:127 · `draw` app-canvas.js:242 · `inkBox` app-finish.js:870 · `toolOk` app-ui.js:100 · `canvasMenu` app-ui.js:733 · `windows` `preset` app-dock.js:173 · `keys` app-lettering.js:448 · `menus` app-lettering.js:487 · `exportButton` `exportItems` `fileExports` app-lettering.js:738 · `status` app-status.js:78 · `svg` app-svg.js:295 · `pieTools` `paletteTools` app-commands.js:304 · `picture` `quickExport` app-essentials.js:64 |
+| `font` | `ink` `changed` app.js:1293 · `fit` app-canvas.js:125 · `draw` app-canvas.js:240 · `inkBox` app-finish.js:871 · `toolOk` app-ui.js:101 · `canvasMenu` app-ui.js:732 · `windows` `preset` app-dock.js:172 · `exportButton` `exportItems` `fileExports` app-lettering.js:739 · `status` app-status.js:82 · `svg` app-svg.js:296 · `pieTools` `paletteTools` app-commands.js:305 · `picture` `quickExport` app-essentials.js:62 |
 | `3d` | `windows` `preset` `status` `picture` `quickExport` `exportButton` `exportItems` `fileExports` `svg` `menus` `canvasMenu` `ink` `changed` `draw` `fit` `inkBox` `toolOk` `pieTools` `paletteTools` `ownsPlainKeys` app-mode3d.js:25 |
 
-## Keyboard — every key test in the app files (311 lines)
+## Keyboard — every key test in the app files (312 lines)
 
 The main handler is the `keyboard` section of app-ui.js; lettering mode has its own (`letteringKey`, app-lettering.js); the switchers theirs (app-hud.js).
 
@@ -309,15 +309,15 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `quills` `spread` | app-panels.js:273 | `const rows = WING_ROWS.filter(([k, , , , , when]) => when === piece && !(k === 'quills' && ['crest', 'pair'].…` |
 | `sweep` `falloff` | app-panels.js:274 | `&& !(k === 'sweep' && p.wing !== 'comb') && !(k === 'falloff' && !['fan', 'tier', 'stack'].includes(p.wing)));` |
 | `Escape` | app-panels.js:434 | `document.addEventListener('keydown', e => { if (e.key === 'Escape') closeBarPop(); });` |
-| `tab` | app-lettering.js:394 | `if (k === 'tab') { e.preventDefault(); return true; }` |
-| `c` | app-lettering.js:395 | `if (mod && k === 'c') { e.preventDefault(); if (L) { letterClip = cloneInk(L); toast('Drawing copied'); } els…` |
-| `x` | app-lettering.js:396 | `if (mod && k === 'x' && !e.shiftKey && !e.altKey) { e.preventDefault(); if (L && (L.strokes.length \|\| L.paths…` |
-| `v` | app-lettering.js:397 | `if (mod && k === 'v') { e.preventDefault(); if (!L) noLetter(); else if (!letterClip) toast('Copy a letter’s …` |
-| `delete` `backspace` | app-lettering.js:410 | `if (k === 'delete' \|\| k === 'backspace') {` |
-| `m` | app-lettering.js:415 | `if (k === 'm') { togglePanel('material'); return true; }` |
-| `[` `]` | app-lettering.js:417 | `if ((k === '[' \|\| k === ']') && !['brush', 'line', 'width'].includes(tool)) return true;` |
-| `rough` | app-lettering.js:560 | `if (k === 'rough') {` |
-| `shadow` | app-lettering.js:612 | `else { if (k === 'shadow') draw(); else scheduleMaterial(0); scheduleSave(); }` |
+| `tab` | app-lettering.js:451 | `if (k === 'tab') { e.preventDefault(); return true; }` |
+| `c` | app-lettering.js:452 | `if (mod && k === 'c') { e.preventDefault(); if (L) { letterClip = cloneInk(L); toast('Drawing copied'); } els…` |
+| `x` | app-lettering.js:453 | `if (mod && k === 'x' && !e.shiftKey && !e.altKey) { e.preventDefault(); if (L && (L.strokes.length \|\| L.paths…` |
+| `v` | app-lettering.js:454 | `if (mod && k === 'v') { e.preventDefault(); if (!L) noLetter(); else if (!letterClip) toast('Copy a letter’s …` |
+| `delete` `backspace` | app-lettering.js:467 | `if (k === 'delete' \|\| k === 'backspace') {` |
+| `m` | app-lettering.js:472 | `if (k === 'm') { togglePanel('material'); return true; }` |
+| `[` `]` | app-lettering.js:474 | `if ((k === '[' \|\| k === ']') && !['brush', 'line', 'width'].includes(tool)) return true;` |
+| `rough` | app-lettering.js:620 | `if (k === 'rough') {` |
+| `shadow` | app-lettering.js:672 | `else { if (k === 'shadow') draw(); else scheduleMaterial(0); scheduleSave(); }` |
 | `Backquote` `Tab` | app-hud.js:579 | `const ventKey = e.code === 'Backquote' && e.altKey, tab = e.key === 'Tab' && !e.altKey && !e.ctrlKey && !e.me…` |
 | `Escape` `Enter` | app-hud.js:582 | `if (e.key === 'Escape' \|\| e.key === 'Enter') { own(); wingHudClose(); return; }` |
 | `Shift` | app-hud.js:583 | `if (e.key === 'Shift') { own(); if (!e.repeat) wingHudCat(1); return; }` |
@@ -431,10 +431,11 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Enter` | app-fx.js:618 | `else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); const r = [...nav.querySelectorAll('.f…` |
 | `ArrowDown` | app-fx.js:619 | `else if (e.key === 'ArrowDown') { e.preventDefault(); const r = [...nav.querySelectorAll('.fxdlg-row')].find(…` |
 | `color` | app-fx.js:671 | `else if (kind === 'color') { if (!(k === 'color' && (s.fill === 'gradient' \|\| (s.gradient && s.type !== 'stro…` |
-| `Escape` | app-fx.js:720 | `if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeFx(false); }` |
-| `Enter` | app-fx.js:721 | `else if (e.key === 'Enter' && !e.target.matches('button, select')) { e.preventDefault(); closeFx(true); }` |
-| `Enter` | app-fx.js:727 | `if (e.target.closest?.('input, select, textarea, [contenteditable="true"]' + (e.key === 'Enter' ? ', button' …` |
-| `Enter` | app-fx.js:728 | `e.preventDefault(); e.stopPropagation(); closeFx(e.key === 'Enter');` |
+| `back` | app-fx.js:683 | `else if (kind === 'patcolor') { if (patOwn(s.pattern)) out.push(pRow('colour', label, pColor(() => patColors(…` |
+| `Escape` | app-fx.js:721 | `if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeFx(false); }` |
+| `Enter` | app-fx.js:722 | `else if (e.key === 'Enter' && !e.target.matches('button, select')) { e.preventDefault(); closeFx(true); }` |
+| `Enter` | app-fx.js:728 | `if (e.target.closest?.('input, select, textarea, [contenteditable="true"]' + (e.key === 'Enter' ? ', button' …` |
+| `Enter` | app-fx.js:729 | `e.preventDefault(); e.stopPropagation(); closeFx(e.key === 'Enter');` |
 | `volume` `render` | app-stack.js:47 | `const stkSvg = k => '<svg viewBox="0 0 16 16">${(k === 'volume' && VOL_ICON) \|\| (k === 'render' && RM_ICON) \|…` |
 | `ArrowUp` `ArrowDown` `Delete` | app-stack.js:117 | `name.onkeydown = e => { if (e.altKey && (e.key === 'ArrowUp' \|\| e.key === 'ArrowDown')) { e.preventDefault();…` |
 | `Enter` | app-stack.js:529 | `if (e.key === 'Enter') { e.preventDefault(); const t = visible().flat()[0]; if (t) t.click(); }` |
@@ -455,14 +456,14 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Enter` | app-layermods.js:156 | `input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };` |
 | `Escape` | app-layermods.js:866 | `addEventListener('keydown', e => { if (LM_LINE && e.key === 'Escape') { e.preventDefault(); e.stopPropagation…` |
 | `Enter` | app-asciimarks.js:288 | `input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };` |
-| `F11` | app-essentials.js:564 | `if (e.key === 'F11') { e.preventDefault(); return essFullscreen(); }` |
-| `s` | app-essentials.js:569 | `if (k === 's' && e.shiftKey && !e.altKey) return run(essSaveAs);` |
-| `s` | app-essentials.js:570 | `if (k === 's' && e.altKey) return run(() => essSnapshot('manual'));` |
-| `o` | app-essentials.js:571 | `if (k === 'o' && !e.shiftKey && !e.altKey) return run(() => $('#fileIn').click());` |
-| `n` | app-essentials.js:572 | `if (k === 'n' && e.altKey) return run(newDesignCanvas);` |
-| `e` | app-essentials.js:573 | `if (k === 'e' && !e.shiftKey && !e.altKey && !(designing() && (msIds().length > 1 \|\| currentGroup()))) return…` |
-| `c` | app-essentials.js:575 | `if (k === 'c' && e.shiftKey && !e.altKey) return run(essCopyPicture);` |
-| `g` | app-essentials.js:576 | `if (k === 'g' && !e.shiftKey && !e.altKey && inFont()) return run(essGoTo);` |
+| `F11` | app-essentials.js:566 | `if (e.key === 'F11') { e.preventDefault(); return essFullscreen(); }` |
+| `s` | app-essentials.js:571 | `if (k === 's' && e.shiftKey && !e.altKey) return run(essSaveAs);` |
+| `s` | app-essentials.js:572 | `if (k === 's' && e.altKey) return run(() => essSnapshot('manual'));` |
+| `o` | app-essentials.js:573 | `if (k === 'o' && !e.shiftKey && !e.altKey) return run(() => $('#fileIn').click());` |
+| `n` | app-essentials.js:574 | `if (k === 'n' && e.altKey) return run(newDesignCanvas);` |
+| `e` | app-essentials.js:575 | `if (k === 'e' && !e.shiftKey && !e.altKey && !(designing() && (msIds().length > 1 \|\| currentGroup()))) return…` |
+| `c` | app-essentials.js:577 | `if (k === 'c' && e.shiftKey && !e.altKey) return run(essCopyPicture);` |
+| `g` | app-essentials.js:578 | `if (k === 'g' && !e.shiftKey && !e.altKey && inFont()) return run(essGoTo);` |
 | `Escape` | app-pick.js:231 | `document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pickEl.hidden) pickClose(); }, true);` |
 | `Escape` | app-shapes.js:399 | `window.addEventListener('keydown', e => { if (e.key === 'Escape' && shpPanel.open) { shpPanelClose(); e.stopP…` |
 | `Enter` | app-wild.js:131 | `word.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') word.blur(); });` |

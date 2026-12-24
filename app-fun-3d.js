@@ -24,6 +24,9 @@ function dashShow() {
   const on = skOn('dash') && F3D && m3dOn() && F3D.cam && F3D.el;
   if (!on) { if (DASH.el) { DASH.el.remove(); DASH.el = null; } return; }
   if (!DASH.el || DASH.el.parentNode !== F3D.el) { if (DASH.el) DASH.el.remove(); F3D.el.append(dashBuild()); }
+  // through the camera its frame reaches down to where the cluster stands: one line of figures under the frame then
+  const s = f3dShot(), H = F3D.el.clientHeight;
+  DASH.el.classList.toggle('slim', !!(f3dLayer() && f3dLayer().scene.inCam) && s.x < 480 && s.y + s.h > H - 144);
   const c = F3D.cam, q = c.rot, l = f3dLayer(), o = l && l.scene.objects.find(x => x.id === F3D.active && !x.hidden) || null;
   // the way it looks, 0 along Y, 90 along X
   const M = TGCam3D.math, [fx, fy, fz] = M.qApply(M.qInv(q), [0, 0, -1]), [ux, uy] = M.qApply(M.qInv(q), [0, 1, 0]), flat = Math.hypot(fx, fy) > 1e-3;      // (straight down: the top of the view says where it faces)

@@ -36,7 +36,7 @@ function f3dMeEnter() {
   let o = l && (l.scene.objects.find(x => x.id === F3D.active && F3D.sel.has(x.id)) || f3dSelObjs()[0]);
   if (!o || o.hidden) return f3dHint('Select an object to edit: click it, then Tab');
   const tris = o.type === 'mesh' ? (o.mesh.idx || []).length / 3 : TGGL3D.mesh(o.type).idx.length / 3;
-  if (tris > 60000) return f3dHint('Too many faces to edit here (over 60,000)');
+  if (tris > 60000) { const why = `“${o.name}” has ${Math.round(tris).toLocaleString('en-US')} triangles: Edit Mode takes up to 60,000`; toast(why, 5000); return f3dHint(why); }      // (the line at the frame's foot, or the status bar, alone was not seen)
   const ready = o.type === 'mesh' && !o.src && !o.mesh.nrm && Array.isArray(o.mesh.fg) && o.mesh.fg.length === o.mesh.idx.length / 3;
   if (!ready) {      // a primitive becomes a mesh; a mesh is welded and gets its faces (one undo step)
     checkpoint();
@@ -67,21 +67,66 @@ function f3dMeSetMode(mode) {
 }
 
 /* ---------------- what is seen ---------------- */
-// every vertex on screen, and which triangles face the viewer (X-ray and wireframe: all of them)
+// every vertex on screen, which triangles face the viewer and what stands behind the surface (X-ray and wireframe: all is seen)
 function f3dMeView(o) {
   const cam = F3D.cam, M = TGGL3D.modelMatrix(o), n = o.mesh.pos.length / 3, W = new Array(n), S = new Float32Array(n * 2), on = new Uint8Array(n);
   for (let i = 0; i < n; i++) { W[i] = f3dMeWorld(o, M, i); const s = TGCam3D.toScreen(cam, W[i]); if (s) { S[i * 2] = s[0]; S[i * 2 + 1] = s[1]; on[i] = 1; } }
-  const t = f3dMeTopo(o), I = o.mesh.idx, T = I.length / 3, front = new Uint8Array(T), all = F3D.me.xray || F3D.shading === 'wire' || !t.closed;
+  const t = f3dMeTopo(o), I = o.mesh.idx, T = I.length / 3, front = new Uint8Array(T), all = F3D.me.xray || F3D.shading === 'wire';
   const ray = TGCam3D.rayAt(cam, cam.w / 2, cam.h / 2);
   for (let tr = 0; tr < T; tr++) {
-    if (all) { front[tr] = 1; continue; }
+    if (all || !t.closed) { front[tr] = 1; continue; }      // (an open mesh is seen from both sides)
     const a = W[I[tr * 3]], b = W[I[tr * 3 + 1]], c = W[I[tr * 3 + 2]];
     const nn = v3cross(v3sub(b, a), v3sub(c, a)), toEye = cam.ortho ? v3mul(ray.dir, -1) : v3sub(ray.from, a);
     front[tr] = v3dot(nn, toEye) > 0 ? 1 : 0;
   }
-  const vis = new Uint8Array(n);
-  for (let i = 0; i < n; i++) vis[i] = on[i] && (all || t.vertTris[i].some(x => front[x])) ? 1 : 0;
-  return { W, S, on, front, vis, t, all };
+  const vis = new Uint8Array(n), v = { W, S, on, front, vis, t, all };
+  if (!all) f3dMeDepth(o, v);
+  for (let i = 0; i < n; i++) vis[i] = on[i] && (all || (t.vertTris[i].some(x => front[x]) && v.seen(S[i * 2], S[i * 2 + 1], v.D[i]))) ? 1 : 0;
+  return v;
+}
+// Which triangle is nearest at every pixel (v.top, -1 none), drawn here in numbers: front faces alone leave the points in a
+// hollow, or on a part behind another, on show. v.seen(x, y, depth): nothing of the mesh stands before that place.
+// (Depths are kept as K / depth, straight across the screen in perspective; seen from nowhere near, the depth itself)
+function f3dMeDepth(o, v) {
+  const { cam } = F3D, w = Math.max(1, Math.ceil(cam.w)), h = Math.max(1, Math.ceil(cam.h)), { W, S, on, front } = v, I = o.mesh.idx, n = W.length, V = cam.view, me = F3D.me;
+  if (!me.top || me.top.length !== w * h) { me.top = new Int32Array(w * h); me.near = new Float32Array(w * h); }
+  const top = me.top.fill(-1), near = me.near.fill(-Infinity), D = v.D = new Float64Array(n), Q = new Float64Array(n), q = cam.ortho ? d => -d : d => 1 / d;
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < n; i++) { const p = W[i], d = D[i] = -(V[2] * p[0] + V[6] * p[1] + V[10] * p[2] + V[14]); Q[i] = q(d); if (on[i]) { if (d < lo) lo = d; if (d > hi) hi = d; } }
+  const eps = Math.max(1e-6, (hi - lo) * 1e-3);
+  for (let tr = 0; tr < front.length; tr++) {
+    const a = I[tr * 3], b = I[tr * 3 + 1], c = I[tr * 3 + 2];
+    if (!front[tr] || !on[a] || !on[b] || !on[c]) continue;
+    const ax = S[a * 2], ay = S[a * 2 + 1], bx = S[b * 2] - ax, by = S[b * 2 + 1] - ay, cx = S[c * 2] - ax, cy = S[c * 2 + 1] - ay, det = bx * cy - by * cx;
+    if (Math.abs(det) < 1e-9) continue;
+    const x0 = Math.max(0, Math.ceil(ax + Math.min(0, bx, cx) - 0.5)), x1 = Math.min(w - 1, Math.floor(ax + Math.max(0, bx, cx) - 0.5)), y0 = Math.max(0, Math.ceil(ay + Math.min(0, by, cy) - 0.5)), y1 = Math.min(h - 1, Math.floor(ay + Math.max(0, by, cy) - 0.5));
+    const qb = Q[b] - Q[a], qc = Q[c] - Q[a];
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const px = x + 0.5 - ax, py = y + 0.5 - ay, e = (px * cy - py * cx) / det, g = (bx * py - by * px) / det;
+      if (e < 0 || g < 0 || e + g > 1) continue;
+      const z = Q[a] + qb * e + qc * g, k = y * w + x;
+      if (z > near[k]) { near[k] = z; top[k] = tr; }
+    }
+  }
+  v.top = top; v.w = w; v.h = h;
+  v.seen = (x, y, d) => {
+    const X = Math.floor(x), Y = Math.floor(y), lim = q(d - eps);
+    if (X < 0 || Y < 0 || X >= w || Y >= h) return true;
+    let round = true;      // (every pixel round it has something wholly before it)
+    for (let j = Y - 1; j <= Y + 1; j++) for (let i = X - 1; i <= X + 1; i++) {
+      const tr = i < 0 || j < 0 || i >= w || j >= h ? -1 : top[j * w + i];
+      if (tr < 0) { round = false; continue; }
+      const a = I[tr * 3], b = I[tr * 3 + 1], c = I[tr * 3 + 2];
+      if (Math.max(D[a], D[b], D[c]) >= d - eps) round = false;
+      // right over the place itself, and nearer
+      const ax = S[a * 2], ay = S[a * 2 + 1], bx = S[b * 2] - ax, by = S[b * 2 + 1] - ay, cx = S[c * 2] - ax, cy = S[c * 2 + 1] - ay, det = bx * cy - by * cx, e = ((x - ax) * cy - (y - ay) * cx) / det, g = (bx * (y - ay) - by * (x - ax)) / det;
+      if (e > 1e-4 && g > 1e-4 && e + g < 0.9999 && Q[a] + (Q[b] - Q[a]) * e + (Q[c] - Q[a]) * g > lim) return false;
+    }
+    return !round;
+  };
+  // a place on the edge from a to b, u of the way across the screen
+  v.edgeSeen = (e, u) => { const z = Q[e.a] + (Q[e.b] - Q[e.a]) * u; return v.seen(S[e.a * 2] + (S[e.b * 2] - S[e.a * 2]) * u, S[e.a * 2 + 1] + (S[e.b * 2 + 1] - S[e.a * 2 + 1]) * u, cam.ortho ? -z : 1 / z); };
+  v.faceSeen = f => { let d = 0; for (const i of f.verts) d += D[i]; const c = f3dMeFaceXY(f, S, on); return !!c && v.seen(c[0], c[1], d / f.verts.length); };
 }
 function f3dMeCanvas() {
   if (F3D.meCv && F3D.meCv.isConnected) return F3D.meCv;
@@ -104,7 +149,15 @@ function f3dMeDraw() {
   const v = f3dMeView(o), { S, on, front, vis, t } = v, sel = F3D.me.sel, I = o.mesh.idx, mode = f3dMeMode;
   const xy = i => [S[i * 2], S[i * 2 + 1]];
   g.fillStyle = F3D_ME_COL.face;
-  for (const f of t.faces) {
+  if (!v.all && sel.size) {      // (what is seen of the selected faces, pixel by pixel)
+    const lit = new Set(t.faces.filter(f => f.verts.every(x => sel.has(x))).flatMap(f => f.tris));
+    if (lit.size) {
+      const im = new ImageData(v.w, v.h), px = new Uint32Array(im.data.buffer), s = (F3D.meFill = F3D.meFill || document.createElement('canvas'));
+      const [R, G, B, A] = F3D_ME_COL.face.match(/[\d.]+/g).map(Number), ink = (Math.round(A * 255) << 24 | B << 16 | G << 8 | R) >>> 0;
+      for (let i = 0; i < px.length; i++) if (v.top[i] >= 0 && lit.has(v.top[i])) px[i] = ink;
+      s.width = v.w; s.height = v.h; s.getContext('2d').putImageData(im, 0, 0); g.drawImage(s, 0, 0);
+    }
+  } else for (const f of t.faces) {
     if (!f.verts.every(x => sel.has(x))) continue;
     g.beginPath();
     for (const tr of f.tris) {
@@ -120,7 +173,13 @@ function f3dMeDraw() {
     for (const e of t.edges) {
       if (!on[e.a] || !on[e.b] || !(v.all || e.tris.some(x => front[x]))) continue;
       if ((sel.has(e.a) && sel.has(e.b)) !== pass) continue;
-      g.moveTo(...xy(e.a)); g.lineTo(...xy(e.b));
+      if (v.all) { g.moveTo(...xy(e.a)); g.lineTo(...xy(e.b)); continue; }
+      const ax = S[e.a * 2], ay = S[e.a * 2 + 1], bx = S[e.b * 2] - ax, by = S[e.b * 2 + 1] - ay, n = Math.max(1, Math.min(200, Math.round(Math.hypot(bx, by) / 4)));      // (only the pieces nothing stands before)
+      for (let i = 0, from = -1; i <= n; i++) {
+        const see = i < n && v.edgeSeen(e, (i + 0.5) / n);
+        if (see && from < 0) from = i;
+        if (!see && from >= 0) { g.moveTo(ax + bx * from / n, ay + by * from / n); g.lineTo(ax + bx * i / n, ay + by * i / n); from = -1; }
+      }
     }
     g.stroke();
   }
@@ -132,7 +191,7 @@ function f3dMeDraw() {
     }
   } else if (mode === 'face') {
     for (const f of t.faces) {
-      if (!f.tris.some(x => front[x])) continue;
+      if (!f.tris.some(x => front[x]) || !(v.all || v.faceSeen(f))) continue;
       const cxy = f3dMeFaceXY(f, S, on);
       if (!cxy) continue;
       g.fillStyle = f.verts.every(x => sel.has(x)) ? F3D_ME_COL.sel : F3D_ME_COL.vert;
@@ -170,7 +229,7 @@ function f3dMeHit(o, xy) {
       const ax = S[e.a * 2], ay = S[e.a * 2 + 1], bx = S[e.b * 2], by = S[e.b * 2 + 1], L = (bx - ax) ** 2 + (by - ay) ** 2;
       const u = L > 0 ? Math.max(0, Math.min(1, ((xy[0] - ax) * (bx - ax) + (xy[1] - ay) * (by - ay)) / L)) : 0;
       const d = d2(ax + (bx - ax) * u, ay + (by - ay) * u);
-      if (d < bd) { bd = d; best = [e.a, e.b]; }
+      if (d < bd && (v.all || v.edgeSeen(e, u))) { bd = d; best = [e.a, e.b]; }
     }
     return best;
   }
@@ -215,7 +274,7 @@ function f3dMeBoxEnd(b) {
   let got = [];
   if (f3dMeMode === 'vert') got = [...Array(S.length / 2).keys()].filter(inV);
   else if (f3dMeMode === 'edge') got = t.edges.filter(e => inV(e.a) && inV(e.b)).flatMap(e => [e.a, e.b]);
-  else got = t.faces.filter(f => (v.all || f.tris.some(x => v.front[x])) && (c => c && inside(...c))(f3dMeFaceXY(f, S, v.on))).flatMap(f => f.verts);
+  else got = t.faces.filter(f => (v.all || (f.tris.some(x => v.front[x]) && v.faceSeen(f))) && (c => c && inside(...c))(f3dMeFaceXY(f, S, v.on))).flatMap(f => f.verts);
   if (b.mode === 'set') me.sel = new Set(got);
   else if (b.mode === 'add') for (const i of got) me.sel.add(i);
   else { const drop = b.mode === 'sub' && f3dMeMode !== 'vert' ? TGMeshEdit.flush(o.mesh, new Set(got), f3dMeMode) : new Set(got); for (const i of drop) me.sel.delete(i); }

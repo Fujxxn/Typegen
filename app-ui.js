@@ -738,8 +738,8 @@ function glyphMenu(e) {
     { label: 'Copy glyph', kbd: 'Ctrl C', run: () => runAct('copy') },
     { label: 'Paste glyph', kbd: 'Ctrl V', disabled: !clipboard, run: () => runAct('paste') },
     'sep',
-    { label: 'Flip horizontal', disabled: empty, run: () => runAct('flipH') },
-    { label: 'Flip vertical', disabled: empty, run: () => runAct('flipV') },
+    { label: 'Flip horizontally', disabled: empty, run: () => runAct('flipH') },
+    { label: 'Flip vertically', disabled: empty, run: () => runAct('flipV') },
     { label: 'Fit width to shape', disabled: empty, run: () => runAct('fit') },
     'sep',
     { label: 'Pixel starter shape', disabled: special, run: () => runAct('trace') },
@@ -754,8 +754,8 @@ function glyphMenu(e) {
 
 /* ----- main menu ----- */
 
-function startNew(withStarter) {
-  if (!confirm('Start a new font? Save your project first if you want to keep the current one.')) return;
+async function startNew(withStarter) {
+  if (!await askDialog({ text: 'Start a new font? Save your project first if you want to keep the current one.', yes: 'New font', no: 'Cancel', focus: 'yes' })) return;
   smartDoneAll();
   checkpoint();
   font = newFont();

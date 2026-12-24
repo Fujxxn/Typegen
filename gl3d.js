@@ -625,7 +625,7 @@ function drawDepth(map, VP, objs) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 }
 // the maps for a scene with a ground: { sun: { VP, ext, depth, map } | null, low: { VP, map, span } | null }
-function shadowPasses(scene, sunDir) {
+function shadowPasses(scene, sunDir, noFloor) {
   const objs = scene.objects.filter(o => !o.hidden && !((o.alpha ?? 1) < 0.5)), b = objs.length ? bounds(objs) : null, out = { sun: null, low: null };   // (mostly see-through parts cast no shadow)
   if (!b) return out;
   const c = [0, 1, 2].map(k => (b[0][k] + b[1][k]) / 2), rad = Math.max(1e-3, Math.hypot(b[1][0] - b[0][0], b[1][1] - b[0][1], b[1][2] - b[0][2]) / 2) * 1.05;
@@ -635,6 +635,7 @@ function shadowPasses(scene, sunDir) {
     drawDepth(map, VP, objs);
     out.sun = { VP, ext: rad, depth: rad * 4, map };
   }
+  if (noFloor) return out;
   // seen from just under the floor, looking up: depth = height of the lowest surface over each spot, 0 .. reach
   const reach = Math.max(1e-3, Math.min(rad * 0.4, (b[1][2] - Math.max(0, b[0][2])) * 0.6 + rad * 0.1));
   const half = Math.max(b[1][0] - b[0][0], b[1][1] - b[0][1]) / 2 + reach * 1.2;
@@ -682,7 +683,8 @@ function render(scene, camState, w, h, opts = {}) {
   const look = opts.shading === 'wire' ? 'wire' : scene.look === 'material' || scene.look === 'rendered' ? 'material' : 'solid';
   const light = scene.light || {}, sunOn = light.type === 'sun', ground = scene.ground && opts.shading !== 'wire' ? scene.ground : null;
   const sunDir = sunOn ? (() => { const az = (light.azimuth ?? 45) * Math.PI / 180, el = (light.elevation ?? 45) * Math.PI / 180; return [Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el)]; })() : null;
-  const SHD = ground ? shadowPasses(scene, sunDir) : { sun: null, low: null }, soft = Math.max(0, Math.min(1, light.soft ?? 0.3));
+  // (Rendered: things throw the sun's shadow on each other as well, not only on a Photo Floor; Volumes on the page say no: app-volrender.js)
+  const SHD = ground || (rendered && sunDir && light.shadow !== false) ? shadowPasses(scene, sunDir, !ground) : { sun: null, low: null }, soft = Math.max(0, Math.min(1, light.soft ?? 0.3));
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.viewport(0, 0, w, h);
   const bg = scene.background ? hex(scene.background) : opts.backdrop ? hex(opts.backdrop) : [0, 0, 0, 0];

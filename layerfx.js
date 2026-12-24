@@ -64,6 +64,7 @@ function cleanOne(s) {
     else if (NUM[k]) out[k] = Number.isFinite(+v) ? clamp(+v, NUM[k][0], NUM[k][1]) : d[k];
     else if (ENUMS[k]) out[k] = ENUMS[k].includes(v) ? v : d[k];
   }
+  if (s.type === 'patternOverlay') for (const k of ['color', 'back']) if (isHex(s[k])) out[k] = s[k].toLowerCase();      // (a built-in pattern's own colours: not there unless picked)
   return out;
 }
 // a saved list: unknown styles dropped, every setting checked, at most 8 of a style that can repeat and 1 of the others
@@ -227,18 +228,28 @@ function grain(x, y) {
   return ((h ^ (h >>> 16)) & 0xffff) / 65536;
 }
 
-/* ----- built-in patterns (64 x 64 RGBA, made by code) ----- */
+/* ----- built-in patterns (64 x 64 RGBA, made by code; Lines 60, whole times its 12 px step: at 64 it broke where tiles meet) ----- */
 const PATTERNS = (() => {
-  const mk = f => { const n = 64, data = new Uint8ClampedArray(n * n * 4); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const v = f(x, y), i = (y * n + x) * 4; data[i] = data[i + 1] = data[i + 2] = v; data[i + 3] = 255; } return { data, w: n, h: n }; };
+  const mk = (f, n = 64) => { const data = new Uint8ClampedArray(n * n * 4); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const v = f(x, y), i = (y * n + x) * 4; data[i] = data[i + 1] = data[i + 2] = v; data[i + 3] = 255; } return { data, w: n, h: n }; };
   let s = 9; const rnd = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
   return {
     grid: mk((x, y) => (x % 16 === 0 || y % 16 === 0 ? 60 : 220)),
     dots: mk((x, y) => (Math.hypot((x % 16) - 8, (y % 16) - 8) < 4 ? 60 : 220)),
-    lines: mk((x, y) => ((x + y) % 12 < 3 ? 60 : 220)),
+    lines: mk((x, y) => ((x + y) % 12 < 3 ? 60 : 220), 60),
     checker: mk((x, y) => (((x >> 4) + (y >> 4)) % 2 ? 70 : 210)),
     noise: mk(() => 40 + rnd() * 180),
   };
 })();
+
+// a built-in pattern in a Pattern Overlay's own colours: s.color its marks, s.back what is behind them (either left out: its
+// grey). None set, or a picture: the pattern as it is. For both renderers
+function inked(p, s) {
+  if ((!s.color && !s.back) || !Object.values(PATTERNS).includes(p)) return p;
+  let lo = 255, hi = 0; for (let i = 0; i < p.data.length; i += 4) { lo = Math.min(lo, p.data[i]); hi = Math.max(hi, p.data[i]); }
+  const rgb = (h, g) => (h ? hexRgb(h).map(v => v * 255) : [g, g, g]), a = rgb(s.color, lo), b = rgb(s.back, hi), data = new Uint8ClampedArray(p.data);
+  for (let i = 0; i < data.length; i += 4) { const t = (p.data[i] - lo) / (hi - lo || 1); for (let c = 0; c < 3; c++) data[i + c] = a[c] + (b[c] - a[c]) * t; }
+  return { data, w: p.w, h: p.h };
+}
 
 /* ----- the CPU renderer ----- */
 const hexRgb = h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
@@ -380,7 +391,7 @@ function render(job) {
       };
       over(Float32Array.from(a), i => sampleGradient(s.gradient, tOf(i)), s.opacity, s.blend);
     } else if (s.type === 'patternOverlay') {
-      const p = patterns[s.pattern] || PATTERNS.grid, sc = (s.scale || 1) * (job.px || 1), b = BBOX();
+      const p = inked(patterns[s.pattern] || PATTERNS.grid, s), sc = (s.scale || 1) * (job.px || 1), b = BBOX();
       const col = i => texel(p, i % W - b.x0, Math.floor(i / W) - b.y0, sc).map(c => c / 255);
       over(Float32Array.from(a), col, s.opacity, s.blend);
     } else if (s.type === 'bevel') {
@@ -419,7 +430,7 @@ function render(job) {
   return { data, w: W, h: H, ox: pad, oy: pad };
 }
 
-return { TYPES, MULTI, BLENDS, DEFAULTS, PATTERNS, make, clean, cleanStack, cleanLight, fromOld, ORDER, reach, isPlain, edt, blur, SEP, blendPx, grain, sampleGradient, render };
+return { TYPES, MULTI, BLENDS, DEFAULTS, PATTERNS, inked, make, clean, cleanStack, cleanLight, fromOld, ORDER, reach, isPlain, edt, blur, SEP, blendPx, grain, sampleGradient, render };
 }
 const TGLayerFx = TGLayerFxFactory();
 if (typeof module !== 'undefined') module.exports = TGLayerFx;

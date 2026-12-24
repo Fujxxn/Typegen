@@ -1350,7 +1350,7 @@
       { fresh(); box('#ff0000'); selectLayer(font.design.layers[1].id); const s = smartMake(); smartHold++; need(!await smartEdit(s) && /coming in/.test(said()), 'opened while a picture was coming in'); smartHold--; const f = projectFile(); need(!await smartEdit(s) && /saved/.test(said()), 'opened during a save: ' + said()); await f; need(await smartEdit(s), said()); drag = { k: 'x' }; need(!await smartFinish() && SMARTS.length === 1, 'Done mid-drag'); drag = null; need(await smartFinish(), 'Done'); }
       { fresh(); const m0 = pic; await T.addMediaFiles([m0], [2, 2]); await wait(60); const m = font.design.layers.find(l => l.kind === 'media'); await until(() => { T.mediaFrame(m); return T.MEDIA.get(m.media.id)?.status === 'ready'; }, 4000, 'picture'); selectLayer(m.id); const s = smartMake(); need(await smartEdit(s), said()); const mi = font.design.layers.find(l => l.kind === 'media'); selectLayer(mi.id); setTool('eraser'); const st = rtToolStart(mi, 'rub'); need(st && RT, 'no eraser step'); RT.work.getContext('2d').clearRect(0, 0, 200, 200); RT.edits = 1; need(await smartFinish(), 'Done with rubbed work: ' + said()); const e = SMART.get(smarts()[0].smart.v); need(e.rec.design.layers.some(l => l.media && /erased/.test(l.media.name)), 'the rubbed work is gone'); T.setTool('move'); }
       // a new font, a new canvas, from inside: the outer design stays whole behind Undo
-      for (const [why, f] of [['New font', () => startNew(false)], ['New design canvas', () => newDesignCanvas()]]) { T.setMode('design'); fresh(); box('#ff0000'); selectLayer(font.design.layers[1].id); const s = smartMake(), v = s.smart.v; need(await smartEdit(s), said()); const c0 = window.confirm; window.confirm = () => true; try { f(); } finally { window.confirm = c0; } need(!SMARTS.length, why + ': still inside'); undo(); T.setMode('design'); need(smarts().length === 1 && smarts()[0].smart.v === v, why + ': the smart object changed'); is(shot(), 20, 20, R, why); }
+      for (const [why, f] of [['New font', () => startNew(false)], ['New design canvas', () => newDesignCanvas()]]) { T.setMode('design'); fresh(); box('#ff0000'); selectLayer(font.design.layers[1].id); const s = smartMake(), v = s.smart.v; need(await smartEdit(s), said()); { const p = f(); document.querySelector('dialog.ask button[value=yes]').click(); await p; } need(!SMARTS.length, why + ': still inside'); undo(); T.setMode('design'); need(smarts().length === 1 && smarts()[0].smart.v === v, why + ': the smart object changed'); is(shot(), 20, 20, R, why); }
       // Enter on a button stays the button's
       { selectLayer(smarts()[0].id); const b2 = Object.assign(document.createElement('button'), { textContent: 'x' }); document.body.append(b2); b2.focus(); b2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await wait(50); need(!SMARTS.length, 'Enter on a button opened it'); b2.remove(); }
       // a file that names a version already here, with other contents: both are kept
@@ -4547,7 +4547,7 @@
       const word = () => { const c = document.createElement('canvas'); c.width = 220; c.height = 90; const g = c.getContext('2d'); g.font = '800 70px Inter, sans-serif'; g.fillStyle = '#c03020'; g.fillText('Fx', 20, 72); return { data: g.getImageData(0, 0, 220, 90).data, w: 220, h: 90 }; };
       const S = (t, o = {}) => ({ ...F.make(t), ...o });
       const cases = F.TYPES.map(t => [t, [S(t, t === 'bevel' ? { size: 0.3 } : t === 'stroke' ? { size: 0.12 } : {})]]);
-      cases.push(['gradient-radial', [S('gradientOverlay', { style: 'radial' })]], ['pattern', [S('patternOverlay', { pattern: 'checker' })]],
+      cases.push(['gradient-radial', [S('gradientOverlay', { style: 'radial' })]], ['pattern', [S('patternOverlay', { pattern: 'checker' })]], ['pattern in two colours', [S('patternOverlay', { pattern: 'lines', color: '#c02040', back: '#ffe9a0' })]],
         ['stack', [S('dropShadow'), S('outerGlow', { size: 0.3 }), S('colorOverlay', { blend: 'multiply', color: '#80ff80' }), S('innerShadow'), S('stroke', { position: 'center', size: 0.1 }), S('bevel', { style: 'emboss', technique: 'hard' })]],
         ['blends', [S('colorOverlay', { blend: 'luminosity', color: '#ffcc00' }), S('satin', { blend: 'soft-light' })]],
         ['part of a layer', [S('gradientOverlay'), S('patternOverlay', { opacity: 0.5 }), S('bevel', { size: 0.3, texture: { pattern: 'noise', scale: 1, depth: 2, invert: false } })], { px: 2.5, box: [-30, -11, 300, 200] }],
@@ -5640,7 +5640,8 @@
       T.setMode('lettering'); await wait(100);
       { const n = hist.length; for (const v of ['R', 'RA', 'RAV', 'RAVE']) type(v); ck(hist.length === n + 1, 'typing four letters made ' + (hist.length - n) + ' undo steps');
         $('#wordIn').dispatchEvent(new Event('blur')); undo(); ck(T.piece.text === '', 'one undo of the word leaves “' + T.piece.text + '”'); redo(); ck(T.piece.text === 'RAVE', 'redo gives “' + T.piece.text + '”');
-        type('RAVES'); T.piece.letters[4].strokes.push({ w: 1, pts: [1, -1, 3, -9] }); const c0 = window.confirm, m = hist.length; window.confirm = () => true; type('RAVE'); window.confirm = c0;
+        type('RAVES'); T.piece.letters[4].strokes.push({ w: 1, pts: [1, -1, 3, -9] }); const m = hist.length, ask = async v => { type('RAVE'); ck(document.querySelector('dialog.ask') && T.piece.text === 'RAVES' && document.activeElement.value === 'no', 'a letter with its drawing goes unasked, or the safe answer is not the one in hand'); document.querySelector(`dialog.ask button[value=${v}]`).click(); await until(() => !document.querySelector('dialog.ask'), 2000, 'the question stays'); await wait(20); };
+        await ask('no'); ck(T.piece.text === 'RAVES' && $('#wordIn').value === 'RAVES' && hist.length === m && T.piece.letters[4].strokes.length === 1, 'No changed the word: ' + T.piece.text + ' ' + $('#wordIn').value); await ask('yes'); ck(T.piece.text === 'RAVE', 'Yes did not: ' + T.piece.text);
         ck(hist.length === m + 1, 'a letter deleted with its drawing is not an undo step of its own'); undo(); ck(T.piece.letters[4] && T.piece.letters[4].strokes.length === 1, 'the drawing of the deleted letter does not come back'); }
       // the pointer says what the Move tool would do: turn, scale, kern, move
       { setTool('move'); selL = T.piece.letters[1]; draw(); const h = selHandles(selL), at = q => ({ sx: q[0], sy: q[1], px: (q[0] - view.x) / view.z, py: (q[1] - view.y) / view.z }), k = kernGaps()[2];
@@ -7617,6 +7618,9 @@
         need(blue > 3, 'no blue highlight on the sphere (brightest there ' + smax + '; cube ' + cp + '; sphere at ' + c0.map(Math.round) + ' r ' + rad.toFixed(1) + ')');
         need(cp[0] > 150 && cp[1] < 120 && cp[3] > 250, 'the glowing cube is not red: ' + cp);
         need(px(2, 2)[3] === 0, 'the world shows behind the objects: ' + px(2, 2));
+        // the sun throws one thing's shadow on another, with no Photo Floor under them
+        { const flat = { rot: [0, 0, 0, 1], color: '#cccccc', metal: 0, rough: 0.8 }, two = more => { const s = { objects: [{ ...flat, id: 'P', type: 'plane', pos: [0, 0, 0], scale: [5, 5, 5] }, { ...flat, id: 'B', type: 'cube', pos: [0, 0, 2], scale: [1, 1, 1] }], camera: { target: [0, 0, 0], rot: [0, 0, 0, 1], dist: 20, ortho: true, lens: 50 }, background: null, look: 'rendered', light: { type: 'sun', strength: 1, azimuth: 0, elevation: 45, ...more } }, C = TGCam3D.create({ ...s.camera, w: W, h: W, set: {} }), q = TGCam3D.toScreen(C, [-2.2, 0, 0]), d = shot(s); return d[(Math.round(q[1]) * W + Math.round(q[0])) * 4]; };
+          const dark = two({}), lit = two({ shadow: false }); need(dark < lit - 15, 'no shadow from the sun: ' + [dark, lit]); }
         sc().look = undefined; need(hash(shot(sc())) === solid0, 'Solid changed after Rendered');
         sc().look = 'material'; need(hash(shot(sc())) === mat0, 'Material Preview changed after Rendered');
         sc().look = 'rendered';
@@ -8286,10 +8290,17 @@
       const P = () => font.piece.letters, x2 = P()[2].x; P()[2].rot = 0.4; P()[2].placed = true; P()[0].kern = -1; layoutPiece(); need(Math.abs(P()[2].x - x2 + 1) < 1e-6, 'the turned letter stayed where it was: ' + P()[2].x);
       need(kernGaps().length === 3, 'gaps to kern: ' + kernGaps().length); { const back = deserialize(serialize()).piece.letters[2]; need(Math.abs(back.home - P()[2].home) < 1e-6, 'where it follows from is not saved'); }
       const rows = n => popFlat(menuItems(n)).map(i => i.label); selL = P()[2];
-      need(!rows('view').some(l => /^Show (grid|reference|effects)/.test(l)) && rows('view').includes('Show guides'), 'View in Lettering: ' + rows('view')); need(['Flip horizontal', 'Reset placement', 'Clear drawing'].every(l => rows('edit').includes(l)), 'Edit in Lettering: ' + rows('edit'));
+      need(!rows('view').some(l => /^Show (grid|reference|effects)/.test(l)) && rows('view').includes('Show guides'), 'View in Lettering: ' + rows('view')); need(['Flip horizontally', 'Reset placement', 'Clear drawing'].every(l => rows('edit').includes(l)), 'Edit in Lettering: ' + rows('edit'));
       need(rows('file').includes('Rasterize the word into the design'), 'no way into the design in File'); selL = null; letteringKey({ ctrlKey: true, preventDefault() {} }, 'c'); need(/letter first/.test(said()), 'Ctrl C with no letter says: ' + said());
       P()[0].strokes.push(box(1, -8, 4, 6)); growthStart(font.piece); syncMatGrowth(); await wait(60);
       { const g = $('#matGrowth'), bad = [...g.querySelectorAll('.ly-prow.solo > .ly-tog')].filter(b => b.scrollWidth > b.clientWidth + 1 || getComputedStyle(b, '::before').content === 'none'); need(g.querySelector('h4') && !bad.length, 'Growth: parts cut off or without a tick: ' + bad.map(b => b.dataset.label)); }
+      // a letter dragged keeps its material, where it is dragged to, and the typeface's styles follow it (black / left behind before)
+      { font.piece.growth = undefined; Object.assign(font.piece.material, window.TGLettering.newMaterial(), TGMaterial.PRESETS.plastic, { type: 'plastic', tint: '#ff0000', stipple: undefined }); T.setTool('move'); pieceChanged(); await wait(300); need(matImg, 'the word was not shaded');
+        const L = P()[0], red = dy => { draw(); const q = LT.toPiece(L, 5, -5), d = ctx.getImageData(Math.round((view.x + q[0] * view.z) * dpr), Math.round((view.y + (q[1] + dy) * view.z) * dpr), 1, 1).data; return d[0] > 120 && d[1] < 110; };
+        need(red(0), 'no red letter to drag'); drag = { lt: 1, k: 'lmove', L, ox: 0, oy: 0, x0: 0, y0: 0, sx: -99, sy: 0 };
+        const r = cv.getBoundingClientRect(); letteringDrag({ clientX: r.left + view.x, clientY: r.top + view.y - 9 * view.z }); need(!matImg && Math.abs(L.y + 9) < 0.1 && red(0) && !red(9), 'the letter lost its material on the way');
+        const d = drag; drag = null; letteringUp(d); need(red(0), 'black until shaded again'); await wait(300); need(matImg && !matHold && red(0), 'not shaded again after the drag');
+        font.fx = [{ ...TGLayerFx.DEFAULTS.stroke, type: 'stroke', on: true }]; draw(); L.y = 0; pieceChanged(); await wait(300); need(red(0) && !red(-9), 'the styled word stayed where it was'); font.fx = undefined; font.piece.material.type = 'none'; L.placed = false; layoutPiece(); pieceChanged(); }
       // the Brush list: the card with pictures, and all of it in the window
       T.setTool('brush'); openFlyout(document.querySelector('#toolbar [data-slot="draw"]')); await wait(30); need([...document.querySelectorAll('#pop button')].some(b => /with pictures/.test(b.textContent)), 'the Brush list does not lead to the pictures');
       need(pop.scrollHeight <= pop.clientHeight + 1 || pop.classList.contains('tight'), 'the Brush list is longer than the window'); closePop();
@@ -9575,6 +9586,12 @@
       key('Tab', { code: 'Tab' }); need(!F3D.me && F3D.sel.has(ob().id), 'Tab did not go back to Object Mode');
       key('g'); key('x'); key('1'); key('Enter'); need(ob().pos[0] === 1, 'G in Object Mode did not move the object');
       key('Tab', { code: 'Tab' }); key('2', { code: 'Digit2' }); await wait(60); T.refresh(); await wait(60);
+      // a hollow shape: points behind its own surface are not on show, and a box leaves them, until X-ray; too many faces are said on the page
+      { f3dMeLeave(); const L = f3dLayer(), put = m => { L.scene.objects = f3dClean({ objects: [{ ...f3dShape('cube'), id: 'U', type: 'mesh', mesh: { pos: [...m.pos], idx: [...m.idx] } }] }).objects; F3D.sel = new Set(['U']); F3D.active = 'U'; f3dChanged(); };
+        put(TGMesh3D.extrude([[[-2, -2], [2, -2], [2, 2], [1, 2], [1, -1], [-1, -1], [-1, 2], [-2, 2]]], { extrude: 1, bevelDepth: 0 })); F3D.cam.rot = TGCam3D.math.qLookAlong([0, 1, -0.2], [0, 0, 1]); TGCam3D.update(F3D.cam); f3dMeEnter(); f3dMeSetMode('vert');
+        const o = f3dMeObj(), all = () => { f3dMeBoxEnd({ at: [-9e3, -9e3], to: [9e3, 9e3], mode: 'set' }); return [...F3D.me.sel].map(i => o.mesh.pos.slice(i * 3, i * 3 + 3)); };
+        const got = all(); need(got.length >= 4 && got.length < 16 && !got.some(p => p[1] > -1.5 && p[2] < 0), 'a box took points behind the surface: ' + JSON.stringify(got)); F3D.me.xray = true; need(all().length === 16, 'X-ray does not take them all'); f3dMeLeave();
+        put({ pos: [0, 0, 0, 1, 0, 0, 0, 1, 0], idx: Array.from({ length: 180003 }, (_, i) => i % 3) }); f3dMeEnter(); need(!F3D.me && /60,000/.test($('#toast').textContent), 'too many faces: ' + $('#toast').textContent); }
       res.ok = true;
     } else if (scene === 'fxkeys') {
       // the ways into the Layer Style window (app-fx.js): a tap of F over a thing opens its element styles, Shift+F the selected layer's, over a
@@ -10191,7 +10208,9 @@
       {
         fresh(); const pic = f => { const c = Object.assign(document.createElement('canvas'), { width: 300, height: 400 }), g = c.getContext('2d'); g.fillStyle = '#ddd'; g.fillRect(0, 0, 300, 400); f(g); return new Promise(ok => c.toBlob(b => ok(new File([b], 'flat.png', { type: 'image/png' })))); };
         await addMediaFiles([await pic(() => {})], [0, 0]); await extractLayout(font.design.layers.at(-1)); need(!document.querySelector('#extractDlg[open]') && /No layout/.test($('#toast').textContent), 'a flat picture has a layout: ' + $('#toast').textContent);
-        fresh(); await addMediaFiles([await pic(g => { g.fillStyle = '#000'; g.font = '16px sans-serif'; for (let i = 0; i < 10; i++) for (const x of [20, 160]) g.fillText('Lorem ipsum', x, 60 + i * 24); })], [0, 0]); await extractLayout(font.design.layers.at(-1)); const d = document.querySelector('#extractDlg[open]'); need(d && document.activeElement.classList.contains('primary'), 'the layout found: Enter does not apply it'); if (d) d.close();
+        fresh(); await addMediaFiles([await pic(g => { g.fillStyle = '#000'; g.font = '16px sans-serif'; for (let i = 0; i < 10; i++) for (const x of [20, 160]) g.fillText('Lorem ipsum', x, 60 + i * 24); })], [0, 0]); await extractLayout(font.design.layers.at(-1)); const d = document.querySelector('#extractDlg[open]'); need(d && document.activeElement.classList.contains('primary'), 'the layout found: Enter does not apply it');
+        { const q = quadBounds(font.design.layers.at(-1)), c = cv.getBoundingClientRect(), b = d.getBoundingClientRect(), x = v => c.left + view.x + v * view.z, y = v => c.top + view.y + v * view.z; need(b.left >= x(q[2]) || b.right <= x(q[0]) || b.top >= y(q[3]) || b.bottom <= y(q[1]), 'the layout found: its window lies over the picture'); } if (d) d.close();
+        need(essWhy(new Error('Draw something before exporting'), 'print', 'printing') === 'Draw something before printing', 'nothing to print: said as an export');
       }
       need(/2024/.test(cartDay(Date.UTC(2024, 5, 5))), 'a snapshot of another year does not say which: ' + cartDay(Date.UTC(2024, 5, 5)));
       // Print and Copy picture catch the PNG: no message of a file that was never saved
@@ -10686,8 +10705,8 @@
       need(red, 'one from before is not drawn from what it holds');
       const box = cartEl.getBoundingClientRect(); need(box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight, 'the rack is off the window');
       k('ArrowRight'); need(document.activeElement === ct()[1].querySelector('.ct-go'), 'an arrow does not step to the next');
-      const C = window.confirm; let asked = 0; window.confirm = () => (asked++, false);
-      try { k('Delete'); await wait(60); need(asked === 1 && ct().length === 3, 'Del does not ask first'); window.confirm = () => true; k('Delete'); await until(() => ct().length === 2, 3000, 'Del does not take it away'); need((await essSnapList()).length === 2, 'it is still kept'); } finally { window.confirm = C; }
+      const ans = async v => { await wait(40); const b = document.querySelector(`dialog.ask button[value=${v}]`); need(b, 'Del does not ask first'); b.click(); await wait(40); };
+      { k('Delete'); await ans('no'); need(ct().length === 3 && cartEl.open, 'No took it away'); k('Delete'); await ans('yes'); await until(() => ct().length === 2, 3000, 'Del does not take it away'); need((await essSnapList()).length === 2, 'it is still kept'); }
       const n = font.design.layers.length; click(ct()[1].querySelector('.ct-go')); await wait(150); need(!cartEl.open && font.design.layers.length === n - 2, 'the first one was not restored: ' + font.design.layers.length + ' layers');
       undo(); need(font.design.layers.length === n, 'Undo does not bring the work back'); skSet('carts', false);
       res.cartridges = 'ok';
@@ -10784,6 +10803,11 @@
       const M = TGCam3D.math, look = (dir, up) => { F3D.cam.rot = M.qLookAlong(dir, up); TGCam3D.update(F3D.cam); dashShow(); return say('head') + ' ' + say('pitch'); };
       need(look([0, 1, 0], [0, 0, 1]) === '000° 0°' && look([1, 0, 0], [0, 0, 1]) === '090° 0°' && look([0, 0, -1], [0, 1, 0]) === '000° −90°', 'it does not say where the camera looks: ' + look([1, 0, 0], [0, 0, 1]));
       const o = font.scene3d.objects[0]; F3D.active = o.id; dashShow(); need(say('name') === o.name && say('size') === '2.00 × 2.00 × 2.00', 'the object in hand: ' + say('size'));
+      // no numpad: Alt with the top row, in Edit Mode too (its 1 2 3 stay); through the camera the instruments stand clear of the frame
+      const key = (code, m = {}) => window.dispatchEvent(new KeyboardEvent('keydown', { code, key: code.slice(-1), bubbles: true, cancelable: true, ...m })); TGCam3D.setKeyMode('3d');
+      key('Digit1', { altKey: true }); await until(() => F3D.cam.axis === 'front', 3000, 'Alt 1 did nothing'); key('Digit3', { altKey: true, shiftKey: true }); await until(() => F3D.cam.axis === 'left', 3000, 'Alt Shift 3 did nothing');
+      F3D.sel = new Set([o.id]); f3dMeEnter(); key('Digit7', { altKey: true }); await until(() => F3D.cam.axis === 'top' && f3dMeOn(), 3000, 'Alt 7 in Edit Mode did nothing'); f3dMeLeave();
+      key('Digit0', { altKey: true }); await wait(400); draw(); await wait(50); { const s = f3dShot(), v = F3D.el.getBoundingClientRect(), b = $('#fnDash').getBoundingClientRect(); need(font.scene3d.inCam && (b.top >= v.top + s.y + s.h || b.right <= v.left + s.x), 'the instruments cover the camera frame: ' + [b.top - v.top, s.y + s.h]); } key('Digit0', { altKey: true }); await wait(300);
       skSet('dash', false); need(!$('#fnDash'), 'its switch leaves it on'); skSet('dash', true);
       T.setMode('design'); const l = T.newTextLayer('GEM', 0, 0); T.insertLayer(l); T.selectLayer(l.id); csAddBoth(l); csRen(l).v.metal = 0.4; csOpen('look');
       const fig = () => $$('#fnGauge .dg').map(e => e.textContent).join(' ');

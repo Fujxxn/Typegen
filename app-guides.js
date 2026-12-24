@@ -291,6 +291,15 @@ function boardsByView() {
 let layoutDlg = null;
 // Enter in a field is OK (the browser takes the first button of the form: a gutter typed and Enter took the whole grid away)
 const enterIsOk = dlg => dlg.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); dlg.close('ok'); } });
+// a window about something on the canvas (box: its x0, y0, x1, y1): beside it, where there is most room, not over it
+function dlgBeside(dlg, box) {
+  const r = cv.getBoundingClientRect(), w = dlg.offsetWidth, h = dlg.offsetHeight, gap = 16, e = 8, W = innerWidth, H = innerHeight;
+  const x0 = Math.max(r.left, r.left + view.x + box[0] * view.z), x1 = Math.min(r.right, r.left + view.x + box[2] * view.z), y0 = Math.max(r.top, r.top + view.y + box[1] * view.z), y1 = Math.min(r.bottom, r.top + view.y + box[3] * view.z);
+  const keep = (v, size, all) => Math.max(e, Math.min(v, all - size - e)), mx = keep((x0 + x1 - w) / 2, w, W), my = keep((y0 + y1 - h) / 2, h, H);
+  const spots = [[W - x1 - w, x1 + gap, my], [x0 - w, x0 - gap - w, my], [H - y1 - h, mx, y1 + gap], [y0 - h, mx, y0 - gap - h]].sort((a, b) => b[0] - a[0]);
+  // (no room on any side: over as little of it as can be, at the side with the most)
+  Object.assign(dlg.style, { margin: '0', left: keep(spots[0][1], w, W) + 'px', top: keep(spots[0][2], h, H) + 'px', right: 'auto', bottom: 'auto' });
+}
 function openLayoutDlg(b) {
   b = b || layoutBoard();
   if (!b) return toast('Make an artboard first (Shift V), then give it a layout grid');
@@ -346,6 +355,7 @@ function openLayoutDlg(b) {
   };
   layoutDlg.returnValue = '';
   layoutDlg.showModal();
+  dlgBeside(layoutDlg, [b.x, b.y, b.x + b.w, b.y + b.h]);
   live();
 }
 
@@ -450,6 +460,7 @@ function openExtractDlg(l, g) {
   };
   extractDlg.returnValue = '';
   extractDlg.showModal();
+  dlgBeside(extractDlg, quadBounds(l));
   extractDlg.querySelector('.primary').focus();      // (Enter applies; it opened the list of places)
 }
 // the layout g (picture pixels) placed onto the picture, an artboard ('b:<id>') or a new artboard beside the picture

@@ -97,12 +97,14 @@ function essExportAs(type, ext) { return expRun(function* () {
 }); }
 
 /* ----- 9 copy picture, 10 print ----- */
+// why there is no picture, in the words of what was asked for: it is an export's message (essGrabPNG)
+const essWhy = (err, verb, ing) => ((err && err.message) || '').replace(/ before exporting$/, ' before ' + ing).replace(/^(Could not|Nothing to) export/, '$1 ' + verb);
 function essCopyPicture() { return expRun(function* () {
   try {
     const blob = yield* essPictureSteps(2);
     yield navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
     toast('Picture copied to the clipboard');
-  } catch (err) { toast(err && err.message ? 'Could not copy: ' + err.message : 'Could not copy the picture'); }
+  } catch (err) { const why = essWhy(err, 'copy', 'copying'); toast(!why ? 'Could not copy the picture' : /^(Draw|Nothing|Could not copy)/.test(why) ? why : 'Could not copy: ' + why); }
 }); }
 function essPrint() { return expRun(function* () {
   try {
@@ -118,7 +120,7 @@ function essPrint() { return expRun(function* () {
       f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => { f.remove(); URL.revokeObjectURL(url); }, 1000);
     };
     img.src = url;
-  } catch (err) { toast(err && err.message || 'Nothing to print'); }
+  } catch (err) { toast(essWhy(err, 'print', 'printing') || 'Nothing to print'); }
 }); }
 
 /* ----- 11 full screen ----- */
@@ -167,7 +169,7 @@ async function essSnapMenu(x, y) {
       try { openProject(sn.data, {}); toast('Snapshot restored (Undo brings the previous state back)'); } catch (err) { toast('That snapshot could not be read'); }
     } })),
     'sep',
-    { label: 'Delete all snapshots', run: async () => { if (!confirm('Delete every snapshot? This cannot be undone.')) return; await essSnapTx('readwrite', s => s.clear()); toast('Snapshots deleted'); } },
+    { label: 'Delete all snapshots', run: async () => { if (!await askDialog({ text: 'Delete every snapshot? This cannot be undone.', yes: 'Delete all', no: 'Keep them' })) return; await essSnapTx('readwrite', s => s.clear()); toast('Snapshots deleted'); } },
   ], x, y);
 }
 // the work another window kept, before this one's takes its place: one snapshot for each 5 minutes of it, always the last it

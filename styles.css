@@ -2806,7 +2806,7 @@ body:not(.lbl-icons) #csStudio .ly-prow > .ly-ico[data-label] { width: auto; min
 #tzCv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #lyProps .f3p-name { width: 100%; height: 24px; padding: 0 8px; background: var(--canvas); border: 1px solid transparent; border-radius: 4px; color: var(--text); font: inherit; font-size: var(--fs-main); user-select: text; }      /* (a name or a word in Properties: a wildstyle piece has one with no 3D about) */
 #lyProps .f3p-name:focus { border-color: var(--accent); outline: none; }
-#layoutDlg::backdrop { background: transparent; }      /* (the grid is drawn on the artboard as its numbers change: not behind a veil) */
+#layoutDlg::backdrop, #extractDlg::backdrop { background: transparent; }      /* (the grid is drawn on the artboard as its numbers change, what was found on its picture: not behind a veil) */
 #tzThreads { display: flex; flex-direction: column; gap: 2px; font-size: 11px; }
 #tzThreads .tz-row { display: flex; align-items: center; gap: 4px; padding: 2px 3px; border-radius: 5px; cursor: pointer; }
 #tzThreads .tz-row:hover { background: var(--panel-2); }

@@ -134,18 +134,67 @@ function renderPiece(ppu, pad, maxPx) {
   const px = matShade(alpha, w, h, ppu, piece().material, extra);
   if (!px) return null;                 // (a file's, still being shaded: app-export.js)
   g.putImageData(new ImageData(px, w, h), 0, 0);
-  return { canvas: c, x0: b[0] - pad, y0: b[1] - pad, ppu, refract: px.refract || null };
+  return { canvas: c, x0: b[0] - pad, y0: b[1] - pad, box: b, ppu, refract: px.refract || null };
 }
 function scheduleMaterial(delay = 40) {
   clearTimeout(matTimer);
   if (!lettering() || piece().material.type === 'none') return;
   matTimer = setTimeout(() => {
     if (drag) return scheduleMaterial(120);
-    const want = Math.min(view.z * dpr, 90) * (matLow ? 0.5 : 1);
-    matImg = renderPiece(want, 1.2, 5e6);                 // (1.2: room for the Pencil halo, which reaches up to TGMaterial.PENCIL_REACH)
-    matKey = Math.round(view.z) + '|' + matLow;
+    matNow();
     draw();
   }, delay);
+}
+function matNow() {
+  const want = Math.min(view.z * dpr, 90) * (matLow ? 0.5 : 1);
+  matImg = renderPiece(want, 1.2, 5e6);                 // (1.2: room for the Pencil halo, which reaches up to TGMaterial.PENCIL_REACH)
+  matKey = Math.round(view.z) + '|' + matLow;
+  matHold = null;
+}
+/* ----- a letter moved, turned, sized or kerned: shading the word again takes too long to follow the pointer, so its last
+   picture is cut in two (the letters that move, the rest) and each part goes where its letters are, until the new one is there ----- */
+let matHold = null;                     // { img, letters: [{ L, p, m }], going, parts }
+function matHoldStart() {
+  if (piece().material.type === 'none') return;
+  if (!matImg) matNow();                // (pressed again before the last move was shaded)
+  matHold = matImg && { img: matImg, letters: piece().letters.map(L => ({ L, p: lpath(L).p, m: LT.matrix(L) })), going: '', parts: null };
+}
+function matHoldParts() {               // null: no picture kept, or the word is another one by now
+  const h = matHold, ls = piece().letters;
+  if (!h || h.letters.length !== ls.length || h.letters.some((q, i) => q.L !== ls[i] || q.p !== lpath(ls[i]).p)) return null;
+  const now = ls.map(L => LT.matrix(L)), went = h.letters.map((q, i) => q.m.some((v, j) => Math.abs(v - now[i][j]) > 1e-6));
+  const some = went.indexOf(true), going = went.map(Number).join('');
+  if (some < 0) return [{ img: h.img, m: null, bent: matHoldBent(h) }];
+  if (h.going !== going) { h.going = going; h.parts = matHoldCut(h, went); }
+  return [{ img: h.parts[0], m: null }, { img: h.parts[1], m: new DOMMatrix(now[some]).multiply(new DOMMatrix(h.letters[some].m).inverse()) }];
+}
+const matHoldBent = h => h.img.refract && h.img.bents?.get(cv)?.can;      // (what is seen through the letters, as last drawn: paintMat, app-design.js)
+function matHoldCut(h, went) {
+  const { canvas, x0, y0, ppu } = h.img, w = canvas.width, hh = canvas.height, b = pieceBounds(true);
+  const bent = matHoldBent(h);
+  const sheet = () => { const c = document.createElement('canvas'); c.width = w; c.height = hh; return c.getContext('2d'); };
+  const each = (g, on, how, r) => {     // the ink of the letters that move (on) or stay, r units wider all round
+    g.globalCompositeOperation = how;
+    h.letters.forEach((q, i) => {
+      if (went[i] !== on) return;
+      g.setTransform(ppu, 0, 0, ppu, -x0 * ppu, -y0 * ppu); g.transform(...q.m);
+      g.fill(q.p, 'nonzero');
+      if (r) { g.lineWidth = 2 * r / (Math.sqrt(Math.abs(q.m[0] * q.m[3] - q.m[1] * q.m[2])) || 1); g.lineJoin = 'round'; g.stroke(q.p); }
+    });
+  };
+  // what a material does past the ink (a halo, puffed edges, grown parts) goes with the nearer letter: rings from far to near
+  const reach = (b ? Math.max(0, h.img.box[2] - h.img.box[0] - (b[2] - b[0]), h.img.box[3] - h.img.box[1] - (b[3] - b[1])) : 0) + 1.2, m = sheet();
+  for (const k of [1, 0.6, 0.35, 0.2, 0.1, 0.04]) { each(m, true, 'source-over', reach * k); each(m, false, 'destination-out', reach * k); }
+  const part = on => {           // (ink where the two lie over each other stays in both: no hole opens)
+    const g = sheet(), k = sheet();
+    k.drawImage(m.canvas, 0, 0);
+    if (!on) { k.globalCompositeOperation = 'source-out'; k.fillRect(0, 0, w, hh); }
+    each(k, on, 'source-over', 0);
+    if (bent) g.drawImage(bent, 0, 0);
+    g.drawImage(canvas, 0, 0); g.globalCompositeOperation = 'destination-in'; g.drawImage(k.canvas, 0, 0);
+    return { ...h.img, canvas: g.canvas, refract: null };
+  };
+  return [part(false), part(true)];
 }
 const shadowOf = (g, ppu) => {          // a soft contact shadow, thrown away from the light
   const m = piece().material;
@@ -223,10 +272,17 @@ function drawLettering() {
   ctx.translate(view.x, view.y);
   ctx.scale(z, z);
   const shaded = mat.type !== 'none' && matImg && !(drag && drag.k !== 'pan');
+  const held = mat.type !== 'none' && !matImg && (!drag || drag.lt || drag.k === 'pan') && matHoldParts();      // (a letter on its way)
+  const paintHeld = g => { for (const q of held) { g.save(); if (q.m) g.transform(q.m.a, q.m.b, q.m.c, q.m.d, q.m.e, q.m.f); for (const c of [q.bent, q.img.canvas]) if (c) g.drawImage(c, q.img.x0, q.img.y0, c.width / q.img.ppu, c.height / q.img.ppu); g.restore(); } };
   if (fontFxOn()) {      // the typeface's styles over the word (app-fx.js): the guides stay plain
     drawPiece(ctx, { guides: p.showGuides, ink: null });
-    typefaceFxPaint(ctx, g => { if (shaded) g.drawImage(matImg.canvas, matImg.x0, matImg.y0, matImg.canvas.width / matImg.ppu, matImg.canvas.height / matImg.ppu); else drawPiece(g, { guides: false, ink: '#111' }); }, false, 'lt|' + JSON.stringify(p.letters.map(L => L.strokes.length)) + '|' + p.text + '|' + !!shaded);
-  } else drawPiece(ctx, { guides: p.showGuides, ink: shaded ? null : '#111' });
+    typefaceFxPaint(ctx, g => { if (shaded) g.drawImage(matImg.canvas, matImg.x0, matImg.y0, matImg.canvas.width / matImg.ppu, matImg.canvas.height / matImg.ppu); else if (held) paintHeld(g); else drawPiece(g, { guides: false, ink: '#111' }); }, false, 'lt|' + JSON.stringify(p.letters.map(L => [tokenOf(lpath(L).p), ...LT.matrix(L)])) + '|' + (shaded ? tokenOf(matImg) : held ? 'held' + tokenOf(matHold.img) : '') + '|' + (pieceGrowth()?.key || ''));
+  } else drawPiece(ctx, { guides: p.showGuides, ink: shaded || held ? null : '#111' });
+  if (held && !fontFxOn()) {              // (both parts on a sheet first: one shadow for the word)
+    const g = scratchFor(ctx);
+    paintHeld(g);
+    ctx.save(); shadowOf(ctx, z * dpr); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(g.canvas, 0, 0); ctx.restore();
+  }
   if (shaded && !fontFxOn()) {
     ctx.save();
     shadowOf(ctx, z * dpr);
@@ -360,6 +416,7 @@ function letteringDrag(e) {
   if (!d.began) {
     if (d.k === 'lmove' && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 3) return;   // a click, not a drag
     checkpoint(); d.began = true;
+    matHoldStart();
   }
   if (d.k === 'lmove') {
     L.x = Math.round((P.x - d.ox) * 100) / 100; L.y = Math.round((P.y - d.oy) * 100) / 100; L.placed = true;
@@ -420,8 +477,8 @@ function letteringKey(e, k) {
 const letterPlaceRows = (L, inline) => {
   const act = fn => () => { checkpoint(); fn(); pieceChanged(); }, moved = L && (L.placed || L.rot || L.sx !== 1 || L.sy !== 1), why = L ? undefined : 'Click a letter first (Move, V)';
   return [
-    { label: 'Flip horizontal', ...(inline ? { inline: 'Flip', short: 'Horizontal' } : {}), disabled: !L, why, run: act(() => { L.sx = -L.sx; L.placed = true; }) },
-    { label: 'Flip vertical', ...(inline ? { inline: 'Flip', short: 'Vertical' } : {}), disabled: !L, why, run: act(() => { L.sy = -L.sy; L.placed = true; }) },
+    { label: 'Flip horizontally', ...(inline ? { inline: 'Flip', short: 'Horizontal' } : {}), disabled: !L, why, run: act(() => { L.sx = -L.sx; L.placed = true; }) },
+    { label: 'Flip vertically', ...(inline ? { inline: 'Flip', short: 'Vertical' } : {}), disabled: !L, why, run: act(() => { L.sy = -L.sy; L.placed = true; }) },
     { label: 'Reset placement', disabled: !moved, why: why || 'It stands where the word puts it', run: act(() => { L.placed = false; L.rot = 0; L.sx = L.sy = 1; layoutPiece(); }) },
   ];
 };
@@ -464,15 +521,18 @@ function syncWord() {
 // Typing is one undo step until it rests for 1.5 s or the field is left; a letter that takes its drawing with it is a step of its own.
 let wordRun = null;
 $('#wordIn').addEventListener('blur', () => { wordRun = null; });
-$('#wordIn').addEventListener('input', e => {
+$('#wordIn').addEventListener('input', e => wordTyped(e.target.value));
+// sure: asked about, the drawing of the letters taken out may go
+function wordTyped(text, sure) {
   finishPen();                                                                       // an open outline must not outlive its letter
   const p = piece(), before = serialize(), keepText = p.text, ia = p.letters.indexOf(active), is = p.letters.indexOf(selL);
-  const lost = LT.retext(p, e.target.value, ch => guideWidth(ch, p.family));
-  if (lost.length && !confirm(`Remove the drawing on “${lost.map(l => l.ch).join('”, “')}”?`)) {
+  const lost = LT.retext(p, text, ch => guideWidth(ch, p.family));
+  if (lost.length && !sure) {            // (the word as it was while the question is up; Yes types it again)
     const f = deserialize(before);
     f.mode = font.mode; f._active = ia; f._sel = is;
     font = f; sel = null; penPath = null;
-    pieceLoaded(); e.target.value = keepText; draw();
+    pieceLoaded(); draw(); $('#wordIn').value = text;
+    askDialog({ text: `Remove the drawing on “${lost.map(l => l.ch).join('”, “')}”?`, yes: 'Remove', no: 'Keep it' }).then(ok => { if (ok) wordTyped(text, true); else $('#wordIn').value = keepText; });
     return;
   }
   const now = performance.now();
@@ -484,7 +544,7 @@ $('#wordIn').addEventListener('input', e => {
   layoutPiece();
   if (!view.user) fitLettering();
   pieceChanged();
-});
+}
 $('#wordIn').addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
   e.target.blur();

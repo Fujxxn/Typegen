@@ -166,3 +166,11 @@ test('every style renders without throwing', () => {
   const g = F.render(job([S('gradientOverlay', { style: 'radial' }), S('patternOverlay', { pattern: 'checker' }), S('bevel', { style: 'pillow', technique: 'hard', contour: { curve: 'cone', range: 0.5 }, texture: { pattern: 'noise', scale: 1, depth: 1, invert: false } })]));
   assert.ok(g);
 });
+test('built-in patterns meet at their edges; a Pattern Overlay takes two colours, and none unless picked', () => {
+  const L = F.PATTERNS.lines, v = (x, y) => L.data[((y % L.h) * L.w + x % L.w) * 4];
+  for (let x = 0; x < 2 * L.w; x++) for (let y = 0; y < 3; y++) assert.strictEqual(v(x, y), (x + y) % 12 < 3 ? 60 : 220, 'a seam at ' + x);
+  assert.deepStrictEqual(F.clean([S('patternOverlay')]), [S('patternOverlay')]);
+  assert.deepStrictEqual(F.clean([S('patternOverlay', { color: '#FF0000', back: 'none' })])[0], S('patternOverlay', { color: '#ff0000' }));
+  const seen = st => { const g = F.render(job([st])), s = new Set(); for (let y = 15; y < 25; y++) for (let x = 15; x < 25; x++) s.add([...g.data.slice((y * g.w + x) * 4, (y * g.w + x) * 4 + 3)].join()); return [...s].sort(); };
+  assert.deepStrictEqual(seen(S('patternOverlay', { pattern: 'lines', color: '#ff0000', back: '#00ff00' })), ['0,255,0', '255,0,0']);
+});

@@ -876,8 +876,8 @@ function duplicateBrush() {
   refresh();
   api.commit();
 }
-function deleteBrush() {
-  if (!brush || !confirm(`Delete the brush "${brush.name}"? Strokes drawn with it turn into plain marker lines.`)) return;
+async function deleteBrush() {
+  if (!brush || !await askDialog({ text: `Delete the brush “${brush.name}”? Strokes drawn with it turn into plain marker lines. Undo brings it back.`, yes: 'Delete', no: 'Cancel', focus: 'yes' }) || !brush) return;
   api.checkpoint();
   const list = api.brushes();
   list.splice(list.indexOf(brush), 1);
