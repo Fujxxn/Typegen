@@ -2851,7 +2851,7 @@ body #bbKinds .bb-chip.icon[data-chip="Thread"] > svg:first-child { display: blo
 #tzTextBar input[type=checkbox] { width: 13px; height: 13px; margin: 0; padding: 0; }
 #tzThreads .tz-add { align-self: flex-start; margin-top: 2px; padding: 3px 6px; font-size: 11px; line-height: 1.2; }
 /* the stitch chart dialog (app-tatreez-chart.js): a small glass card in the middle */
-#tzChartDlg { position: fixed; z-index: 60; left: 50%; top: 40%; transform: translate(-50%, -50%); display: flex; flex-direction: column; gap: 6px; min-width: 220px; padding: 12px 14px;
+#tzChartDlg { display: flex; flex-direction: column; gap: 6px; width: 280px; min-width: 240px; padding: 12px 14px;
   border: 1px solid var(--border); border-radius: 12px; background: var(--panel); color: var(--text); box-shadow: var(--shadow); }      /* (the dialogs' own card: it was a white one, the only light window) */
 #tzChartDlg b { margin-bottom: 4px; font-size: var(--fs-main); font-weight: 600; }
 #tzChartDlg label { display: flex; align-items: center; gap: 8px; min-height: 22px; }

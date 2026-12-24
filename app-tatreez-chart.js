@@ -333,20 +333,23 @@ async function exportStitchChartPng(t, o = TZC) {
 // the dialog: fabric count, over two, symbols, colour; the page it prints on; PDF / PNG
 function tzChartDialog(t) {
   document.querySelector('#tzChartDlg')?.remove();
-  const pg = tzChartPage(t), d = document.createElement('div');
-  d.id = 'tzChartDlg';
+  const pg = tzChartPage(t), d = document.createElement('dialog'), m = tzChartModel(tzChartLayers(t));      // (a dialog: it has the keys. As a plain card Delete under it deleted the piece)
+  d.id = 'tzChartDlg'; d.setAttribute('aria-label', 'Stitch chart');
   d.innerHTML = `<b>Stitch chart</b>
     <label>Fabric <select class="tzc-fab">${[11, 14, 16, 18, 22, 25, 28, 32].map(v => `<option value="${v}"${v === +TZC.fabric ? ' selected' : ''}>${v}-count</option>`).join('')}</select></label>
     <label title="Each stitch covers two threads of the fabric each way: the piece comes out twice as large"><input type="checkbox" class="tzc-two"${TZC.overTwo ? ' checked' : ''}> Over two threads</label>
     <label title="A sign for each thread, to follow in black and white"><input type="checkbox" class="tzc-sym"${TZC.symbols ? ' checked' : ''}> Symbols</label>
     <label><input type="checkbox" class="tzc-col"${TZC.colour ? ' checked' : ''}> Colour</label>
-    <span class="tzc-page">Page: ${tzcEsc(pg.label)}</span>
+    <span class="tzc-page"></span>
     <span class="tzc-btns"><button class="tzc-x">Cancel</button><button class="tzc-png">PNG</button><button class="tzc-pdf primary">PDF</button></span>`;
   document.body.append(d);
+  d.showModal();
   const read = () => ({ fabric: +d.querySelector('.tzc-fab').value, overTwo: d.querySelector('.tzc-two').checked, symbols: d.querySelector('.tzc-sym').checked, colour: d.querySelector('.tzc-col').checked });
-  const close = () => { d.remove(); removeEventListener('keydown', esc, true); };
-  const esc = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
-  addEventListener('keydown', esc, true);
+  const close = () => { d.close(); d.remove(); };
+  d.addEventListener('close', () => d.remove());
+  // what the fabric means: how large the piece comes out on it
+  const say = () => { const f = m.error ? null : tzChartFinished(m, { ...TZC, ...read() }); d.querySelector('.tzc-page').textContent = (f ? `Stitched: ${f.cm[0]} × ${f.cm[1]} cm · ` : '') + 'Page: ' + pg.label; };
+  d.addEventListener('change', say); say();
   d.querySelector('.tzc-pdf').onclick = () => { const o = read(); close(); exportStitchChart(t, o); };
   d.querySelector('.tzc-png').onclick = () => { const o = read(); Object.assign(TZC, o); close(); exportStitchChartPng(t, o); };
   d.querySelector('.tzc-x').onclick = close;
