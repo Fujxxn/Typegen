@@ -7617,6 +7617,9 @@
         need(blue > 3, 'no blue highlight on the sphere (brightest there ' + smax + '; cube ' + cp + '; sphere at ' + c0.map(Math.round) + ' r ' + rad.toFixed(1) + ')');
         need(cp[0] > 150 && cp[1] < 120 && cp[3] > 250, 'the glowing cube is not red: ' + cp);
         need(px(2, 2)[3] === 0, 'the world shows behind the objects: ' + px(2, 2));
+        // the sun throws one thing's shadow on another, with no Photo Floor under them
+        { const flat = { rot: [0, 0, 0, 1], color: '#cccccc', metal: 0, rough: 0.8 }, two = more => { const s = { objects: [{ ...flat, id: 'P', type: 'plane', pos: [0, 0, 0], scale: [5, 5, 5] }, { ...flat, id: 'B', type: 'cube', pos: [0, 0, 2], scale: [1, 1, 1] }], camera: { target: [0, 0, 0], rot: [0, 0, 0, 1], dist: 20, ortho: true, lens: 50 }, background: null, look: 'rendered', light: { type: 'sun', strength: 1, azimuth: 0, elevation: 45, ...more } }, C = TGCam3D.create({ ...s.camera, w: W, h: W, set: {} }), q = TGCam3D.toScreen(C, [-2.2, 0, 0]), d = shot(s); return d[(Math.round(q[1]) * W + Math.round(q[0])) * 4]; };
+          const dark = two({}), lit = two({ shadow: false }); need(dark < lit - 15, 'no shadow from the sun: ' + [dark, lit]); }
         sc().look = undefined; need(hash(shot(sc())) === solid0, 'Solid changed after Rendered');
         sc().look = 'material'; need(hash(shot(sc())) === mat0, 'Material Preview changed after Rendered');
         sc().look = 'rendered';

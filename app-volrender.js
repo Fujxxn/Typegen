@@ -97,7 +97,7 @@ function rvDraw(objs, box, k, opts) {
   const la = (first ? first.light : 135) * Math.PI / 180, le = (first ? first.height : 45) * Math.PI / 180;      // (x right, y up: 135 points to the top left, as Photoshop's light)
   const render = opts.samples ? { ...rvRender(), samples: opts.samples } : rvRender();
   const scene = { objects: objs, background: null, look: 'rendered', world: rvWorld(), render,
-    light: { type: 'sun', strength: 1, azimuth: la / Math.PI * 180, elevation: le / Math.PI * 180 } };      // (the Volume's light angle, Photoshop's way: 135 from the top left, as the sun)
+    light: { type: 'sun', shadow: false, strength: 1, azimuth: la / Math.PI * 180, elevation: le / Math.PI * 180 } };      // (the Volume's light angle, Photoshop's way: 135 from the top left, as the sun)
   const gcv = TGGL3D.render(scene, null, W, H, { camObj: cam, accKey: opts.accKey, moving: opts.moving, exportFull: opts.exportFull, keepExport: true });
   if (!gcv) return null;
   const gl = TGGL3D.glContext(), out = new Map();
