@@ -87,7 +87,7 @@ function adjProps(l) {
   const live = k => layerById(l.id) && layerById(l.id).adjust;
   const slider = ([k, name, lo, hi, d, unit], o) => {
     const fine = hi - lo <= 12, step = fine ? 0.01 : 1;
-    return pSlider('', name, lo, hi, step, () => o[k], v => { o[k] = v; }, v => (fine ? Math.round(v * 100) / 100 : Math.round(v)) + unit);
+    return pSlider('', name, lo, hi, step, () => o[k], v => { o[k] = v; }, v => (fine ? Math.round(v * 100) / 100 : Math.round(v)) + unit, d);      // (d: where a double-click on its name puts it back)
   };
   const flag = ([k, name]) => { const i = mk('input', { type: 'checkbox', checked: !!a[k] }); i.onchange = () => { checkpoint(); a[k] = i.checked; propDone(); }; return mk('label', { className: 'adj-flag' }, i, mk('span', { textContent: name })); };
   const color = ([k, name]) => pRow('', name, pColor(() => a[k], v => { a[k] = v; }, name));
@@ -123,7 +123,24 @@ function adjCurve(l) {
   const S = 196, d = window.devicePixelRatio || 1, c = mk('canvas', { className: 'adj-curve', tabIndex: 0, title: 'Click to add a point, drag to move one, drag it out to remove it. Arrow keys move the point picked' });
   c.width = c.height = S * d; c.setAttribute('aria-label', 'Curve');
   const pts = () => layerById(l.id).adjust.ch[adjUi.ch], col = { rgb: '#fff', r: '#ff6b6b', g: '#5bd67a', b: '#6ba8ff' }[adjUi.ch];
+  // the point picked, in numbers, as Photoshop's Input and Output: both can be typed
+  const say = mk('span', { className: 'adj-hint' }), num = (name, k) => {
+    const i = mk('input', { type: 'number', min: 0, max: 255, title: name + ' of the point picked, 0 to 255' }); i.setAttribute('aria-label', name);
+    i.onchange = () => {
+      const P = pts().map(p => p.slice()), n = adjUi.pt, v = Math.round(+i.value);
+      if (i.value === '' || !P[n] || !Number.isFinite(v)) return paint();
+      P[n][k] = k ? clamp(v, 0, 255) : clamp(v, n ? P[n - 1][0] + 1 : 0, n < P.length - 1 ? P[n + 1][0] - 1 : 255);
+      if (P[n][k] !== pts()[n][k]) { checkpoint(); put(P); scheduleSave(); } else paint();
+    };
+    i.addEventListener('keydown', e => { if (e.key === 'Enter') i.blur(); else if (e.key === 'Escape') { e.stopPropagation(); paint(); i.blur(); } });
+    return i;
+  };
+  const inp = num('Input', 0), outp = num('Output', 1), io = [mk('label', {}, 'Input', inp), mk('label', {}, 'Output', outp)];
   const paint = () => {
+    const on = pts()[adjUi.pt];
+    for (const e of io) e.hidden = !on;
+    say.hidden = !!on; say.textContent = pts().length > 2 ? 'Click a point to set it in numbers' : 'Click the line to add a point';
+    if (on) { inp.value = on[0]; outp.value = on[1]; }
     const g = c.getContext('2d'), P = pts(), f = TGAdjust.curveFn(P, (layerById(l.id) || l).adjust.spline === 'natural'), X = v => v / 255 * S, Y = v => S - v / 255 * S;
     g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, S, S);
     g.strokeStyle = 'rgba(255,255,255,0.14)'; g.lineWidth = 1; g.beginPath();
@@ -141,8 +158,9 @@ function adjCurve(l) {
     const r = c.getBoundingClientRect(), at = ev => [Math.round(clamp((ev.clientX - r.left) / r.width * 255, 0, 255)), Math.round(clamp(255 - (ev.clientY - r.top) / r.height * 255, 0, 255))];
     const a = at(e), P0 = pts().map(p => p.slice()), was = pts();
     let i = P0.findIndex(p => Math.hypot(p[0] - a[0], p[1] - a[1]) < 12);
+    if (i < 0 && P0.length >= 14) return;
     propStart();
-    if (i < 0) { if (P0.length >= 14) return; P0.push(a); P0.sort((p, q) => p[0] - q[0]); i = P0.indexOf(a); put(P0.filter((p, k) => !k || p[0] > P0[k - 1][0])); i = pts().findIndex(p => p[0] === a[0]); }
+    if (i < 0) { P0.push(a); P0.sort((p, q) => p[0] - q[0]); i = P0.indexOf(a); put(P0.filter((p, k) => !k || p[0] > P0[k - 1][0])); i = pts().findIndex(p => p[0] === a[0]); }
     adjUi.pt = i; paint();
     const base = pts().map(p => p.slice()), end = i === 0 || i === base.length - 1;
     const move = ev => {
@@ -163,5 +181,5 @@ function adjCurve(l) {
     else if ((e.key === 'Delete' || e.key === 'Backspace') && i > 0 && i < P.length - 1) { e.preventDefault(); e.stopPropagation(); checkpoint(); P.splice(i, 1); adjUi.pt = -1; put(P); scheduleSave(); }
   });
   paint();
-  return c;
+  return mk('div', { className: 'adj-curves' }, c, mk('div', { className: 'adj-io' }, say, ...io));
 }
