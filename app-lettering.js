@@ -477,8 +477,8 @@ function letteringKey(e, k) {
 const letterPlaceRows = (L, inline) => {
   const act = fn => () => { checkpoint(); fn(); pieceChanged(); }, moved = L && (L.placed || L.rot || L.sx !== 1 || L.sy !== 1), why = L ? undefined : 'Click a letter first (Move, V)';
   return [
-    { label: 'Flip horizontal', ...(inline ? { inline: 'Flip', short: 'Horizontal' } : {}), disabled: !L, why, run: act(() => { L.sx = -L.sx; L.placed = true; }) },
-    { label: 'Flip vertical', ...(inline ? { inline: 'Flip', short: 'Vertical' } : {}), disabled: !L, why, run: act(() => { L.sy = -L.sy; L.placed = true; }) },
+    { label: 'Flip horizontally', ...(inline ? { inline: 'Flip', short: 'Horizontal' } : {}), disabled: !L, why, run: act(() => { L.sx = -L.sx; L.placed = true; }) },
+    { label: 'Flip vertically', ...(inline ? { inline: 'Flip', short: 'Vertical' } : {}), disabled: !L, why, run: act(() => { L.sy = -L.sy; L.placed = true; }) },
     { label: 'Reset placement', disabled: !moved, why: why || 'It stands where the word puts it', run: act(() => { L.placed = false; L.rot = 0; L.sx = L.sy = 1; layoutPiece(); }) },
   ];
 };

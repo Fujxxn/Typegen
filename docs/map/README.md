@@ -122,7 +122,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-depth.js` | 136 | [app-depth.md](app-depth.md) | Typegen app: depth for pictures. Each still picture file (media id) can get one depth map (TGDepth in depth.js: how near each pixel is, 1 =… |
 | `app-vision.js` | 1156 | [app-vision.md](app-vision.md) | Typegen app: picture vision. What the picture models (vision.js) and their maths (vision-math.js) do for picture layers: - one layer mask p… |
 | `app-depthfx.js` | 350 | [app-depthfx.md](app-depthfx.md) | Typegen app: what the Layer Style window's Depth Map does to layers (spec docs/superpowers/specs/2026-11-23-layer-style-depth-design.md). S… |
-| `app-guides.js` | 539 | [app-guides.md](app-guides.md) | Typegen app: guides, snapping and layout grids in design mode. Shares one scope with the other app files (classic scripts, loaded in order … |
+| `app-guides.js` | 550 | [app-guides.md](app-guides.md) | Typegen app: guides, snapping and layout grids in design mode. Shares one scope with the other app files (classic scripts, loaded in order … |
 | `app-boards.js` | 872 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
 | `app-svg.js` | 296 | [app-svg.md](app-svg.md) | Typegen app: SVG export, in every mode. Ink is written as vector paths: the same outlines the canvas fills (layerPath / gpath / lpath, thro… |
 | `app-pdf.js` | 237 | [app-pdf.md](app-pdf.md) | Typegen app: PDF export for print (design mode, an artboard at a time, or the whole canvas). The board is exported as SVG first (app-svg.js… |
@@ -141,7 +141,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-layermods-blender.js` | 721 | [app-layermods-blender.md](app-layermods-blender.md) | Typegen app: more of Blender's modifiers in a layer's Effects stack (Add modifier › Generate and Deform), beside Array, Mirror and Solidify… |
 | `app-asciimarks.js` | 364 | [app-asciimarks.md](app-asciimarks.md) | Typegen app: the ASCII modifier's poster tools (Add modifier › Surface › ASCII; the modifier itself is in app-layermods.js). Adds to its ca… |
 | `app-stack-thumbs.js` | 247 | [app-stack-thumbs.md](app-stack-thumbs.md) | Typegen app: Add modifier's moving previews (app-stack.js's wide menu). Hovering a tile shows a small card at the pointer, following it (a … |
-| `app-essentials.js` | 577 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
+| `app-essentials.js` | 579 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
 | `app-pick.js` | 232 | [app-pick.md](app-pick.md) | Typegen app: picking layers by their pixels with the Move tool in design mode. Shares one scope with the other app files (classic scripts, … |
 | `app-frame3d.js` | 706 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
 | `app-frame3d-edit.js` | 705 | [app-frame3d-edit.md](app-frame3d-edit.md) | Typegen app: working inside a 3D frame (app-frame3d.js holds the layer and its drawing). Move / Rotate / Scale with Blender's behaviour: Sh… |
@@ -936,9 +936,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 17–98  guides  _(82 lines)_
 - 99–223  snapping  _(125 lines)_
 - 224–270  drawing: layouts, guides, what was snapped to  _(47 lines)_
-- 271–351  layout grid on an artboard  _(81 lines)_
-- 352–516  extract a layout grid from a picture  _(165 lines)_
-- 517–539  menus  _(23 lines)_
+- 271–361  layout grid on an artboard  _(91 lines)_
+- 362–527  extract a layout grid from a picture  _(166 lines)_
+- 528–550  menus  _(23 lines)_
 
 ### app-boards.js
 
@@ -1111,17 +1111,17 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 36–71  downloads: project saves clear the dot; a picture can be caught instead of saved  _(36 lines)_
   - 72–77  3 Save as  _(6 lines)_
   - 78–98  6-8 exports  _(21 lines)_
-  - 99–123  9 copy picture, 10 print  _(25 lines)_
-  - 124–129  11 full screen  _(6 lines)_
-  - 130–194  12-14 snapshots (IndexedDB typegen-snapshots): manual ones kept up to 20, automatic ones up to 5  _(65 lines)_
-  - 195–278  work too big for localStorage  _(84 lines)_
-  - 279–346  15 undo history  _(68 lines)_
-  - 347–399  16-18 font mode glyph tools  _(53 lines)_
-  - 400–437  19 glyph sheet  _(38 lines)_
-  - 438–462  20 project statistics  _(25 lines)_
-  - 463–523  Scale design: every layer, artboard and guide made bigger or smaller together  _(61 lines)_
-  - 524–560  the menus: app-ui.js menuItems() splices these in  _(37 lines)_
-  - 561–577  keys (capture: before app-ui.js reads Ctrl S as a plain save)  _(17 lines)_
+  - 99–125  9 copy picture, 10 print  _(27 lines)_
+  - 126–131  11 full screen  _(6 lines)_
+  - 132–196  12-14 snapshots (IndexedDB typegen-snapshots): manual ones kept up to 20, automatic ones up to 5  _(65 lines)_
+  - 197–280  work too big for localStorage  _(84 lines)_
+  - 281–348  15 undo history  _(68 lines)_
+  - 349–401  16-18 font mode glyph tools  _(53 lines)_
+  - 402–439  19 glyph sheet  _(38 lines)_
+  - 440–464  20 project statistics  _(25 lines)_
+  - 465–525  Scale design: every layer, artboard and guide made bigger or smaller together  _(61 lines)_
+  - 526–562  the menus: app-ui.js menuItems() splices these in  _(37 lines)_
+  - 563–579  keys (capture: before app-ui.js reads Ctrl S as a plain save)  _(17 lines)_
 
 ### app-pick.js
 
