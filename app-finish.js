@@ -588,16 +588,28 @@ function snapLiveFin(d, now, quiet) {
 }
 // Esc while the button is down: what is being dragged goes back to where it was, with no undo step left (Photoshop's,
 // Illustrator's). Only drags that change nothing but the drawing; a transform's own Esc is Ctrl T's.
-const DRAG_BACK_FONT = new Set(['move', 'adv', 'metric', 'node', 'handle', 'pathmove', 'width']);      // (Font: the letter moved, its width, the guides, points; Lettering: every drag of a letter)
+const DRAG_BACK_FONT = new Set(['line', 'move', 'adv', 'metric', 'node', 'handle', 'pathmove', 'width']);      // (Font: the letter moved, its width, the guides, points; Lettering: every drag of a letter)
 const DRAG_BACK = new Set(['media', 'multi', 'board', 'strokes', 'node', 'handle', 'pathmove', 'guide', 'band', 'line', 'shpnew', 'vecnew', 'grad', 'vecr', 'shpdot', 'width', 'f3dnew']);
 let dragN = 0;
 cv.addEventListener('pointerdown', () => { dragN = histN; }, true);
 addEventListener('keydown', e => { if (e.key === 'Escape' && dragCancel()) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
-function dragCancel() {
+// Keys while something is drawn or dragged with the button down. Undo takes back what is in the hand (it used to take back the
+// step before it, and the hand drew on). A command that changes the drawing or goes to another letter waits for the button: the
+// arrows, Delete, Paste or Duplicate in the middle of a stroke cut it off there, or put its end on another letter.
+const DRAWS = new Set(['brush', 'line', 'shape', 'sweep', 'sweepBend', 'sweepPaint', 'paint2', 'paint', 'erase', 'rect']);
+addEventListener('keydown', e => {
+  if (!drag || !drag.k || ['pan', 'zoom', 'size'].includes(drag.k)) return;
+  const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), draws = DRAWS.has(drag.k);
+  if (mod && k === 'z' && !e.shiftKey && dragCancel(true)) { e.preventDefault(); return e.stopImmediatePropagation(); }
+  if (!draws && !['pen', 'width', 'node', 'handle', 'pathmove'].includes(drag.k) || (drag.k === 'pen' && k === 'z')) return;
+  if (mod ? /^[a-z[\]]$/.test(k) && k !== 's' && k !== 'c' : /^arrow/.test(k) || ['delete', 'backspace', ',', '.', '<', '>'].includes(k)) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
+function dragCancel(undo) {              // undo: asked by Ctrl Z, which takes back a stroke in the hand too
   if (fxHold) return false;            // (the Layer Style window is open: a drag has no step of its own to go back to)
-  if (!drag || !(designing() ? DRAG_BACK.has(drag.k) : inFont() ? DRAG_BACK_FONT.has(drag.k) : lettering() && (drag.lt || DRAG_BACK_FONT.has(drag.k))) || drag.typing || drag.turn || (drag.k === 'media' && tfActive(layerById(drag.id)))) return false;
+  if (!drag || !((undo && DRAWS.has(drag.k)) || (designing() ? DRAG_BACK.has(drag.k) : inFont() ? DRAG_BACK_FONT.has(drag.k) : lettering() && (drag.lt || DRAG_BACK_FONT.has(drag.k)))) || drag.typing || drag.turn || (drag.k === 'media' && tfActive(layerById(drag.id)))) return false;
   const n = Math.min(histN - dragN, hist.length), was = histPicked(), keep = designKeep();
-  drag = null; snapShow = [];
+  if (drag.snapLive) clearInterval(drag.snapLive);
+  drag = null; snapShow = []; sweepHint = null;
   if (n > 0) {
     let step; for (let i = 0; i < n; i++) step = hist.pop();
     font = keepState(deserialize(step)); histPick(was); afterLoad(false, keep); redoBack();

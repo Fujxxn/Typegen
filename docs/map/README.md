@@ -91,8 +91,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app.js` | 1385 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 409 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-cursors.js` | 149 | [app-cursors.md](app-cursors.md) | Typegen app: the pointer's look over the canvas, one per tool. `cur(name)` names a cursor of CURSORS, `toolCursor` is the tool's own, `canv… |
-| `app-pointer.js` | 811 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
-| `app-finish.js` | 951 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
+| `app-pointer.js` | 823 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
+| `app-finish.js` | 963 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-export.js` | 218 | [app-export.md](app-export.md) | Typegen app: a file being written (PNG, JPEG, WebP, SVG, PDF, Copy picture / Copy as SVG, Print). A file's materials are shaded at its own … |
 | `app-glyph.js` | 342 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
 | `app-ui.js` | 1416 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
@@ -656,7 +656,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-pointer.js
 
-- 6–811  pointer tools  _(806 lines)_
+- 6–823  pointer tools  _(818 lines)_
   - 8–96  pen and node editing  _(89 lines)_
   - 97–143  thickness tool: drag up or down on a stroke to fatten or thin it right there  _(47 lines)_
   - 144–170  magnetic tracing  _(27 lines)_
@@ -665,13 +665,13 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 207–241  Snap finish gesture: how a stroke was let go picks its ends (snapFinish)  _(35 lines)_
   - 242–351  finishing a stroke: smooth, thin out, split at corners  _(110 lines)_
   - 352–455  pointer helpers: glyph position, frame edges and guides, paint / erase / fill, shift  _(104 lines)_
-  - 456–476  one press at a time  _(21 lines)_
-  - 477–647  canvas pointer down: what a press starts, per tool  _(171 lines)_
-  - 648–811  canvas pointer move: dragging, per tool  _(164 lines)_
+  - 456–488  one press at a time  _(33 lines)_
+  - 489–659  canvas pointer down: what a press starts, per tool  _(171 lines)_
+  - 660–823  canvas pointer move: dragging, per tool  _(164 lines)_
 
 ### app-finish.js
 
-- 6–951  stroke finishing and the shape tools  _(946 lines)_
+- 6–963  stroke finishing and the shape tools  _(958 lines)_
   - 8–133  circuit: tidy a stroke onto the board grid  _(126 lines)_
   - 134–204  ironwork: fit a stroke to the ironwork already there, Mirror  _(71 lines)_
   - 205–311  wing blade: what a stroke turns into when let go, the ghost while drawing  _(107 lines)_
@@ -679,9 +679,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 343–440  Sweep & fill tool (sweepfill.js)  _(98 lines)_
   - 441–493  Paint & sharpen tool (paintshape.js)  _(53 lines)_
   - 494–577  tool guides drawn on the canvas (paint, sweep, shape)  _(84 lines)_
-  - 578–753  end of a drag: pointer up commits the stroke; canvas extras; zoom  _(176 lines)_
-  - 754–810  the canvas scrolls while something is dragged to its edge  _(57 lines)_
-  - 811–951  zoom: wheel, pinch, keys, levels, the zoom menu, Z + drag  _(141 lines)_
+  - 578–765  end of a drag: pointer up commits the stroke; canvas extras; zoom  _(188 lines)_
+  - 766–822  the canvas scrolls while something is dragged to its edge  _(57 lines)_
+  - 823–963  zoom: wheel, pinch, keys, levels, the zoom menu, Z + drag  _(141 lines)_
 
 ### app-export.js
 
