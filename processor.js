@@ -88,6 +88,7 @@ function card(p, i, all) {
       const input = document.createElement('input');
       Object.assign(input, { type: 'number', min: spec.min, step: spec.step });
       input.value = p.params[key];
+      input.resetTo = () => spec.def; row.firstChild.title = key + ' · double-click: back to its start';
       const update = () => { p.params = { ...p.params, [key]: input.valueAsNumber }; api.changed(); };
       input.oninput = () => { if (Number.isFinite(input.valueAsNumber) && input.valueAsNumber >= spec.min) update(); };
       input.onchange = () => {

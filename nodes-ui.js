@@ -355,6 +355,9 @@ function nodeEl(node) {
       Object.assign(input, { type: 'range', min: spec.min, max: spec.max, step: spec.step });
       input.value = params[key];
       out.textContent = params[key];
+      // (its name pressed twice: the ready-made brush's own value, else the node's: app-scrub.js; a click on the number types it)
+      input.resetTo = () => { const b = api.preset && api.preset(brush.id), m = b && b.nodes.find(q => q.id === node.id && q.type === node.type); return BR.paramsOf(m || { type: node.type, params: {} })[key]; };
+      row.firstChild.title = key + ' · double-click: back to its start';
       input.addEventListener('input', () => { out.textContent = input.value; set(+input.value); });
       input.addEventListener('change', () => { dirty = false; api.commit(); });
       row.append(input, out);

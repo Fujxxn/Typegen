@@ -15,7 +15,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `outline-seeds.js` | 5 | — | Seeds chopped out of the F-055 outline references (both scans) by training-data/seeds/extract2.py. Do not edi… **Generated data; never grep-print it.** |
 | `rib-seeds.js` | 7 | — | Seeds chopped out of the Ribcage loop reference by training-data/ribseeds/extract.py. Do not edit by hand: re… **Generated data; never grep-print it.** |
 | `sigil-seeds.js` | 7 | — | Spikes and blades traced on the Cyber sigil references, one seed each, in two decks: blade - the original Cyb… **Generated data; never grep-print it.** |
-| `seedlib.js` | 510 | [seedlib.md](seedlib.md) | Seed library Every design saved from a reference, by brush and style, as thumbnails. The list is the engine's own seed registry (BR.SEED_LI… |
+| `seedlib.js` | 517 | [seedlib.md](seedlib.md) | Seed library Every design saved from a reference, by brush and style, as thumbnails. The list is the engine's own seed registry (BR.SEED_LI… |
 | `helpers.js` | 67 | [helpers.md](helpers.md) | Typegen geometry helpers, shared by app.js and the brush engine (brushes.js). A factory like brushes.js, so its whole source (TGHelpers.toS… |
 | `brushes.js` | 10057 | [brushes.md](brushes.md) | Typegen brush engine A brush is a node graph, and every small effect is its own node. Data flows left to right: |
 | `geonodes.js` | 616 | [geonodes.md](geonodes.md) | Typegen: geometry nodes. Blender's Geometry Nodes that mean something on a flat drawing (curves, points, instances, 2D shape operations), a… |
@@ -44,9 +44,9 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `model-io.js` | 639 | [model-io.md](model-io.md) | TGModelIO: 3D models in and out of a 3D frame. OBJ (+ MTL) and glTF / GLB read into Typegen scene objects (Blender's axes: Z up), and a sce… |
 | `fbx.js` | 422 | [fbx.md](fbx.md) | TGFbx: binary FBX (7.x, the kind Blender, Maya, 3ds Max and the Revit converter write) to Typegen 3D objects, with their materials (colour,… |
 | `photomatch.js` | 244 | [photomatch.md](photomatch.md) | TGPhotoMatch: a camera found from a picture, so 3D objects stand on the picture's floor. Pin the four corners of a real rectangle on the fl… |
-| `a11y.js` | 214 | [a11y.md](a11y.md) | Typegen accessibility: reaching the interface from the keyboard. Loaded before the app and the node editor, so their key handlers can ask k… |
-| `nodes-ui.js` | 967 | [nodes-ui.md](nodes-ui.md) | Typegen brush node editor Shows one brush as a graph. Nodes are compact until selected; the selected node shows its controls. Tab (or doubl… |
-| `processor.js` | 132 | [processor.md](processor.md) | Typegen processor The Brush group of the Layer Style window (app-fx.js): extra nodes stacked onto the brush in hand, for this workspace onl… |
+| `a11y.js` | 218 | [a11y.md](a11y.md) | Typegen accessibility: reaching the interface from the keyboard. Loaded before the app and the node editor, so their key handlers can ask k… |
+| `nodes-ui.js` | 970 | [nodes-ui.md](nodes-ui.md) | Typegen brush node editor Shows one brush as a graph. Nodes are compact until selected; the selected node shows its controls. Tab (or doubl… |
+| `processor.js` | 133 | [processor.md](processor.md) | Typegen processor The Brush group of the Layer Style window (app-fx.js): extra nodes stacked onto the brush in hand, for this workspace onl… |
 | `lettering.js` | 131 | [lettering.md](lettering.md) | Typegen lettering: one hand-drawn word. Pure data and geometry, no DOM. A piece is a word; each letter holds its own drawing (strokes, path… |
 | `material.js` | 2308 | [material.md](material.md) | Typegen materials: turns flat ink (an alpha mask) into a lit, rounded object. Pure pixel maths, no DOM. 1. The mask is inflated into a heig… |
 | `growth.js` | 603 | [growth.md](growth.md) | Typegen growth: parts grown from a letter's skeleton (blades, thorns, bones, ribs, rim cord, holes). Pure maths, no DOM. 1. skeleton(): the… |
@@ -98,7 +98,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-ui.js` | 1416 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
 | `app-dock.js` | 722 | [app-dock.md](app-dock.md) | Typegen app: windows (the panels): float anywhere, dock in a column on the left or right edge, stack several in a column and group them as … |
 | `app-scrub.js` | 208 | [app-scrub.md](app-scrub.md) | Typegen app: scrubbable values. Drag a setting's name (or icon) or its value left / right to change it, in every panel: Shift moves 10x fas… |
-| `app-panels.js` | 650 | [app-panels.md](app-panels.md) | Typegen app: brush element lists (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the othe… |
+| `app-panels.js` | 661 | [app-panels.md](app-panels.md) | Typegen app: brush element lists (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the othe… |
 | `app-prefs.js` | 385 | [app-prefs.md](app-prefs.md) | Typegen app: brush locks UI, Edit > Preferences, the node editor and processor panels. Shares one scope with the other app files: classic s… |
 | `app-lettering.js` | 829 | [app-lettering.md](app-lettering.md) | Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes. Shares one scope with the other app files: cla… |
 | `app-hud.js` | 989 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
@@ -109,8 +109,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-layers.js` | 1140 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-layermask.js` | 508 | [app-layermask.md](app-layermask.md) | Typegen app: layer masks (Photoshop's userMask) on every kind of layer, on adjustment layers and on groups, in design mode. A mask hides pa… |
 | `app-blend.js` | 64 | [app-blend.md](app-blend.md) | Typegen app: blend modes past a canvas's own (blend.js, blend-gpu.js) where layers are drawn: a layer, a clip group, a group, a clipped lay… |
-| `app-adjust.js` | 167 | [app-adjust.md](app-adjust.md) | Typegen app: adjustment layers (design mode): a layer that changes the colours of everything below it, and nothing on the layers themselves… |
-| `app-select.js` | 1260 | [app-select.md](app-select.md) | Typegen app: pixel selections, as Photoshop's, in design mode. One selection for the whole canvas, on no layer, shown by marching ants, mad… |
+| `app-adjust.js` | 185 | [app-adjust.md](app-adjust.md) | Typegen app: adjustment layers (design mode): a layer that changes the colours of everything below it, and nothing on the layers themselves… |
+| `app-select.js` | 1263 | [app-select.md](app-select.md) | Typegen app: pixel selections, as Photoshop's, in design mode. One selection for the whole canvas, on no layer, shown by marching ants, mad… |
 | `heavyfont.js` | 179 | [heavyfont.md](heavyfont.md) | Typegen: fonts with enormous glyphs (traced textures, sigil letters: ten thousand points a letter and more). The browser takes seconds to m… |
 | `fontfeat.js` | 117 | [fontfeat.md](fontfeat.md) | Typegen: OpenType features of a font file. A canvas has no font-feature-settings, so a feature that is off by default (discretionary ligatu… |
 | `app-fonts.js` | 238 | [app-fonts.md](app-fonts.md) | Typegen app: installed fonts. Every font on the computer, for text layers: the list, each face loaded from its own file when it is first wa… |
@@ -126,7 +126,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-boards.js` | 872 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
 | `app-svg.js` | 296 | [app-svg.md](app-svg.md) | Typegen app: SVG export, in every mode. Ink is written as vector paths: the same outlines the canvas fills (layerPath / gpath / lpath, thro… |
 | `app-pdf.js` | 237 | [app-pdf.md](app-pdf.md) | Typegen app: PDF export for print (design mode, an artboard at a time, or the whole canvas). The board is exported as SVG first (app-svg.js… |
-| `app-color.js` | 244 | [app-color.md](app-color.md) | Typegen app: colour management for print (design mode), as Photoshop's Color Settings and Proof Setup. COLOR (kept in this browser): the wo… |
+| `app-color.js` | 249 | [app-color.md](app-color.md) | Typegen app: colour management for print (design mode), as Photoshop's Color Settings and Proof Setup. COLOR (kept in this browser): the wo… |
 | `app-import.js` | 246 | [app-import.md](app-import.md) | Typegen app: SVG and PDF files dropped or placed (design mode). SVG: read by svgimport.js into shapes and placed as vector layers (kind 've… |
 | `app-retouch.js` | 837 | [app-retouch.md](app-retouch.md) | Typegen app: retouching pictures (design mode), from Picture tools: Clone stamp, Healing brush, Spot healing, Content-aware fill, Content-a… |
 | `app-seethru.js` | 211 | [app-seethru.md](app-seethru.md) | Typegen app: see-through background removal. One click on a picture of glass, a plastic bag, cling film, ice or smoke: the backdrop goes an… |
@@ -169,8 +169,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-mode3d.js` | 194 | [app-mode3d.md](app-mode3d.md) | Typegen app: the 3D mode (font.mode '3d'): a full-window 3D view of the project's own scene, font.scene3d, worked with every tool a 3D fram… |
 | `app-shapes.js` | 404 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
 | `app-wild.js` | 248 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
-| `app-tatreez.js` | 1262 | [app-tatreez.md](app-tatreez.md) | Typegen app: the Tatreez (Palestinian cross-stitch) brush on a layer. The brush engine only ever draws one stroke's own cells (tatreez.js's… |
-| `app-tatreez-chart.js` | 367 | [app-tatreez-chart.md](app-tatreez-chart.md) | Typegen app: the stitch chart of a Tatreez piece (the deliverable a stitcher works from), as a PDF and a PNG. The chart is made from the sa… |
+| `app-tatreez.js` | 1268 | [app-tatreez.md](app-tatreez.md) | Typegen app: the Tatreez (Palestinian cross-stitch) brush on a layer. The brush engine only ever draws one stroke's own cells (tatreez.js's… |
+| `app-tatreez-chart.js` | 370 | [app-tatreez-chart.md](app-tatreez-chart.md) | Typegen app: the stitch chart of a Tatreez piece (the deliverable a stitcher works from), as a PDF and a PNG. The chart is made from the sa… |
 | `app-tatreez-stitch.js` | 757 | [app-tatreez-stitch.md](app-tatreez-stitch.md) | app-tatreez-stitch.js: the Stitched look of a Tatreez layer (l.tzLook.look === 'stitched'): every stitch as floss on cloth. tzLookOf / tzLo… |
 | `app-strokes.js` | 242 | [app-strokes.md](app-strokes.md) | Typegen app: the strokes of a drawing layer as objects of their own, in design mode. With the Move tool a press on a stroke (a brush stroke… |
 | `app-procmods.js` | 159 | [app-procmods.md](app-procmods.md) | Typegen app: the brush's shape nodes as modifiers. Every brush node that takes a shape and gives a shape (Dot matrix, Compress, and the sha… |
@@ -190,9 +190,9 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-typeholo-look.js` | 280 | [app-typeholo-look.md](app-typeholo-look.md) | Typegen app: how the Text window (app-typeholo.js) looks: the symbols of its rows, which move with their value, and the pictures of its sta… |
 | `app-vector.js` | 849 | [app-vector.md](app-vector.md) | Typegen app: vector shapes, fills and strokes, fill layers and the Gradient tool (design mode). A vector shape is a box layer (kind 'vec'):… |
 | `app-alphalock.js` | 182 | [app-alphalock.md](app-alphalock.md) | Typegen app: Lock transparent pixels (Photoshop's alpha lock, `l.lockAlpha`, saved) and Photoshop's Alt + click between two rows of Layers … |
-| `app-gradtool.js` | 370 | [app-gradtool.md](app-gradtool.md) | Typegen app: the Gradient tool's settings, set before dragging, as Photoshop's (design mode). - The options bar (#gradToolBar, while the to… |
+| `app-gradtool.js` | 371 | [app-gradtool.md](app-gradtool.md) | Typegen app: the Gradient tool's settings, set before dragging, as Photoshop's (design mode). - The options bar (#gradToolBar, while the to… |
 | `app-shapebuild.js` | 279 | [app-shapebuild.md](app-shapebuild.md) | Typegen app: the Shape Builder tool (Illustrator's Shift M), design mode, in the Shape layer button's list (Shift U steps to it). It works … |
-| `app-smart.js` | 657 | [app-smart.md](app-smart.md) | Typegen app: smart objects (design mode). A layer (kind 'smart', a box layer) that shows a whole design of its own; its copies share it, an… |
+| `app-smart.js` | 658 | [app-smart.md](app-smart.md) | Typegen app: smart objects (design mode). A layer (kind 'smart', a box layer) that shows a whole design of its own; its copies share it, an… |
 | `app-modeldl.js` | 70 | [app-modeldl.md](app-modeldl.md) | Typegen: the model card. What is happening to a picture model (vision.js, TGVision.jobs) is shown at the foot of the canvas, in every mode:… |
 | `app-skins.js` | 303 | [app-skins.md](app-skins.md) | Typegen app: skins and playful touches: the settings they share, the lettering drawn for them, their sounds, and Edit › Preferences › Skins… |
 | `app-drive.js` | 282 | [app-drive.md](app-drive.md) | Typegen app: Drive: exporting as a stick of drives. Shares one scope with the other app files (see app.js). - the drive itself, drawn here … |
@@ -441,18 +441,18 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 59–99  arrows inside one group of buttons  _(41 lines)_
   - 100–124  a control pressed from the keyboard keeps focus, even when its row is drawn again  _(25 lines)_
   - 125–173  names and states  _(49 lines)_
-- 174–214  tooltips  _(41 lines)_
+- 174–218  tooltips  _(45 lines)_
 
 ### nodes-ui.js
 
   - 43–95  view: pan, zoom, fit  _(53 lines)_
   - 96–141  drawing the graph  _(46 lines)_
-  - 142–440  thumbnails: every node run on the same small sample stroke, so its picture is what it really does  _(299 lines)_
-  - 441–635  interactions  _(195 lines)_
-  - 636–780  search palette  _(145 lines)_
-  - 781–805  keyboard (only while the pointer is over the node panel)  _(25 lines)_
-  - 806–916  brush list  _(111 lines)_
-  - 917–967  live sample of the brush  _(51 lines)_
+  - 142–443  thumbnails: every node run on the same small sample stroke, so its picture is what it really does  _(302 lines)_
+  - 444–638  interactions  _(195 lines)_
+  - 639–783  search palette  _(145 lines)_
+  - 784–808  keyboard (only while the pointer is over the node panel)  _(25 lines)_
+  - 809–919  brush list  _(111 lines)_
+  - 920–970  live sample of the brush  _(51 lines)_
 
 ### material.js
 
@@ -737,8 +737,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 6–34  circuit elements: picked on the brush status strip  _(29 lines)_
   - 35–75  ironwork elements: picked on the brush status strip  _(41 lines)_
   - 76–174  Wing blade: pieces, one-drag wings, armour cuts, looks (on the brush status strip and the Switcher)  _(99 lines)_
-  - 175–539  brush status strip: what is in hand right now, always on screen with the brush and line tools  _(365 lines)_
-  - 540–650  how-to thumbnails: hover a stroke kind and watch it being drawn where the reference sigil uses it  _(111 lines)_
+  - 175–550  brush status strip: what is in hand right now, always on screen with the brush and line tools  _(376 lines)_
+  - 551–661  how-to thumbnails: hover a stroke kind and watch it being drawn where the reference sigil uses it  _(111 lines)_
 
 ### app-prefs.js
 
@@ -832,7 +832,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 14–48  drawing one  _(35 lines)_
 - 49–81  making one  _(33 lines)_
-- 82–167  its settings, in Properties  _(86 lines)_
+- 82–185  its settings, in Properties  _(104 lines)_
 
 ### app-select.js
 
@@ -855,9 +855,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 920–980  Select and mask  _(61 lines)_
 - 981–1023  Transform selection  _(43 lines)_
 - 1024–1067  over the canvas: what is in hand  _(44 lines)_
-- 1068–1100  the options bar  _(33 lines)_
-- 1101–1220  menus and keys  _(120 lines)_
-- 1221–1260  once everything is loaded: what it adds to other parts  _(40 lines)_
+- 1068–1103  the options bar  _(36 lines)_
+- 1104–1223  menus and keys  _(120 lines)_
+- 1224–1263  once everything is loaded: what it adds to other parts  _(40 lines)_
 
 ### app-fonts.js
 
@@ -970,12 +970,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-color.js
 
-- 15–244  colour settings  _(230 lines)_
+- 15–249  colour settings  _(235 lines)_
   - 27–73  where profiles come from: IndexedDB, the watcher's list, a file  _(47 lines)_
   - 74–108  the transforms for the current settings  _(35 lines)_
-  - 109–179  proof on screen: one WebGL pass (or the processor) over the canvas after the layers  _(71 lines)_
-  - 180–222  Preferences › Colour  _(43 lines)_
-  - 223–244  menus, keys, and the wraps (once every app file has loaded)  _(22 lines)_
+  - 109–184  proof on screen: one WebGL pass (or the processor) over the canvas after the layers  _(76 lines)_
+  - 185–227  Preferences › Colour  _(43 lines)_
+  - 228–249  menus, keys, and the wraps (once every app file has loaded)  _(22 lines)_
 
 ### app-import.js
 
@@ -1289,7 +1289,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 509–573  threads on the strip  _(65 lines)_
 - 574–874  the symmetry builder  _(301 lines)_
 - 875–1028  typed letters  _(154 lines)_
-- 1029–1262  countable transforms  _(234 lines)_
+- 1029–1268  countable transforms  _(240 lines)_
 
 ### app-tatreez-chart.js
 
@@ -1298,7 +1298,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 118–134  sizes and thread  _(17 lines)_
 - 135–264  pages  _(130 lines)_
 - 265–296  the app: what is charted  _(32 lines)_
-- 297–367  export  _(71 lines)_
+- 297–370  export  _(74 lines)_
 
 ### app-tatreez-stitch.js
 
@@ -1480,7 +1480,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 17–73  the settings  _(57 lines)_
 - 74–143  what a drag does  _(70 lines)_
 - 144–200  the options bar  _(57 lines)_
-- 201–370  the Gradient Editor  _(170 lines)_
+- 201–371  the Gradient Editor  _(171 lines)_
 
 ### app-shapebuild.js
 
@@ -1497,9 +1497,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 209–289  what a layer's contents are  _(81 lines)_
 - 290–348  giving contents  _(59 lines)_
 - 349–455  making one  _(107 lines)_
-- 456–608  editing contents  _(153 lines)_
-  - 561–608  the bar  _(48 lines)_
-- 609–657  project files  _(49 lines)_
+- 456–609  editing contents  _(154 lines)_
+  - 562–609  the bar  _(48 lines)_
+- 610–658  project files  _(49 lines)_
 
 ### app-modeldl.js
 

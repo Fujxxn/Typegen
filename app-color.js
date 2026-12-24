@@ -174,8 +174,13 @@ function colorProofPaint() {
 }
 function colorRedraw() { if (typeof draw === 'function') draw(); if ($('#prefsDlg').open) colorRender(); }
 function colorSet(props) { Object.assign(COLOR, props); colorSave(); colorRedraw(); }      // (colorFns makes new transforms when the settings differ)
-const colorProofToggle = () => { colorSet({ proof: !COLOR.proof }); toast(COLOR.proof ? `Proof colours: ${colorProf ? colorProf.name : 'CMYK'}` : 'Proof colours off'); };
-const colorGamutToggle = () => { colorSet({ gamut: !COLOR.gamut }); toast(COLOR.gamut ? 'Gamut warning: grey where the press cannot reach' : 'Gamut warning off'); };
+// (with no profile there is nothing to show: they stay off and say what is missing, instead of a tick that did nothing)
+async function colorView(k, on, off) {
+  if (!COLOR[k] && !colorProf && !(await colorLoad())) { toast('No CMYK profile: Edit › Colour settings… to choose one'); return colorRedraw(); }
+  colorSet({ [k]: !COLOR[k] }); toast(COLOR[k] ? on() : off);
+}
+const colorProofToggle = () => colorView('proof', () => `Proof colours: ${colorProf ? colorProf.name : 'CMYK'}`, 'Proof colours off');
+const colorGamutToggle = () => colorView('gamut', () => 'Gamut warning: grey where the press cannot reach', 'Gamut warning off');
 
 /* ----- Preferences › Colour ----- */
 function colorRender() {
@@ -183,7 +188,7 @@ function colorRender() {
   if (!sec) return;
   const row = (title, note, control) => { const d = document.createElement('div'); d.className = 'pf-opt'; const t = document.createElement('div'); t.innerHTML = `<span></span><p class="muted"></p>`; t.firstChild.textContent = title; t.lastChild.textContent = note; d.append(t, control); return d; };
   const sel = (opts, value, on, label) => { const s = document.createElement('select'); s.setAttribute('aria-label', label); for (const [v, t] of opts) s.append(Object.assign(document.createElement('option'), { value: v, textContent: t })); s.value = value; s.onchange = () => on(s.value); return s; };
-  const sw = (on, label, flip) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'lock-switch'; b.setAttribute('role', 'switch'); b.setAttribute('aria-label', label); b.setAttribute('aria-checked', on ? 'true' : 'false'); b.onclick = flip; return b; };
+  const sw = (on, label, flip, off) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'lock-switch'; b.setAttribute('role', 'switch'); b.setAttribute('aria-label', label); b.setAttribute('aria-checked', on ? 'true' : 'false'); b.onclick = flip; b.disabled = !!off; return b; };
   const head = document.createElement('header'); head.className = 'pf-head';
   head.innerHTML = '<div><h4>Colour</h4><p></p></div>';
   head.querySelector('p').textContent = colorProf ? `Working CMYK: ${colorProf.name}` : 'Looking for the CMYK profile…';
@@ -216,8 +221,8 @@ function colorRender() {
     row('Pure black as K only', '#000000 prints with black ink only', sw(COLOR.kOnly, 'Pure black as K only', () => colorSet({ kOnly: !COLOR.kOnly }))),
     row('PDF colour', 'CMYK embeds this profile',
       sel([['cmyk', 'CMYK'], ['rgb', 'RGB']], COLOR.pdf, v => colorSet({ pdf: v }), 'PDF colour')),
-    row('Proof colours', 'Ctrl Alt Y', sw(COLOR.proof, 'Proof colours', colorProofToggle)),
-    row('Gamut warning', 'Ctrl Shift Y', sw(COLOR.gamut, 'Gamut warning', colorGamutToggle)));
+    row('Proof colours', colorProf ? 'Ctrl Alt Y' : 'Choose a CMYK profile first', sw(COLOR.proof, 'Proof colours', colorProofToggle, !colorProf && !COLOR.proof)),
+    row('Gamut warning', colorProf ? 'Ctrl Shift Y' : 'Choose a CMYK profile first', sw(COLOR.gamut, 'Gamut warning', colorGamutToggle, !colorProf && !COLOR.gamut)));
 }
 
 /* ----- menus, keys, and the wraps (once every app file has loaded) ----- */

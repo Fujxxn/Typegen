@@ -385,7 +385,7 @@ function groupRow(g) {
   const fold = btn(GR_CARET, g.open ? 'Fold the group (Alt: and those in it)' : 'Unfold the group (Alt: and those in it)', ev => { const to = !g.open; for (const x of ev.altKey ? groupList().filter(x => x === g || groupChain(x).includes(g)) : [g]) x.open = to; renderLayers(); scheduleSave(); }, 'ly-fold' + (g.open ? ' open' : ''));
   const eye = btn(LY_ICONS[g.visible ? 'eye' : 'eyeOff'], g.visible ? 'Hide group' : 'Show group', ev => { if (!ev.detail) groupToggle(g); }, 'ly-eye');
   lySweepOn(eye, 'visible', row);      // (a mouse press is the sweep's: app-layers.js)
-  const name = mk('span', { className: 'ly-name', dir: 'auto', textContent: g.name, title: `Group of ${ls.length} (double-click to rename)`, tabIndex: 0 });
+  const name = mk('span', { className: 'ly-name', dir: 'auto', textContent: g.name, title: `${g.name} · Group of ${ls.length} (double-click to rename)`, tabIndex: 0 });
   name.setAttribute('role', 'button'); name.setAttribute('aria-pressed', on ? 'true' : 'false'); name.setAttribute('aria-label', g.name + ', group' + (g.visible ? '' : ', hidden'));
   name.ondblclick = ev => { ev.stopPropagation(); groupRename(g, name); };
   name.addEventListener('keydown', ev => {

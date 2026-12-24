@@ -231,6 +231,14 @@ let barState = '';
        { type: 'switches', items: [{ label, hint, on, set, pin }] }   pin: also a button on the strip
      A part with `chip: 'Name'` shares the sheet of that name with the other parts that say the same.
      A choice without one gets a chip of its own that shows its current pick. */
+// what a brush's setting starts as: the ready-made brush's own value, else the node's. Its name pressed twice goes back there
+let barMade = null;
+function barStart(x, k) {
+  if (!x) return NaN;
+  barMade = barMade || BR.defaultBrushes().concat(wildBrushes(), tzBrushes());
+  const b = barMade.find(q => q.id === brushId()), m = b && b.nodes.find(q => q.id === x.id && q.type === x.type);
+  return BR.paramsOf(m || { type: x.type, params: {} })[k];
+}
 let barPop = null, barArmed = false;
 function barControls(mode) {
   const els = list => list.map(([id, label, hint, svg]) => ({ id, label, hint, svg }));
@@ -242,6 +250,7 @@ function barControls(mode) {
     get: () => { const x = node(); return x ? BR.paramsOf(x)[k] : min; },
     set: v => { const x = node(); if (!x) return; if (!barArmed) { checkpoint(); barArmed = true; } x.params[k] = v; cache.clear(); draw(); drawPreview(); scheduleSave(); },   // one undo step per drag
     done: () => { barArmed = false; fontChanged(); nodeUI.refresh(); syncFine(); },
+    start: () => barStart(node(), k),
   });
   const slider = row => sliderOn(node, row);
   const mirror = { label: 'Mirror', pin: true, on: ui.mirror, hint: 'Draw one side; the other side is drawn for you, mirrored across the middle of the glyph',
@@ -388,6 +397,7 @@ function fillBarPop(chip) {
         name.textContent = r.label;
         Object.assign(input, { type: 'range', min: r.min, max: r.max, step: r.step });
         input.value = r.get();
+        if (r.start) { input.resetTo = r.start; if (!r.tip) name.title = 'Double-click: back to its start'; }
         out.textContent = +(+r.get()).toFixed(3);
         input.addEventListener('input', () => { r.set(+input.value); out.textContent = +(+input.value).toFixed(3); });
         input.addEventListener('change', () => {
@@ -503,10 +513,11 @@ function syncBar() {
     b.className = 'bb-chip' + (barPop === c.name ? ' on' : '');
     b.dataset.chip = c.name;
     b.title = c.own ? c.name : '';
-    if (c.icon) { b.innerHTML = `<svg viewBox="0 0 32 32">${c.icon}</svg>`; b.classList.add('icon'); b.setAttribute('aria-label', c.name); if (!c.parts[0].icon) b.dataset.label = c.name; }
-    else if (c.svg) { b.innerHTML = `<svg viewBox="0 0 32 32">${c.svg}</svg>`; b.classList.add('icon'); b.setAttribute('aria-label', c.label); b.title = c.label; b.dataset.label = c.label; }      // its picture, and its name unless Icons only
+    if (c.icon) { b.innerHTML = `<svg viewBox="0 0 32 32">${c.icon}</svg>`; b.classList.add('icon'); b.setAttribute('aria-label', c.name); b.dataset.label = c.name; }
+    else if (c.svg) { b.innerHTML = `<svg viewBox="0 0 32 32">${c.svg}</svg>`; b.classList.add('icon'); b.setAttribute('aria-label', c.label); b.title = c.own ? c.name + ': ' + c.label : c.label; b.dataset.label = c.label; }      // its picture, and its name unless Icons only
     else { label.textContent = c.label; b.append(label); }
     if (c.tip) { b.title = ''; wingTipOn(b, c.tip); }
+    if (barPop === c.name) b.title = '';      // (its sheet is open right where the tooltip would lie)
     if (c.count) { const n = document.createElement('i'); n.textContent = c.count; b.append(n); }
     b.insertAdjacentHTML('beforeend', '<svg class="caret" viewBox="0 0 8 8"><path d="M1 5.5l3-3 3 3"/></svg>');
     b.onclick = () => { barPop = barPop === c.name ? null : c.name; barState = ''; syncBar(); };
@@ -646,5 +657,5 @@ function showDemo(id, anchor) {
 $('#bbBrush').onclick = () => { if (!justClosed('bar')) openFlyout($('#toolbar [data-slot="draw"]'), $('#bbBrush'), 'bar'); };
 $('#bbSizeIn').addEventListener('input', e => { ui.brushW = tToSize(+e.target.value); nodeUI.preview(); draw(); });
 // typed, it is the size itself (the box held the slider's place: 0.545 for a brush of 1.20, and a typed 3 gave 4)
-$('#bbSizeIn').typedAs = { get: () => fmtSize(ui.brushW), set: v => { if (!(v > 0)) return; ui.brushW = sizeRound(v); $('#bbSizeIn').value = sizeToT(ui.brushW); nodeUI.preview(); draw(); } };
-$('#bbSizeIn').addEventListener('change', e => { if (+e.target.value >= 1) { sizeTop *= 2; e.target.value = sizeToT(ui.brushW); } letGo(e.target); });        // (let go at the far end: room for twice as big); hand the keyboard back to the canvas
+$('#bbSizeIn').typedAs = { get: () => fmtSize(ui.brushW), set: v => { if (!(v > 0)) return; ui.brushW = sizeRound(v); $('#bbSizeIn').value = sizeToT(ui.brushW); nodeUI.preview(); draw(); if (typeof tzSizeSay === 'function') tzSizeSay(); } };
+$('#bbSizeIn').addEventListener('change', e => { if (typeof tzSizeSay === 'function') tzSizeSay(); if (+e.target.value >= 1) { sizeTop *= 2; e.target.value = sizeToT(ui.brushW); } letGo(e.target); });        // (let go at the far end: room for twice as big); hand the keyboard back to the canvas

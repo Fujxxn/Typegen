@@ -323,10 +323,10 @@ function gtRender() {
   // presets
   const pre = q('.gt-presets'), all = [...GT_PRESETS.map(p => ({ ...gtFromPreset(p), own: false })), ...GRAD.saved.map((p, i) => ({ ...p, own: true, k: i }))];
   pre.replaceChildren(...all.map(p => {
-    const b = mk('button', { type: 'button', title: p.name + (p.own ? ' (right-click: delete)' : '') });
+    const b = mk('button', { type: 'button', title: p.name + (p.own ? ' (right-click to delete)' : '') });
     b.style.background = gtCss(p);
     b.onclick = () => gtUse(p);
-    if (p.own) b.oncontextmenu = e => { e.preventDefault(); GRAD.saved.splice(p.k, 1); gradSave(); gtRender(); };
+    if (p.own) b.oncontextmenu = e => { e.preventDefault(); openPop([{ label: 'Delete “' + p.name + '”', run: () => { GRAD.saved.splice(p.k, 1); gradSave(); gtRender(); } }], e.clientX, e.clientY, false, 'gtPreset'); };      // (asked by the menu: the press alone deleted it, for good)
     return b;
   }));
   const nm = q('.gt-name input');
@@ -359,7 +359,8 @@ function gtRender() {
     inp.addEventListener('change', () => { const v = inp.valueAsNumber; if (Number.isFinite(v)) { set(clamp(v, 0, 100)); GRAD.name = 'Custom'; } gtChanged(); });
     return mk('label', { title }, mk('span', { textContent: label }), inp, mk('i', { textContent: '%' }));
   };
-  const del = mk('button', { type: 'button', textContent: 'Delete', title: 'Delete the stop (Del)', disabled: !!gtSel.mid || L.length <= (gtSel.row === 'c' ? 2 : 1) });
+  const least = L.length <= (gtSel.row === 'c' ? 2 : 1);
+  const del = mk('button', { type: 'button', textContent: 'Delete', title: gtSel.mid ? 'A midpoint goes with its stops' : least ? 'A gradient keeps ' + (gtSel.row === 'c' ? 'two colours' : 'one opacity') + ': click under or over the bar to add a stop' : 'Delete the stop (Del)', disabled: !!gtSel.mid || least });
   del.onclick = gtDelete;
   if (gtSel.mid) box.replaceChildren(num('Midpoint', () => s.mid * 100, v => { s.mid = clamp(v, 5, 95) / 100; }, 'Where between the two stops their blend is half way'));
   else if (gtSel.row === 'c') {

@@ -179,7 +179,7 @@
 // disturbed. The tip appears after a rest of 0.55 s (at once just after another one), under the control or above it
 // when there is no room, and any press, key or scroll takes it away. It is a popover, so it also shows over a dialog.
 (function () {
-  let tip = null, held = [], wait = 0, seen = -1e9, anchor = null;
+  let tip = null, held = [], wait = 0, seen = -1e9, anchor = null, pressed = null;
   const hide = () => { clearTimeout(wait); if (tip && !tip.hidden) { tip.hidden = true; if (tip.hidePopover) try { tip.hidePopover(); } catch (e) { /* not open */ } seen = performance.now(); } };
   const restore = keep => { held = held.filter(([el, text]) => { if (keep.includes(el)) return true; if (el.isConnected && !el.hasAttribute('title')) el.setAttribute('title', text); return false; }); };
   function show() {
@@ -204,11 +204,15 @@
     const next = chain.find(el => held.find(h => h[0] === el)[1]) || null;      // (the innermost one with words)
     if (next === anchor) return;
     anchor = next; hide();
+    // (what was pressed is often drawn again under the resting pointer: its tooltip came back over what the press opened)
+    if (pressed && Math.hypot(e.clientX - pressed[0], e.clientY - pressed[1]) < 6) return;
+    pressed = null;
     if (anchor && !e.buttons) wait = setTimeout(show, performance.now() - seen < 400 ? 60 : 550);
   }
   document.addEventListener('pointerover', over, true);
   document.addEventListener('pointermove', e => { if (e.target instanceof Element && e.target.closest('[title]')) over(e); }, true);      // (a title set again while the pointer is on it)
   document.documentElement.addEventListener('pointerleave', () => { restore([]); anchor = null; hide(); });
   for (const ev of ['pointerdown', 'keydown', 'wheel', 'scroll']) addEventListener(ev, hide, true);
+  addEventListener('pointerdown', e => { if (e.isTrusted) pressed = [e.clientX, e.clientY]; }, true);
   addEventListener('blur', () => { restore([]); anchor = null; hide(); });
 })();

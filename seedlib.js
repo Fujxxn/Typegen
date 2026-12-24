@@ -186,6 +186,7 @@
   .seedlib-head label { display: flex; align-items: center; gap: 5px; color: var(--muted); cursor: pointer; }
   .seedlib-body { display: flex; flex: 1; min-height: 0; position: relative; }
   .seedlib-head .search { flex: 0 1 240px; min-width: 120px; height: 24px; background: var(--field); border: 1px solid var(--line-2); border-radius: 5px; padding: 0 8px; }
+  .seedlib:focus { outline: none; }
   .seedlib-head .search:focus { border-color: var(--accent); outline: none; }
   .seedlib-head .brushpick { display: none; background: var(--canvas); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 6px; }
   .seedlib-nav { width: 220px; flex: none; overflow: auto; padding: 8px; border-right: 1px solid var(--border); }
@@ -484,11 +485,12 @@
     root.querySelector('.x').onclick = close;
     root.addEventListener('pointerdown', e => e.stopPropagation());
     root.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
+    root.tabIndex = -1; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Seed library');
     document.body.append(root);
-    document.addEventListener('keydown', onKey, true);
     render();
+    root.focus({ preventScroll: true });      // (Tab goes on to what is in it)
   }
-  function close() { if (!root) return; if (observer) observer.disconnect(); observer = null; root.remove(); root = null; document.removeEventListener('keydown', onKey, true); }
+  function close() { if (!root) return; if (observer) observer.disconnect(); observer = null; root.remove(); root = null; }
   function onKey(e) {
     if (!root) return;
     const inField = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT'), search = root.querySelector('.search');
@@ -503,8 +505,13 @@
       const j = Math.max(0, Math.min(names.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
       if (j !== i) { e.preventDefault(); pickBrush(names[j]); }
     }
-    e.stopPropagation();       // the app's shortcuts stay quiet while the library is open
+    // the app's shortcuts stay quiet while the library is open. Some of them listen on the window before anything else, so this
+    // one does too, and is there before them (this file loads first): typing in the search locked a layer, picked tools, and
+    // Delete hid the picture behind
+    e.stopImmediatePropagation();
+    if ((e.ctrlKey || e.metaKey) && !inField && !/^[rc]$/i.test(e.key)) e.preventDefault();
   }
+  window.addEventListener('keydown', onKey, true);
 
   window.SeedLib = { open, close, get isOpen() { return !!root; } };
 })();
