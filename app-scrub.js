@@ -9,8 +9,8 @@
 
 /* ---------------- scrubbing values ---------------- */
 // what can be grabbed: a row's name / icon / value, the X Y W H letters, the brush size icon
-const SCRUB_GRIP = '.rt-sl > span, #tfBar .tb-num > span, .row > span:not(.spacer), .row > .row-ico, .row > output, .ly-prow > .ly-ico, .ly-prow > output, .vfield > input[type="range"], .vfield > input[data-scrub-number], .fxdlg-pane .vfield > output, .ly-num > span, .pc-body .gn-row > span, #bbSize > .bb-ico, #bbSize > output, #wordChip label > .row-ico, #wordChip label > .sr';
-const SCRUB_BOX = '.rt-sl, #tfBar .tb-num, .row, .ly-prow, .ly-num, .pc-body .gn-row, #bbSize, #wordChip label';
+const SCRUB_GRIP = '.rt-sl > span, #tfBar .tb-num > span, .row > span:not(.spacer), .row > .row-ico, .row > output, .ly-prow > .ly-ico, .ly-prow > output, .vfield > input[type="range"], .vfield > input[data-scrub-number], .fxdlg-pane .vfield > output, .ly-num > span, .pc-body .gn-row > span, .gn-body .gn-row > span, .gn-body .gn-row > output, #bbSize > .bb-ico, #bbSize > output, #wordChip label > .row-ico, #wordChip label > .sr';
+const SCRUB_BOX = '.rt-sl, #tfBar .tb-num, .row, .ly-prow, .ly-num, .pc-body .gn-row, .gn-body .gn-row, #bbSize, #wordChip label';
 const scrubInput = grip => { const box = grip.closest(SCRUB_BOX); const i = box && box.querySelector('input[type="range"], input[type="number"]'); return i && !i.disabled ? i : null; };
 const fire = (el, type) => el.dispatchEvent(new Event(type, { bubbles: true }));
 let scrub = null, scrubClick = null;
@@ -124,7 +124,7 @@ function scrubEdit(input, grip, firstKey) {
 }
 // pressed twice on a setting's name (the word in its row, or left of the box in the same field)
 function scrubReset(e) {
-  const row = e.target.closest(SCRUB_BOX), ico = e.target.closest('.ly-ico, .tb-num > span, .bb-pop .row > span'), field = e.target.closest('.vfield'), out = field && field.querySelector('output');
+  const row = e.target.closest(SCRUB_BOX), ico = e.target.closest('.ly-ico, .tb-num > span, .bb-pop .row > span, .gn-row > span'), field = e.target.closest('.vfield'), out = field && field.querySelector('output');
   if (!row || !(ico || (out && !field.closest('.fxdlg-pane') && e.clientX >= field.getBoundingClientRect().left && e.clientX < out.getBoundingClientRect().left))) return false;
   const input = scrubInput(row.firstElementChild || row), to = input && input.resetTo && input.resetTo();
   if (typeof to !== 'number' || !Number.isFinite(to)) return false;

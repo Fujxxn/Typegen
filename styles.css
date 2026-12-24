@@ -359,6 +359,7 @@ body.menu-keys .menu button:hover:not(:focus-visible, .open, .pop-icons button) 
 .gn-row { display: flex; align-items: center; gap: 6px; min-height: 22px; }
 .gn-row > span { flex: none; width: 54px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
 .gn-row input { flex: 1; min-width: 0; accent-color: var(--accent); }
+.gn-body .gn-row > output { cursor: text; border-radius: 3px; } .gn-body .gn-row > output:hover { background: var(--field); color: var(--text); }
 .gn-row output { width: 28px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
 .gn-row select { flex: 1; min-width: 0; background: var(--canvas); border: 1px solid transparent; border-radius: 4px; height: 20px; }
 .gn-note { color: var(--muted); }
@@ -501,13 +502,14 @@ body.lettering #toolbar #styleBtn, body.lettering #toolbar #previewBtn { display
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-weight: 400; color: var(--muted); padding: 1px 7px; border-radius: 10px; background: var(--panel-2);
 }
-.proc-bar { flex: none; padding: 8px 10px 4px; }
+.proc-bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 0 8px; }
+.proc-bar select { flex: 0 1 220px; } .proc-bar button { width: auto; padding: 0 10px; } .proc-bar button:not(:disabled) { background: var(--panel-2); }
 #procAdd {
   width: 100%; height: 26px; background: var(--canvas); border: 1px solid var(--border); border-radius: var(--radius); padding: 0 6px;
 }
 #procAdd:disabled { opacity: 0.5; }
-#procList { flex: 1; padding: 4px 10px; display: flex; flex-direction: column; gap: 6px; }
-.proc-empty { flex: none; margin: 6px 12px 10px; line-height: 15px; }
+#procList { flex: 1; padding: 4px 0; display: flex; flex-direction: column; gap: 6px; }
+.proc-empty { flex: none; margin: 6px 0 10px; line-height: 15px; }
 .pc { flex: none; background: var(--canvas); border: 1px solid var(--border); border-radius: 8px; }
 .pc.off .pc-name, .pc.off .pc-body { opacity: 0.45; }
 .pc-head { display: flex; align-items: center; gap: 2px; padding: 3px 3px 3px 8px; }
@@ -519,7 +521,8 @@ body.lettering #toolbar #styleBtn, body.lettering #toolbar #previewBtn { display
 .pc-btn:disabled { opacity: 0.25; cursor: default; background: none; }
 .pc-body { display: none; padding: 4px 10px 8px; border-top: 1px solid var(--border); }
 .pc.open .pc-body { display: block; }
-.pc-body .gn-row input[type="number"] { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px; font: inherit; }      /* (the browser's own field is white, with the app's white text in it) */
+.pc-body .gn-row { min-height: 28px; } .pc-body .gn-row > span { width: 96px; }
+.pc-body .gn-row input[type="number"] { flex: 0 0 72px; text-align: right; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px; font: inherit; }      /* (the browser's own field is white, with the app's white text in it) */
 .proc-foot { flex: none; display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--border); }
 .proc-foot button:not(.primary) { background: var(--panel-2); }
 .proc-foot button:disabled { opacity: 0.4; cursor: default; }
@@ -1184,10 +1187,10 @@ body:not(.lbl-icons) .ly-tools { gap: 3px; padding: 2px 0; }
 .col-grid { gap: 3px; grid-template-columns: repeat(auto-fill, minmax(20px, 1fr)); }
 .col-grid .col-sw { max-width: 26px; max-height: 26px; }
 /* processor */
-.proc-bar { padding: 6px 8px 2px; }
+.proc-bar { padding: 0 0 8px; }
 #procAdd { height: 24px; }
 #procList { padding: 4px 8px; gap: 4px; }
-.proc-empty { margin: 4px 10px 6px; }
+.proc-empty { margin: 4px 0 6px; }
 .pc-name b { font-size: var(--fs-body); }
 .pc-name { padding: 1px 4px; }
 /* preview */

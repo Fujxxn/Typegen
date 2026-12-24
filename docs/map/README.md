@@ -45,8 +45,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `fbx.js` | 422 | [fbx.md](fbx.md) | TGFbx: binary FBX (7.x, the kind Blender, Maya, 3ds Max and the Revit converter write) to Typegen 3D objects, with their materials (colour,… |
 | `photomatch.js` | 244 | [photomatch.md](photomatch.md) | TGPhotoMatch: a camera found from a picture, so 3D objects stand on the picture's floor. Pin the four corners of a real rectangle on the fl… |
 | `a11y.js` | 214 | [a11y.md](a11y.md) | Typegen accessibility: reaching the interface from the keyboard. Loaded before the app and the node editor, so their key handlers can ask k… |
-| `nodes-ui.js` | 967 | [nodes-ui.md](nodes-ui.md) | Typegen brush node editor Shows one brush as a graph. Nodes are compact until selected; the selected node shows its controls. Tab (or doubl… |
-| `processor.js` | 132 | [processor.md](processor.md) | Typegen processor The Brush group of the Layer Style window (app-fx.js): extra nodes stacked onto the brush in hand, for this workspace onl… |
+| `nodes-ui.js` | 970 | [nodes-ui.md](nodes-ui.md) | Typegen brush node editor Shows one brush as a graph. Nodes are compact until selected; the selected node shows its controls. Tab (or doubl… |
+| `processor.js` | 133 | [processor.md](processor.md) | Typegen processor The Brush group of the Layer Style window (app-fx.js): extra nodes stacked onto the brush in hand, for this workspace onl… |
 | `lettering.js` | 131 | [lettering.md](lettering.md) | Typegen lettering: one hand-drawn word. Pure data and geometry, no DOM. A piece is a word; each letter holds its own drawing (strokes, path… |
 | `material.js` | 2308 | [material.md](material.md) | Typegen materials: turns flat ink (an alpha mask) into a lit, rounded object. Pure pixel maths, no DOM. 1. The mask is inflated into a heig… |
 | `growth.js` | 603 | [growth.md](growth.md) | Typegen growth: parts grown from a letter's skeleton (blades, thorns, bones, ribs, rim cord, holes). Pure maths, no DOM. 1. skeleton(): the… |
@@ -447,12 +447,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
   - 43–95  view: pan, zoom, fit  _(53 lines)_
   - 96–141  drawing the graph  _(46 lines)_
-  - 142–440  thumbnails: every node run on the same small sample stroke, so its picture is what it really does  _(299 lines)_
-  - 441–635  interactions  _(195 lines)_
-  - 636–780  search palette  _(145 lines)_
-  - 781–805  keyboard (only while the pointer is over the node panel)  _(25 lines)_
-  - 806–916  brush list  _(111 lines)_
-  - 917–967  live sample of the brush  _(51 lines)_
+  - 142–443  thumbnails: every node run on the same small sample stroke, so its picture is what it really does  _(302 lines)_
+  - 444–638  interactions  _(195 lines)_
+  - 639–783  search palette  _(145 lines)_
+  - 784–808  keyboard (only while the pointer is over the node panel)  _(25 lines)_
+  - 809–919  brush list  _(111 lines)_
+  - 920–970  live sample of the brush  _(51 lines)_
 
 ### material.js
 
