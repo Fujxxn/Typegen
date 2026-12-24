@@ -126,7 +126,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-boards.js` | 872 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
 | `app-svg.js` | 296 | [app-svg.md](app-svg.md) | Typegen app: SVG export, in every mode. Ink is written as vector paths: the same outlines the canvas fills (layerPath / gpath / lpath, thro… |
 | `app-pdf.js` | 237 | [app-pdf.md](app-pdf.md) | Typegen app: PDF export for print (design mode, an artboard at a time, or the whole canvas). The board is exported as SVG first (app-svg.js… |
-| `app-color.js` | 244 | [app-color.md](app-color.md) | Typegen app: colour management for print (design mode), as Photoshop's Color Settings and Proof Setup. COLOR (kept in this browser): the wo… |
+| `app-color.js` | 249 | [app-color.md](app-color.md) | Typegen app: colour management for print (design mode), as Photoshop's Color Settings and Proof Setup. COLOR (kept in this browser): the wo… |
 | `app-import.js` | 246 | [app-import.md](app-import.md) | Typegen app: SVG and PDF files dropped or placed (design mode). SVG: read by svgimport.js into shapes and placed as vector layers (kind 've… |
 | `app-retouch.js` | 837 | [app-retouch.md](app-retouch.md) | Typegen app: retouching pictures (design mode), from Picture tools: Clone stamp, Healing brush, Spot healing, Content-aware fill, Content-a… |
 | `app-seethru.js` | 211 | [app-seethru.md](app-seethru.md) | Typegen app: see-through background removal. One click on a picture of glass, a plastic bag, cling film, ice or smoke: the backdrop goes an… |
@@ -190,7 +190,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-typeholo-look.js` | 280 | [app-typeholo-look.md](app-typeholo-look.md) | Typegen app: how the Text window (app-typeholo.js) looks: the symbols of its rows, which move with their value, and the pictures of its sta… |
 | `app-vector.js` | 846 | [app-vector.md](app-vector.md) | Typegen app: vector shapes, fills and strokes, fill layers and the Gradient tool (design mode). A vector shape is a box layer (kind 'vec'):… |
 | `app-alphalock.js` | 182 | [app-alphalock.md](app-alphalock.md) | Typegen app: Lock transparent pixels (Photoshop's alpha lock, `l.lockAlpha`, saved) and Photoshop's Alt + click between two rows of Layers … |
-| `app-gradtool.js` | 370 | [app-gradtool.md](app-gradtool.md) | Typegen app: the Gradient tool's settings, set before dragging, as Photoshop's (design mode). - The options bar (#gradToolBar, while the to… |
+| `app-gradtool.js` | 371 | [app-gradtool.md](app-gradtool.md) | Typegen app: the Gradient tool's settings, set before dragging, as Photoshop's (design mode). - The options bar (#gradToolBar, while the to… |
 | `app-shapebuild.js` | 279 | [app-shapebuild.md](app-shapebuild.md) | Typegen app: the Shape Builder tool (Illustrator's Shift M), design mode, in the Shape layer button's list (Shift U steps to it). It works … |
 | `app-smart.js` | 657 | [app-smart.md](app-smart.md) | Typegen app: smart objects (design mode). A layer (kind 'smart', a box layer) that shows a whole design of its own; its copies share it, an… |
 | `app-modeldl.js` | 70 | [app-modeldl.md](app-modeldl.md) | Typegen: the model card. What is happening to a picture model (vision.js, TGVision.jobs) is shown at the foot of the canvas, in every mode:… |
@@ -969,12 +969,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-color.js
 
-- 15–244  colour settings  _(230 lines)_
+- 15–249  colour settings  _(235 lines)_
   - 27–73  where profiles come from: IndexedDB, the watcher's list, a file  _(47 lines)_
   - 74–108  the transforms for the current settings  _(35 lines)_
-  - 109–179  proof on screen: one WebGL pass (or the processor) over the canvas after the layers  _(71 lines)_
-  - 180–222  Preferences › Colour  _(43 lines)_
-  - 223–244  menus, keys, and the wraps (once every app file has loaded)  _(22 lines)_
+  - 109–184  proof on screen: one WebGL pass (or the processor) over the canvas after the layers  _(76 lines)_
+  - 185–227  Preferences › Colour  _(43 lines)_
+  - 228–249  menus, keys, and the wraps (once every app file has loaded)  _(22 lines)_
 
 ### app-import.js
 
@@ -1479,7 +1479,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 17–73  the settings  _(57 lines)_
 - 74–143  what a drag does  _(70 lines)_
 - 144–200  the options bar  _(57 lines)_
-- 201–370  the Gradient Editor  _(170 lines)_
+- 201–371  the Gradient Editor  _(171 lines)_
 
 ### app-shapebuild.js
 
