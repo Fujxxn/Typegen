@@ -1021,7 +1021,7 @@ function tztBar() {
   bar.querySelector('.tzt-text').value = TZT.s;
   bar.querySelector('.tzt-rows').value = TZT.rows;
   bar.querySelector('.tzt-outline').checked = TZT.outline;
-  const f = bar.querySelector('.tzt-fill'); f.disabled = !TZ.motif; f.checked = TZT.fill && !!TZ.motif;
+  const f = bar.querySelector('.tzt-fill'); f.disabled = !TZ.motif; f.parentNode.title = TZ.motif ? 'The motif in hand tiled inside the letters' : 'Take a motif first (the button beside the brush’s name): it is tiled inside the letters'; f.checked = TZT.fill && !!TZ.motif;
   bar.hidden = false;
   bar.querySelector('.tzt-text').focus();
 }
@@ -1147,6 +1147,12 @@ function tzBarInk() {
 function tzScaled(st, w, w2) {
   const pts = st.pts.map(v => { const x = v / w, i = Math.floor(x); return tzR6((i + 0.5 + clamp(x - i - 0.5, -0.49, 0.49)) * w2); });
   return { ...st, w: w2, pts };
+}
+// the Size of the bar moved while the drawing in hand has stitches already: they share one grid, so new ones are not that
+// size either. Said, with what does change it (the slider moved and nothing followed)
+function tzSizeSay() {
+  const l = designing() && tzBrush(brushId()) ? barInk() : null, w = tzOn(l) && tzGrid(l);
+  if (w && Math.abs(ui.brushW - w) > 1e-6) toast(`“${l.name}” keeps its stitch size (${fmtSize(w)}). Right-click the canvas › Change stitch size…`, 5000);
 }
 // Change stitch size: every Tatreez stroke's size w2, its points scaled about the origin (each in the same cell), one undo step
 function tzResize(l, w2) {

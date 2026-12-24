@@ -657,5 +657,5 @@ function showDemo(id, anchor) {
 $('#bbBrush').onclick = () => { if (!justClosed('bar')) openFlyout($('#toolbar [data-slot="draw"]'), $('#bbBrush'), 'bar'); };
 $('#bbSizeIn').addEventListener('input', e => { ui.brushW = tToSize(+e.target.value); nodeUI.preview(); draw(); });
 // typed, it is the size itself (the box held the slider's place: 0.545 for a brush of 1.20, and a typed 3 gave 4)
-$('#bbSizeIn').typedAs = { get: () => fmtSize(ui.brushW), set: v => { if (!(v > 0)) return; ui.brushW = sizeRound(v); $('#bbSizeIn').value = sizeToT(ui.brushW); nodeUI.preview(); draw(); } };
-$('#bbSizeIn').addEventListener('change', e => { if (+e.target.value >= 1) { sizeTop *= 2; e.target.value = sizeToT(ui.brushW); } letGo(e.target); });        // (let go at the far end: room for twice as big); hand the keyboard back to the canvas
+$('#bbSizeIn').typedAs = { get: () => fmtSize(ui.brushW), set: v => { if (!(v > 0)) return; ui.brushW = sizeRound(v); $('#bbSizeIn').value = sizeToT(ui.brushW); nodeUI.preview(); draw(); if (typeof tzSizeSay === 'function') tzSizeSay(); } };
+$('#bbSizeIn').addEventListener('change', e => { if (typeof tzSizeSay === 'function') tzSizeSay(); if (+e.target.value >= 1) { sizeTop *= 2; e.target.value = sizeToT(ui.brushW); } letGo(e.target); });        // (let go at the far end: room for twice as big); hand the keyboard back to the canvas
