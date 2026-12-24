@@ -833,7 +833,7 @@ function menuKey(k) {
   }
   document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: 'Key' + k.toUpperCase(), ctrlKey: true, bubbles: true, cancelable: true }));
 }
-const clipHas = () => !!(menuTyped && menuTyped.b > menuTyped.a) || !in3d() && (designing() ? !!(selMedia() || msIds().length || currentGroup() || !isEmpty(designInk())) : !isEmpty(G()));
+const clipHas = () => !!(menuTyped && menuTyped.b > menuTyped.a) || !in3d() && (designing() ? !!(selMedia() || msIds().length || currentGroup() || currentLayer().adjust || !isEmpty(designInk())) : !isEmpty(G()));
 // Flip for the layer in hand: a box layer turned over in its place, a drawing (or the strokes selected) mirrored as strokes
 function flipRows() {
   const l = currentLayer(), rows = l.locked || msIds().length ? [] : isBox(l) ? tfMenuItems(l) : isInk(l) && !isEmpty(l) ? stRows() : [];
@@ -1301,7 +1301,7 @@ document.addEventListener('keydown', e => {
     const shut = designing() && selLayers().find(l => l.locked);
     if (shut) return toast(`“${shut.name}” is locked: unlock it first`);
     copyAny();
-    return designing() && (selMedia() || msIds().length || currentGroup()) ? deleteLayer(currentLayer().id) : runAct('clear');
+    return designing() && (selMedia() || msIds().length || currentGroup() || currentLayer().adjust) ? deleteLayer(currentLayer().id) : runAct('clear');
   }
   if (mod && k === 't' && designing() && !e.altKey && stepTfMode(e.shiftKey ? -1 : 1)) { e.preventDefault(); return; }      // Ctrl T: Free transform, then the next mode (app-transform.js)
   if (mod && k === 'v') return pasteKey();      // (not prevented: the paste event that follows carries the clipboard, app-media.js)

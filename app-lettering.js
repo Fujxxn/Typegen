@@ -24,11 +24,23 @@ function capPx(fam) {                   // cap height of the guide font at 200 p
   if (!capPxOf.has(fam)) { meas.font = guideSpec(fam).replace('{s}', 200); capPxOf.set(fam, meas.measureText('H').actualBoundingBoxAscent || 143); }
   return capPxOf.get(fam);
 }
+const guideDir = t => (t.includes('\u200d') ? 'rtl' : 'ltr');      // (from left to right, a joiner at the end counts as past the letter and does not join it)
 function guideWidth(ch, fam) {
   const u = font.metrics.cap / capPx(fam);
   meas.font = guideSpec(fam).replace('{s}', 200);
-  return clamp(Math.round(meas.measureText(ch).width * u * 100) / 100, 0.5, 60);
+  meas.direction = guideDir(ch);
+  const w = meas.measureText(ch).width;
+  meas.direction = 'ltr';
+  return clamp(Math.round(w * u * 100) / 100, 0.5, 60);
 }
+// What each letter's guide is drawn as: itself, or in a joined script (Arabic) the form its neighbours give it, a joiner (U+200D)
+// on each side that holds on to one. The letters stood there one by one, and the word could not be traced.
+const guideForms = p => {
+  const out = new Map(), t = p.text, on = TGBidi.hasJoined(t);
+  let i = 0, k = 0;
+  for (const c of t) { if (c.trim() !== '') out.set(p.letters[k++], (on && TGBidi.joinsAt(t, i) ? '\u200d' : '') + c + (on && TGBidi.joinsAt(t, i + c.length) ? '\u200d' : '')); i += c.length; }
+  return out;
+};
 function prepLetter(L) { if (!L.cells) L.cells = new Set(); L.adv = L.w; LT.setPivot(L, font.metrics.cap); return L; }
 function layoutPiece() {
   const p = piece();
@@ -163,22 +175,23 @@ function pieceChanged(L) {              // ink, placement or material changed
 }
 
 /* ----- drawing the piece ----- */
-function drawGuide(g, L) {
+function drawGuide(g, L, form = L.ch) {
   const fam = piece().family, u = font.metrics.cap / capPx(fam);
   g.save();
   g.scale(u, u);
   g.font = guideSpec(fam).replace('{s}', 200);
-  g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+  g.textBaseline = 'alphabetic'; g.textAlign = 'left'; g.direction = guideDir(form);
   g.fillStyle = 'rgba(13,153,255,0.16)';
-  g.fillText(L.ch, 0, 0);
+  g.fillText(form, 0, 0);
   g.restore();
 }
 function drawPiece(g, opts) {
   const gr = opts.ink && typeof pieceGrowth === 'function' ? pieceGrowth() : null;      // the word's grown parts (app-growth.js)
+  const forms = opts.guides && guideForms(piece());
   for (const L of piece().letters) {
     g.save();
     g.transform(...LT.matrix(L));
-    if (opts.guides) drawGuide(g, L);
+    if (forms) drawGuide(g, L, forms.get(L));
     if (opts.ink && !gr) { g.fillStyle = opts.ink; g.fill(lpath(L).p, 'nonzero'); }
     g.restore();
   }
@@ -466,7 +479,7 @@ let wordRun = null;
 $('#wordIn').addEventListener('blur', () => { wordRun = null; });
 $('#wordIn').addEventListener('input', e => {
   finishPen();                                                                       // an open outline must not outlive its letter
-  const p = piece(), before = serialize(), keepText = p.text, ia = p.letters.indexOf(active), is = p.letters.indexOf(selL);
+  const p = piece(), before = serialize(), keepText = p.text, ia = p.letters.indexOf(active), is = p.letters.indexOf(selL), was = guideForms(p);
   const lost = LT.retext(p, e.target.value, ch => guideWidth(ch, p.family));
   if (lost.length && !confirm(`Remove the drawing on “${lost.map(l => l.ch).join('”, “')}”?`)) {
     const f = deserialize(before);
@@ -475,6 +488,7 @@ $('#wordIn').addEventListener('input', e => {
     pieceLoaded(); e.target.value = keepText; draw();
     return;
   }
+  for (const [L, form] of guideForms(p)) if (form !== (was.get(L) || L.ch)) L.w = guideWidth(form, p.family);      // (a letter that joins now, or no longer)
   const now = performance.now();
   if (lost.length || !wordRun || now - wordRun.t > 1500 || hist[hist.length - 1] !== wordRun.from) { hist.push(before); histTrim(); }
   wordRun = lost.length ? null : { from: hist[hist.length - 1], t: now };
@@ -500,7 +514,7 @@ $('#wordSpacing').addEventListener('change', e => { gestureEnd(e.target); if (!v
 $('#wordFamily').addEventListener('change', e => {
   const p = piece(); checkpoint();
   p.family = e.target.value;
-  for (const L of p.letters) L.w = guideWidth(L.ch, p.family);
+  for (const [L, form] of guideForms(p)) L.w = guideWidth(form, p.family);
   layoutPiece(); pieceChanged();
 });
 $('#wordGuides').addEventListener('change', e => { piece().showGuides = e.target.checked; draw(); scheduleSave(); });

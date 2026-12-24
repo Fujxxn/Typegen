@@ -181,7 +181,7 @@ What each kind of layer is and does. `kindHook(l, name, …)` calls the layer's 
 | `frame3d` | app-frame3d.js:130 |
 | `shape` | app-shapes.js:13 |
 | `wild` | app-wild.js:16 |
-| `vec` | app-vector.js:218 |
+| `vec` | app-vector.js:221 |
 | `smart` | app-smart.js:160 |
 
 Looks (`defineLook`, checked and saved in this order): `color` app.js:361, `blend` app.js:362, `clip` app.js:363, `flipX` app.js:364, `flipY` app.js:365, `rot, skx, sky` app.js:366, `warp` app.js:367, `mesh` app.js:368, `fx` app.js:370, `fill` app.js:376, `bg` app.js:377, `adj` app.js:380, `material` app.js:384, `growth` app.js:402, `mask` app.js:403, `relight` app.js:404, `lightFrom` app.js:412, `occlude` app.js:413, `plane` app.js:414, `behind` app.js:420, `depthOff` app.js:421, `seeThru` app.js:422, `tzLook` app.js:423, `wildLook` app.js:424, `wildParts` app.js:425, `userMask` app.js:426, `adjust` app.js:428, `group` app.js:429, `gHid` app.js:430, `pin` app.js:431, `fillPs` app-blend.js:11, `workOnly` app-adjust.js:53, `tzThreads` app-tatreez.js:97, `psd` app-psd.js:16, `paint` app-vector.js:29, `stroke` app-vector.js:30, `lockAlpha` app-alphalock.js:18.
@@ -217,9 +217,9 @@ What each mode (`font.mode`) shows and handles. `modeHook(name, …)` calls the 
 
 | mode | hooks (where each is given) |
 |---|---|
-| `design` | `ink` `changed` app.js:1291 · `fit` app-canvas.js:126 · `draw` app-canvas.js:241 · `zoomRange` app-finish.js:822 · `inkBox` app-finish.js:869 · `toolOk` app-ui.js:99 · `canvasMenu` app-ui.js:734 · `windows` `preset` app-dock.js:171 · `exportButton` `exportItems` `fileExports` app-lettering.js:677 · `status` app-status.js:66 · `svg` app-svg.js:294 · `pieTools` `paletteTools` app-commands.js:303 · `picture` `quickExport` app-essentials.js:63 · `ink` app-vector.js:736 |
-| `lettering` | `ink` `changed` app.js:1292 · `fit` app-canvas.js:127 · `draw` app-canvas.js:242 · `inkBox` app-finish.js:870 · `toolOk` app-ui.js:100 · `canvasMenu` app-ui.js:733 · `windows` `preset` app-dock.js:173 · `keys` app-lettering.js:391 · `menus` app-lettering.js:430 · `exportButton` `exportItems` `fileExports` app-lettering.js:678 · `status` app-status.js:78 · `svg` app-svg.js:295 · `pieTools` `paletteTools` app-commands.js:304 · `picture` `quickExport` app-essentials.js:64 |
-| `font` | `ink` `changed` app.js:1293 · `fit` app-canvas.js:125 · `draw` app-canvas.js:240 · `inkBox` app-finish.js:871 · `toolOk` app-ui.js:101 · `canvasMenu` app-ui.js:732 · `windows` `preset` app-dock.js:172 · `exportButton` `exportItems` `fileExports` app-lettering.js:679 · `status` app-status.js:82 · `svg` app-svg.js:296 · `pieTools` `paletteTools` app-commands.js:305 · `picture` `quickExport` app-essentials.js:62 |
+| `design` | `ink` `changed` app.js:1291 · `fit` app-canvas.js:126 · `draw` app-canvas.js:241 · `zoomRange` app-finish.js:822 · `inkBox` app-finish.js:869 · `toolOk` app-ui.js:99 · `canvasMenu` app-ui.js:734 · `windows` `preset` app-dock.js:171 · `exportButton` `exportItems` `fileExports` app-lettering.js:691 · `status` app-status.js:66 · `svg` app-svg.js:294 · `pieTools` `paletteTools` app-commands.js:303 · `picture` `quickExport` app-essentials.js:63 · `ink` app-vector.js:739 |
+| `lettering` | `ink` `changed` app.js:1292 · `fit` app-canvas.js:127 · `draw` app-canvas.js:242 · `inkBox` app-finish.js:870 · `toolOk` app-ui.js:100 · `canvasMenu` app-ui.js:733 · `windows` `preset` app-dock.js:173 · `keys` app-lettering.js:404 · `menus` app-lettering.js:443 · `exportButton` `exportItems` `fileExports` app-lettering.js:692 · `status` app-status.js:78 · `svg` app-svg.js:295 · `pieTools` `paletteTools` app-commands.js:304 · `picture` `quickExport` app-essentials.js:64 |
+| `font` | `ink` `changed` app.js:1293 · `fit` app-canvas.js:125 · `draw` app-canvas.js:240 · `inkBox` app-finish.js:871 · `toolOk` app-ui.js:101 · `canvasMenu` app-ui.js:732 · `windows` `preset` app-dock.js:172 · `exportButton` `exportItems` `fileExports` app-lettering.js:693 · `status` app-status.js:82 · `svg` app-svg.js:296 · `pieTools` `paletteTools` app-commands.js:305 · `picture` `quickExport` app-essentials.js:62 |
 | `3d` | `windows` `preset` `status` `picture` `quickExport` `exportButton` `exportItems` `fileExports` `svg` `menus` `canvasMenu` `ink` `changed` `draw` `fit` `inkBox` `toolOk` `pieTools` `paletteTools` `ownsPlainKeys` app-mode3d.js:25 |
 
 ## Keyboard — every key test in the app files (311 lines)
@@ -309,15 +309,15 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `quills` `spread` | app-panels.js:273 | `const rows = WING_ROWS.filter(([k, , , , , when]) => when === piece && !(k === 'quills' && ['crest', 'pair'].…` |
 | `sweep` `falloff` | app-panels.js:274 | `&& !(k === 'sweep' && p.wing !== 'comb') && !(k === 'falloff' && !['fan', 'tier', 'stack'].includes(p.wing)));` |
 | `Escape` | app-panels.js:434 | `document.addEventListener('keydown', e => { if (e.key === 'Escape') closeBarPop(); });` |
-| `tab` | app-lettering.js:394 | `if (k === 'tab') { e.preventDefault(); return true; }` |
-| `c` | app-lettering.js:395 | `if (mod && k === 'c') { e.preventDefault(); if (L) { letterClip = cloneInk(L); toast('Drawing copied'); } els…` |
-| `x` | app-lettering.js:396 | `if (mod && k === 'x' && !e.shiftKey && !e.altKey) { e.preventDefault(); if (L && (L.strokes.length \|\| L.paths…` |
-| `v` | app-lettering.js:397 | `if (mod && k === 'v') { e.preventDefault(); if (!L) noLetter(); else if (!letterClip) toast('Copy a letter’s …` |
-| `delete` `backspace` | app-lettering.js:410 | `if (k === 'delete' \|\| k === 'backspace') {` |
-| `m` | app-lettering.js:415 | `if (k === 'm') { togglePanel('material'); return true; }` |
-| `[` `]` | app-lettering.js:417 | `if ((k === '[' \|\| k === ']') && !['brush', 'line', 'width'].includes(tool)) return true;` |
-| `rough` | app-lettering.js:560 | `if (k === 'rough') {` |
-| `shadow` | app-lettering.js:612 | `else { if (k === 'shadow') draw(); else scheduleMaterial(0); scheduleSave(); }` |
+| `tab` | app-lettering.js:407 | `if (k === 'tab') { e.preventDefault(); return true; }` |
+| `c` | app-lettering.js:408 | `if (mod && k === 'c') { e.preventDefault(); if (L) { letterClip = cloneInk(L); toast('Drawing copied'); } els…` |
+| `x` | app-lettering.js:409 | `if (mod && k === 'x' && !e.shiftKey && !e.altKey) { e.preventDefault(); if (L && (L.strokes.length \|\| L.paths…` |
+| `v` | app-lettering.js:410 | `if (mod && k === 'v') { e.preventDefault(); if (!L) noLetter(); else if (!letterClip) toast('Copy a letter’s …` |
+| `delete` `backspace` | app-lettering.js:423 | `if (k === 'delete' \|\| k === 'backspace') {` |
+| `m` | app-lettering.js:428 | `if (k === 'm') { togglePanel('material'); return true; }` |
+| `[` `]` | app-lettering.js:430 | `if ((k === '[' \|\| k === ']') && !['brush', 'line', 'width'].includes(tool)) return true;` |
+| `rough` | app-lettering.js:574 | `if (k === 'rough') {` |
+| `shadow` | app-lettering.js:626 | `else { if (k === 'shadow') draw(); else scheduleMaterial(0); scheduleSave(); }` |
 | `Backquote` `Tab` | app-hud.js:579 | `const ventKey = e.code === 'Backquote' && e.altKey, tab = e.key === 'Tab' && !e.altKey && !e.ctrlKey && !e.me…` |
 | `Escape` `Enter` | app-hud.js:582 | `if (e.key === 'Escape' \|\| e.key === 'Enter') { own(); wingHudClose(); return; }` |
 | `Shift` | app-hud.js:583 | `if (e.key === 'Shift') { own(); if (!e.repeat) wingHudCat(1); return; }` |
@@ -340,8 +340,8 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `F2` | app-layers.js:420 | `if (k === 'F2') boardRename(b);` |
 | `ArrowUp` `ArrowDown` | app-layers.js:421 | `else if (k === 'ArrowUp' \|\| k === 'ArrowDown') lyStep(row, k === 'ArrowDown');` |
 | `ArrowLeft` `ArrowRight` | app-layers.js:422 | `else if (k === 'ArrowLeft' \|\| k === 'ArrowRight') { boardFold(b, k === 'ArrowLeft'); lyList.querySelector('.l…` |
-| `vec` `wild` `tf` `type` `letters` `stack` `tatreez` | app-layers.js:778 | `if ((k === 'vec' && !['vec', 'shape'].includes(l.kind)) \|\| (k === 'wild' && (l.kind !== 'wild' \|\| l.locked)) …` |
-| `stack` `type` | app-layers.js:780 | `out.push(mk('section', { className: 'ly-sec2' }, head, ...(folded ? [] : [mk('div', { className: 'ly-pbody' +…` |
+| `vec` `wild` `tf` `type` `letters` `stack` `tatreez` | app-layers.js:779 | `if ((k === 'vec' && !['vec', 'shape'].includes(l.kind)) \|\| (k === 'wild' && (l.kind !== 'wild' \|\| l.locked)) …` |
+| `stack` `type` | app-layers.js:781 | `out.push(mk('section', { className: 'ly-sec2' }, head, ...(folded ? [] : [mk('div', { className: 'ly-pbody' +…` |
 | `i` | app-layermask.js:467 | `if (mod && k === 'i' && !e.shiftKey && !e.altKey) { take(); return lmInvert(o); }` |
 | `escape` `enter` | app-layermask.js:470 | `if (k === 'escape' \|\| k === 'enter') { take(); if (!pop.hidden) closePop(); if (LM.live) { LM.live = null; re…` |
 | `x` | app-layermask.js:472 | `else if (k === 'x') { take(); LM.v = LM.v ? 0 : 1; LM.only = false; }` |
@@ -381,20 +381,20 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `n` | app-select.js:1202 | `if (tool === 'osel' && k === 'n' && !sh) return run(pobAllToggle);` |
 | `[` `]` | app-select.js:1204 | `if (k === '[' \|\| k === ']') return run(() => pselSize(k === ']' ? 1 : -1));` |
 | `{` `}` | app-select.js:1205 | `if (tool === 'sbrush' && (k === '{' \|\| k === '}')) return run(() => { pselUi.hard = clamp(Math.round((pselUi.…` |
-| `size` | app-text.js:889 | `function textSpanStrip(l, k) { if (textSpansOn(l)) textSpansSet(l, l.spans.map(s => { const o = { ...s }; del…` |
-| `_whole` | app-text.js:916 | `if (k === '_whole') return t;` |
-| `size` | app-text.js:917 | `if (sel && SPAN_SET.has(k)) { const s = textSpanAt(t, sel[0]); if (s) { if (k === 'size') return t.size * (s.…` |
-| `size` | app-text.js:922 | `else if (sel) textSpanPut(t, sel[0], sel[1], k === 'size' ? 'sizeK' : k, k === 'size' ? v / t.size : v);` |
-| `b` `i` | app-text.js:1616 | `setText(k === 'b' ? { weight: t.weight < 700 ? 700 : l.weight < 700 ? l.weight : 400, style: undefined } : k …` |
-| `a` `b` | app-text.js:1665 | `const l = textEd && textEd.l, sel = l && textSel(l), sig = sel ? JSON.stringify(textSpanAt(l, sel[0]) \|\| 1, (…` |
-| `align` | app-text.js:1902 | `const to = (k, v) => (TEXT_SHARED_BOX.has(k) \|\| (k === 'align' && /^justify/.test(v)) ? all.filter(o => o ===…` |
-| `size` | app-text.js:1914 | `if (k === 'size' && o !== l && o !== TEXT_DEF && textDyn(o)) continue; // (its size is worked out from its bo…` |
-| `style` | app-text.js:1915 | `if (v === undefined \|\| (k === 'style' && o !== l && fam && t.family !== fam)) delete t[k]; else t[k] = v; // …` |
-| `Escape` | app-text.js:2009 | `addEventListener('keydown', e => { if (dynOpen && e.key === 'Escape') { e.stopPropagation(); dynPopClose(); }…` |
+| `size` | app-text.js:897 | `function textSpanStrip(l, k) { if (textSpansOn(l)) textSpansSet(l, l.spans.map(s => { const o = { ...s }; del…` |
+| `_whole` | app-text.js:924 | `if (k === '_whole') return t;` |
+| `size` | app-text.js:925 | `if (sel && SPAN_SET.has(k)) { const s = textSpanAt(t, sel[0]); if (s) { if (k === 'size') return t.size * (s.…` |
+| `size` | app-text.js:930 | `else if (sel) textSpanPut(t, sel[0], sel[1], k === 'size' ? 'sizeK' : k, k === 'size' ? v / t.size : v);` |
+| `b` `i` | app-text.js:1627 | `setText(k === 'b' ? { weight: t.weight < 700 ? 700 : l.weight < 700 ? l.weight : 400, style: undefined } : k …` |
+| `a` `b` | app-text.js:1676 | `const l = textEd && textEd.l, sel = l && textSel(l), sig = sel ? JSON.stringify(textSpanAt(l, sel[0]) \|\| 1, (…` |
+| `align` | app-text.js:1914 | `const to = (k, v) => (TEXT_SHARED_BOX.has(k) \|\| (k === 'align' && /^justify/.test(v)) ? all.filter(o => o ===…` |
+| `size` | app-text.js:1926 | `if (k === 'size' && o !== l && o !== TEXT_DEF && textDyn(o)) continue; // (its size is worked out from its bo…` |
+| `style` | app-text.js:1927 | `if (v === undefined \|\| (k === 'style' && o !== l && fam && t.family !== fam)) delete t[k]; else t[k] = v; // …` |
+| `Escape` | app-text.js:2021 | `addEventListener('keydown', e => { if (dynOpen && e.key === 'Escape') { e.stopPropagation(); dynPopClose(); }…` |
 | `Enter` | app-colours.js:158 | `hex.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') hex.blur(); });` |
 | `Enter` | app-colours.js:164 | `inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); });` |
 | `v` | app-colours.js:174 | `lab.append(mk3('span', { textContent: k === 'v' ? 'B' : k.toUpperCase() }), inp); nums.append(lab);` |
-| `_depthView` | app-media.js:510 | `layerClip = { layer: JSON.stringify(l, (k, v) => k === '_depthView' ? undefined : v), n: 0 }; // (Show depth …` |
+| `_depthView` | app-media.js:511 | `layerClip = { layer: JSON.stringify(l, (k, v) => k === '_depthView' ? undefined : v), n: 0 }; // (Show depth …` |
 | `Enter` | app-vision.js:491 | `if (k === 'Enter') selEnd('mask');` |
 | `Escape` | app-vision.js:492 | `else if (k === 'Escape') selEnd(null);` |
 | `Backspace` `Delete` | app-vision.js:494 | `else if (k === 'Backspace' \|\| k === 'Delete' \|\| ((e.ctrlKey \|\| e.metaKey) && k.toLowerCase() === 'z')) selUnd…` |
@@ -492,23 +492,23 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Escape` | app-console.js:562 | `if (e.key === 'Escape' && conTray && !conDrag) {` |
 | `Escape` | app-multisel.js:294 | `if (e.key === 'Escape') { if (MT) return; take(); msClear(); } // (MT: Free Transform of several, its own Esc…` |
 | `Delete` `Backspace` | app-multisel.js:295 | `else if ((e.key === 'Delete' \|\| e.key === 'Backspace') && !e.ctrlKey && !e.metaKey) { take(); msDelete(); }` |
-| `enter` `escape` | app-groups.js:1042 | `if (MT && (k === 'enter' \|\| k === 'escape')) return run(() => mtEnd(k === 'escape'));` |
-| `f2` | app-groups.js:1043 | `if (k === 'f2' && !al && !sh && !MT && (currentGroup() \|\| !msIds().length)) return run(renameSel);` |
-| `delete` `backspace` | app-groups.js:1044 | `if ((k === 'delete' \|\| k === 'backspace') && !al && !(t && t.closest && t.closest('.adj-curve')) && !msIds().…` |
-| `g` `j` | app-groups.js:1048 | `if (typeof strokeSelCount === 'function' && strokeSelCount() && !msIds().length && (k === 'g' \|\| k === 'j' \|\|…` |
-| `g` | app-groups.js:1049 | `if (k === 'g' && !al) return run(sh ? ungroupSelected : groupSelected);` |
-| `g` | app-groups.js:1050 | `if (k === 'g' && al && !sh) return run(clipSel);` |
-| `j` | app-groups.js:1051 | `if (k === 'j' && !al && !sh) return run(() => duplicateLayer(currentLayer().id));` |
-| `n` | app-groups.js:1052 | `if (k === 'n' && sh && !al) return run(addInkLayer);` |
-| `a` | app-groups.js:1053 | `if (k === 'a' && al && !sh) return run(selectAllLayers);` |
-| `,` | app-groups.js:1054 | `if (k === ',' && !sh && !al) return run(hideSel);` |
-| `/` | app-groups.js:1055 | `if (k === '/' && !sh && !al) return run(lockSel);` |
-| `BracketRight` | app-groups.js:1056 | `if (e.code === 'BracketRight' && !al) return run(() => arrangeSel(sh ? 'front' : 'forward'));` |
-| `BracketLeft` | app-groups.js:1057 | `if (e.code === 'BracketLeft' && !al) return run(() => arrangeSel(sh ? 'back' : 'backward'));` |
-| `e` | app-groups.js:1058 | `if (k === 'e' && sh && al) return run(stampVisible);` |
-| `e` | app-groups.js:1059 | `if (k === 'e' && sh && !al) return run(mergeVisible);` |
-| `e` | app-groups.js:1060 | `if (k === 'e' && !sh && !al && many) return run(mergeSelected);` |
-| `t` | app-groups.js:1061 | `if (k === 't' && !sh && !al && many) return run(mtStart);` |
+| `enter` `escape` | app-groups.js:1043 | `if (MT && (k === 'enter' \|\| k === 'escape')) return run(() => mtEnd(k === 'escape'));` |
+| `f2` | app-groups.js:1044 | `if (k === 'f2' && !al && !sh && !MT && (currentGroup() \|\| !msIds().length)) return run(renameSel);` |
+| `delete` `backspace` | app-groups.js:1045 | `if ((k === 'delete' \|\| k === 'backspace') && !al && !(t && t.closest && t.closest('.adj-curve')) && !msIds().…` |
+| `g` `j` | app-groups.js:1049 | `if (typeof strokeSelCount === 'function' && strokeSelCount() && !msIds().length && (k === 'g' \|\| k === 'j' \|\|…` |
+| `g` | app-groups.js:1050 | `if (k === 'g' && !al) return run(sh ? ungroupSelected : groupSelected);` |
+| `g` | app-groups.js:1051 | `if (k === 'g' && al && !sh) return run(clipSel);` |
+| `j` | app-groups.js:1052 | `if (k === 'j' && !al && !sh) return run(() => duplicateLayer(currentLayer().id));` |
+| `n` | app-groups.js:1053 | `if (k === 'n' && sh && !al) return run(addInkLayer);` |
+| `a` | app-groups.js:1054 | `if (k === 'a' && al && !sh) return run(selectAllLayers);` |
+| `,` | app-groups.js:1055 | `if (k === ',' && !sh && !al) return run(hideSel);` |
+| `/` | app-groups.js:1056 | `if (k === '/' && !sh && !al) return run(lockSel);` |
+| `BracketRight` | app-groups.js:1057 | `if (e.code === 'BracketRight' && !al) return run(() => arrangeSel(sh ? 'front' : 'forward'));` |
+| `BracketLeft` | app-groups.js:1058 | `if (e.code === 'BracketLeft' && !al) return run(() => arrangeSel(sh ? 'back' : 'backward'));` |
+| `e` | app-groups.js:1059 | `if (k === 'e' && sh && al) return run(stampVisible);` |
+| `e` | app-groups.js:1060 | `if (k === 'e' && sh && !al) return run(mergeVisible);` |
+| `e` | app-groups.js:1061 | `if (k === 'e' && !sh && !al && many) return run(mergeSelected);` |
+| `t` | app-groups.js:1062 | `if (k === 't' && !sh && !al && many) return run(mtStart);` |
 | `s` | app-strokegroups.js:25 | `const sgOk = l => { const P = sgPath(l); return P.length ? (k, i) => sgIn((k === 's' ? l.strokes : l.paths)[i…` |
 | `Escape` | app-strokegroups.js:408 | `if (e.key === 'Escape' && pop.hidden && sgIsoNow()) return run(sgIsoExit);` |
 | `f` `b` | app-strokegroups.js:409 | `if (mod && !sh && !al && (k === 'f' \|\| k === 'b') && strokeClip && clipOurs && !layerClip) return run(() => s…` |
@@ -523,10 +523,10 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Enter` | app-typeholo.js:687 | `} else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (f.kind === 'num') hxType(el, f);…` |
 | `Escape` | app-typeholo.js:751 | `addEventListener('keydown', e => { if (hxListEl && e.key === 'Escape') { e.stopPropagation(); e.preventDefaul…` |
 | `KeyT` | app-typeholo.js:865 | `if ((e.ctrlKey \|\| e.metaKey) && e.altKey && !e.shiftKey && e.code === 'KeyT' && designing()) { e.preventDefau…` |
-| `warp` | app-vector.js:338 | `for (const k of LOOK_KEYS) if (k !== 'color' && !(k === 'warp' && !Array.isArray(l.warp))) delete bare[k];` |
-| `vecnew` `vecr` `grad` | app-vector.js:564 | `if (k === 'vecnew') vecNewMove(p, e); else if (k === 'vecr') vecDotMove(p, e); else if (k === 'grad') gradMov…` |
-| `u` | app-vector.js:844 | `if (k === 'u') { const list = ['vrect', 'vellipse', 'vline', 'shapes', 'sbuild']; e.preventDefault(); e.stopI…` |
-| `g` | app-vector.js:845 | `if (k === 'g') { e.preventDefault(); e.stopImmediatePropagation(); setTool(tool === 'gradient' ? 'bucket' : '…` |
+| `warp` | app-vector.js:341 | `for (const k of LOOK_KEYS) if (k !== 'color' && !(k === 'warp' && !Array.isArray(l.warp))) delete bare[k];` |
+| `vecnew` `vecr` `grad` | app-vector.js:567 | `if (k === 'vecnew') vecNewMove(p, e); else if (k === 'vecr') vecDotMove(p, e); else if (k === 'grad') gradMov…` |
+| `u` | app-vector.js:847 | `if (k === 'u') { const list = ['vrect', 'vellipse', 'vline', 'shapes', 'sbuild']; e.preventDefault(); e.stopI…` |
+| `g` | app-vector.js:848 | `if (k === 'g') { e.preventDefault(); e.stopImmediatePropagation(); setTool(tool === 'gradient' ? 'bucket' : '…` |
 | `Alt` | app-alphalock.js:117 | `addEventListener('keyup', e => { if (e.key === 'Alt') alLight(null); });` |
 | `Escape` | app-gradtool.js:194 | `const away = e => { if (!pop.contains(e.target)) close(); }, esc = e => { if (e.key === 'Escape') { e.stopPro…` |
 | `Escape` | app-gradtool.js:247 | `if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); gtClose(false); }` |

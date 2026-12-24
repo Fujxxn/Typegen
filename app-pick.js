@@ -69,7 +69,7 @@ function pickStack(p) {
 }
 // Files just placed (made: a run of layers, above the layer that was current) go over what would hide them: where most of
 // their place is painted by layers further up, they move above the highest of those (above its whole group, if they are not in it).
-// g: the group they came in, when they have one of their own. drawn: put where the pointer was (a shape, a text): a picture over
+// g: the group they came in, when they have one of their own (or a list: groups, and layers in none of them). drawn: put where the pointer was (a shape, a text): a picture over
 // any part of them is enough.
 function placeInSight(made, g, drawn) {
   const ls = font.design.layers, bs = made.map(layerBox).filter(Boolean);
@@ -85,9 +85,9 @@ function placeInSight(made, g, drawn) {
     if (!over || ls.indexOf(top) > ls.indexOf(over)) over = top;
   }
   if (n < 5 && !(drawn && pic)) return;
-  const own = groupChain(g || made[0]).map(q => q.id), out = groupChain(over).find(q => !own.includes(q.id)), into = out ? out.parent : over.group;
+  const tops = g ? [].concat(g) : made, own = groupChain(tops[0]).map(q => q.id), out = groupChain(over).find(q => !own.includes(q.id)), into = out ? out.parent : over.group;
   if (out) over = groupLayers(out.id).pop();
-  for (const o of g ? [g] : made) { const k = g ? 'parent' : 'group'; if (into) o[k] = into; else delete o[k]; }
+  for (const o of tops) { const k = o.kind ? 'group' : 'parent'; if (into) o[k] = into; else delete o[k]; }
   for (const l of made) ls.splice(ls.indexOf(l), 1);
   let to = ls.indexOf(over) + 1;
   while (ls[to] && ls[to].clip && (ls[to].group || '') === (into || '')) to++;      // (not between it and what is clipped to it: that would be clipped to these)

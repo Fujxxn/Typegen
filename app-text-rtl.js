@@ -162,6 +162,16 @@ function textDirBend(l, q, at) {
 // where point text is held while it is typed: its right side when it starts there (it grows to the left), else its left. A first
 // letter that turns the direction flips it over that point, as in other programs. null: a text box, its width is set
 const textDirEdge = l => (l.bw ? null : l.x + (String(l.text || '') && textBidiOn(l) && textAlign(l) === 'right' ? textLayout(l).w : 0));
+// The same while a setting makes it wider or narrower (its size, font, weight, spacing): textEdgeHold notes where it is held
+// before the change (propStart, setText), textEdgeKeep puts it back there after it, unless it was moved itself.
+let textHeld = [];
+function textEdgeHold() {
+  const l = designing() && textTarget();
+  textHeld = (l ? textAll(l) : []).filter(o => !o.bw && textBidiOn(o) && textAlign(o) === 'right').map(o => ({ l: o, x: o.x, edge: textDirEdge(o) }));
+}
+function textEdgeKeep() {
+  for (const h of textHeld) { if (h.l.x === h.x && !h.l.bw && textAlign(h.l) === 'right') h.l.x += h.edge - textDirEdge(h.l); h.x = h.l.x; h.edge = textDirEdge(h.l); }
+}
 
 /* ----- the caret in text of both ways ----- */
 // Each letter drawn, in the order of the text: { i, n (its length), li (line), vo (place across it), rtl, l, r: its left and

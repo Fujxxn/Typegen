@@ -159,7 +159,11 @@ function scaleText(l, r, k) {           // r: the drag's start (r.size, r.units)
 const meshOf = l => (Array.isArray(l.mesh) && l.mesh.length === 32 ? l.mesh : null);
 function meshPts(l, m = meshOf(l)) { const P = []; for (let k = 0; k < 16; k++) P.push([(k % 4) / 3 + (m ? m[k * 2] : 0), ((k / 4) | 0) / 3 + (m ? m[k * 2 + 1] : 0)]); return P; }
 const bern3 = t => { const s = 1 - t; return [s * s * s, 3 * s * s * t, 3 * s * t * t, t * t * t]; };
-function patchAt(P, u, v) {
+function patchAt(P, u, v, on = 1) {
+  // (on: how far outside the box the curve still counts; past it what lies there is only moved along with it, not bent:
+  // the curve itself runs away there)
+  const cu = clamp(u, -on, 1 + on), cw = clamp(v, -on, 1 + on);
+  if (cu !== u || cw !== v) { const p = patchAt(P, cu, cw, on); return [p[0] + u - cu, p[1] + v - cw]; }
   const bu = bern3(u), bv = bern3(v);
   let x = 0, y = 0;
   for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const w = bu[i] * bv[j], p = P[j * 4 + i]; x += w * p[0]; y += w * p[1]; }
@@ -170,8 +174,8 @@ function boxMap(l) {
   const q = squareToQuad(boxQuad(l));
   if (!q) return null;
   if (!meshOf(l)) return q;
-  const P = meshPts(l);
-  return (u, v) => { const s = patchAt(P, u, v); return q(s[0], s[1]); };
+  const P = meshPts(l), on = l.echoN ? 0.25 : 1;      // (an echo steps far from the box)
+  return (u, v) => { const s = patchAt(P, u, v, on); return q(s[0], s[1]); };
 }
 // a point of the upright box -> where it is on the canvas, through the warp grid, the distort corners and the turn; and back
 function boxPoint(l, x, y) {
