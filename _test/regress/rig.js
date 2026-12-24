@@ -8299,8 +8299,20 @@
         const L = P()[0], red = dy => { draw(); const q = LT.toPiece(L, 5, -5), d = ctx.getImageData(Math.round((view.x + q[0] * view.z) * dpr), Math.round((view.y + (q[1] + dy) * view.z) * dpr), 1, 1).data; return d[0] > 120 && d[1] < 110; };
         need(red(0), 'no red letter to drag'); drag = { lt: 1, k: 'lmove', L, ox: 0, oy: 0, x0: 0, y0: 0, sx: -99, sy: 0 };
         const r = cv.getBoundingClientRect(); letteringDrag({ clientX: r.left + view.x, clientY: r.top + view.y - 9 * view.z }); need(!matImg && Math.abs(L.y + 9) < 0.1 && red(0) && !red(9), 'the letter lost its material on the way');
-        const d = drag; drag = null; letteringUp(d); need(red(0), 'black until shaded again'); await wait(300); need(matImg && !matHold && red(0), 'not shaded again after the drag');
+        const d = drag; drag = null; letteringUp(d); need(red(0), 'black until shaded again'); await wait(300); need(matImg && matHold.img === matImg && red(0), 'not shaded again after the drag');
         font.fx = [{ ...TGLayerFx.DEFAULTS.stroke, type: 'stroke', on: true }]; draw(); L.y = 0; pieceChanged(); await wait(300); need(red(0) && !red(-9), 'the styled word stayed where it was'); font.fx = undefined; font.piece.material.type = 'none'; L.placed = false; layoutPiece(); pieceChanged(); }
+      // with a material on, only what is new is plain while a stroke is drawn; what is gone is gone at once, and grown parts go with their letter
+      { const M = font.piece.material, at = (L, x, y) => { draw(); const q = LT.toPiece(L, x, y); return [...ctx.getImageData(Math.round((view.x + q[0] * view.z) * dpr), Math.round((view.y + q[1] * view.z) * dpr), 1, 1).data]; }, red = d => d[0] > 120 && d[1] < 110, dark = d => d[0] < 60 && d[1] < 60, paper = d => d[1] > 170;
+        const shade = async () => { for (let i = 0; i < 100 && !(matImg && !drag); i++) await wait(50); need(matImg, 'the word was not shaded'); await wait(20); }; Object.assign(M, { type: 'plastic', tint: '#ff0000', stipple: undefined }); T.setTool('brush');
+        const A = P()[0], B = P()[1]; if (!B.strokes.length) B.strokes.push(box(1, -8, 2, 6)); active = A; pieceChanged(); await shade(); T.checkpoint();
+        drag = { k: 'test' }; A.strokes.push({ w: 1, pts: [1, -1, 9, -1] }); glyphChanged(); need(red(at(A, 5, -5)) && red(at(B, 3, -5)) && dark(at(A, 4, -1)), 'a stroke being drawn: ' + [at(A, 5, -5), at(B, 3, -5), at(A, 4, -1)].join(' | ')); drag = null; await shade(); need(red(at(A, 4, -1)), 'the stroke is not shaded once drawn');
+        undo(); { const a = P()[0]; need(paper(at(a, 4, -1)) && red(at(a, 5, -5)), 'undo leaves the stroke, or takes the shading: ' + [at(a, 4, -1), at(a, 5, -5)].join(' | ')); } await shade();
+        { const a = P()[0], b = P()[1]; selL = a; T.setTool('move'); draw(); await wait(20); letteringKey({ preventDefault() {}, shiftKey: true }, 'arrowdown'); need(!matImg && a.y === 1 && red(at(a, 5, -5)), 'a nudge turns it plain'); await shade();
+          clearLetter(a); need(paper(at(a, 5, -5)) && red(at(b, 3, -5)), 'a drawing taken away still shows, or took the others along'); undo(); await shade(); }
+        font.piece.material.type = 'chrome'; pieceChanged(); need(dark(at(P()[0], 5, -5)), 'another material: the old picture stays'); font.piece.material.type = 'plastic';
+        font.piece.growth = TGGrowth.newGrowth('bone', 5); pieceChanged(); for (let i = 0; i < 60 && !(pieceGr && pieceGr.key === pieceGrowKey() && matImg); i++) await wait(100); need(pieceGr.paths.length, 'nothing grew'); await shade();
+        { const a = P()[0], out = () => { draw(); const w = cv.width, d = ctx.getImageData(0, 0, w, cv.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 120 && d[i + 1] < 90 && d[i + 2] < 90) n++; return n; }, n0 = out(); a.y += 1; pieceChanged(); const n1 = out(); need(!matImg && Math.abs(n1 - n0) < n0 * 0.08, 'grown parts are not kept while it moves: ' + [n0, n1]); await shade(); }
+        font.piece.growth = undefined; font.piece.material.type = 'none'; P()[0].placed = false; layoutPiece(); pieceChanged(); selL = null; }
       // the Brush list: the card with pictures, and all of it in the window
       T.setTool('brush'); openFlyout(document.querySelector('#toolbar [data-slot="draw"]')); await wait(30); need([...document.querySelectorAll('#pop button')].some(b => /with pictures/.test(b.textContent)), 'the Brush list does not lead to the pictures');
       need(pop.scrollHeight <= pop.clientHeight + 1 || pop.classList.contains('tight'), 'the Brush list is longer than the window'); closePop();
@@ -9591,7 +9603,7 @@
         put(TGMesh3D.extrude([[[-2, -2], [2, -2], [2, 2], [1, 2], [1, -1], [-1, -1], [-1, 2], [-2, 2]]], { extrude: 1, bevelDepth: 0 })); F3D.cam.rot = TGCam3D.math.qLookAlong([0, 1, -0.2], [0, 0, 1]); TGCam3D.update(F3D.cam); f3dMeEnter(); f3dMeSetMode('vert');
         const o = f3dMeObj(), all = () => { f3dMeBoxEnd({ at: [-9e3, -9e3], to: [9e3, 9e3], mode: 'set' }); return [...F3D.me.sel].map(i => o.mesh.pos.slice(i * 3, i * 3 + 3)); };
         const got = all(); need(got.length >= 4 && got.length < 16 && !got.some(p => p[1] > -1.5 && p[2] < 0), 'a box took points behind the surface: ' + JSON.stringify(got)); F3D.me.xray = true; need(all().length === 16, 'X-ray does not take them all'); f3dMeLeave();
-        put({ pos: [0, 0, 0, 1, 0, 0, 0, 1, 0], idx: Array.from({ length: 180003 }, (_, i) => i % 3) }); f3dMeEnter(); need(!F3D.me && /60,000/.test($('#toast').textContent), 'too many faces: ' + $('#toast').textContent); }
+        put({ pos: [0, 0, 0, 1, 0, 0, 0, 1, 0], idx: Array.from({ length: 180003 }, (_, i) => i % 3) }); f3dMeEnter(); need(!F3D.me && /60,000/.test($('#toast').textContent), 'too many faces: ' + $('#toast').textContent); F3D.sel.clear(); F3D.active = null; f3dMeEnter(); need(/Select an object to edit/.test($('#toast').textContent), 'nothing selected: not said on the page'); }
       res.ok = true;
     } else if (scene === 'fxkeys') {
       // the ways into the Layer Style window (app-fx.js): a tap of F over a thing opens its element styles, Shift+F the selected layer's, over a

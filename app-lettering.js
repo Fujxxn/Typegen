@@ -45,7 +45,8 @@ function lpath(L) {
       if (s[i] < x0) x0 = s[i]; if (s[i] > x1) x1 = s[i];
       if (s[i + 1] < y0) y0 = s[i + 1]; if (s[i + 1] > y1) y1 = s[i + 1];
     }
-    e = { cs, p: new Path2D(toD(cs)), bb: x0 <= x1 ? [x0, y0, x1, y1] : null };
+    const d = toD(cs);
+    e = { cs, d, p: new Path2D(d), bb: x0 <= x1 ? [x0, y0, x1, y1] : null };
     lcache.set(L, e);
   }
   return e;
@@ -140,7 +141,7 @@ function scheduleMaterial(delay = 40) {
   clearTimeout(matTimer);
   if (!lettering() || piece().material.type === 'none') return;
   matTimer = setTimeout(() => {
-    if (drag) return scheduleMaterial(120);
+    if (drag || (pieceGrowOn() && !pieceGrowth())) return scheduleMaterial(120);      // (parts still growing: shaded with them, not once without)
     matNow();
     draw();
   }, delay);
@@ -149,52 +150,127 @@ function matNow() {
   const want = Math.min(view.z * dpr, 90) * (matLow ? 0.5 : 1);
   matImg = renderPiece(want, 1.2, 5e6);                 // (1.2: room for the Pencil halo, which reaches up to TGMaterial.PENCIL_REACH)
   matKey = Math.round(view.z) + '|' + matLow;
-  matHold = null;
+  matHold = matImg && { img: matImg, mat: matHoldMat(), cuts: new Map(), letters: piece().letters.map(L => { const e = lpath(L); return { L, d: e.d, p: e.p, bb: e.bb, m: LT.matrix(L) }; }) };
 }
-/* ----- a letter moved, turned, sized or kerned: shading the word again takes too long to follow the pointer, so its last
-   picture is cut in two (the letters that move, the rest) and each part goes where its letters are, until the new one is there ----- */
-let matHold = null;                     // { img, letters: [{ L, p, m }], going, parts }
-function matHoldStart() {
-  if (piece().material.type === 'none') return;
-  if (!matImg) matNow();                // (pressed again before the last move was shaded)
-  matHold = matImg && { img: matImg, letters: piece().letters.map(L => ({ L, p: lpath(L).p, m: LT.matrix(L) })), going: '', parts: null };
-}
-function matHoldParts() {               // null: no picture kept, or the word is another one by now
-  const h = matHold, ls = piece().letters;
-  if (!h || h.letters.length !== ls.length || h.letters.some((q, i) => q.L !== ls[i] || q.p !== lpath(ls[i]).p)) return null;
-  const now = ls.map(L => LT.matrix(L)), went = h.letters.map((q, i) => q.m.some((v, j) => Math.abs(v - now[i][j]) > 1e-6));
-  const some = went.indexOf(true), going = went.map(Number).join('');
-  if (some < 0) return [{ img: h.img, m: null, bent: matHoldBent(h) }];
-  if (h.going !== going) { h.going = going; h.parts = matHoldCut(h, went); }
-  return [{ img: h.parts[0], m: null }, { img: h.parts[1], m: new DOMMatrix(now[some]).multiply(new DOMMatrix(h.letters[some].m).inverse()) }];
-}
+/* ----- the last shaded picture, kept on screen while the word is another one: shading takes too long to follow a stroke or a
+   drag. What is the same ink stays or goes where its letter went; ink that is new is plain until it is shaded; ink that is
+   gone shows no more. Told by what the letters hold, not by what was done, so undo, typing and erasing need nothing here ----- */
+let matHold = null;                     // { img, mat, letters: [{ L, d, p, bb, m }], cuts }: the word as it was in img
+const matHoldMat = () => JSON.stringify({ ...piece().material, shadow: 0 }) + pieceGrowOn();
 const matHoldBent = h => h.img.refract && h.img.bents?.get(cv)?.can;      // (what is seen through the letters, as last drawn: paintMat, app-design.js)
-function matHoldCut(h, went) {
-  const { canvas, x0, y0, ppu } = h.img, w = canvas.width, hh = canvas.height, b = pieceBounds(true);
+// what to draw now: { parts: [{ img, m, bent, clip: the letter whose ink it is cut to }], plain: [{ L, old }] }; null: no picture that fits
+function matHoldLook() {
+  const h = matHold;
+  if (!h || h.mat !== matHoldMat()) return null;
+  const ls = piece().letters, H = h.letters, now = ls.map(lpath), of = new Array(ls.length).fill(-1), used = new Set(), take = (i, k) => { of[i] = k; used.add(k); };
+  now.forEach((e, i) => { if (e.d && H[i] && H[i].d === e.d) take(i, i); });
+  now.forEach((e, i) => { if (e.d && of[i] < 0) { const k = H.findIndex((q, k) => !used.has(k) && q.d === e.d); if (k >= 0) take(i, k); } });
+  now.forEach((e, i) => { if (e.d && of[i] < 0) { let k = H.findIndex(q => q.L === ls[i]); if (k < 0 && H.length === ls.length) k = i; if (k >= 0 && !used.has(k) && H[k].d) take(i, k); } });
+  const groups = new Map(), plain = [];
+  ls.forEach((L, i) => {
+    const k = of[i], e = now[i];
+    if (!e.d) return;
+    if (k < 0) { plain.push({ L }); return; }
+    const q = H[k], m = LT.matrix(L), same = q.d === e.d, clip = same || matHoldHas(q, e) ? null : L;
+    if (!same) plain.push({ L, old: q.p });
+    const by = q.m.some((v, j) => Math.abs(v - m[j]) > 1e-6) ? new DOMMatrix(m).multiply(new DOMMatrix(q.m).inverse()) : null;
+    const key = clip ? 'x' + i : by ? [by.a, by.b, by.c, by.d, by.e, by.f].map(v => v.toFixed(3)).join() : '';
+    if (!groups.has(key)) groups.set(key, { m: by, clip, ks: [] });
+    groups.get(key).ks.push(k);
+  });
+  const all = H.filter(q => q.d).length, G = [...groups.values()], parts = G.map(o => (o.ks.length === all ? { img: h.img, m: o.m, bent: matHoldBent(h), clip: o.clip } : { img: matHoldCut(h, o.ks), m: o.m, clip: o.clip }));
+  return { parts, plain };
+}
+// all of the letter's ink as it was is still there (a stroke was added to it), looked at small
+let matSmall = null;
+function matHoldHas(q, e) {
+  if (e.has && e.has.q === q) return e.has.v;
+  const N = 200, g = matSmall || (matSmall = Object.assign(document.createElement('canvas'), { width: N, height: N }).getContext('2d', { willReadFrequently: true })), b = q.bb, k = (N - 4) / Math.max(b[2] - b[0], b[3] - b[1], 1e-6);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, N, N);
+  g.setTransform(k, 0, 0, k, 2 - b[0] * k, 2 - b[1] * k); g.fill(q.p, 'nonzero');
+  g.globalCompositeOperation = 'destination-out'; g.lineWidth = 2.5 / k; g.fill(e.p, 'nonzero'); g.stroke(e.p);
+  const d = g.getImageData(0, 0, N, N).data; let v = true;
+  for (let i = 3; i < d.length; i += 4) if (d[i] > 24) { v = false; break; }
+  e.has = { q, v };
+  return v;
+}
+// which letter is nearest at every place of the picture, small: what a material does past the ink (a halo, puffed edges, grown
+// parts) goes with it. { w, h, at: letter + 1, a: the picture's own cover }
+function matHoldNear(h) {
+  if (h.near) return h.near;
+  const { canvas, x0, y0, ppu } = h.img, k = Math.min(1, Math.sqrt(250000 / (canvas.width * canvas.height))), w = Math.max(1, Math.ceil(canvas.width * k)), hh = Math.max(1, Math.ceil(canvas.height * k)), kx = w / canvas.width * ppu, ky = hh / canvas.height * ppu;
+  const g = Object.assign(document.createElement('canvas'), { width: w, height: hh }).getContext('2d', { willReadFrequently: true }), at = new Uint16Array(w * hh), far = new Int32Array(w * hh).fill(1e8);
+  const cover = () => { const d = g.getImageData(0, 0, w, hh).data; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, hh); return d; };
+  h.letters.forEach((q, i) => {
+    if (!q.d) return;
+    g.setTransform(kx, 0, 0, ky, -x0 * kx, -y0 * ky); g.transform(...q.m); g.fill(q.p, 'nonzero');
+    const d = cover(); for (let j = 0; j < at.length; j++) if (d[j * 4 + 3] > 8) { at[j] = i + 1; far[j] = 0; }
+  });
+  const from = (j, o, c) => { if (far[o] + c < far[j]) { far[j] = far[o] + c; at[j] = at[o]; } };
+  for (let y = 0, j = 0; y < hh; y++) for (let x = 0; x < w; x++, j++) { if (x) from(j, j - 1, 3); if (y) { from(j, j - w, 3); if (x) from(j, j - w - 1, 4); if (x < w - 1) from(j, j - w + 1, 4); } }
+  for (let y = hh - 1, j = at.length - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--, j--) { if (x < w - 1) from(j, j + 1, 3); if (y < hh - 1) { from(j, j + w, 3); if (x < w - 1) from(j, j + w + 1, 4); if (x) from(j, j + w - 1, 4); } }
+  g.drawImage(canvas, 0, 0, w, hh);
+  const d = cover(), a = new Uint8Array(w * hh); for (let j = 0; j < a.length; j++) a[j] = d[j * 4 + 3];
+  return (h.near = { w, h: hh, at, a });
+}
+// the picture's part of the letters ks (places in h.letters), as a picture of its own
+function matHoldCut(h, ks) {
+  const key = ks.slice().sort((a, b) => a - b).join();
+  if (h.cuts.has(key)) return h.cuts.get(key);
+  if (h.cuts.size > 24) h.cuts.clear();
+  const { canvas, x0, y0, ppu } = h.img, N = matHoldNear(h), fx = canvas.width / N.w, fy = canvas.height / N.h, mine = new Set(ks), im = new ImageData(N.w, N.h);
+  let a0 = N.w, b0 = N.h, a1 = 0, b1 = 0;
+  for (let y = 0, j = 0; y < N.h; y++) for (let x = 0; x < N.w; x++, j++) if (N.at[j] && mine.has(N.at[j] - 1)) { im.data[j * 4 + 3] = 255; if (N.a[j]) { if (x < a0) a0 = x; if (x >= a1) a1 = x + 1; if (y < b0) b0 = y; b1 = y + 1; } }
+  const X = Math.max(0, Math.floor((a0 - 1) * fx)), Y = Math.max(0, Math.floor((b0 - 1) * fy)), W = Math.max(1, Math.min(canvas.width, Math.ceil((a1 + 1) * fx)) - X), hh = Math.max(1, Math.min(canvas.height, Math.ceil((b1 + 1) * fy)) - Y);
+  const sheet = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d'), s = sheet(N.w, N.h), k = sheet(W, hh), g = sheet(W, hh);
+  s.putImageData(im, 0, 0);
+  k.imageSmoothingEnabled = false; k.drawImage(s.canvas, -X, -Y, canvas.width, canvas.height);
+  for (const on of [false, true]) {     // (ink where two letters lie over each other stays with both: no hole opens)
+    k.globalCompositeOperation = on ? 'source-over' : 'destination-out';
+    h.letters.forEach((q, i) => { if (q.d && mine.has(i) === on) { k.setTransform(ppu, 0, 0, ppu, -x0 * ppu - X, -y0 * ppu - Y); k.transform(...q.m); k.fill(q.p, 'nonzero'); } });
+  }
   const bent = matHoldBent(h);
-  const sheet = () => { const c = document.createElement('canvas'); c.width = w; c.height = hh; return c.getContext('2d'); };
-  const each = (g, on, how, r) => {     // the ink of the letters that move (on) or stay, r units wider all round
-    g.globalCompositeOperation = how;
-    h.letters.forEach((q, i) => {
-      if (went[i] !== on) return;
-      g.setTransform(ppu, 0, 0, ppu, -x0 * ppu, -y0 * ppu); g.transform(...q.m);
-      g.fill(q.p, 'nonzero');
-      if (r) { g.lineWidth = 2 * r / (Math.sqrt(Math.abs(q.m[0] * q.m[3] - q.m[1] * q.m[2])) || 1); g.lineJoin = 'round'; g.stroke(q.p); }
-    });
-  };
-  // what a material does past the ink (a halo, puffed edges, grown parts) goes with the nearer letter: rings from far to near
-  const reach = (b ? Math.max(0, h.img.box[2] - h.img.box[0] - (b[2] - b[0]), h.img.box[3] - h.img.box[1] - (b[3] - b[1])) : 0) + 1.2, m = sheet();
-  for (const k of [1, 0.6, 0.35, 0.2, 0.1, 0.04]) { each(m, true, 'source-over', reach * k); each(m, false, 'destination-out', reach * k); }
-  const part = on => {           // (ink where the two lie over each other stays in both: no hole opens)
-    const g = sheet(), k = sheet();
-    k.drawImage(m.canvas, 0, 0);
-    if (!on) { k.globalCompositeOperation = 'source-out'; k.fillRect(0, 0, w, hh); }
-    each(k, on, 'source-over', 0);
-    if (bent) g.drawImage(bent, 0, 0);
-    g.drawImage(canvas, 0, 0); g.globalCompositeOperation = 'destination-in'; g.drawImage(k.canvas, 0, 0);
-    return { ...h.img, canvas: g.canvas, refract: null };
-  };
-  return [part(false), part(true)];
+  if (bent) g.drawImage(bent, -X, -Y);
+  g.drawImage(canvas, -X, -Y); g.globalCompositeOperation = 'destination-in'; g.drawImage(k.canvas, 0, 0);
+  const out = { canvas: g.canvas, x0: x0 + X / ppu, y0: y0 + Y / ppu, ppu };
+  h.cuts.set(key, out);
+  return out;
+}
+let matStill = null;                    // { cv, key }: the shaded parts as they stand on the screen, so a stroke's next step only lays them down again
+function matHoldPaint(g, look) {
+  const W = g.canvas.width, H = g.canvas.height, T = g.getTransform(), n = [T.a, T.b, T.c, T.d, T.e, T.f];
+  if (look.parts.some(q => q.clip)) matHoldParts(g, look);
+  else if (look.parts.length) {
+    const key = [W, H, ...n, ...look.parts.map(q => tokenOf(q.img) + (q.bent ? 'b' : '') + (q.m ? [q.m.a, q.m.b, q.m.c, q.m.d, q.m.e, q.m.f] : ''))].join('|');
+    if (!matStill || matStill.key !== key) {
+      const c = matStill ? matStill.cv : document.createElement('canvas'), k = (c.width = W, c.height = H, c.getContext('2d'));
+      k.setTransform(T); matHoldParts(k, look); matStill = { cv: c, key };
+    }
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(matStill.cv, 0, 0); g.restore();
+  }
+  for (const { L, old } of look.plain) {      // (worked out on a sheet as large as the letter is on the screen)
+    const e = lpath(L), M = new DOMMatrix(n).multiply(new DOMMatrix(LT.matrix(L))), q = [[0, 1], [2, 1], [2, 3], [0, 3]].map(([a, b]) => M.transformPoint({ x: e.bb[a], y: e.bb[b] }));
+    const x0 = Math.max(0, Math.floor(Math.min(...q.map(p => p.x))) - 1), y0 = Math.max(0, Math.floor(Math.min(...q.map(p => p.y))) - 1), w = Math.min(W, Math.ceil(Math.max(...q.map(p => p.x))) + 1) - x0, h = Math.min(H, Math.ceil(Math.max(...q.map(p => p.y))) + 1) - y0;
+    if (w <= 0 || h <= 0) continue;
+    const t = (matInk || (matInk = document.createElement('canvas').getContext('2d')));
+    if (t.canvas.width < w || t.canvas.height < h) { t.canvas.width = Math.max(w, t.canvas.width); t.canvas.height = Math.max(h, t.canvas.height); }
+    t.setTransform(1, 0, 0, 1, 0, 0); t.globalCompositeOperation = 'source-over'; t.clearRect(0, 0, w, h);
+    t.setTransform(new DOMMatrix([1, 0, 0, 1, -x0, -y0]).multiply(M)); t.fillStyle = '#111'; t.fill(e.p, 'nonzero');
+    if (old) { t.globalCompositeOperation = 'destination-out'; t.lineWidth = 1 / (Math.sqrt(Math.abs(M.a * M.d - M.b * M.c)) || 1); t.fill(old, 'nonzero'); t.stroke(old); }      // (a hair wider: no dark line round what was there)
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(t.canvas, 0, 0, w, h, x0, y0, w, h); g.restore();
+  }
+}
+let matInk = null;
+function matHoldParts(g, look) {
+  const put = c => { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(c.canvas, 0, 0); g.restore(); };
+  for (const { img, m, bent, clip } of look.parts) {
+    const t = clip ? scratchFor(g, 7) : g;
+    t.save();
+    if (m) t.transform(m.a, m.b, m.c, m.d, m.e, m.f);
+    for (const c of [bent, img.canvas]) if (c) t.drawImage(c, img.x0, img.y0, c.width / img.ppu, c.height / img.ppu);
+    t.restore();
+    if (clip) { t.globalCompositeOperation = 'destination-in'; t.save(); t.transform(...LT.matrix(clip)); t.fillStyle = '#000'; t.fill(lpath(clip).p, 'nonzero'); t.restore(); put(t); }
+  }
 }
 const shadowOf = (g, ppu) => {          // a soft contact shadow, thrown away from the light
   const m = piece().material;
@@ -272,15 +348,15 @@ function drawLettering() {
   ctx.translate(view.x, view.y);
   ctx.scale(z, z);
   const shaded = mat.type !== 'none' && matImg && !(drag && drag.k !== 'pan');
-  const held = mat.type !== 'none' && !matImg && (!drag || drag.lt || drag.k === 'pan') && matHoldParts();      // (a letter on its way)
-  const paintHeld = g => { for (const q of held) { g.save(); if (q.m) g.transform(q.m.a, q.m.b, q.m.c, q.m.d, q.m.e, q.m.f); for (const c of [q.bent, q.img.canvas]) if (c) g.drawImage(c, q.img.x0, q.img.y0, c.width / q.img.ppu, c.height / q.img.ppu); g.restore(); } };
+  const held = mat.type !== 'none' && !shaded && matHoldLook();      // (the word as last shaded, what is new of it plain)
   if (fontFxOn()) {      // the typeface's styles over the word (app-fx.js): the guides stay plain
     drawPiece(ctx, { guides: p.showGuides, ink: null });
-    typefaceFxPaint(ctx, g => { if (shaded) g.drawImage(matImg.canvas, matImg.x0, matImg.y0, matImg.canvas.width / matImg.ppu, matImg.canvas.height / matImg.ppu); else if (held) paintHeld(g); else drawPiece(g, { guides: false, ink: '#111' }); }, false, 'lt|' + JSON.stringify(p.letters.map(L => [tokenOf(lpath(L).p), ...LT.matrix(L)])) + '|' + (shaded ? tokenOf(matImg) : held ? 'held' + tokenOf(matHold.img) : '') + '|' + (pieceGrowth()?.key || ''));
+    typefaceFxPaint(ctx, g => { if (shaded) g.drawImage(matImg.canvas, matImg.x0, matImg.y0, matImg.canvas.width / matImg.ppu, matImg.canvas.height / matImg.ppu); else if (held) matHoldPaint(g, held); else drawPiece(g, { guides: false, ink: '#111' }); }, false, 'lt|' + JSON.stringify(p.letters.map(L => [tokenOf(lpath(L).p), ...LT.matrix(L)])) + '|' + (shaded ? tokenOf(matImg) : held ? 'held' + tokenOf(matHold.img) : '') + '|' + (pieceGrowth()?.key || ''));
   } else drawPiece(ctx, { guides: p.showGuides, ink: shaded || held ? null : '#111' });
-  if (held && !fontFxOn()) {              // (both parts on a sheet first: one shadow for the word)
-    const g = scratchFor(ctx);
-    paintHeld(g);
+  if (held && !fontFxOn() && !mat.shadow) matHoldPaint(ctx, held);
+  else if (held && !fontFxOn()) {         // (on a sheet first: one shadow for the word)
+    const g = scratchFor(ctx, 6);
+    matHoldPaint(g, held);
     ctx.save(); shadowOf(ctx, z * dpr); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(g.canvas, 0, 0); ctx.restore();
   }
   if (shaded && !fontFxOn()) {
@@ -416,7 +492,6 @@ function letteringDrag(e) {
   if (!d.began) {
     if (d.k === 'lmove' && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 3) return;   // a click, not a drag
     checkpoint(); d.began = true;
-    matHoldStart();
   }
   if (d.k === 'lmove') {
     L.x = Math.round((P.x - d.ox) * 100) / 100; L.y = Math.round((P.y - d.oy) * 100) / 100; L.placed = true;
