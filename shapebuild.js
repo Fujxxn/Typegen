@@ -24,7 +24,7 @@ function TGShapeBuildFactory() {
   }
   // the piece of a cubic from t0 to t1 (either way round)
   function piece(P, t0, t1) {
-    if (t0 > t1) return piece(P, t1, t0).reverse();
+    if (t0 > t1) return piece(P, t1, t0).slice().reverse();      // (a copy: the whole of a curve is the curve itself, and turned round in its place it bent the wrong way the next time)
     if (t1 < 1e-12) return [P[0], P[0], P[0], P[0]];
     let Q = t1 < 1 ? split(P, t1)[0] : P;
     if (t0 > 0) Q = split(Q, t0 / t1)[1];

@@ -61,6 +61,10 @@ test('pieces of a cubic', () => {
   assert.deepStrictEqual(R, [...Q].reverse());
   assert.ok(Math.abs(Q[0][0] - 0.90625) < 1e-12);
 });
+test('a whole curve taken the other way round leaves the curve as it was', () => {
+  const P = [[0, 0], [1, 2], [3, 2], [4, 0]], was = JSON.stringify(P), R = SB.piece(P, 1, 0);
+  assert.deepEqual(R[0], [4, 0]); assert.equal(JSON.stringify(P), was);
+});
 test('box picks faces', () => {
   const A = SB.build([rect(0, 0, 2, 2), rect(1, 1, 2, 2)]);
   assert.strictEqual(SB.facesIn(A, [2.5, 2.5, 2.6, 2.6]).length, 1);
