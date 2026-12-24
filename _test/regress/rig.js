@@ -11402,6 +11402,36 @@
       need(res.fill === 'rgb(12, 119, 216)', 'the tool in hand is not on the accent fill: ' + res.fill);
       res.ok = true;
       done();
+    } else if (scene === 'panelwork') {
+      // jobs done in the windows: values seen, typed and put back; keys that stay in the window that is open
+      T.setMode('design'); await wait(150);
+      const key = (k, o = {}) => (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
+      const press = (e, dbl) => { const r = e.getBoundingClientRect(), at = { bubbles: true, cancelable: true, button: 0, pointerId: 1, clientX: r.right - 4, clientY: r.top + r.height / 2 }; for (const ty of ['pointerdown', 'pointerup']) e.dispatchEvent(new PointerEvent(ty, at)); e.dispatchEvent(new MouseEvent('click', at)); if (dbl) e.dispatchEvent(new MouseEvent('dblclick', at)); };
+      const type = async (e, v) => { press(e); await wait(20); const f = document.querySelector('.scrub-edit'); if (!f) return need(false, 'a click on the value does not type it: ' + e.className + ' ' + e.textContent); f.value = v; f.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait(30); };
+      const box = (id, x, y, w, h) => { T.insertLayer({ id, kind: 'shape', name: 'Shape', visible: true, locked: false, opacity: 1, x, y, w, h, color: '#e86a4a', shape: TGLiveShape.clean({ n: 4 }) }); T.selectLayer(id); };
+      // Layer Style: a layer that fills the canvas leaves it narrow, and its buttons stay inside with the longest name shown
+      { const r = cv.getBoundingClientRect(), a = [(60 - view.x) / view.z, (60 - view.y) / view.z]; box('Pw', a[0], a[1], (r.width - 120) / view.z, (r.height - 120) / view.z);
+        openFx({ kind: 'layer', layer: currentLayer() }, 'innerGlow'); await wait(60);
+        const d = fxDlg.getBoundingClientRect(), ok = [...fxDlg.querySelectorAll('.fxdlg-foot button')].pop().getBoundingClientRect(), tog = fxDlg.querySelector('.fxdlg-pane > .ly-tog');
+        need(d.width < 600 && ok.right <= d.right && tog.scrollWidth <= tog.clientWidth + 1, 'Layer Style over the layer: ' + [d.width, ok.right - d.right, tog.scrollWidth - tog.clientWidth]); closeFx(false); }
+      // Curves: the point picked in numbers; a setting's name pressed twice
+      { newAdjust('curves'); const l = currentLayer(); await wait(20); need(document.querySelector('.adj-io .adj-hint') && !document.querySelector('.adj-hint').hidden, 'Curves does not say how a point is made');
+        l.adjust.ch.rgb = [[0, 0], [100, 120], [255, 255]]; adjUi.pt = 1; renderProps(); const o = document.querySelectorAll('.adj-io input')[1]; need(o.value === '120', 'Output shows ' + o.value);
+        o.value = '180'; o.dispatchEvent(new Event('change')); need(currentLayer().adjust.ch.rgb[1][1] === 180, 'Output typed is not taken'); undo(); need(currentLayer().adjust.ch.rgb[1][1] === 120, 'undo of Output'); }
+      // Colour range: its number is there and is typed
+      pcrStart(); await wait(20); await type(document.querySelector('.ps-fuzz span:last-child'), '30'); need(PCR.fuzz === 30, 'Fuzziness typed: ' + PCR.fuzz); pcrEnd(false);
+      // the views for print stay off with no profile
+      if (!colorProf) { colorSet({ proof: false }); await colorProofToggle(); need(colorProf || !COLOR.proof, 'Proof colours on with nothing to show'); }
+      // a brush's settings: a double-click on the name puts back what the brush came with; the same in its nodes
+      { ui.nib = 'brush:dotmatrix'; T.setTool('brush'); syncBar(); const chip = document.querySelector('#bbKinds .bb-chip[data-chip="Adjust"]'); chip.click(); await wait(20);
+        const row = () => [...document.querySelectorAll('.bb-pop .row')].find(r => /Dot spacing/.test(r.textContent)), was = row().querySelector('output').textContent;
+        await type(row().querySelector('output'), '0.8'); need(row().querySelector('output').textContent === '0.8', 'Dot spacing typed'); press(row().querySelector('span'), true); await wait(30); need(row().querySelector('output').textContent === was, 'Dot spacing put back: ' + row().querySelector('output').textContent + ' not ' + was); closeBarPop(); }
+      // a long list of layers: rows out of view are guessed as tall as they are
+      { const rows = $$('#layerList .ly-row'), n = parseFloat(getComputedStyle(rows[0]).containIntrinsicHeight.replace('auto', '')); need(rows[0].offsetHeight === n + 2, 'a layer row is ' + rows[0].offsetHeight + ' px, guessed ' + (n + 2)); }
+      // the Seed library: its keys stay in it
+      { T.selectLayer('Pw'); const said = () => JSON.stringify([font.design.layers.map(l => [l.id, l.lockAlpha, !!l.userMask]), font.design.pxsel, tool]), a = said();
+        SeedLib.open(); await wait(60); key('/'); need(document.activeElement.matches('.seedlib .search'), '/ does not go to the search'); document.activeElement.blur(); for (const k of ['Delete', 'v']) key(k); key('a', { ctrlKey: true }); need(said() === a, 'keys in the Seed library reached the design'); key('Escape'); need(!SeedLib.isOpen, 'Esc'); }
+      res.ok = !res.error;
     } else if (scene === 'panels') {
       // the windows as a newcomer finds them: names that say what a control does, ticks on switches, nothing piled up
       T.setMode('design'); await wait(200);
