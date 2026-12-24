@@ -473,7 +473,7 @@ function fxBeside(l) {
   const hides = x => Math.max(0, Math.min(x1, x + w) - Math.max(x0, x));
   const best = () => [r.left + 48, r.right - w - 8, innerWidth - w - 8].map(x => clamp(x, 0, Math.max(0, innerWidth - w))).reduce((a, x) => (hides(x) < hides(a) - 1 ? x : a));
   let at = best();
-  if (hides(at) > (x1 - x0) / 3) { fxDlg.style.width = FX_NARROW; w = fxDlg.offsetWidth; at = best(); }      // (a letter stands in the middle, a placed photo fills a laptop's canvas: no room beside it for the whole width)
+  if (hides(at) > (x1 - x0) / 10) { fxDlg.style.width = FX_NARROW; w = fxDlg.offsetWidth; at = best(); }      // (a letter stands in the middle, a placed photo fills a laptop's canvas: no room beside it for the whole width)
   Object.assign(fxDlg.style, { left: Math.round(at) + 'px', top: Math.round(clamp(fxDlg.offsetTop, 0, Math.max(0, innerHeight - h))) + 'px', margin: '0' });
 }
 function fxAdd(type) {
