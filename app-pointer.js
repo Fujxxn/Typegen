@@ -473,6 +473,18 @@ for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'])
   if (type === 'pointerdown' && e.target === cv) pressOwn = { id: e.pointerId, type: e.pointerType };
 }, true);
 addEventListener('blur', () => { pressOwn = null; });
+// The button was let go where nobody told (another window came to the front, a menu opened over the canvas): a drag went on
+// with no button down, and a stroke drew by itself after the pointer. The first move without a button is its release.
+addEventListener('pointermove', e => {
+  if (e.isTrusted && !e.buttons && drag && drag.k) { e.stopImmediatePropagation(); cv.dispatchEvent(new PointerEvent('pointerup', e)); }
+}, true);
+// A second button in the middle of a drag (a pen's side button, a right-click while the left is down) opens no menu over it.
+let pressTwo = false;
+for (const type of ['pointerdown', 'pointermove']) addEventListener(type, e => { if (type === 'pointerdown') pressTwo = false; if (drag && (e.buttons & 3) === 3) pressTwo = true; }, true);
+addEventListener('contextmenu', e => {
+  if (!pressTwo && !(drag && e.target === cv)) return;
+  pressTwo = false; e.preventDefault(); e.stopImmediatePropagation();
+}, true);
 
 /* ----- canvas pointer down: what a press starts, per tool ----- */
 cv.addEventListener('pointerdown', e => {

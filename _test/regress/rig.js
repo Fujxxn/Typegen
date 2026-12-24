@@ -4497,6 +4497,12 @@
         ev('dragenter', at); ev('dragover', at); need(!dropMark.hidden && dropMark.classList.contains('here') && /Drop to place/.test(dropMark.textContent), 'no mark where the file lands: ' + dropMark.textContent);
         ev('dragover', [innerWidth - 40, 300], document.body); need(!dropMark.classList.contains('here') && /middle/.test(dropMark.textContent), 'over a window: ' + dropMark.textContent);
         const eat = e => { e.preventDefault(); e.stopPropagation(); }; cv.addEventListener('drop', eat); ev('drop', at); cv.removeEventListener('drop', eat); need(dropMark.hidden && !document.body.classList.contains('dropping'), 'the drop mark stays after the drop'); }
+      // keys and a second button in the middle of a stroke: a nudge or Delete waits, no menu opens over it, Undo takes back only what is in the hand
+      { T.setMode('font'); await wait(100); T.setTool('brush'); ui.nib = 'ink'; const r = insets(), at = (i, y) => [cr.left + (r.l + cr.width - r.r) / 2 - 90 + i * 12, cr.top + cr.height / 2 + y], key = (k, o = {}) => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
+        const draw1 = (y, mid) => { pe('pointerdown', at(0, y)); for (let i = 1; i < 6; i++) pe('pointermove', at(i, y)); mid(); for (let i = 6; i < 12; i++) pe('pointermove', at(i, y)); pe('pointerup', at(11, y)); };
+        const n0 = G().strokes.length, h0 = hist.length, cp = curCp; draw1(0, () => { key('ArrowRight'); key('Delete'); key('.'); pe('pointermove', at(5, 0), { buttons: 3 }); cv.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })); });
+        const p1 = G().strokes[n0] && G().strokes[n0].pts; need(pop.hidden && curCp === cp && G().strokes.length === n0 + 1 && hist.length === h0 + 1 && (p1[p1.length - 2] - p1[0]) * T.view.z > 120, 'a key or a second button cut the stroke off');
+        draw1(30, () => key('z', { ctrlKey: true })); need(G().strokes.length === n0 + 1 && hist.length === h0 + 1 && !drag, 'Undo in the middle of a stroke'); }
       res.ok = true;
       done();
     } else if (scene === 'tflabel') {
