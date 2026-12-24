@@ -1983,6 +1983,9 @@ body.dens-comfy .panel > :not(.panel-head) { zoom: 1.12; }
 /* retouch step (app-retouch.js) */
 .vis-bar .vis-sep { width: 1px; align-self: stretch; margin: 2px 3px; background: var(--line); }
 .vis-bar .rt-chip { width: auto; padding: 0 5px; font-size: var(--fs-body); }
+.vis-bar .rt-chip.go, #pselBar .ps-chip.go { padding: 0 10px; background: var(--accent-fill); color: #fff; }      /* (OK is the blue button, as in every window) */
+.rt-sl > span:last-child { cursor: text; border-radius: 4px; }      /* (a click types into it, a drag on the name scrubs: app-scrub.js) */
+.rt-sl > span:last-child:hover { background: var(--field); }
 .vis-bar .rt-sl { display: flex; align-items: center; gap: 4px; margin: 0 4px; color: var(--muted); }
 .vis-bar .rt-sl input { width: 90px; }
 .vis-bar .rt-sl span:last-child { min-width: 30px; text-align: right; color: var(--fg, inherit); }
@@ -2288,14 +2291,17 @@ body:not(.design) #menuBar [data-menu="layer"], body:not(.design) #menuBar [data
 #pselBar input[type=number] { width: 58px; height: 24px; padding: 0 6px 0 20px; text-align: right; background: var(--field); border: 1px solid transparent; border-radius: 6px; color: var(--text); font: inherit; font-variant-numeric: tabular-nums; user-select: text; }
 #pselBar .ps-flag { display: flex; align-items: center; gap: 4px; font-size: var(--fs-body); white-space: nowrap; }
 #pselBar .ps-flag input[type=range] { width: 80px; }
+#pselBar .ps-fuzz { margin: 0 6px 0 10px; }
+#pselBar .ps-fuzz span:last-child { min-width: 28px; line-height: 20px; text-align: right; font-variant-numeric: tabular-nums; }
+#psmBar .psm-out { display: flex; align-items: center; gap: 6px; margin-right: 4px; color: var(--muted); }
 #pselBar .ps-chip { height: 24px; padding: 0 8px; border-radius: 6px; background: var(--field); color: var(--text); font-size: var(--fs-body); white-space: nowrap; }
 #pselBar .ps-chip:hover { background: var(--panel-2); }
 #pselBar .ps-chip:disabled { opacity: 0.4; }
 #pselBar .ps-msg { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: var(--fs-body); white-space: nowrap; }
 #psmBar { width: max-content; flex-wrap: wrap; justify-content: center; }
-#psmBar .rt-sl input { width: 64px; }
+#psmBar .rt-sl input { width: 54px; }      /* (with Output to named, any wider and Cancel stood alone on a second line on a 1366 px screen) */
 #psmBar .rt-sl span:last-child { min-width: 34px; white-space: nowrap; }
-#psmBar select { height: 22px; background: var(--field); border: 1px solid transparent; border-radius: 5px; color: var(--text); font: inherit; font-size: var(--fs-body); }
+#psmBar select { width: 132px; height: 22px; background: var(--field); border: 1px solid transparent; border-radius: 5px; color: var(--text); font: inherit; font-size: var(--fs-body); }
 
 /* ---------- action highlights (app-cues.js) ---------- */
 #cueCv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }

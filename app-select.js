@@ -955,8 +955,8 @@ function psmBar() {
   const sl = (name, key, min, max, unit) => { const out = mk('span', { textContent: PSM[key] + unit }), i = mk('input', { type: 'range', min, max, value: PSM[key], title: name }); i.setAttribute('aria-label', name); i.oninput = () => { PSM[key] = +i.value; out.textContent = i.value + unit; if (!job) job = requestAnimationFrame(() => { job = 0; if (PSM) { PSM.cur = psmWork(PSM, 2e6); drawSoon(); } }); }; return mk('label', { className: 'rt-sl', title: name }, mk('span', { textContent: name }), i, out); };
   const outSel = mk('select', { title: 'Output to' }, ...[['sel', 'Selection'], ['mask', 'Layer mask'], ['layer', 'New layer'], ['layermask', 'New layer with mask']].map(([v, t]) => mk('option', { value: v, textContent: t })));
   outSel.value = PSM.out; outSel.setAttribute('aria-label', 'Output to'); outSel.onchange = () => { PSM.out = outSel.value; };
-  const btn = (word, title, run) => { const b = mk('button', { className: 'ly-btn rt-chip', type: 'button', title, textContent: word }); b.onclick = run; return b; };
-  psmEl.replaceChildren(mk('span', { className: 'vis-msg', textContent: 'Select and mask' }), sl('Smooth', 'smooth', 0, 100, ''), sl('Feather', 'feather', 0, 100, ' px'), sl('Contrast', 'contrast', 0, 100, '%'), sl('Shift edge', 'shift', -50, 50, ' px'), mk('span', { className: 'vis-sep' }), outSel, btn('OK', 'OK (Enter)', () => psmEnd(true)), btn('Cancel', 'Cancel (Esc)', () => psmEnd(false)));
+  const btn = (word, title, run) => { const b = mk('button', { className: 'ly-btn rt-chip' + (word === 'OK' ? ' go' : ''), type: 'button', title, textContent: word }); b.onclick = run; return b; };
+  psmEl.replaceChildren(mk('span', { className: 'vis-msg', textContent: 'Select and mask' }), sl('Smooth', 'smooth', 0, 100, ''), sl('Feather', 'feather', 0, 100, ' px'), sl('Contrast', 'contrast', 0, 100, '%'), sl('Shift edge', 'shift', -50, 50, ' px'), mk('span', { className: 'vis-sep' }), mk('label', { className: 'psm-out' }, mk('span', { textContent: 'Output to' }), outSel), btn('OK', 'OK (Enter)', () => psmEnd(true)), btn('Cancel', 'Cancel (Esc)', () => psmEnd(false)));
 }
 async function psmEnd(keep) {
   const m = PSM;
@@ -1075,13 +1075,16 @@ function pselBar() {
   if (pselBarEl.hidden !== !on) pselBarEl.hidden = !on;
   if (!on || (pselBarEl.contains(document.activeElement) && document.activeElement.matches('input:not([type=checkbox])'))) return;
   const btn = (svg, title, act, run, off) => { const b = mk('button', { className: 'ly-tog' + (act ? ' on' : ''), type: 'button', title, disabled: !!off, innerHTML: `<svg viewBox="0 0 16 16">${svg}</svg>` }); b.setAttribute('aria-label', title); b.onclick = () => { run(); pselBar(); }; return b; };
-  const chip = (word, title, run, off, act) => { const b = mk('button', { className: 'ps-chip' + (act ? ' on' : ''), type: 'button', title, textContent: word, disabled: !!off }); b.onclick = () => { run(); pselBar(); }; return b; };
+  const chip = (word, title, run, off, act) => { const b = mk('button', { className: 'ps-chip' + (act ? ' on' : '') + (word === 'OK' ? ' go' : ''), type: 'button', title, textContent: word, disabled: !!off }); b.onclick = () => { run(); pselBar(); }; return b; };
   const num = (label, title, key, lo, hi, scale = 1) => { const i = mk('input', { type: 'number', min: lo, max: hi, step: 1, value: Math.round(pselUi[key] * scale), title }); i.setAttribute('aria-label', title); i.addEventListener('input', () => { const v = +i.value; if (i.value !== '' && Number.isFinite(v)) { pselUi[key] = clamp(v, lo, hi) / scale; draw(); } }); i.addEventListener('keydown', e => { if (e.key === 'Enter') i.blur(); }); return mk('label', { className: 'tb-num', title }, tbWord(label, title), i); };
   const flag = (word, title, key) => { const i = mk('input', { type: 'checkbox', checked: !!pselUi[key] }); i.onchange = () => { pselUi[key] = i.checked; draw(); }; return mk('label', { className: 'ps-flag', title }, i, mk('span', { textContent: word })); };
   const s = pselNow();
   if (PCR) {
-    const i = mk('input', { type: 'range', min: 5, max: 200, value: PCR.fuzz, title: 'Fuzziness' }); i.setAttribute('aria-label', 'Fuzziness'); i.oninput = () => { PCR.fuzz = +i.value; pcrWork(); };
-    return pselBarEl.replaceChildren(mk('span', { className: 'ps-msg', textContent: 'Click a colour · Shift adds · Alt takes away' }), mk('label', { className: 'ps-flag', title: 'Fuzziness' }, mk('span', { textContent: 'Fuzziness' }), i), chip('OK', 'OK (Enter)', () => pcrEnd(true), !PCR.a), chip('Cancel', 'Cancel (Esc)', () => pcrEnd(false)));
+    // (the bar of this step stays as it is while its value is dragged or typed: made again, the drag went on in a slider no longer there)
+    const had = pselBarEl.querySelector('.ps-fuzz');
+    if (had && had.of === PCR) { pselBarEl.querySelector('.go').disabled = !PCR.a; return; }
+    const i = mk('input', { type: 'range', min: 5, max: 200, value: PCR.fuzz, title: 'Fuzziness' }), v = mk('span', { textContent: PCR.fuzz }); i.setAttribute('aria-label', 'Fuzziness'); i.oninput = () => { PCR.fuzz = +i.value; v.textContent = i.value; pcrWork(); };
+    return pselBarEl.replaceChildren(mk('span', { className: 'ps-msg', textContent: 'Click a colour · Shift adds · Alt takes away' }), mk('label', { className: 'ps-flag ps-fuzz rt-sl', title: 'Fuzziness: how unlike the colour a pixel may be and still be taken', of: PCR }, mk('span', { textContent: 'Fuzziness' }), i, v), chip('OK', 'OK (Enter)', () => pcrEnd(true), !PCR.a), chip('Cancel', 'Cancel (Esc)', () => pcrEnd(false)));
   }
   if (PST) return pselBarEl.replaceChildren(mk('span', { className: 'ps-msg', textContent: 'Transform selection' }), chip('OK', 'Apply (Enter)', () => pstEnd(true)), chip('Cancel', 'Cancel (Esc)', () => pstEnd(false)));
   const reading = tool === 'osel' && POB && !POB.embed, out = PS_MODES.map(([k, t, svg]) => btn(svg, t, pselUi.mode === k, () => { pselUi.mode = k; }));

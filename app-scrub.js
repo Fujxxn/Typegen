@@ -9,8 +9,8 @@
 
 /* ---------------- scrubbing values ---------------- */
 // what can be grabbed: a row's name / icon / value, the X Y W H letters, the brush size icon
-const SCRUB_GRIP = '#tfBar .tb-num > span, .row > span:not(.spacer), .row > .row-ico, .row > output, .ly-prow > .ly-ico, .ly-prow > output, .vfield > input[type="range"], .vfield > input[data-scrub-number], .fxdlg-pane .vfield > output, .ly-num > span, .pc-body .gn-row > span, #bbSize > .bb-ico, #bbSize > output, #wordChip label > .row-ico, #wordChip label > .sr';
-const SCRUB_BOX = '#tfBar .tb-num, .row, .ly-prow, .ly-num, .pc-body .gn-row, #bbSize, #wordChip label';
+const SCRUB_GRIP = '.rt-sl > span, #tfBar .tb-num > span, .row > span:not(.spacer), .row > .row-ico, .row > output, .ly-prow > .ly-ico, .ly-prow > output, .vfield > input[type="range"], .vfield > input[data-scrub-number], .fxdlg-pane .vfield > output, .ly-num > span, .pc-body .gn-row > span, #bbSize > .bb-ico, #bbSize > output, #wordChip label > .row-ico, #wordChip label > .sr';
+const SCRUB_BOX = '.rt-sl, #tfBar .tb-num, .row, .ly-prow, .ly-num, .pc-body .gn-row, #bbSize, #wordChip label';
 const scrubInput = grip => { const box = grip.closest(SCRUB_BOX); const i = box && box.querySelector('input[type="range"], input[type="number"]'); return i && !i.disabled ? i : null; };
 const fire = (el, type) => el.dispatchEvent(new Event(type, { bubbles: true }));
 let scrub = null, scrubClick = null;
@@ -56,7 +56,7 @@ function endScrub() {
 }
 // pressed on the value itself, the small box: not on the name, which the unseen slider of a row in a window lies over too
 function onValue(s) {
-  if (s.grip.matches('output')) return true;
+  if (s.grip.matches('output, .rt-sl > span:last-child')) return true;      // (.rt-sl: the sliders of a step's bar, mask painting and Select and mask)
   const out = s.grip.matches('.vfield > input') && s.grip.parentElement.querySelector('output');
   if (!out) return s.grip.matches('input[data-scrub-number]');
   return s.sx >= out.getBoundingClientRect().left;
