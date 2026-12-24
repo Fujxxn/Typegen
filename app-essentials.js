@@ -167,7 +167,7 @@ async function essSnapMenu(x, y) {
       try { openProject(sn.data, {}); toast('Snapshot restored (Undo brings the previous state back)'); } catch (err) { toast('That snapshot could not be read'); }
     } })),
     'sep',
-    { label: 'Delete all snapshots', run: async () => { if (!confirm('Delete every snapshot? This cannot be undone.')) return; await essSnapTx('readwrite', s => s.clear()); toast('Snapshots deleted'); } },
+    { label: 'Delete all snapshots', run: async () => { if (!await askDialog({ text: 'Delete every snapshot? This cannot be undone.', yes: 'Delete all', no: 'Keep them' })) return; await essSnapTx('readwrite', s => s.clear()); toast('Snapshots deleted'); } },
   ], x, y);
 }
 // the work another window kept, before this one's takes its place: one snapshot for each 5 minutes of it, always the last it

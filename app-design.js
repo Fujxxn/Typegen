@@ -1379,8 +1379,8 @@ function setLayer(id, props, undoable = true) {
 
 /* ----- File > New design canvas, right-click menu, PNG export ----- */
 // an empty canvas in design mode; the font and the lettering piece are kept (undo brings it back)
-function newDesignCanvas() {
-  if (!designEmpty() && !confirm('Start a new design canvas? The current drawing goes (Undo brings it back).')) return;
+async function newDesignCanvas() {
+  if (!designEmpty() && !await askDialog({ text: 'Start a new design canvas? The current drawing goes (Undo brings it back).', yes: 'New canvas', no: 'Cancel', focus: 'yes' })) return;
   smartDoneAll();
   checkpoint();
   font.design = newDesign(); designCache = new WeakMap(); designSel = null;

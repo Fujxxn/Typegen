@@ -521,15 +521,18 @@ function syncWord() {
 // Typing is one undo step until it rests for 1.5 s or the field is left; a letter that takes its drawing with it is a step of its own.
 let wordRun = null;
 $('#wordIn').addEventListener('blur', () => { wordRun = null; });
-$('#wordIn').addEventListener('input', e => {
+$('#wordIn').addEventListener('input', e => wordTyped(e.target.value));
+// sure: asked about, the drawing of the letters taken out may go
+function wordTyped(text, sure) {
   finishPen();                                                                       // an open outline must not outlive its letter
   const p = piece(), before = serialize(), keepText = p.text, ia = p.letters.indexOf(active), is = p.letters.indexOf(selL);
-  const lost = LT.retext(p, e.target.value, ch => guideWidth(ch, p.family));
-  if (lost.length && !confirm(`Remove the drawing on “${lost.map(l => l.ch).join('”, “')}”?`)) {
+  const lost = LT.retext(p, text, ch => guideWidth(ch, p.family));
+  if (lost.length && !sure) {            // (the word as it was while the question is up; Yes types it again)
     const f = deserialize(before);
     f.mode = font.mode; f._active = ia; f._sel = is;
     font = f; sel = null; penPath = null;
-    pieceLoaded(); e.target.value = keepText; draw();
+    pieceLoaded(); draw(); $('#wordIn').value = text;
+    askDialog({ text: `Remove the drawing on “${lost.map(l => l.ch).join('”, “')}”?`, yes: 'Remove', no: 'Keep it' }).then(ok => { if (ok) wordTyped(text, true); else $('#wordIn').value = keepText; });
     return;
   }
   const now = performance.now();
@@ -541,7 +544,7 @@ $('#wordIn').addEventListener('input', e => {
   layoutPiece();
   if (!view.user) fitLettering();
   pieceChanged();
-});
+}
 $('#wordIn').addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
   e.target.blur();

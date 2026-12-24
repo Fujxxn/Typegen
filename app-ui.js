@@ -754,8 +754,8 @@ function glyphMenu(e) {
 
 /* ----- main menu ----- */
 
-function startNew(withStarter) {
-  if (!confirm('Start a new font? Save your project first if you want to keep the current one.')) return;
+async function startNew(withStarter) {
+  if (!await askDialog({ text: 'Start a new font? Save your project first if you want to keep the current one.', yes: 'New font', no: 'Cancel', focus: 'yes' })) return;
   smartDoneAll();
   checkpoint();
   font = newFont();

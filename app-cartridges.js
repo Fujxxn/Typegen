@@ -81,7 +81,7 @@ function cartFill(list) {
   for (const b of cartEl.querySelectorAll('button')) b.onclick = async () => {
     if (b.dataset.do === 'close') return cartEl.close();
     if (b.dataset.do === 'take') { await essSnapshot('manual'); const l = await essSnapList(); if (cartEl.open) { cartFill(l); cartEl.querySelector('.ct-go')?.focus(); } return; }
-    if (b.dataset.do === 'all') { if (!confirm('Delete every snapshot? This cannot be undone.')) return; await essSnapTx('readwrite', s => s.clear()); cartEl.close(); return toast('Snapshots deleted'); }
+    if (b.dataset.do === 'all') { if (!await askDialog({ text: 'Delete every snapshot? This cannot be undone.', yes: 'Delete all', no: 'Keep them' })) return; await essSnapTx('readwrite', s => s.clear()); cartEl.close(); return toast('Snapshots deleted'); }
     if (b.dataset.del) return cartDrop(+b.dataset.del);
     const sn = cartShown.find(x => x.id === +b.dataset.id);
     cartEl.close();
@@ -99,7 +99,7 @@ function cartFill(list) {
 }
 async function cartDrop(id) {
   const at = cartShown.findIndex(x => x.id === id), sn = cartShown[at];
-  if (!sn || !confirm(`Delete the snapshot of ${cartDay(sn.t).toLowerCase()} ${cartTime(sn.t)}? This cannot be undone.`)) return;
+  if (!sn || !await askDialog({ text: `Delete the snapshot of ${cartDay(sn.t).toLowerCase()} ${cartTime(sn.t)}? This cannot be undone.`, yes: 'Delete', no: 'Keep it' })) return;
   await essSnapTx('readwrite', s => s.delete(id));
   const l = cartShown.filter(x => x.id !== id);
   if (!l.length) { cartEl.close(); return toast('No snapshots left'); }

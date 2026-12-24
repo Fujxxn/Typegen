@@ -592,7 +592,7 @@ function windowMenuItems() {
     ...saved.map(n => ({ label: 'Layout: ' + n + ' (saved)', fold: 'Layouts', run: () => useSavedLayout(n) })),
     { label: 'Save layout…', fold: 'Layouts', run: saveLayoutAs },
     { label: 'Reset layout', fold: 'Layouts', run: resetLayout },
-    saved.length && { label: 'Delete saved layouts', fold: 'Layouts', run: () => { if (confirm('Delete every saved layout?')) saved.forEach(deleteLayout); } },
+    saved.length && { label: 'Delete saved layouts', fold: 'Layouts', run: async () => { if (await askDialog({ text: 'Delete every saved layout? This cannot be undone.', yes: 'Delete all', no: 'Keep them' })) saved.forEach(deleteLayout); } },
   ].filter(Boolean);
 }
 window.addEventListener('resize', () => { applyPanels(); });
