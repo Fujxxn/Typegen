@@ -73,7 +73,7 @@ defineMode('design', { status() {
   for (const x of ls) { const w = x.kind === 'media' ? { image: 'picture', gif: 'GIF', video: 'video' }[x.media && x.media.type] || 'media' : kindHook(x, 'count'); k[w] = (k[w] || 0) + 1; }
   const count = [...new Set(['drawing', 'text', 'picture', ...Object.keys(k)])].filter(w => k[w]).map(w => k[w] + ' ' + w + (k[w] === 1 || /^(media|unknown|wildstyle)$/.test(w) ? '' : 's')).join(' · ');
   const u = statusUnits();
-  return { sel, count, countTip: 'Layers on the canvas', pos: u ? `x ${Math.round(u[0] * Z100)}  y ${Math.round(u[1] * Z100)}` : '', posTip: 'Pointer position (px at 100%)' };
+  return { sel, count, countTip: 'Layers on the canvas', pos: u ? `x ${pxNum(u[0])}  y ${pxNum(u[1])}` : '', posTip: 'Pointer position (px at 100%)' };
 } });
 defineMode('lettering', { status() {
   const p = piece(), drawn = p.letters.filter(LT.hasInk).length;
@@ -115,7 +115,7 @@ function szTarget() {
     return b ? { kind: 'board', b, locked: !!b.locked, size: () => boardPx(b), set: (w, h) => setBoard(b, { w: w / Z100, h: h / Z100 }) } : null;
   }
   const l = layerById(o.id);
-  const px = v => Math.max(1, Math.round(v * Z100));
+  const px = v => Math.max(szLeast(), pxNum(v));
   if (l && l.kind === 'ink') {          // a drawing, or the strokes selected in it: the size of its ink (app-stroketf.js)
     const at = () => inkSel(l), box = () => inkSelBox(at()) || [0, 0, 0, 0];
     return { kind: 'ink', l, locked: !!l.locked || !!l.cells.size || tzOn(l), size: () => { const b = box(); return [px(b[2] - b[0]), px(b[3] - b[1])]; },
@@ -145,8 +145,10 @@ function szBox(l, W, H) {
   l.x += was[0] - now[0]; l.y += was[1] - now[1];
   szDone();
 }
+// (an artboard is whole px; the rest to the decimals the pill shows, zoomed far in: pxNum, app.js)
+const szLeast = t => (t && t.kind === 'board' ? 1 : Math.pow(10, -pxDec())), szRound = (t, v) => (t.kind === 'board' ? Math.round(v) : pxNum(v / Z100));
 function szApply(t, w, h) {
-  w = clamp(Math.round(w), 1, 30000); h = clamp(Math.round(h), 1, 30000);
+  w = clamp(szRound(t, w), szLeast(t), 30000); h = clamp(szRound(t, h), szLeast(t), 30000);
   if (t.locked) return toast(t.kind === 'board' ? 'This artboard’s size is locked' : 'This layer is locked');
   const [w0, h0] = t.size();
   if (w === w0 && h === h0) return;
@@ -195,10 +197,10 @@ szIns.forEach((input, k) => {
   const commit = () => {
     const t = szEditing || szTarget();
     if (!t) return;
-    const old = t.size(), v = Math.round(parseFloat(input.value));
-    if (!Number.isFinite(v) || v < 1 || v === old[k]) { syncSizeField(true); return; }
+    const old = t.size(), v = szRound(t, parseFloat(input.value.replace(',', '.')));
+    if (!Number.isFinite(v) || v < szLeast(t) || v === old[k]) { syncSizeField(true); return; }
     const s = old.slice(); s[k] = v;
-    if (szPrefs.link || t.fixed) s[1 - k] = Math.max(1, Math.round(old[1 - k] * v / old[k]));
+    if (szPrefs.link || t.fixed) s[1 - k] = Math.max(szLeast(t), szRound(t, old[1 - k] * v / old[k]));
     szApply(t, s[0], s[1]);
     syncSizeField(true);
   };
@@ -208,7 +210,7 @@ szIns.forEach((input, k) => {
     else if (ev.key === 'Escape') { szEditing = null; syncSizeField(true); input.blur(); }
     else if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
       ev.preventDefault();
-      input.value = Math.max(1, (Math.round(parseFloat(input.value)) || 0) + (ev.key === 'ArrowUp' ? 1 : -1) * (ev.shiftKey ? 10 : 1));
+      input.value = Math.max(1, (szRound(szEditing || szTarget() || {}, parseFloat(input.value.replace(',', '.'))) || 0) + (ev.key === 'ArrowUp' ? 1 : -1) * (ev.shiftKey ? 10 : 1));
       commit(); input.select();
     }
   });

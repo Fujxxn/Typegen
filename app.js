@@ -697,7 +697,7 @@ function checkpoint() {
   if (fxHold) return;
   if (inkStep !== null) { const same = hist[hist.length - 1] === inkStep; inkStep = null; if (same) return; }      // (a layer just made for this stroke: one step for both, app-design.js)
   hist.push(serialize());
-  histN++; selNote();
+  histN++; selNote(); histSelNote();
   futGone = { n: histN, steps: fut.splice(0) };
   histTrim();
   syncUndo();
@@ -726,7 +726,38 @@ function redoBack() { if (futGone && futGone.n === histN && !fut.length) fut.pus
 function inStep(fn) { const was = fxHold; fxHold = true; try { return fn(); } finally { fxHold = was; } }
 // What is selected after a step back or forward (a history step keeps the drawing layer in use, not a picked picture, text or
 // shape): the one layer that came back; for a picked layer that went, the one it had been put above
-const histPicked = () => ({ ids: font.design.layers.map(l => l.id), sel: designSel });
+// (several layers or a group: those selected when the step was taken, kept beside the step itself)
+const histPicked = () => ({ ids: font.design.layers.map(l => l.id), sel: designSel, many: designing() ? msIds() : [], strokes: strokeSelIds() });
+const histSel = new Map();
+function histSelNote() {
+  const ids = designing() ? msIds() : [], g = ids.length && currentGroup(), step = hist[hist.length - 1];
+  const q = designing() && strokeSelNow(), strokes = q && { id: q.l.id, s: q.s, p: q.p, n: [q.l.strokes.length, q.l.paths.length] };
+  if (ids.length || strokes) histSel.set(step, { ids, group: g ? g.id : null, strokes }); else histSel.delete(step);
+  if (histSel.size > 160) for (const k of [...histSel.keys()]) if (!hist.includes(k)) histSel.delete(k);
+}
+// the strokes selected in a drawing stay so, or are those the step was taken on: they were let go, and the next arrow or number
+// moved the whole drawing
+const strokeSelIds = () => { const q = designing() && strokeSelNow(); return q && { id: q.l.id, s: q.s.map(i => q.l.strokes[i].id), p: q.p.map(i => q.l.paths[i].id) }; };
+function histPickStrokes(was, rec) {
+  const l = designInk(), at = (list, ids) => list.map((x, i) => (x.id && ids.includes(x.id) ? i : -1)).filter(i => i >= 0);
+  if (designSel || !l || l.adjust) return;
+  const q = rec && rec.strokes, w = was.strokes;
+  if (q && q.id === l.id && l.strokes.length === q.n[0] && l.paths.length === q.n[1]) return strokeSelect(l, q.s, q.p);
+  if (!w || w.id !== l.id) return;
+  const s = at(l.strokes, w.s), p = at(l.paths, w.p);
+  if (s.length || p.length) strokeSelect(l, s, p);
+}
+// After a step back: the layers that were selected when it was taken, if some of them had gone with it or those selected now go
+// (a paste, a copy). After a step forward: the layers that came in with it
+function histPickMany(was, step) {
+  if (!designing()) return;
+  histPickStrokes(was, step !== undefined && histSel.get(step));
+  const now = new Set(font.design.layers.map(l => l.id)), had = new Set(was.ids), came = [...now].filter(id => !had.has(id));
+  const sel = step === undefined ? { ids: came, group: (groupList().find(g => { const ls = groupLayers(g.id); return ls.length === came.length && ls.every(l => came.includes(l.id)); }) || {}).id } : histSel.get(step);
+  if (!sel || sel.ids.length < 2 || !sel.ids.every(id => now.has(id)) || !(sel.ids.some(id => came.includes(id)) || was.many.some(id => !now.has(id)))) return;
+  msSet(sel.ids);
+  if (sel.group && groupById(sel.group)) { grpSel = sel.group; renderLayers(); }
+}
 function histPick({ ids, sel }) {
   const ls = font.design.layers, had = new Set(ids), back = ls.filter(l => !had.has(l.id));
   if (back.length === 1) { designSel = back[0].kind === 'ink' ? null : back[0].id; if (!designSel && !back[0].adjust) font.design.active = back[0].id; return; }
@@ -789,15 +820,19 @@ function undo() {
   const was = designing() ? currentLayer().id : null;
   fut.push(serialize());
   const keep = typeof designKeep === 'function' ? designKeep() : null;      // (unchanged drawing layers keep their ink: app-design.js)
-  histLoad(deserialize(hist.pop()), keep, 'Undone');
+  const step = hist.pop(), ids = histPicked();
+  histLoad(deserialize(step), keep, 'Undone');
   selBack(was);
+  histPickMany(ids, step);
 }
 function redo() {
   if (stepsLate) { stepQueue.push(() => redo()); return; }
   if (!fut.length) return;
-  hist.push(serialize());
+  hist.push(serialize()); histSelNote();
   const keep = typeof designKeep === 'function' ? designKeep() : null;
+  const ids = histPicked();
   histLoad(deserialize(fut.pop()), keep, 'Redone');
+  histPickMany(ids);
 }
 // A step back or forward is always seen: one that changed another glyph shows that glyph (Font), one made in another mode
 // says so. (Out of sight, a few presses more took back work nobody saw go.)
@@ -1209,6 +1244,10 @@ const f3 = v => Math.round(v * 1000) / 1000;
 /* ----- sizes without limits: a brush size is any positive number, kept to three figures ----- */
 const SIZE_LEAST = 1e-6;
 const sizeRound = v => +Math.max(SIZE_LEAST, +v || SIZE_LEAST).toPrecision(3);
+// a length or place in px, as chips on the canvas say it: whole px, and from three times 100 % on the decimals a step on screen
+// changes there (0.6 px moved said 1)
+const pxDec = () => (designing() ? clamp(Math.round(Math.log10(view.z / Z100)), 0, 6) : 0);
+const pxNum = v => +(v * Z100).toFixed(pxDec()) || 0;
 const fmtSize = v => (v >= 100 ? String(Math.round(v)) : v >= 0.01 ? v.toFixed(2) : String(+v.toPrecision(2)));
 // a stroke's points kept to a thousandth of a unit, or finer for a stroke so thin that a thousandth is a share of it
 const strokeRound = w => { const q = Math.pow(10, Math.max(3, Math.ceil(-Math.log10(Math.max(+w || 1, SIZE_LEAST))) + 2)); return q === 1000 ? f3 : v => Math.round(v * q) / q; };

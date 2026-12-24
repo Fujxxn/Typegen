@@ -2033,6 +2033,23 @@
         pickMemo = null; ev('pointerdown', ...m, { shiftKey: true }); ev('pointerup', ...m, { shiftKey: true }); await wait(40);
         need(!msIds().includes(a), 'Shift + click added a locked layer to the selection');
         setLayer(a, { locked: false }); }
+      // undo and redo: several deleted, a group pasted, strokes of a drawing moved: what was selected is again
+      { font.design.layers.splice(0, font.design.layers.length, newInkLayer('Ink')); font.design.groups = []; font.design.active = font.design.layers[0].id; designSel = null;
+        const V = (x, n, m) => { const l = { id: layerId('V'), kind: 'vec', name: n, visible: true, locked: false, opacity: 1, x, y: 0, w: 2, h: 2, vec: TGVec.clean({ t: 'rect', r: [0, 0, 0, 0] }), color: '#d04020', ...m }; font.design.layers.push(l); return l.id; };
+        const p = V(0, 'p'), q = V(4, 'q'), names = () => selLayers().map(l => l.name).join();
+        msSet([p, q]); deleteLayer(q); need(font.design.layers.length === 1, 'not deleted'); undo(); need(names() === 'p,q', 'undo of a delete selected ' + names()); redo(); undo(); need(names() === 'p,q', 'after redo and undo: ' + names());
+        groupSelected(); copyAny(); pasteOurs(); undo(); need(currentGroup() && names() === 'p,q', 'undo of a paste: ' + names()); redo(); need(currentGroup() && font.design.layers.length === 5, 'redo of a paste: ' + names());
+        const ink = font.design.layers.find(isInk); ink.strokes = cleanStrokes([{ w: 1, pts: [0, 5, 4, 5] }, { w: 1, pts: [0, 9, 4, 9] }]); T.selectLayer(ink.id); strokeSelect(ink, [1]); sgNudge(1, 0); undo();
+        need(strokeSelCount() === 1 && strokeSelNow().s[0] === 1, 'undo let the stroke go: the next arrow moves the whole drawing'); strokeSelClear();
+        // a mirrored live shape: its handles where it shows them, the tail to where it is dragged
+        const s = { id: layerId('S'), kind: 'shape', name: 's', visible: true, locked: false, opacity: 1, x: 0, y: 0, w: 10, h: 8, color: '#ff0000', shape: shpClean({ n: 4, v: 0, tail: [-0.5, 1.5] }), flipX: true }; font.design.layers.push(s); T.selectLayer(s.id); T.setTool('move');
+        need(shpTarget() === s, 'no handles on a mirrored shape'); { const h = shpHandles(s), at = scr([7.5, 10]); need(Math.hypot(h.tail[0] - at[0], h.tail[1] - at[1]) < 1 && h.corners[0] < scr([5, 0])[0], 'handles of a mirrored shape: ' + JSON.stringify(h)); }
+        const P = (x, y) => { const c = scr([x, y]); return { x, y, sx: c[0], sy: c[1] }; }; shpDotDown(P(7.5, 10), {}); shpDotMove(P(9, 11), { shiftKey: true }); shpDotEnd(drag); drag = null; { const h = shpHandles(s).tail, at = scr([9, 11]); need(Math.hypot(h[0] - at[0], h[1] - at[1]) < 1, 'the tail went the other way'); }
+        // px on chips: whole, zoomed far in with decimals
+        const z = view.z; view.z = Z100; need(pxNum(0.02) === 1 && cuePx(-0.001) === 0, 'px at 100 %'); view.z = Z100 * 100; need(cuePx(0.02) === 0.6 && pxNum(0.0515) === 1.54, 'px far in: ' + [cuePx(0.02), pxNum(0.0515)]); view.z = z;
+        // an artboard resized: the side in hand snaps its own way only, and the line says which edge met what
+        font.design.boards = [{ id: 'BA', name: 'A', x: 0, y: 20, w: 6, h: 8 }, { id: 'BB', name: 'B', x: 10, y: 24, w: 6, h: 8 }]; const bb = boardById('BB'); const y = 28 + 2 / view.z;
+        drag = { k: 'board', id: 'BB', handle: 6, at: [13, 32], r0: { x: 10, y: 24, w: 6, h: 8 }, grab: [0, 0] }; boardDragMove({ x: 16, y }, {}); need(Math.abs(bb.h - 4) < 1e-6 && snapShow.length === 1 && snapShow[0].why === 'bottom edge \u2192 A \u00b7 bottom edge', 'an artboard side: ' + JSON.stringify([bb.h, snapShow])); drag = null; snapShow = []; font.design.boards = []; }
       res.ok = true; done();
     } else if (scene === 'procmods') {
       // brush shape nodes as modifiers (app-procmods.js): each one changes a layer's pixels, the Add modifier menu lists

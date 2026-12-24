@@ -963,7 +963,7 @@ function mtDraw() {
   ctx.beginPath(); ctx.rect(cs[0][0], cs[0][1], cs[2][0] - cs[0][0], cs[2][1] - cs[0][1]); strokeSel();
   ctx.lineWidth = 1; ctx.fillStyle = '#fff';
   for (const [x, y] of ps) { ctx.fillRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); ctx.strokeRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); }
-  const text = d ? d.read || '100%' : `${Math.round((b[2] - b[0]) * Z100)} × ${Math.round((b[3] - b[1]) * Z100)}`;
+  const text = d ? d.read || '100%' : `${pxNum(b[2] - b[0])} × ${pxNum(b[3] - b[1])}`;
   ctx.font = '600 11px Inter, system-ui, sans-serif';
   const w = Math.ceil(ctx.measureText(text).width) + 12, x = Math.round((cs[0][0] + cs[2][0]) / 2 - w / 2), y = Math.round(ps[2][1] + 10);
   ctx.fillStyle = '#0c77d8'; ctx.beginPath(); ctx.roundRect(x, y, w, 18, 4); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillText(text, x + w / 2, y + 9.5);

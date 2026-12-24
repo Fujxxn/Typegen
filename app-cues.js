@@ -159,7 +159,7 @@ cueChipEl.className = 'cue-chip'; cueChipEl.hidden = true; cueChipEl.setAttribut
 document.body.append(cueChipEl);
 const CUE_KEYS = { shift: false, alt: false };
 const CUE_SVG = { add: '<path d="M8 3v10M3 8h10"/>', sub: '<path d="M3 8h10"/>', int: '<rect x="2.5" y="2.5" width="7.5" height="7.5"/><rect x="6" y="6" width="7.5" height="7.5"/>', move: '<path d="M8 2v12M2 8h12M8 2L6 4M8 2l2 2M8 14l-2-2M8 14l2-2M2 8l2-2M2 8l2 2M14 8l-2-2M14 8l-2 2"/>', hide: '<path d="M2 2l12 12M6.6 3.7A6.6 6.6 0 018 3.5c4.1 0 6.5 4.5 6.5 4.5a11 11 0 01-1.9 2.4M10 12.2a6 6 0 01-2 .3C3.9 12.5 1.5 8 1.5 8a11 11 0 012.6-3"/>', show: '<path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>', close: '<circle cx="8" cy="8" r="5.5"/><path d="M5.5 8.2l1.8 1.8 3.2-3.6"/>', no: '<circle cx="8" cy="8" r="5.5"/><path d="M4.2 4.2l7.6 7.6"/>', pick: '<path d="M3 2.5l9 4-3.8 1.3L6.8 12z"/>' };
-const cuePx = v => Math.round(v * Z100);
+const cuePx = pxNum;      // (app.js)
 const cueClosing = () => !!(PLY && PLY.pts.length > 2 && pselHover && Math.hypot(pselHover.x - PLY.pts[0][0], pselHover.y - PLY.pts[0][1]) * view.z < 8);
 // what the chip says now: { svg, text, tone } or null
 function cueChipNow() {

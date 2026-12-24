@@ -88,7 +88,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `svgimport.js` | 276 | [svgimport.md](svgimport.md) | TGSvgIn: an SVG file read as vector shapes, so a dropped logo comes in as editable, sharp vector layers (app-import.js). What it reads: pat… |
 | `smart.js` | 67 | [smart.md](smart.md) | TGSmart: smart objects without a page: where one is placed, how it bends, how new contents fit. clean(s) a smart object's reference from a … |
 | `app-kinds.js` | 144 | [app-kinds.md](app-kinds.md) | Typegen app: the registries of layer kinds and layer looks (design mode), as app-modes.js is for modes. KINDS. Each kind of layer (ink, tex… |
-| `app.js` | 1346 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
+| `app.js` | 1385 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 409 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-cursors.js` | 149 | [app-cursors.md](app-cursors.md) | Typegen app: the pointer's look over the canvas, one per tool. `cur(name)` names a cursor of CURSORS, `toolCursor` is the tool's own, `canv… |
 | `app-pointer.js` | 811 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
@@ -117,13 +117,13 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-text.js` | 2135 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
 | `app-text-rtl.js` | 316 | [app-text-rtl.md](app-text-rtl.md) | Typegen app: text that reads right to left (Hebrew, Arabic…) and lines that mix both ways, for the text layers of app-text.js. bidi.js says… |
 | `app-colours.js` | 302 | [app-colours.md](app-colours.md) | Typegen app: the Colours window of design mode. A colour area (saturation across, brightness up), a hue strip, a hex field and H S B / R G … |
-| `app-status.js` | 284 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
+| `app-status.js` | 286 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
 | `app-media.js` | 570 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
 | `app-depth.js` | 136 | [app-depth.md](app-depth.md) | Typegen app: depth for pictures. Each still picture file (media id) can get one depth map (TGDepth in depth.js: how near each pixel is, 1 =… |
-| `app-vision.js` | 1156 | [app-vision.md](app-vision.md) | Typegen app: picture vision. What the picture models (vision.js) and their maths (vision-math.js) do for picture layers: - one layer mask p… |
+| `app-vision.js` | 1157 | [app-vision.md](app-vision.md) | Typegen app: picture vision. What the picture models (vision.js) and their maths (vision-math.js) do for picture layers: - one layer mask p… |
 | `app-depthfx.js` | 350 | [app-depthfx.md](app-depthfx.md) | Typegen app: what the Layer Style window's Depth Map does to layers (spec docs/superpowers/specs/2026-11-23-layer-style-depth-design.md). S… |
-| `app-guides.js` | 550 | [app-guides.md](app-guides.md) | Typegen app: guides, snapping and layout grids in design mode. Shares one scope with the other app files (classic scripts, loaded in order … |
-| `app-boards.js` | 872 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
+| `app-guides.js` | 561 | [app-guides.md](app-guides.md) | Typegen app: guides, snapping and layout grids in design mode. Shares one scope with the other app files (classic scripts, loaded in order … |
+| `app-boards.js` | 873 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
 | `app-svg.js` | 296 | [app-svg.md](app-svg.md) | Typegen app: SVG export, in every mode. Ink is written as vector paths: the same outlines the canvas fills (layerPath / gpath / lpath, thro… |
 | `app-pdf.js` | 237 | [app-pdf.md](app-pdf.md) | Typegen app: PDF export for print (design mode, an artboard at a time, or the whole canvas). The board is exported as SVG first (app-svg.js… |
 | `app-color.js` | 244 | [app-color.md](app-color.md) | Typegen app: colour management for print (design mode), as Photoshop's Color Settings and Proof Setup. COLOR (kept in this browser): the wo… |
@@ -167,7 +167,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-vortex.js` | 161 | [app-vortex.md](app-vortex.md) | The chrome vortex (a 3D frame plugin; spec docs/superpowers/specs/2026-12-02-rendered-look-design.md §5): File › New chrome vortex makes a … |
 | `app-chromestudio.js` | 140 | [app-chromestudio.md](app-chromestudio.md) | The 3D Render panel (design mode): a wide panel docked on the right with the rendered (PBR) settings of the selected layer, the canvas besi… |
 | `app-mode3d.js` | 194 | [app-mode3d.md](app-mode3d.md) | Typegen app: the 3D mode (font.mode '3d'): a full-window 3D view of the project's own scene, font.scene3d, worked with every tool a 3D fram… |
-| `app-shapes.js` | 404 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
+| `app-shapes.js` | 408 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
 | `app-wild.js` | 248 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
 | `app-tatreez.js` | 1262 | [app-tatreez.md](app-tatreez.md) | Typegen app: the Tatreez (Palestinian cross-stitch) brush on a layer. The brush engine only ever draws one stroke's own cells (tatreez.js's… |
 | `app-tatreez-chart.js` | 367 | [app-tatreez-chart.md](app-tatreez-chart.md) | Typegen app: the stitch chart of a Tatreez piece (the deliverable a stitcher works from), as a PDF and a PNG. The chart is made from the sa… |
@@ -636,12 +636,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 49–681  state  _(633 lines)_
   - 357–681  the looks a layer may carry (app-kinds.js), checked on load in this order  _(325 lines)_
-- 682–884  history & persistence  _(203 lines)_
-- 885–1248  geometry: glyph -> contours  _(364 lines)_
-  - 1002–1208  vector outlines: paths of nodes with bezier handles  _(207 lines)_
-  - 1209–1248  sizes without limits: a brush size is any positive number, kept to three figures  _(40 lines)_
-- 1249–1346  change notifications  _(98 lines)_
-  - 1251–1346  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(96 lines)_
+- 682–919  history & persistence  _(238 lines)_
+- 920–1287  geometry: glyph -> contours  _(368 lines)_
+  - 1037–1243  vector outlines: paths of nodes with bezier handles  _(207 lines)_
+  - 1244–1287  sizes without limits: a brush size is any positive number, kept to three figures  _(44 lines)_
+- 1288–1385  change notifications  _(98 lines)_
+  - 1290–1385  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(96 lines)_
 
 ### app-canvas.js
 
@@ -888,9 +888,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-status.js
 
-- 8–284  indicators  _(277 lines)_
+- 8–286  indicators  _(279 lines)_
   - 45–95  the status bar  _(51 lines)_
-  - 96–284  the size pill: width × height under the selection, typed in; its corner opens the size presets  _(189 lines)_
+  - 96–286  the size pill: width × height under the selection, typed in; its corner opens the size presets  _(191 lines)_
 
 ### app-media.js
 
@@ -920,9 +920,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 279–502  select object  _(224 lines)_
   - 390–502  the step's bar and what it draws  _(113 lines)_
 - 503–703  relight  _(201 lines)_
-- 704–817  text on a surface  _(114 lines)_
-- 818–1087  erase  _(270 lines)_
-- 1088–1156  project files  _(69 lines)_
+- 704–818  text on a surface  _(115 lines)_
+- 819–1088  erase  _(270 lines)_
+- 1089–1157  project files  _(69 lines)_
 
 ### app-depthfx.js
 
@@ -934,15 +934,15 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-guides.js
 
 - 17–98  guides  _(82 lines)_
-- 99–223  snapping  _(125 lines)_
-- 224–270  drawing: layouts, guides, what was snapped to  _(47 lines)_
-- 271–361  layout grid on an artboard  _(91 lines)_
-- 362–527  extract a layout grid from a picture  _(166 lines)_
-- 528–550  menus  _(23 lines)_
+- 99–234  snapping  _(136 lines)_
+- 235–281  drawing: layouts, guides, what was snapped to  _(47 lines)_
+- 282–372  layout grid on an artboard  _(91 lines)_
+- 373–538  extract a layout grid from a picture  _(166 lines)_
+- 539–561  menus  _(23 lines)_
 
 ### app-boards.js
 
-- 23–872  artboards  _(850 lines)_
+- 23–873  artboards  _(851 lines)_
   - 43–102  print: b.print = { unit: 'px' | 'mm' | 'in', dpi, bleed, safe } (bleed and safe in the unit; printmeta.js). The board is  _(60 lines)_
   - 103–125  background: the canvas and its grid as always; each board a white sheet with a soft shadow on top  _(23 lines)_
   - 126–154  focus mode (the Focus artboards button by the grid button, on the options bar while a board is selected, or View › Focus artboards): the canvas round the boards  _(29 lines)_
@@ -950,10 +950,10 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 235–296  overlay: names above the boards, the selected one's outline, handles and size  _(62 lines)_
   - 297–322  hit tests  _(26 lines)_
   - 323–446  ownership: the layers on a board belong to it  _(124 lines)_
-  - 447–565  pointer: create, move, resize  _(119 lines)_
-  - 566–680  duplicate, copy and paste an artboard with everything on it  _(115 lines)_
-  - 681–744  export: one board at its own pixel size, white, with its own visible layers  _(64 lines)_
-  - 745–872  the options bar: size of the selected board (or of the next one placed), lock, export, delete  _(128 lines)_
+  - 447–566  pointer: create, move, resize  _(120 lines)_
+  - 567–681  duplicate, copy and paste an artboard with everything on it  _(115 lines)_
+  - 682–745  export: one board at its own pixel size, white, with its own visible layers  _(64 lines)_
+  - 746–873  the options bar: size of the selected board (or of the next one placed), lock, export, delete  _(128 lines)_
 
 ### app-svg.js
 
@@ -1258,12 +1258,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-shapes.js
 
-- 12–47  the layer  _(36 lines)_
-- 48–73  geometry, kept per layer  _(26 lines)_
-- 74–212  the four handles  _(139 lines)_
-  - 201–212  the Shape layer tool: drag a box (Shift: square), or click for a 160 px square  _(12 lines)_
-- 213–306  on screen: the handles, a hovered handle's hint, the drag's guides and readout  _(94 lines)_
-- 307–404  the panel: ready-made shapes, then every setting, each row with its handle's icon  _(98 lines)_
+- 12–50  the layer  _(39 lines)_
+- 51–76  geometry, kept per layer  _(26 lines)_
+- 77–215  the four handles  _(139 lines)_
+  - 204–215  the Shape layer tool: drag a box (Shift: square), or click for a 160 px square  _(12 lines)_
+- 216–309  on screen: the handles, a hovered handle's hint, the drag's guides and readout  _(94 lines)_
+- 310–408  the panel: ready-made shapes, then every setting, each row with its handle's icon  _(99 lines)_
 
 ### app-wild.js
 

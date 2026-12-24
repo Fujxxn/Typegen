@@ -33,7 +33,6 @@ Line numbers are as of the last map run; confirm with `grep -n "name" app-cues.j
 
 - `CUE_KEYS` :160 [table]
 - `CUE_SVG` :161 [table]
-- `cuePx` :162
 - `cueClosing` :163
 - `cueChipNow` :165 — what the chip says now: { svg, text, tone } or null
 - `cueObject` :202 — Object selection: what a press would take and how big it is, being looked for, or nothing there

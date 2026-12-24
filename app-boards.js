@@ -484,7 +484,7 @@ function boardDragMove(p, e) {
   const b = boardById(drag.id), r = drag.r0;
   if (!b) return;
   if (drag.handle >= 0) p = { ...p, x: p.x + drag.grab[0], y: p.y + drag.grab[1] };
-  if (drag.create || drag.handle >= 0) p = boardSnapPt(p, e, b.id);      // a corner or side drawn onto a guide or another board's edge (app-guides.js)
+  if (drag.create || drag.handle >= 0) p = boardSnapPt(p, e, b.id, drag.create ? -1 : drag.handle);      // a corner or side drawn onto a guide or another board's edge (app-guides.js)
   if (drag.create) {
     let x1 = snapPx(p.x), y1 = snapPx(p.y);
     if (e.shiftKey) { const d = Math.max(Math.abs(x1 - r.x), Math.abs(y1 - r.y)); x1 = r.x + Math.sign(x1 - r.x || 1) * d; y1 = r.y + Math.sign(y1 - r.y || 1) * d; }
@@ -509,6 +509,7 @@ function boardDragMove(p, e) {
     }
     b.x = x0; b.y = y0; b.w = x1 - x0; b.h = y1 - y0;
   }
+  if (drag.create || drag.handle >= 0) boardSnapSay(b);
   syncBoardBar();
   drawSoon();
 }

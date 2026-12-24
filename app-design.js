@@ -896,7 +896,7 @@ function drawSelection() {
 // hand rather than hopping from corner to corner as the box turns. Either way it is kept inside the canvas view.
 function drawSelLabel(l, k, mode) {
   const bx = boxOf(l), deg = v => `${Math.round(v * 10) / 10}°`;
-  const size = l.kind === 'text' ? `${Math.round(l.size * Z100)} px` : `${Math.round(bx.w * Z100)} × ${Math.round(bx.h * Z100)}`;
+  const size = l.kind === 'text' ? `${pxNum(l.size)} px` : `${pxNum(bx.w)} × ${pxNum(bx.h)}`;
   const turning = drag && drag.k === 'media' && drag.id === l.id && drag.turn;
   const parts = turning ? [deg(l.rot || 0), size] : [size, l.rot ? deg(l.rot) : ''];
   if (l.skx || l.sky) parts.push('slant ' + [l.skx, l.sky].filter(Boolean).map(deg).join(' / '));

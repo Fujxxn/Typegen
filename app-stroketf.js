@@ -307,7 +307,7 @@ function stDraw() {
   ctx.lineWidth = 1; ctx.fillStyle = '#fff';
   const at = (x, y) => { ctx.fillRect(x - H, y - H, H * 2, H * 2); ctx.strokeRect(x - H, y - H, H * 2, H * 2); };
   for (const [x, y] of boxSpots(c)) at(x, y);
-  const [w, h] = stSize(n.t.q), text = d && d.h.m === 'turn' ? Math.round(d.deg * 10) / 10 + '°' : `${Math.round(w * Z100)} × ${Math.round(h * Z100)}`;
+  const [w, h] = stSize(n.t.q), text = d && d.h.m === 'turn' ? Math.round(d.deg * 10) / 10 + '°' : `${pxNum(w)} × ${pxNum(h)}`;
   ctx.font = '600 11px Inter, system-ui, sans-serif';
   const tw = Math.ceil(ctx.measureText(text).width) + 12, x = Math.round(stMid(c)[0] - tw / 2), y = Math.round(Math.max(...cornerSpots(c).map(p => p[1])) + 10);
   ctx.fillStyle = '#0c77d8'; ctx.beginPath(); ctx.roundRect(x, y, tw, 18, 4); ctx.fill();

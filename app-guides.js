@@ -191,7 +191,7 @@ function drawSnapLines(list, box) {
   const z = view.z, S = [u => Math.round(view.x + u * z) + 0.5, u => Math.round(view.y + u * z) + 0.5], pills = [];
   // along axis i from a to b, at v across it, a small bar at each end
   const line = (i, a, b, v) => { const P = (u, k) => (i ? [S[0](v) + k, S[1](u)] : [S[0](u), S[1](v) + k]); for (const [p, q] of [[P(a, 0), P(b, 0)], [P(a, -3), P(a, 3)], [P(b, -3), P(b, 3)]]) { ctx.moveTo(...p); ctx.lineTo(...q); } };
-  const pill = (i, a, b, v) => { if ((b - a) * z >= 14) pills.push([i, (a + b) / 2, v, String(Math.round((b - a) * Z100 * 10) / 10)]); };
+  const pill = (i, a, b, v) => { if ((b - a) * z >= 14) pills.push([i, (a + b) / 2, v, String(pxDec() > 1 ? pxNum(b - a) : Math.round((b - a) * Z100 * 10) / 10)]); };
   ctx.save(); ctx.strokeStyle = SNAP_C; ctx.lineWidth = 1; ctx.beginPath();
   for (const g of list) {
     if (g.bars) { for (const [a, b, v] of g.bars) { line(g.axis, a, b, v); pill(g.axis, a, b, v); } continue; }
@@ -215,10 +215,21 @@ function drawSnapLines(list, box) {
   }
   ctx.restore();
 }
-function boardSnapPt(p, e, skip) {
-  const xs = [0], ys = [0];
+// hd: the handle in hand (4 to 7: a side, which snaps along its own way only)
+function boardSnapPt(p, e, skip, hd = -1) {
+  const xs = [], ys = [];
+  snapAdd(xs, 0, 'origin', [0, 0]); snapAdd(ys, 0, 'origin', [0, 0]);
   guideTargets(xs, ys, skip);
-  return designSnapPt(p, e, q => q, { xs, ys });
+  return designSnapPt(p, e, q => q, { xs: hd === 4 || hd === 6 ? [] : xs, ys: hd === 5 || hd === 7 ? [] : ys });
+}
+// the lines met by an artboard being drawn or resized, from its whole edge and named by it; one its shape (Shift) took it off again goes
+function boardSnapSay(b) {
+  snapShow = snapShow.filter(g => {
+    const i = g.x !== undefined ? 0 : 1, v = i ? g.y : g.x, E = i ? [b.y, b.y + b.h] : [b.x, b.x + b.w], k = Math.abs(E[0] - v) <= Math.abs(E[1] - v) ? 0 : 1;
+    if (Math.abs(E[k] - v) > 0.6 / Z100) return false;
+    g.own = i ? [b.x, b.x + b.w] : [b.y, b.y + b.h]; g.why = [['left edge', 'right edge'], ['top edge', 'bottom edge']][i][k] + ' → ' + g.why;
+    return true;
+  });
 }
 
 /* ---------------- drawing: layouts, guides, what was snapped to ---------------- */
@@ -259,7 +270,7 @@ function drawGuides() {
   if (drag && drag.k === 'guide') {     // the dragged guide's position, beside the pointer
     const g = guideList().find(x => x.id === drag.id);
     if (g && !drag.del && mouseAt) {
-      const t = `${g.axis === 'x' ? 'X' : 'Y'} ${Math.round(g.at * Z100 * 10) / 10}`;
+      const t = `${g.axis === 'x' ? 'X' : 'Y'} ${pxDec() > 1 ? pxNum(g.at) : Math.round(g.at * Z100 * 10) / 10}`;
       ctx.font = '11px Inter, system-ui, sans-serif';
       const w = ctx.measureText(t).width + 10, x = mouseAt[0] + 12, y = mouseAt[1] + 14;
       ctx.fillStyle = 'rgba(30,30,30,0.92)'; ctx.fillRect(x, y, w, 18);

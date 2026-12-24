@@ -502,14 +502,14 @@ const VEC_DOT = 4.5;
 function vecTarget() {
   if (!designing() || (tool !== 'move' && !VEC_TOOLS[tool])) return null;
   const l = selMedia();
-  return l && l.kind === 'vec' && (l.vec.t === 'line' || (l.vec.t === 'rect' && Math.min(l.w, l.h) * view.z > 44)) && l.visible && !l.locked && shpUpright(l) && !tfActive(l) && !msIds().length ? l : null;
+  return l && l.kind === 'vec' && (l.vec.t === 'line' || (l.vec.t === 'rect' && Math.min(l.w, l.h) * view.z > 44)) && l.visible && !l.locked && (l.vec.t === 'line' ? shpUpright(l) : shpStraight(l)) && !tfActive(l) && !msIds().length ? l : null;
 }
 const VEC_IN = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
 const vecLineEnds = l => (l.vec.a ? [[l.x, l.y + l.h], [l.x + l.w, l.y]] : [[l.x, l.y], [l.x + l.w, l.y + l.h]]);
 function vecDots(l) {
   if (l.vec.t === 'line') return vecLineEnds(l).map(scr);
   const r = TGVec.radius(l.vec.r, l), C = [[l.x, l.y], [l.x + l.w, l.y], [l.x + l.w, l.y + l.h], [l.x, l.y + l.h]], m = Math.min(l.w, l.h) / 2;
-  return C.map((c, i) => { const k = Math.max(Math.min(r[i], m), 14 / view.z); return scr([c[0] + VEC_IN[i][0] * k, c[1] + VEC_IN[i][1] * k]); });
+  return C.map((c, i) => { const k = Math.max(Math.min(r[i], m), 14 / view.z); return scr(shpMir(l, [c[0] + VEC_IN[i][0] * k, c[1] + VEC_IN[i][1] * k])); });
 }
 function vecDotAt(p) {
   const l = vecTarget();
@@ -526,12 +526,12 @@ function vecDotMove(p, e) {
     let x = p.x, y = p.y;
     if (e.shiftKey) { const r = Math.hypot(x - o[0], y - o[1]), a = Math.round(Math.atan2(y - o[1], x - o[0]) / (Math.PI / 4)) * Math.PI / 4; x = o[0] + Math.cos(a) * r; y = o[1] + Math.sin(a) * r; }
     Object.assign(l, { x: Math.min(x, o[0]), y: Math.min(y, o[1]), w: Math.max(1e-3, Math.abs(x - o[0])), h: Math.max(1e-3, Math.abs(y - o[1])), vec: { t: 'line', a: (x - o[0]) * (y - o[1]) < 0 ? 1 : 0 } });
-    d.read = Math.round(Math.hypot(x - o[0], y - o[1]) * Z100) + ' px';
+    d.read = pxNum(Math.hypot(x - o[0], y - o[1])) + ' px';
     return drawSoon();
   }
-  const dv = ((p.x - d.at[0]) * VEC_IN[d.i][0] + (p.y - d.at[1]) * VEC_IN[d.i][1]) / 2, v = clamp(d.r0[d.i] + dv, 0, Math.min(l.w, l.h) / 2), px = Math.round(v * Z100) / Z100;
+  const inn = shpMirTo(l, VEC_IN[d.i]), dv = ((p.x - d.at[0]) * inn[0] + (p.y - d.at[1]) * inn[1]) / 2, v = clamp(d.r0[d.i] + dv, 0, Math.min(l.w, l.h) / 2), px = pxNum(v) / Z100;
   l.vec = { ...l.vec, r: d.r0.map((x, i) => (e.altKey && i !== d.i ? x : px)) };
-  d.read = Math.round(px * Z100) + ' px';
+  d.read = pxNum(px) + ' px';
   drawSoon();
 }
 let vecHot = -1;
@@ -549,7 +549,7 @@ let vecHot = -1;
       const b = vecNewBox(drag), p = new Path2D(TGVec.d(TGVec.parts(TGVec.clean({ t: drag.t, a: b.a }), { ...b, w: Math.max(b.w, 1e-3), h: Math.max(b.h, 1e-3) })[0]));
       ctx.save(); ctx.translate(view.x, view.y); ctx.scale(view.z, view.z); ctx.lineWidth = 1 / view.z; ctx.strokeStyle = '#0d99ff'; if (drag.t !== 'line') { ctx.fillStyle = 'rgba(13,153,255,.15)'; ctx.fill(p); } ctx.stroke(p); ctx.restore();
       const q = scr(drag.to);
-      ctx.save(); shpPill(`${Math.round(b.w * Z100)} × ${Math.round(b.h * Z100)}`, q[0], q[1] + 16, false); ctx.restore();
+      ctx.save(); shpPill(`${pxNum(b.w)} × ${pxNum(b.h)}`, q[0], q[1] + 16, false); ctx.restore();
     }
     const l = drag && drag.k === 'vecr' ? layerById(drag.id) : drag ? null : vecTarget();
     if (l && l.kind === 'vec' && ['rect', 'line'].includes(l.vec.t)) {
